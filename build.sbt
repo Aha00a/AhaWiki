@@ -63,6 +63,23 @@ Test / doc / sources := Seq.empty
 //includeFilter in (Assets, LessKeys.less) := "*.less"
 //excludeFilter in (Assets, LessKeys.less) := "_*.less"
 
+// conf/Page holds the pages the engine ships, and two of them start with a dot: `.footer` and
+// `.header`. sbt leaves hidden files out of the resources, and on Linux a leading dot is what makes
+// a file hidden -- so a build there had no Page/.footer on the classpath, and every site that never
+// saved its own footer drew an empty one. Windows, where releases are built, does not count a dot
+// as hidden, which is why nobody saw it; CI, on Linux, found it on 2026-12-01, when a spec first
+// looked for the engine's footer (ReaderWithoutPermissionSpec).
+//
+// So they are added here by name of their directory; `distinct`, because on Windows they are in
+// the list already. `unmanagedResources / excludeFilter` cannot bring them back: since sbt 1.4 the
+// file stamps that list the resources drop hidden files before that filter is read. Every other
+// hidden file under conf/ stays out.
+Compile / unmanagedResources := {
+  val page = baseDirectory.value / "conf" / "Page"
+  val dotPages = Option(page.listFiles).toSeq.flatten.filter(file => file.isFile && file.getName.startsWith("."))
+  ((Compile / unmanagedResources).value ++ dotPages).distinct
+}
+
 // The packaged conf/ carries only what the repository tracks.
 //
 // `sbt stage` copies every file under conf/, and gitignore has no say in that — it governs git.
