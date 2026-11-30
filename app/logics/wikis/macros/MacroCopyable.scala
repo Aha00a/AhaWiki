@@ -7,8 +7,24 @@ object MacroCopyable extends TraitMacro {
     doToHtmlString(argument)
   }
 
-  def doToHtmlString(argument: String): String = {
-    val escapedArgument = argument.replace("&", "&amp;").replace("\"", "&quot;")
-    s"""<span class="MacroCopyable"><input class="auto resizeInputToContent" value="$escapedArgument" readonly="readonly"/><button type="button" aria-label="Copy" onclick="window.AhaWiki.Clipboard.copy(this.previousElementSibling.value);$$(this).next().fadeIn();setTimeout(() =&gt; $$(this).next().fadeOut(), 1000);"><i class="far fa-copy" aria-hidden="true"></i></button><span class="tooltip" onclick="$$(this).fadeOut();">Copied!!</span></span>"""
+  def doToHtmlString(argument: String): String =
+    s"""<span class="MacroCopyable">${field(argument)}$copyButton</span>"""
+
+  /**
+   * The read-only field a copy button copies from, its value escaped for the attribute.
+   * `attributes` (with a leading space) go before the value. Shared with MacroSecret, which draws
+   * the same field masked, so the two cannot come to escape a value differently.
+   */
+  private[macros] def field(value: String, attributes: String = ""): String = {
+    val escapedValue = value.replace("&", "&amp;").replace("\"", "&quot;")
+    s"""<input class="auto resizeInputToContent"$attributes value="$escapedValue" readonly="readonly"/>"""
   }
+
+  /**
+   * The copy button and the "Copied!!" note it shows for a second. The button copies the element
+   * just before it and fades in the one just after, so it has to follow the field and precede the
+   * note. Shared with MacroSecret, which puts its own button after the note for that reason.
+   */
+  private[macros] val copyButton: String =
+    """<button type="button" aria-label="Copy" onclick="window.AhaWiki.Clipboard.copy(this.previousElementSibling.value);$(this).next().fadeIn();setTimeout(() =&gt; $(this).next().fadeOut(), 1000);"><i class="far fa-copy" aria-hidden="true"></i></button><span class="tooltip" onclick="$(this).fadeOut();">Copied!!</span>"""
 }

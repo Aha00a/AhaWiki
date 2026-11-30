@@ -26,6 +26,14 @@ class SearchResultSpec extends AnyFreeSpec {
     assert(shownLineNumbers(content, "(x)").contains(3))
   }
 
+  "shows a secret's line without its value, and no line for a query that is only the value" in {
+    val content = "one\nid ``user`` / s``Fake!pw``\nthree"
+    val lines = summarise(content, "user").summary.flatten.map(_._2)
+    assert(lines.contains("id ``user`` / s``******``"))
+    assert(!lines.exists(_.contains("Fake!pw")))
+    assert(summarise(content, "Fake!pw").summary.flatten.isEmpty)
+  }
+
   "shows at most MaxHitLinesPerPage matching lines and counts the rest" in {
     val max = SearchResult.MaxHitLinesPerPage
     val content = (1 to max + 7).map(i => s"hit $i").mkString("\n")

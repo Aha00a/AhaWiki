@@ -188,5 +188,34 @@ object BackQuoteBlockUnit {
     assertEquals(Interpreters.toHtmlString("[[[#!Quote\n`code`\n]]]").contains("<code>code</code>"), true)
     // Outside a block a backtick still becomes a code span.
     assertEquals(Interpreters.toHtmlString("`code`").contains("<code>code</code>"), true)
+
+    // s``value`` is a Secret (MacroSecret), ``value`` a Copyable. One pattern pairs them left to
+    // right, so the closing backticks of ``hosts`` are not read as an `s``` opening.
+    {
+      def kinds(source: String): List[String] = {
+        val e = new ExtractConvertInjectBackQuote()
+        e.extract(source)
+        values(e).map(html => if (html.contains("MacroSecret")) "secret" else if (html.contains("MacroCopyable")) "copyable" else html)
+      }
+      assertEquals(kinds("a s``pw`` b"), List("secret"))
+      assertEquals(kinds("s``pw``"), List("secret"))
+      assertEquals(kinds("``hosts`` and ``x``"), List("copyable", "copyable"))
+      assertEquals(kinds("s``a`` ``b``"), List("secret", "copyable"))
+      // After an ASCII letter the `s` is part of a word: items``x`` stays Copyable, its `items` kept.
+      assertEquals(kinds("items``x``"), List("copyable"))
+      // A Hangul syllable is not an ASCII letter, so the author meant the `s`.
+      assertEquals(kinds("비번s``x``"), List("secret"))
+      val e = new ExtractConvertInjectBackQuote()
+      val out = e.extract("items``x`` s``y``")
+      assertEquals(out.startsWith("items"), true)
+      assertEquals(out.contains("s``"), false)
+    }
+
+    // End to end: the value is in the masked field, not in the page's text.
+    {
+      val html = Interpreters.toHtmlString("id ``user`` / s``Fake!pw``")
+      assertEquals(html.contains("""type="password""""), true)
+      assertEquals(org.jsoup.Jsoup.parse(html).text().contains("Fake!pw"), false)
+    }
   }
 }

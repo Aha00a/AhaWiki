@@ -357,7 +357,8 @@
 	&-interpreter-shebang { font-weight: 600; }
 
 	&-code,
-	&-copiable {
+	&-copiable,
+	&-secret {
 		border-radius: 5px;
 		padding: 3px;
 		font-family: 'Ubuntu Mono', 'Consolas', monospace;
@@ -369,6 +370,12 @@
 	}
 	&-copiable {
 		border: 1px solid var(--color-border);
+		background-color: var(--color-surface-alt);
+		color: var(--color-text);
+	}
+	// s``value``: a copiable the page masks (MacroSecret). Dashed, so the author sees which are hidden.
+	&-secret {
+		border: 1px dashed var(--color-flash-warning-text);
 		background-color: var(--color-surface-alt);
 		color: var(--color-text);
 	}

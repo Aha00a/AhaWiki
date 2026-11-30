@@ -991,6 +991,14 @@
 		}
 	}
 
+	// A Copyable with a second button, the reveal one, after the copy button's note. Only the last
+	// button keeps the rounded right end.
+	.MacroSecret {
+		> button:not(:last-child) {
+			border-radius: 0;
+		}
+	}
+
 	@import "_paper";
 
 	@import "_slide";

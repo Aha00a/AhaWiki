@@ -1,10 +1,11 @@
 package logics.wikis
 
 import com.aha00a.commons.Implicits._
-import logics.wikis.macros.MacroCopyable
+import logics.wikis.macros.{MacroCopyable, MacroSecret}
 import models.ContextWikiPage
 
 import scala.collection.mutable.ArrayBuffer
+import scala.util.matching.Regex
 
 class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
   // Backticks are pulled before [[[blocks]]] are, so a backtick can shield a [[[ or {{var}} written
@@ -52,7 +53,11 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
   private def extractBackQuotes(s: String): String = {
     import ExtractConvertInjectBackQuote._
     val s1 = regexDoubleBackquote.replaceAllIn(s, _ match {
-      case regexDoubleBackquote(body) =>
+      case regexDoubleBackquote(secret, _) if secret != null =>
+        val uniqueKey = getUniqueKey
+        arrayBuffer += uniqueKey -> MacroSecret.doToHtmlString(secret)
+        uniqueKey
+      case regexDoubleBackquote(_, body) =>
         val uniqueKey = getUniqueKey
         arrayBuffer += uniqueKey -> MacroCopyable.doToHtmlString(body)
         uniqueKey
@@ -145,6 +150,23 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
 
 object ExtractConvertInjectBackQuote {
   // Compiled once; they were compiled on every call, which is once per stretch of text between blocks.
-  private val regexDoubleBackquote = """``(.+?)``""".r
+  //
+  // A double backtick is Copyable, and `s` right before it makes it Secret (MacroSecret) -- the way
+  // a tag goes before a template literal in JavaScript. Both are matched by one pattern, left to
+  // right, so a span is paired before anything inside it is looked at: in ``hosts``, the `s``` at
+  // the end is the span's closing backticks, not a Secret opening. The `s` counts only when what
+  // precedes it is not an ASCII letter, digit or underscore, so `items``x``` stays Copyable; a
+  // Hangul syllable does not count as one, so `비번s``x``` is a Secret.
+  private val regexDoubleBackquote = """(?<![A-Za-z0-9_])s``(.+?)``|``(.+?)``""".r
   private val regexSingleBackquote = """`(.+?)`""".r
+
+  /**
+   * The text with each short-form Secret's value replaced, Copyable spans and everything else
+   * left as they are. For MacroSecret.redact; it lives here so the short form is read by the one
+   * pattern that renders it. It does not set literal blocks (#!Text, #!Vim) aside the way rendering
+   * does: a `s``x``` shown there is hidden in search results too, which costs nothing.
+   */
+  private[wikis] def redactShortSecrets(s: String, placeholder: String): String =
+    regexDoubleBackquote.replaceAllIn(s, m =>
+      Regex.quoteReplacement(if (m.group(1) != null) s"s``$placeholder``" else m.matched))
 }

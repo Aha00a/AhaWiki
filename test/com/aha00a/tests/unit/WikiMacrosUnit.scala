@@ -1,7 +1,7 @@
 package com.aha00a.tests.unit
 
 import com.aha00a.tests.TestUtil
-import logics.wikis.macros.{MacroAttachment, MacroBr, MacroCalendar, MacroColorCode, MacroImage, MacroKbd, MacroMonthName, MacroPercentLinkTitle, MacroUptime, MacroWeekdayName}
+import logics.wikis.macros.{MacroAttachment, MacroBr, MacroCalendar, MacroColorCode, MacroCopyable, MacroImage, MacroKbd, MacroMonthName, MacroPercentLinkTitle, MacroSecret, MacroUptime, MacroWeekdayName}
 import models.ContextWikiPage
 
 object WikiMacrosUnit {
@@ -62,10 +62,33 @@ object WikiMacrosUnit {
     // extractor here, which is where the null was.
     val macroExtractor = new logics.wikis.ExtractConvertInjectMacro()
     def renderMacroCall(call: String): String = macroExtractor.convert(call)
-    Seq("Image", "Attachment", "Copyable", "Embed", "Kbd", "Sparkline").foreach { name =>
+    Seq("Image", "Attachment", "Copyable", "Embed", "Kbd", "Sparkline", "Secret").foreach { name =>
       assertEquals(renderMacroCall(s"[[$name]]"), renderMacroCall(s"[[$name()]]"))
     }
     assertEquals(renderMacroCall("[[Kbd]]").contains("""<kbd class="MacroKbd">"""), true)
+
+    // Secret: Copyable's field and copy button, the field masked, a reveal button after the note.
+    // The value is an attribute, so the text taken from a page (its description) never holds it.
+    {
+      val html = MacroSecret.toHtmlString("p\"w&<x")
+      assertEquals(html.startsWith("""<span class="MacroCopyable MacroSecret"><input class="auto resizeInputToContent" type="password" autocomplete="off" value="p&quot;w&amp;<x" readonly="readonly"/><button type="button" aria-label="Copy" """), true)
+      assertEquals(html.contains("""aria-label="Show" aria-pressed="false""""), true)
+      assertEquals(org.jsoup.Jsoup.parse(html).text().contains("p\"w"), false)
+      assertEquals(MacroSecret.toHtmlString(""), """<div class="error">Argument Error - [[Secret()]]</div>""")
+      // The argument runs to the first `)]]`, so a value may hold `)` and `,`.
+      assertEquals(renderMacroCall("[[Secret(a)b,c)]]").contains("""value="a)b,c""""), true)
+    }
+    // Copyable draws the same field and button Secret borrows; this is its whole output, unchanged.
+    assertEquals(MacroCopyable.doToHtmlString("a\"b"), """<span class="MacroCopyable"><input class="auto resizeInputToContent" value="a&quot;b" readonly="readonly"/><button type="button" aria-label="Copy" onclick="window.AhaWiki.Clipboard.copy(this.previousElementSibling.value);$(this).next().fadeIn();setTimeout(() =&gt; $(this).next().fadeOut(), 1000);"><i class="far fa-copy" aria-hidden="true"></i></button><span class="tooltip" onclick="$(this).fadeOut();">Copied!!</span></span>""")
+
+    // redact: both forms lose their value, nothing else moves -- a line number in a search result
+    // is a line number in the page.
+    {
+      val source = "a [[Secret(p1)]] b\nc s``p2`` ``plain`` ``hosts`` items``kept``\nd"
+      val redacted = MacroSecret.redact(source)
+      assertEquals(redacted, "a [[Secret(******)]] b\nc s``******`` ``plain`` ``hosts`` items``kept``\nd")
+      assertEquals(redacted.linesIterator.size, source.linesIterator.size)
+    }
 
     // A macro that throws while rendering shows an error box where it stands, so the next macro
     // with a hole like the ones above does not take the page down. Its argument and the exception

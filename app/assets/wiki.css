@@ -1140,6 +1140,9 @@
   font-size: 0.8em;
   vertical-align: middle;
 }
+.AhaWiki .MacroSecret > button:not(:last-child) {
+  border-radius: 0;
+}
 .AhaWiki .paperContent {
   padding: 1mm;
 }

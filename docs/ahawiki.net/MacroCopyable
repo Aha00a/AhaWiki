@@ -1,6 +1,7 @@
 = [Macro]Copyable
 값을 읽기 전용 입력칸과 복사 버튼으로 보여줍니다.
 토큰, URL, 명령어처럼 자주 복사하는 짧은 문자열에 사용합니다.
+비밀번호·키처럼 화면에 드러나면 안 되는 값은 [MacroSecret] 으로 가려 씁니다.
 
 [[[#!WikiSyntaxPreview
  * ``abc123``

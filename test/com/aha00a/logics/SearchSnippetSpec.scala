@@ -31,6 +31,15 @@ class SearchSnippetSpec extends AnyFreeSpec {
       assert(s.startsWith("xxxx") && s.endsWith("…") && s.length <= 21)
     }
 
+    "does not quote a secret's value, in either form, even when the query is the value" in {
+      val text = "account ``user`` / s``Fake!pw`` and [[Secret(Other#pw)]]"
+      for (q <- Seq("account", "Fake!pw", "Other#pw")) {
+        val s = SearchSnippet.of(text, q, 100)
+        assert(!s.contains("Fake!pw") && !s.contains("Other#pw"), s)
+      }
+      assert(SearchSnippet.of(text, "account", 100).contains("``user``"))
+    }
+
     "answers an empty string for an empty page" in {
       assert(SearchSnippet.of("", "q") === "")
     }

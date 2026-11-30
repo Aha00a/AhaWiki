@@ -25,6 +25,7 @@ object ExtractConvertInjectMacro extends Logging {
     MacroRuby,
     MacroTrivial,
     MacroCopyable,
+    MacroSecret,
     MacroKbd,
     MacroSparkline,
     MacroCheckBox,

@@ -33,7 +33,7 @@ CodeMirror 5를 사용하며 mode 이름은 `ahamark`이다.
  * tag/variable: `{{name}}`
  * date link: `[YYYY-MM-DD]`, `[YYYY-MM-DD|YYYY-MM-DDTHH:mm:ss]`
  * inline style: '''bold''', ''italic'', '''''bold italic''''', __underline__, ~~strikeout~~
- * inline code: `inline` ``copyable code: ``
+ * inline code: `inline` ``copyable code: `` · secret: s 를 앞에 붙인 copyable code([MacroSecret])
 
 Style class:
  * `ahamark-interpreter` - `[[[#!...]]]` interpreter block

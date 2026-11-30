@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<title>secret field harness</title>
+<script>
+// ?theme=dark draws it in the dark theme; nothing is stored.
+var params = new URLSearchParams(location.search);
+document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-ahawiki-dark' : 'theme-ahawiki-light');
+</script>
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script>
+// The page's clipboard helper, kept: what the copy button hands it is what this checks.
+window.AhaWiki = { Clipboard: { copy: function (value) { window.copied = value; } } };
+</script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; margin: 16px; }
+</style>
+</head>
+<body class="AhaWiki">
+<!-- What MacroCopyable and MacroSecret write, as WikiMacrosUnit pins them: a Copyable, then a
+     Secret -- the same field, masked, with the reveal button after the copy button's note.
+     When either macro changes what it writes, change this with it. -->
+<div role="main" class="wikiContent" style="padding: 16px">
+<p>계정 <span id="copyable" class="MacroCopyable"><input class="auto resizeInputToContent" value="someone" readonly="readonly"/><button type="button" aria-label="Copy" onclick="window.AhaWiki.Clipboard.copy(this.previousElementSibling.value);$(this).next().fadeIn();setTimeout(() =&gt; $(this).next().fadeOut(), 1000);"><i class="far fa-copy" aria-hidden="true"></i></button><span class="tooltip" onclick="$(this).fadeOut();">Copied!!</span></span>
+ / <span id="secret" class="MacroCopyable MacroSecret"><input class="auto resizeInputToContent" type="password" autocomplete="off" value="example-pass" readonly="readonly"/><button type="button" aria-label="Copy" onclick="window.AhaWiki.Clipboard.copy(this.previousElementSibling.value);$(this).next().fadeIn();setTimeout(() =&gt; $(this).next().fadeOut(), 1000);"><i class="far fa-copy" aria-hidden="true"></i></button><span class="tooltip" onclick="$(this).fadeOut();">Copied!!</span><button type="button" class="MacroSecretReveal" aria-label="Show" aria-pressed="false" onclick="var f=this.parentNode.querySelector('input'),shown=f.type==='password';f.type=shown?'text':'password';this.setAttribute('aria-pressed',shown);this.firstElementChild.className=shown?'far fa-eye-slash':'far fa-eye';"><i class="far fa-eye" aria-hidden="true"></i></button></span></p>
+</div>
+<pre id="result">running…</pre>
+<script>
+(function () {
+    var out = [];
+    function check(ok, what) { out.push((ok ? 'PASS ' : 'FAIL ') + what); }
+    var secret = document.getElementById('secret');
+    var copyable = document.getElementById('copyable');
+    var field = secret.querySelector('input');
+    var copy = secret.querySelector('button[aria-label="Copy"]');
+    var reveal = secret.querySelector('.MacroSecretReveal');
+    var radius = function (el) { return getComputedStyle(el).borderTopRightRadius; };
+
+    check(field.type === 'password', 'the value is masked until asked');
+    check(document.querySelector('.wikiContent').innerText.indexOf('example-pass') < 0, "the value is not in the page's text");
+    check(radius(copy) === '0px', 'the copy button has no rounded end, the reveal button follows it (' + radius(copy) + ')');
+    check(radius(reveal) === radius(copyable.querySelector('button')), "the reveal button ends the box as Copyable's copy button does (" + radius(reveal) + ')');
+    check(Math.abs(secret.getBoundingClientRect().height - copyable.getBoundingClientRect().height) < 1, 'a Secret is as tall as a Copyable');
+
+    copy.click();
+    check(window.copied === 'example-pass', 'the copy button copies the masked value');
+
+    reveal.click();
+    check(field.type === 'text' && reveal.getAttribute('aria-pressed') === 'true' && reveal.firstElementChild.classList.contains('fa-eye-slash'),
+        'the reveal button shows the value and says so');
+    reveal.click();
+    check(field.type === 'password' && reveal.getAttribute('aria-pressed') === 'false' && reveal.firstElementChild.classList.contains('fa-eye'),
+        'pressed again, it masks the value again');
+
+    setTimeout(function () {
+        var note = secret.querySelector('.tooltip');
+        check(getComputedStyle(note).display !== 'none', "the copy button's note shows over the Secret's box");
+        var failed = out.filter(function (line) { return line.indexOf('FAIL') === 0; }).length;
+        out.push(failed ? 'FAIL — ' + failed + ' of ' + out.length : 'PASS — ' + out.length + ' checks');
+        document.getElementById('result').textContent = out.join('\n');
+    }, 400);
+})();
+</script>
+</body>
+</html>

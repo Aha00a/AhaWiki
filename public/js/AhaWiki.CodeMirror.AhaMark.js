@@ -47,6 +47,10 @@
 
                     if (stream.match(/\\(?:\[[^\]\n]*\]|https?:\/\/[^\s\]]+)/))
                         return null;
+                    // s``value`` is a Secret: the `s` counts only after something other than an ASCII
+                    // letter, digit or underscore, as ExtractConvertInjectBackQuote reads it.
+                    if (!/[A-Za-z0-9_]/.test(stream.string.charAt(stream.pos - 1)) && stream.match(/s``[^`\n]+``/))
+                        return 'ahamark-secret';
                     if (stream.match(/``[^`\n]+``/))
                         return 'ahamark-copiable';
                     if (stream.match(/`[^`\n]+`/))

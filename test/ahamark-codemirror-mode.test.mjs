@@ -85,6 +85,15 @@ test('highlights AhaMark Basic inline formatting', () => {
     ]);
 });
 
+test('marks s``value`` as a secret, and s`` after a word letter as part of a copiable', () => {
+    assert.deepEqual(tokensFor('id s``pw`` items``x`` ``hosts``'), [
+        { text: 's``pw``', style: 'ahamark-secret' },
+        { text: '``x``', style: 'ahamark-copiable' },
+        { text: '``hosts``', style: 'ahamark-copiable' },
+    ]);
+    assert.deepEqual(tokensFor('s``pw``'), [{ text: 's``pw``', style: 'ahamark-secret' }]);
+});
+
 test('highlights AhaMark Basic block and link syntax', () => {
     assert.deepEqual(tokensFor('== Heading == #anchor'), [
         { text: '== Heading == #anchor', style: 'ahamark-header' },

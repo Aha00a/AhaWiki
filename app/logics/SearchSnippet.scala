@@ -14,7 +14,8 @@ object SearchSnippet {
    * and an ellipsis marks each side that was cut.
    */
   def of(content: String, q: String, width: Int = 80): String = {
-    val flat = flatten(content)
+    // A secret's value is not quoted: an agent reads this, and its transcript is not the place for one.
+    val flat = flatten(logics.wikis.macros.MacroSecret.redact(content))
     val needle = q.trim
     val at = if (needle.isEmpty) -1 else flat.toLowerCase.indexOf(needle.toLowerCase)
     if (at < 0) {
