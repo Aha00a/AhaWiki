@@ -65,12 +65,6 @@ object CalculatedLink {
       .map(tables.CalculatedLink.tupled)
   }
 
-  def selectDstLimit1(dst: String)(implicit connection: Connection, site: Site): Option[CalculatedLink] = {
-    SQL"SELECT src, dst, alias FROM CalculatedLink WHERE site = ${site.seq} AND dst = $dst LIMIT 1"
-      .as(str("src") ~ str("dst") ~ str("alias") singleOpt).map(flatten)
-      .map(tables.CalculatedLink.tupled)
-  }
-
   def selectAllButNotEmpty()(implicit connection: Connection, site: Site): List[CalculatedLink] = {
     SQL"SELECT src, dst, alias FROM CalculatedLink WHERE site = ${site.seq} AND src != '' AND dst != ''"
       .as(str("src") ~ str("dst") ~ str("alias") *).map(flatten)

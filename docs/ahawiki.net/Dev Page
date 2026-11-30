@@ -147,7 +147,7 @@
 
 리비전이 없는 이름을 열면 `Wiki.view` 가 `renderNotFoundPage` 로 간다. `DefaultPageLogic.getOption(name)` 이 날짜·`schema:` 처럼 내용을 지어내는 이름이면 그 템플릿을, 아니면 `WikiSnippet.notFound(name)` 을 렌더한다.
 
-상태 코드는 셋으로 갈린다.
+그 이름을 읽을 수 있는 사람에게 상태 코드는 셋으로 갈린다. 읽을 수 없는 사람에게는 여기까지 오지 않고 거부 화면(403)이다 — 그 이름의 페이지가 있든 없든, 엔진이 실어 둔 글이 있든 없든([AccessControl] «읽을 수 없는 이름», 2026-12-01).
 
 [[[#!Table tsv 1
 이름	상태	색인

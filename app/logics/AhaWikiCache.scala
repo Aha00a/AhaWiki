@@ -187,18 +187,47 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
     Footer.invalidate()
   }
 
+  /**
+   * The footer, as the reader looking may see it. It is drawn on every screen, the denied one
+   * too, so it is the site's `.footer` to a reader who may read that page and the engine's
+   * (conf/Page) to one who may not, and the macros in it run with the reader's permissions.
+   *
+   * Until 2026-12-01 it was drawn once per site and kept for an hour, as whoever came first could
+   * see it: a private wiki's footer was shown to anyone, and a list in a footer showed everybody
+   * what its first reader could read. So the key names everything the drawing depends on: the
+   * site, the reader, the site's permission rows -- a change to them is a new key at once -- and a
+   * generation that a save of `.footer` replaces (FooterGeneration), since what each reader was
+   * given cannot be found again to be removed one by one.
+   */
   object Footer extends CacheEntityWithContextSite[String] {
     override val durationExpire: FiniteDuration = if (environment.mode == Dev) 1 minute else 1 hour
 
+    override def key()(implicit contextSite: ContextSite): String = contextSite.withConnection { connection =>
+      val reader = contextSite.requestWrapper.getUser.map(_.seq.toString).getOrElse("anonymous")
+      val permissions = AhaWikiCacheMemoryPermission.get()(connection, contextSite.site).hashCode
+      s"${getClass.getSimpleName}:${contextSite.site}:${FooterGeneration.get()}:$reader:$permissions"
+    }
+
+    override def invalidate()(implicit contextSite: ContextSite): Unit = FooterGeneration.invalidate()
+
     override def orElse()(implicit contextSite: ContextSite): String = contextSite.withConnection { implicit connection =>
+      val readable = contextSite.wikiPermission.isReadable(".footer")
       implicit val context: ContextWikiPage = contextSite.toContextWikiPage(Seq(""), RenderingMode.Normal)
       implicit val site: Site = context.site
+      val saved = if (readable) models.tables.Page.selectLastRevision(".footer").map(_.content) else None
       removePartialEditDataAttrs(
         Interpreters.toHtmlString(
-          models.tables.Page.selectLastRevision(".footer").map(_.content).orElse(DefaultPageLogic.getOption(".footer").toOption).getOrElse("")
+          saved.orElse(DefaultPageLogic.getOption(".footer").toOption).getOrElse("")
         )
       )
     }
+  }
+
+  /** A part of every footer key of a site. Replacing it retires what each reader was given. */
+  object FooterGeneration extends CacheEntityWithContextSite[String] {
+    override val durationExpire: FiniteDuration = if (environment.mode == Dev) 1 minute else 1 hour
+
+    override def orElse()(implicit contextSite: ContextSite): String = java.util.UUID.randomUUID().toString
   }
 
   private def removePartialEditDataAttrs(html: String): String = {

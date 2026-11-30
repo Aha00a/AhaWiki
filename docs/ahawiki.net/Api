@@ -62,7 +62,7 @@ curl https://ahawiki.net/api/v1/page/FrontPage \
 ]]]
 
 권한은 API Key 소유자의 기존 `WikiPermission`을 따릅니다.
-읽기 권한이 없으면 `403 Forbidden`을 반환합니다.
+읽기 권한이 없으면 `403 Forbidden`을 반환합니다. 그 이름의 페이지가 있든 없든 같습니다 — `404` 는 읽을 수 있는 이름에 페이지가 없을 때뿐입니다([AccessControl] «읽을 수 없는 이름»).
 
 == 페이지 목록/메타 조회
 
@@ -253,6 +253,7 @@ curl -X POST https://ahawiki.net/api/v1/rename \
 
 요청 revision이 최신 revision과 다르면 `409 Conflict`를 반환합니다.
 대상 페이지가 이미 있으면 `409 Conflict`를 반환합니다.
+`name` 이나 `newName` 가운데 하나라도 읽을 수 없으면, 두 이름의 페이지가 있든 없든 그보다 먼저 `403` 입니다 — 읽을 수 없는 이름으로는 옮길 수 없습니다([AccessControl] «읽을 수 없는 이름»).
 성공하면 기존 페이지 이름을 `newName`으로 바꾸고, 기존 이름에는 redirect page를 생성합니다.
 redirect revision은 `viaApi = true`로 기록됩니다.
 
@@ -356,8 +357,8 @@ AI 에이전트(Claude·Codex·Gemini 등)가 이 API 로 위키를 읽고 고�
 코드	의미
 `400 Bad Request`	JSON body 없음, `revision`·`text` 누락, 본문 변경 없음, 삭제에 `confirm: true` 없음, 이름변경에 `name`·`newName` 없음, `since` 형식 오류, `name` 없이 `afterRevision` 사용, 검색에 `q` 없음
 `401 Unauthorized`	API Key 없음 또는 유효하지 않음
-`403 Forbidden`	API Key 소유자에게 그 작업의 권한 없음
-`404 Not Found`	읽기·이름변경·삭제 대상 페이지가 없음
+`403 Forbidden`	API Key 소유자에게 그 작업의 권한 없음. 읽을 수 없는 이름이면 페이지가 있든 없든 `404`·`409` 보다 먼저 이것
+`404 Not Found`	읽을 수 있는 이름인데 읽기·이름변경·삭제 대상 페이지가 없음
 `409 Conflict`	요청 revision이 최신 revision과 다름(응답에 `latestRevision` 포함), 또는 이름변경 대상 이름이 이미 있음
 `500 Internal Server Error`	삭제 중 첨부파일 삭제 실패
 ]]]

@@ -274,11 +274,12 @@ class ApiV1 @Inject()(
         implicit val requestWrapper: RequestWrapper = RequestWrapper.forUser(user)
         implicit val contextWikiPage: ContextWikiPage = new ContextWikiPage(Seq(name), RenderingMode.Normal).holding(connection)
 
-        Page.selectLastRevision(name) match {
+        // A name the key's owner may not read is denied before whether it is a page is asked, here
+        // and in delete and rename, as in Wiki.view. Until 2026-12-01 a missing name was 404 and a
+        // closed page 403, and anyone with a Google account can make a key.
+        if (!WikiPermission().isReadable(name)) JsonError(Forbidden, "Permission denied.") else Page.selectLastRevision(name) match {
           case None =>
             JsonError(NotFound, "Page not found.")
-          case Some(_) if !WikiPermission().isReadable(name) =>
-            JsonError(Forbidden, "Permission denied.")
           case Some(page) =>
             val userApiKeyName = page.userApiKey.flatMap(seq => UserApiKey.selectNamesBySeqs(Seq(seq)).get(seq))
             Ok(Json.obj(
@@ -406,16 +407,21 @@ class ApiV1 @Inject()(
               implicit val requestWrapper: RequestWrapper = RequestWrapper.forUser(user)
               implicit val contextWikiPage: ContextWikiPage = new ContextWikiPage(Seq(name), RenderingMode.Normal).holding(connection)
 
+              val permission = WikiPermission()
               (Page.selectLastRevision(name), Page.selectLastRevision(newName), revisionOpt) match {
                 case (_, _, None) =>
                   JsonError(BadRequest, "revision is required.")
+                // Both names, before either is looked up (see getPage). «Target page already
+                // exists» was the answer for a new name the caller may not read.
+                case _ if !permission.isReadable(name) || !permission.isReadable(newName) =>
+                  JsonError(Forbidden, "Permission denied.")
                 case (None, _, _) =>
                   JsonError(NotFound, "Page not found.")
                 case (Some(page), _, Some(revision)) if revision != page.revision =>
                   revisionConflict(page.revision)
                 case (Some(_), Some(_), _) =>
                   JsonError(Conflict, "Target page already exists.")
-                case (Some(page), None, Some(_)) if !WikiPermission().isRenamable(name) =>
+                case (Some(page), None, Some(_)) if !permission.isRenamable(name) =>
                   JsonError(Forbidden, "Permission denied.")
                 case (Some(page), None, Some(_)) =>
                   PageLogic.rename(name, newName, comment, viaApi = true, userApiKey = Some(apiKey.seq))
@@ -453,6 +459,10 @@ class ApiV1 @Inject()(
               (Page.selectLastRevision(name), revisionOpt) match {
                 case (_, None) =>
                   JsonError(BadRequest, "revision is required.")
+                // Before whether it is a page, and before its revision: see getPage. A wrong
+                // revision answered with the right one, to a caller who may not read the page.
+                case _ if !WikiPermission().isReadable(name) =>
+                  JsonError(Forbidden, "Permission denied.")
                 case (None, _) =>
                   JsonError(NotFound, "Page not found.")
                 case (Some(page), Some(revision)) if revision != page.revision =>

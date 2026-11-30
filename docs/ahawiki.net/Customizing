@@ -4,5 +4,8 @@
 [.footer] is a special page included at the bottom of every page. Edit it to change the bottom of your site.
 [.footer]라는 특수 페이지가 있습니다. 이 페이지는 모든 페이지의 아래쪽에 표시됩니다. 따라서 이 페이지를 수정하면 사이트 아래쪽을 원하는 대로 바꿀 수 있습니다.
 
+Someone who may not read [.footer] -- anyone not logged in, on a private wiki -- sees AhaWiki's own footer instead, and the macros in a footer show each reader what that reader may read.
+[.footer] 를 읽을 수 없는 사람(비공개 위키에 로그인하지 않은 사람 등)에게는 AhaWiki 의 기본 바닥글이 보입니다. 바닥글 안의 매크로는 읽는 사람마다 그 사람이 읽을 수 있는 것을 보여 줍니다([AccessControl] «읽을 수 없는 이름»).
+
 위쪽에 붙던 `.header` 페이지는 2026-05-31에 없어졌습니다.
 

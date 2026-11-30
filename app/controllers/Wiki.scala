@@ -19,11 +19,11 @@ import logics.wikis.WikiPermissionDetail
 import logics.wikis.WikiSnippet
 import logics.wikis.SignedReadUrlLogic
 import logics.wikis.interpreters.Interpreters
+import logics.wikis.macros.MacroBacklinks
 import logics.wikis.macros.MacroTwinPages
 import models.RequestWrapper
 import models._
 import models.tables.CalculatedCosineSimilarity
-import models.tables.CalculatedLink
 import models.tables.Config
 import models.tables.Page
 import models.tables.PageWithoutContent
@@ -236,6 +236,15 @@ controllerComponents: ControllerComponents,
 
       //noinspection ScalaUnusedSymbol
       (pageSpecificRevision, action, isReadable, isWritable) match {
+        // A name the reader may not read is denied before anything else is looked at: whether a
+        // page has it, whether the engine ships one (conf/Page), the revision or action asked for.
+        // Until 2026-12-01 it came after, so a name that was a page came back denied and one that
+        // was not came back missing, or drawn from conf/Page -- typing names told a stranger which
+        // pages a private wiki had (wiki page AccessControl, «읽을 수 없는 이름»). Writing needs
+        // more than reading (Permission.Action), so no case below that writes is cut off by this.
+        case (_, _, false, _) =>
+          Forbidden(views.html.Wiki.error(name)).withHeaderRobotNoIndexNoFollow
+
         case (None, "edit", _, true) =>
           // `?template=Template:Person` starts the page from that template, if the reader may read it.
           // Anything else asked for under that name falls through to the usual starting text.
@@ -413,10 +422,8 @@ controllerComponents: ControllerComponents,
   private case class MarkupContext(schema: String, backlinks: Boolean, twinPages: Boolean, similarPages: Boolean, adjacentPages: Int)
 
   def getAhaMarkAdditionalInfo(name: String)(implicit wikiContext: ContextWikiPage, connection: Connection, site: Site): String = {
-    import models.tables.CalculatedLink
-
     val schemaMarkup = getMarkupSchema(name)
-    val hasBacklinks = CalculatedLink.selectDstLimit1(name).isDefined
+    val hasBacklinks = MacroBacklinks.visibleLinksTo(name).nonEmpty
     val sameSiteSimilarPages = CalculatedCosineSimilarity.selectSameSite(name).view.filter(_.and(wikiContext.pageCanSee)).take(1).toSeq
     val crossSiteSimilarPages = CalculatedCosineSimilarity.selectCrossSite(name).view.filter(c => anonymousCanRead(c.site2, c.name2)).take(1).toSeq
     val adjacentPagesCount = Adjacent.getSeqLinkFiltered(name).length
@@ -686,7 +693,8 @@ controllerComponents: ControllerComponents,
       implicit val site: Site = SiteLogic.get(request.host)
       implicit val contextWikiPage: ContextWikiPage = ContextWikiPage(name).holding(connection)
       implicit val provider: RequestWrapper = contextWikiPage.requestWrapper
-      Page.selectLastRevision(name) match {
+      // Denied before whether it is a page is asked, as in view.
+      if (!WikiPermission().isReadable(name)) Forbidden("") else Page.selectLastRevision(name) match {
         case Some(page) if page.revision <= 1 && WikiPermission().isDeletable(name) =>
           // The only revision: deleting it deletes the page, so the page is kept like any other
           // deleted page. Before 2026-11-16 this path removed the row and left the attachments.
@@ -716,9 +724,13 @@ controllerComponents: ControllerComponents,
       implicit val site: Site = SiteLogic.get(request.host)
       implicit val contextWikiPage: ContextWikiPage = ContextWikiPage(name).holding(connection)
       implicit val provider: RequestWrapper = contextWikiPage.requestWrapper
-      (Page.selectLastRevision(name), Page.selectLastRevision(newName)) match {
+      val permission = WikiPermission()
+      // Denied before whether either is a page is asked, as in view: «already exists» was the
+      // answer for a new name the caller may not read. So a page cannot be moved to a name its
+      // mover may not read -- no answer to that would keep the name's page a secret.
+      if (!permission.isReadable(name) || !permission.isReadable(newName)) Forbidden("") else (Page.selectLastRevision(name), Page.selectLastRevision(newName)) match {
         case (Some(_), None) =>
-          if (WikiPermission().isRenamable(name)) {
+          if (permission.isRenamable(name)) {
             PageLogic.rename(name, newName, "redirect", viaApi = false, userApiKey = None)
             val chatId = Config.Query.Telegram.chatId()
             after(telegramLogic.notifyPageRenamed(request.host, name, newName, provider.getUser.map(_.nickname).getOrElse("Guest"), chatId))

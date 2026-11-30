@@ -386,7 +386,9 @@ class Api @Inject()(
       implicit val contextWikiPage: ContextWikiPage = ContextWikiPage(name).holding(connection)
       implicit val provider: RequestWrapper = contextWikiPage.requestWrapper
 
-      Page.selectLastRevision(name) match {
+      // Denied before whether it is a page is asked, as in Wiki.view: until 2026-12-01 a page the
+      // reader could not read was denied and a missing name was missing.
+      if (!WikiPermission().isReadable(name)) JsonError(Forbidden, "Permission denied") else Page.selectLastRevision(name) match {
         case None =>
           // The shared error envelope since 2026-11-21. It was {"success": false, "message"}, the
           // last of the old shapes; its one caller reads no error body (Dev ApiResponse).
@@ -394,25 +396,21 @@ class Api @Inject()(
 
         case Some(page) =>
           val pageContent = PageContent(page.content)
-          if (!WikiPermission().isReadable(name)) {
-            JsonError(Forbidden, "Permission denied")
-          } else {
-            val renderedText = Try(Interpreters.toText(page.content)).getOrElse(pageContent.content)
-            val description = pageContent.redirect
-              .map(target => s"Redirect: $target")
-              .getOrElse(compactPreviewText(renderedText))
-            val image = models.tables.PageMeta.select(name).flatMap(_.image).map(image => pageImageUrl(image)).getOrElse("")
-            val color = models.tables.CalculatedSchemaOrg.selectPageColorMap(Seq(name)).getOrElse(name, "")
+          val renderedText = Try(Interpreters.toText(page.content)).getOrElse(pageContent.content)
+          val description = pageContent.redirect
+            .map(target => s"Redirect: $target")
+            .getOrElse(compactPreviewText(renderedText))
+          val image = models.tables.PageMeta.select(name).flatMap(_.image).map(image => pageImageUrl(image)).getOrElse("")
+          val color = models.tables.CalculatedSchemaOrg.selectPageColorMap(Seq(name)).getOrElse(name, "")
 
-            Ok(Json.obj(
-              "success" -> Json.fromBoolean(true),
-              "title" -> Json.fromString(name),
-              "image" -> Json.fromString(image),
-              "color" -> Json.fromString(color),
-              "description" -> Json.fromString(description),
-              "revision" -> Json.fromLong(page.revision),
-            ))
-          }
+          Ok(Json.obj(
+            "success" -> Json.fromBoolean(true),
+            "title" -> Json.fromString(name),
+            "image" -> Json.fromString(image),
+            "color" -> Json.fromString(color),
+            "description" -> Json.fromString(description),
+            "revision" -> Json.fromLong(page.revision),
+          ))
       }
     }
   }

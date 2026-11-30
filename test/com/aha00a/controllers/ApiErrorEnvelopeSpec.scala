@@ -37,6 +37,16 @@ class ApiErrorEnvelopeSpec extends PlaySpec with GuiceOneAppPerSuite with Before
     Class.forName("org.h2.Driver")
     val connection = DriverManager.getConnection(TestApplication.h2Url(dbName), "sa", "")
     TestSchema.createAll()(connection)
+    // A site everyone may read, so that a missing name is answered as missing. With no Permission
+    // row nobody may read anything, and since 2026-12-01 a name nobody may read is denied before
+    // whether it is a page is asked (ReaderWithoutPermissionSpec).
+    val statement = connection.createStatement()
+    Seq(
+      "INSERT INTO Site (seq, name, abbr, mainDomain) VALUES (1, 'EnvelopeWiki', 'EnvelopeWiki', 'localhost')",
+      "INSERT INTO SiteDomain (site, domain) VALUES (1, 'localhost')",
+      "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (1, '', 'All', '', 'All', 1)",
+    ).foreach(sql => statement.execute(sql))
+    statement.close()
     connection.close()
     TestApplication.resetMemoryCaches()
   }
