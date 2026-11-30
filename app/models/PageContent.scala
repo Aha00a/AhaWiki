@@ -48,8 +48,15 @@ object PageContent {
   def isClassDirective(directive: String): Boolean =
     directive == "class" || directive.startsWith("class ") || directive.startsWith("class\t")
 
-  // The class names on a `class` directive (without its `#!`). A name is letters, digits, `_` and `-`;
-  // anything else is dropped rather than written into a class attribute.
-  def classNames(directive: String): Seq[String] =
-    directive.stripPrefix("class").trim.split("""\s+""").toSeq.filter(_.matches("""[A-Za-z0-9_-]+"""))
+  // The class names on a `class` directive (without its `#!`).
+  def classNames(directive: String): Seq[String] = classTokens(directive.stripPrefix("class"))
+
+  /**
+   * The class names in `words`. A name is letters, digits, `_` and `-`; anything else is dropped
+   * rather than written into a class attribute. #!Paper and #!Slide read their deck's classes with
+   * it too: until 2026-12-01 they wrote theirs -- the first word after `#!Paper`, or `#!var class` --
+   * into the attribute as written, so a quote in it closed the attribute and the rest was markup.
+   */
+  def classTokens(words: String): Seq[String] =
+    words.trim.split("""\s+""").toSeq.filter(_.matches("""[A-Za-z0-9_-]+"""))
 }

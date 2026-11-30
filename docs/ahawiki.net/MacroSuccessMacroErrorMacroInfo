@@ -1,6 +1,7 @@
 = [Macro]Success / [Macro]Error / [Macro]Info
 성공, 오류, 안내 메시지를 눈에 띄는 상자로 표시합니다.
 짧은 상태 알림이나 주의 문구를 문서 중간에 넣을 때 사용합니다.
+메시지는 글자로 나갑니다 — `<b>` 를 적으면 `<b>` 가 보입니다. 2026-12-01 전에는 HTML 로 들어갔습니다([Macro] «인자를 알아듣지 못하면»).
 
 [[[#!WikiSyntaxPreview
 [[Success(Success Message)]]

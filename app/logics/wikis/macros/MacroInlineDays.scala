@@ -3,6 +3,7 @@ package logics.wikis.macros
 import com.aha00a.commons.Implicits._
 import logics.wikis.ExtractConvertInject
 import logics.wikis.InlinedSource
+import logics.wikis.RawHtml
 import logics.wikis.interpreters.InterpreterWiki
 import models.ContextWikiPage
 import models.PageContent
@@ -53,7 +54,9 @@ object MacroInlineDays extends TraitMacro {
       } else {
         wikiContext.withConnection { implicit connection =>
           val assembled = assemble(models.tables.Page.selectLastRevision(seq))
-          InterpreterWiki.toHtmlStringInlined(assembled.markup, assembled.sourceAt)
+          // The days' HTML as written, whatever this render does with the page's own: it is the
+          // day pages', which RawHtml.refusal let through when each was saved -- as for an Include.
+          InterpreterWiki.toHtmlStringInlined(assembled.markup, assembled.sourceAt)(wikiContext.withRawHtml(RawHtml.AsWritten))
         }
       }
     case _ => argumentError(argument)

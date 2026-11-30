@@ -44,9 +44,13 @@
                     });
                 </script>
 
+                @* A link only to a web address: the block's first word was a link whatever it was,
+                   `javascript:` too, until 2026-12-01. *@
+                @if(url.matches("(?i)https?://\\S+")) {
                 <div class="sheetLink">
                     <a href="@url" target="_blank" rel="noopener">Data Source</a>
                 </div>
+                }
                 @if(wikiContext.renderingMode == logics.wikis.RenderingMode.Normal) {
                     <div class="refreshLink" id="sync@id" data-url="@url" data-sheet="@sheetName">
                         <i class="fas fa-sync"></i>
@@ -159,8 +163,11 @@
                                     } else if(s.isNullOrEmpty) {
                                         <td></td>
                                     } else if(seqHeader(i) == "Name") {
+                                        // The page's address, not its name: a name written as an address --
+                                        // `javascript:...` is a name a page can have -- was followed as one
+                                        // until 2026-12-01.
                                         if(locationLastVisited.location.exists) {
-                                            <td><a href={locationLastVisited.location.name}>{locationLastVisited.location.name}</a></td>
+                                            <td><a href={"/w/" + logics.wikis.PageNameUrl.encode(locationLastVisited.location.name)}>{locationLastVisited.location.name}</a></td>
                                         } else {
                                             <td>{locationLastVisited.location.name}</td>
                                         }
@@ -172,8 +179,10 @@
                                     } else if(seqHeader(i) == "Address") {
                                             <td><a href={locationLastVisited.location.urlMap} target="_blank" rel="noopener">{locationLastVisited.location.address}</a></td>
                                     } else if(s.startsWith("http")){
+                                        // Only the words that are web addresses: the cell starting with one
+                                        // made every word after it a link until 2026-12-01, `javascript:` too.
                                         <td>
-                                            {s.split("\\s+").zipWithIndex.map {
+                                            {s.split("\\s+").filter(_.matches("(?i)https?://\\S+")).zipWithIndex.map {
                                                 case (u, i) => <span style="display: inline-block"><a href={u} target="_blank" rel="noopener">{i + 1}</a>&nbsp;</span>
                                                 case _ => ""
                                             }}
@@ -185,8 +194,11 @@
                             }
                             <td class="distance"></td>
                             @if(locationLastVisited.dstMaxMinCount != null) {
-                                <td>@Html(s"""<a href="/w/${locationLastVisited.dstMaxMinCount.max}">${locationLastVisited.dstMaxMinCount.max}</a>""")</td>
-                                <td>@Html(s"""<a href="/w/${locationLastVisited.dstMaxMinCount.min}">${locationLastVisited.dstMaxMinCount.min}</a>""")</td>
+                                @* The first and last page that links here and has a date in its name -- in
+                                   it, not as it: the query does not anchor the pattern, so any name holding
+                                   a date counts. Written into the cell as markup until 2026-12-01. *@
+                                <td><a href="/w/@logics.wikis.PageNameUrl.encode(locationLastVisited.dstMaxMinCount.max)">@locationLastVisited.dstMaxMinCount.max</a></td>
+                                <td><a href="/w/@logics.wikis.PageNameUrl.encode(locationLastVisited.dstMaxMinCount.min)">@locationLastVisited.dstMaxMinCount.min</a></td>
                                 <td class="count">
                                     @if(locationLastVisited.dstMaxMinCount.count != 0) {
                                         @(locationLastVisited.dstMaxMinCount.count)
@@ -386,7 +398,8 @@
                     @for(v <- locationLastVisited.location.raw.filter(_.isNotNullOrEmpty)) {
                         <div class="rawItem">
                             @if(v.startsWith("http")) {
-                                @v.split("\\s+").map(w => <a href={w} target="_blank" rel="noopener">{w}</a>)
+                                @* The words that are web addresses, as in the table above. *@
+                                @v.split("\\s+").filter(_.matches("(?i)https?://\\S+")).map(w => <a href={w} target="_blank" rel="noopener">{w}</a>)
                             } else {
                                 @v
                             }

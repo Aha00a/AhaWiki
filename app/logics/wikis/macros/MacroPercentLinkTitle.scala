@@ -30,7 +30,7 @@ object MacroPercentLinkTitle extends TraitMacro {
     draw(ratio, resolveLink(link), title)
 
   private[macros] def toHtmlString(argument: String, pageNames: Set[String], sites: Seq[Site]): String =
-    render(argument, link => resolveLink(link, pageNames, sites)).getOrElse(macroCall(argument))
+    render(argument, link => resolveLink(link, pageNames, sites)).getOrElse(macroCall(argument).escapeHtml())
 
   /**
    * None when the argument is not `ratio, link, "title"`. Until 2026-09-12 that case was missing:

@@ -12,7 +12,9 @@
             });
             $form.ajaxForm({
                 success: function(result) {
-                    location.href = "/w/@(page.name)"
+                    @* A string literal, not HTML escaping (HtmlJson): a name ending in `\` made this a
+                       syntax error until 2026-12-01, and the page lost its confirm. *@
+                    location.href = @Html(logics.HtmlJson.string("/w/" + logics.wikis.PageNameUrl.encode(page.name)))
                 },
                 error: function (jqXHR) {
                     alert(jqXHR.statusText);

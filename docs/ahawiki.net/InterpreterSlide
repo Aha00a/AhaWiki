@@ -6,7 +6,7 @@ wiki 콘텐츠를 발표용 슬라이드로 보여줍니다.
 
 == 기본 문법
  * Arguments
-  1. `class` - optional. 루트 `div` 에 추가할 CSS 클래스. 생략하면 `#!var class` 값 사용.
+  1. `class` - optional. 루트 `div` 에 추가할 CSS 클래스. 생략하면 `#!var class` 값 사용. [InterpreterPaper] 의 `class` 처럼, 영문자·숫자·`_`·`-` 로 된 낱말만 씁니다.
 
 한 장짜리 예:
 

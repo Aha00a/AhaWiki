@@ -1,5 +1,6 @@
 package logics.wikis.interpreters
 
+import com.aha00a.commons.Implicits._
 import models.{PageContent, ContextWikiPage}
 
 object InterpreterPaper extends TraitInterpreter {
@@ -15,8 +16,8 @@ object InterpreterPaper extends TraitInterpreter {
     val (eciv, chunks) = PaperSlideCore.render(content)
 
     // 인수 우선, 없으면 변수에서 fallback
-    val cssClass = pageContent.argument.lift(0).filter(_.nonEmpty)
-      .getOrElse(eciv.variables.getOrElse("class", ""))
+    val cssClass = PageContent.classTokens(pageContent.argument.lift(0).filter(_.nonEmpty)
+      .getOrElse(eciv.variables.getOrElse("class", ""))).mkString(" ")
     val docId = pageContent.argument.lift(1).filter(_.nonEmpty)
       .getOrElse(eciv.variables.getOrElse("docId", ""))
 
@@ -29,6 +30,10 @@ object InterpreterPaper extends TraitInterpreter {
     val bottomCenterRaw = eciv.variables.getOrElse("bottomCenter", "")
     val bottomRightRaw  = eciv.variables.getOrElse("bottomRight",  "{{pageNo}} / {{pageTotal}}")
 
+    // A header or footer is text. Until 2026-12-01 it went out as markup, so `#!var topLeft` could
+    // put anything on the page; none of the four on the owner's wikis held markup that day.
+    def place(template: String): String = eciv.applyVariables(template).escapeHtml()
+
     val pages = chunks.map { c =>
       // {{pageNo}} in the header/footer templates is resolved here, so set it to this chunk's number
       // (the core left it at the last chunk's). {{pageTotal}} is constant and already set.
@@ -37,14 +42,14 @@ object InterpreterPaper extends TraitInterpreter {
       s"""<div class="page$pageExtraClass">
          |  <!-- ${c.index} -->
          |  <div class="pageHeader">
-         |    <div class="topLeft">${eciv.applyVariables(topLeftRaw)}</div>
-         |    <div class="topCenter">${eciv.applyVariables(topCenterRaw)}</div>
-         |    <div class="topRight">${eciv.applyVariables(topRightRaw)}</div>
+         |    <div class="topLeft">${place(topLeftRaw)}</div>
+         |    <div class="topCenter">${place(topCenterRaw)}</div>
+         |    <div class="topRight">${place(topRightRaw)}</div>
          |  </div>
          |  <div class="pageFooter">
-         |    <div class="bottomLeft">${eciv.applyVariables(bottomLeftRaw)}</div>
-         |    <div class="bottomCenter">${eciv.applyVariables(bottomCenterRaw)}</div>
-         |    <div class="bottomRight">${eciv.applyVariables(bottomRightRaw)}</div>
+         |    <div class="bottomLeft">${place(bottomLeftRaw)}</div>
+         |    <div class="bottomCenter">${place(bottomCenterRaw)}</div>
+         |    <div class="bottomRight">${place(bottomRightRaw)}</div>
          |  </div>
          |  <div class="pageContent">
          |    <div>

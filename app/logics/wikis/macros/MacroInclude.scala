@@ -1,5 +1,6 @@
 package logics.wikis.macros
 
+import com.aha00a.commons.Implicits.RichString
 import logics.wikis.PageSection
 import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
@@ -43,7 +44,7 @@ object MacroInclude extends TraitMacro {
           case Some(title) => PageSection.extract(w.content, title)(included)
             .map(section => Interpreters.toHtmlString(preprocessor(section))(included))
             .getOrElse(MacroError.toHtmlString(s"Section Not Found - ${macroCall(argument)}"))
-        }).getOrElse("Error: " + argument)
+        }).getOrElse("Error: " + argument.escapeHtml())
       } else {
         MacroError.toHtmlString(s"Permission Denied - ${macroCall(argument)}")
       }

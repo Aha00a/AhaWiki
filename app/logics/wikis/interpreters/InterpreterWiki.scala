@@ -127,8 +127,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     // into nothing. Until 2026-11-21 it did not, and the HTML was put back inside the id, the
     // wrapper class and the contents link -- `#<code>JsonResults</code>` for `=== `JsonResults``,
     // and an id attribute cut short by a quote in a code span or by any macro.
-    private val regexPlaceholder: Regex = """[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""".r
-    private def placeholdersAsText(s: String): String = regexPlaceholder.replaceAllIn(s, m => Regex.quoteReplacement(
+    private def placeholdersAsText(s: String): String = ExtractConvertInject.regexKey.replaceAllIn(s, m => Regex.quoteReplacement(
       extractConvertInjectBackQuote.extracted(m.matched).map(html => org.jsoup.Jsoup.parse(html).text())
         .orElse(extractConvertInjectMacro.extracted(m.matched).map(_ => ""))
         .getOrElse(m.matched)

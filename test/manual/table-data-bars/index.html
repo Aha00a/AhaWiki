@@ -18,6 +18,10 @@ document.documentElement.classList.add(new URLSearchParams(location.search).get(
 <script src="../../../public/vendor/jquery/jquery.min.js"></script>
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"></script>
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
+<script>
+// ?unescaped leaves AhaWiki.Tablesorter.js out, to see the drop-down check below fail.
+if (!new URLSearchParams(location.search).has('unescaped')) document.write('<script src="../../../public/js/AhaWiki.Tablesorter.js"><\/script>');
+</script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
 </style>
@@ -76,6 +80,13 @@ document.documentElement.classList.add(new URLSearchParams(location.search).get(
 <tr><td class="numeric"><div><p>5</p></div></td><td><div><p>E</p></div></td><td class="tag" style="--tag-hue:240"><div><p>운영</p></div></td></tr>
 <tr><td class="numeric"><div><p>6</p></div></td><td><div><p>F</p></div></td><td class="tag" style="--tag-hue:195"><div><p>충족기재</p></div></td></tr>
 <tr><td class="numeric"><div><p>7</p></div></td><td><div><p>G</p></div></td><td><div><p>-</p></div></td></tr></tbody></table>
+
+<h2>A drop-down filter over cells that read like markup</h2>
+<p>A #!Map table's Category column has one, and so does any column whose header names `filter-select`. The cells are text, escaped as the server writes them; the drop-down has to show them as text and run none of them.</p>
+<table id="select" class="wikiTableSimple tablesorter"><thead><tr><th>Name</th><th class="filter-select">Category</th></tr></thead><tbody><tr><td>A</td><td>&lt;script&gt;window.pwned = (window.pwned || 0) + 1&lt;/script&gt;</td></tr>
+<tr><td>B</td><td>&lt;img src=x onerror="window.pwned = (window.pwned || 0) + 1"&gt;</td></tr>
+<tr><td>C</td><td>Cafe &amp; Bar</td></tr>
+<tr><td>D</td><td>see &lt;b&gt;bold&lt;/b&gt;</td></tr></tbody></table>
 
 </div>
 </div>
@@ -206,6 +217,29 @@ async function check() {
     const tagRatios = tagged.map(p => contrast(toRgb(getComputedStyle(p).color).slice(0, 3), fill(p).slice(0, 3)));
     expect('tag: text on every chip reaches 4.5:1', tagRatios.every(r => r >= 4.5), true);
     out.push(`     (contrast ${tagRatios.map(r => r.toFixed(2)).join(' ')})`);
+
+    // The drop-down: its choices are the cells' text, as text, and choosing one finds its row. A
+    // picture that fails to load reports it a moment later, so the count is read after one.
+    const select = document.getElementById('select');
+    const dropDown = select.querySelector('select.tablesorter-filter');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect('drop-down: no cell ran as a script', window.pwned || 0, 0);
+    expect('drop-down: no element made of a cell', dropDown.querySelectorAll('script, img').length, 0);
+    expect('drop-down: the choices are the cells\' text', [...dropDown.options].map(o => o.text).filter(Boolean).sort(), [...select.tBodies[0].rows].map(tr => text(tr.cells[1])).sort());
+    // Chosen as a reader chooses: the list's value set, and its change. A choice that starts with
+    // `<`, `>`, `=` or `!` is one of tablesorter's comparisons -- `<img ...` finds every cell that
+    // sorts before it -- with or without this file, so the markup-like one here starts with a word.
+    const choose = value => new Promise(resolve => {
+        $(select).one('filterEnd', () => resolve());
+        dropDown.value = value;
+        $(dropDown).trigger('change');
+    });
+    for (const [label, startsWith, row] of [['a choice that reads like markup', 'see <b>', 'D'], ['a choice with an ampersand', 'Cafe', 'C']]) {
+        const option = [...dropDown.options].find(o => o.text.startsWith(startsWith));
+        if (option) await choose(option.value);
+        expect(`drop-down: ${label} finds its row`, option ? column(select, 0) : 'no such choice', [row]);
+        if (option) await choose('');
+    }
 
     document.getElementById('result').textContent = out.join('\n');
     console.log(out.join('\n'));

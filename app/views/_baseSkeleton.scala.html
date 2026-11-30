@@ -61,14 +61,19 @@
         <script src="@logics.PublicAsset.url("vendor/devbridge-autocomplete/jquery.autocomplete.min.js")"></script>
         <script src="@logics.PublicAsset.url("vendor/tablesorter/jquery.tablesorter.min.js")"></script>
         <script src="@logics.PublicAsset.url("vendor/tablesorter/jquery.tablesorter.widgets.min.js")"></script>
+        <script src="@logics.PublicAsset.url("js/AhaWiki.Tablesorter.js")"></script>
         @* Vendored because this copy carries a local options signature change. *@
         <script type="text/javascript" src="@logics.PublicAsset.url("js/jquery.hotkeys.js")"></script>
 
         <script src="@logics.PublicAsset.url("vendor/mark.js/jquery.mark.min.js")"></script>
 
         <script>
+            @* ui/safe: a formula is anyone's text, and TeX can make a link (\href) or set a class or a
+               style. The extension lets a link go only to http, https and file, and keeps the rest to
+               what cannot reach outside the formula. Until 2026-12-01 \href{javascript:...} was a
+               link that ran when clicked -- on any page, since MathJax reads $$...$$ wherever it is. *@
             window.MathJax = {
-                loader: { paths: { mathjax: "/public/vendor/mathjax" } },
+                loader: { load: ["ui/safe"], paths: { mathjax: "/public/vendor/mathjax" } },
                 tex: { inlineMath: [['$___$','$___$']] },
                 output: { fontPath: "/public/vendor/mathjax-newcm-font" },
                 options: {

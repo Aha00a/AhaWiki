@@ -2,6 +2,7 @@
 [AhaWiki] uses [https://www.mathjax.org/ mathjax].
 MathJax 수식을 따로 한 줄에 표시합니다. 인라인 수식으로 조판되므로, 분수·합 기호를 크게 쓰려면 앞에 `\displaystyle` 을 붙입니다.
 여러 줄 수식을 그대로 적을 수 있습니다.
+본문은 글자로 넘어가므로 `a<b` 도 그대로 적으면 됩니다. 2026-12-01 전에는 HTML 로 들어가서 `<b` 부터가 태그로 먹혔습니다. `\href` 는 http·https·file 주소로만 갑니다(MathJax `ui/safe`).
 
 [[[#!WikiSyntaxPreview Math
 \text{cosine similarity}

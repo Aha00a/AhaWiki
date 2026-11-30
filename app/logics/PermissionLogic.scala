@@ -65,6 +65,14 @@ class PermissionLogic(seqPermission: Seq[Permission]) {
     seq.find(_.matches(target, actors))
   }
 
+  /**
+   * The rows that name who they are for -- an address (`Exact`) or a domain (`Domain`) -- and none
+   * of those for everyone (`All`) or for anyone logged in (`Login`). What these alone allow is what
+   * the site's admins chose to give someone in particular; RawHtml.mayAdd asks it.
+   */
+  def byName: PermissionLogic = new PermissionLogic(seq.filter(permission =>
+    permission.actorType == Permission.ActorType.Exact || permission.actorType == Permission.ActorType.Domain))
+
   def toTsvString: String = seq.map(_.toTsvString).mkString("\n")
 
   def toDebugString: String = seq.map(_.toDebugString).mkString("\n")

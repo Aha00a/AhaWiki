@@ -68,7 +68,7 @@ object Interpreters extends TraitInterpreterOfPageContent with Logging {
   override def toHtmlString(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = {
     getInterpreter(pageContent)
       .map(render(_, pageContent))
-      .getOrElse(MacroError.toHtmlString(s"Interpreter not found.<br/><pre>[[[${pageContent.raw}]]]</pre>"))
+      .getOrElse(MacroError.html(s"Interpreter not found.<br/><pre>${s"[[[${pageContent.raw}]]]".escapeHtml()}</pre>"))
   }
 
   /**
@@ -86,7 +86,7 @@ object Interpreters extends TraitInterpreterOfPageContent with Logging {
     catch {
       case NonFatal(e) =>
         logger.error(s"#!${interpreter.name} failed on page '${wikiContext.name}'", e)
-        MacroError.toHtmlString(s"#!${interpreter.name} failed - ${e.toString.escapeHtml()}")
+        MacroError.toHtmlString(s"#!${interpreter.name} failed - $e")
     }
 
   override def toSeqLink(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = {

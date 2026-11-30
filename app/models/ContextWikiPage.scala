@@ -2,6 +2,7 @@ package models
 
 import logics.AhaWikiCache
 import logics.ApplicationConf
+import logics.wikis.RawHtml
 import logics.wikis.RenderingMode
 import logics.wikis.RenderingMode.RenderingMode
 import models.tables.Site
@@ -52,6 +53,8 @@ class ContextWikiPage(
   val seqName: Seq[String],
   val renderingMode: RenderingMode,
   parent: Option[ContextSite] = None,
+  /** What this render does with HTML the page's author wrote to go out as written: RawHtml. */
+  val rawHtml: RawHtml = RawHtml.AsWritten,
 )(
   implicit
   database: Database,
@@ -88,15 +91,27 @@ class ContextWikiPage(
    * Innermost first, so [[name]] follows the include down while [[nameRoot]] stays put. Built
    * through [[ContextSite.contextForPage]] so the included page reuses what this one has already
    * worked out about the site rather than recomputing it per include.
+   *
+   * It draws the included page's HTML as written, whatever this one does with its own: that HTML
+   * is the included page's, which RawHtml.refusal let through when that page was saved.
    */
   def push(name: String): ContextWikiPage = contextForPage(name +: seqName, renderingMode, localDateNow)
 
   /** The same page as of another date. Specs use it to pin "today". */
   def at(localDateNow: LocalDate): ContextWikiPage = {
-    val copy = new ContextWikiPage(seqName, renderingMode, parent)(
+    val copy = new ContextWikiPage(seqName, renderingMode, parent, rawHtml)(
       database, wikiActors, applicationConf, ahaWikiCache, requestWrapper, site, localDateNow,
     )
     heldConnection.foreach(copy.holding)
     copy
   }
+
+  /**
+   * The same page, drawing its author's HTML as `rawHtml` says. Under this one, so that what it has
+   * worked out about the site and the reader is worked out once.
+   */
+  def withRawHtml(rawHtml: RawHtml): ContextWikiPage =
+    new ContextWikiPage(seqName, renderingMode, Some(this), rawHtml)(
+      database, wikiActors, applicationConf, ahaWikiCache, requestWrapper, site, localDateNow,
+    )
 }

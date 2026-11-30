@@ -82,7 +82,7 @@ object ExtractConvertInjectMacro extends Logging {
     catch {
       case NonFatal(e) =>
         logger.error(s"[[${theMacro.name}]] failed on page '${wikiContext.name}'", e)
-        MacroError.toHtmlString(s"[[${theMacro.name}(${argument.escapeHtml()})]] failed - ${e.toString.escapeHtml()}")
+        MacroError.toHtmlString(s"[[${theMacro.name}($argument)]] failed - $e")
     }
 
   /**
@@ -138,6 +138,8 @@ class ExtractConvertInjectMacro extends ExtractConvertInject {
         // Set and Get were handled here, outside mapMacros -- which is why neither ever appeared
         // in the editor's completion list or in the "Available Macros" list below, though both
         // worked. Removed 2026-09-08 for the #!var directive and {{name}}; see the Variable page.
+        // The call is quoted as text (MacroColoredMessageBox): until 2026-12-01 a call of a macro
+        // that is none put its argument on the page as markup.
         val macroErrorResult = MacroError.toHtmlString(s"$s - Macro not found.")
         wikiContext.renderingMode match {
           case RenderingMode.Normal =>
@@ -145,7 +147,7 @@ class ExtractConvertInjectMacro extends ExtractConvertInject {
           case RenderingMode.Preview =>
             val linkAhaWikiSyntaxMacro = InterpreterWiki.inlineToHtmlString("[https://wiki.aha00a.com/w/AhaWikiSyntaxMacro AhaWikiSyntaxMacro]")
             val macroList = InterpreterWiki.inlineToHtmlString(ExtractConvertInjectMacro.mapMacros.keys.toSeq.sorted.mkString(", "))
-            val macroInfoResult = MacroInfo.toHtmlString(Seq(
+            val macroInfoResult = MacroInfo.html(Seq(
               "Available Macros",
               macroList,
               linkAhaWikiSyntaxMacro

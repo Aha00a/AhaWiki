@@ -8,6 +8,12 @@ import scala.collection.mutable
 import scala.collection.mutable.ArrayBuffer
 
 object ExtractConvertInject {
+  /**
+   * What a key looks like: a UUID as UuidUtil writes one. InterpreterWiki turns the keys in a
+   * heading back into words with it, and RawHtml.Recording reads past the ones in what it records.
+   */
+  val regexKey: scala.util.matching.Regex = """[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""".r
+
   def markedBlocks(converter: String => String): ExtractConvertInject =
     new ExtractConvertInject {
       override def extract(s: String): String = extractByMarkers(s)

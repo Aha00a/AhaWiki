@@ -165,7 +165,7 @@
                     status.style.display = "";
                     table.style.display = "none";
                     setLoading(status, true);
-                    fetch("/api/change?name=" + encodeURIComponent("@wikiContext.name") + "&includeMinorEdit=" + includeMinorEdit + "&includeViaApi=" + includeViaApi + "&limit=" + encodeURIComponent(limit), {credentials: "same-origin"})
+                    fetch("/api/change?name=" + encodeURIComponent(@Html(logics.HtmlJson.string(wikiContext.name))) + "&includeMinorEdit=" + includeMinorEdit + "&includeViaApi=" + includeViaApi + "&limit=" + encodeURIComponent(limit), {credentials: "same-origin"})
                             .then(function (res) {
                                 if (!res.ok) throw new Error("HTTP " + res.status);
                                 return res.json();

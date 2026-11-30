@@ -1,6 +1,7 @@
 = [Interpreter]Markdown
 Markdown 문법으로 작성한 내용을 HTML로 렌더링합니다.
 제목, 목록, 링크 같은 Markdown 기본 문법을 사용할 수 있습니다.
+안에 적은 HTML 과 어느 주소로든 가는 링크를 그대로 내므로 [InterpreterHtml] 과 같이 다룹니다 — 새로 넣거나 고치는 것은 그 사이트의 권한 표에 이름(email·domain)으로 오른 사람과 관리자만 할 수 있습니다([AccessControl] «HTML 을 새로 넣을 수 있는 사람»).
 
 [[[#!WikiSyntaxPreview Markdown
 This is an H1

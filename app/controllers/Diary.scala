@@ -9,6 +9,7 @@ import logics.CrossInstanceBus
 import logics.SiteLogic
 import logics.TelegramLogic
 import logics.wikis.PageLogic
+import logics.wikis.RawHtml
 import logics.wikis.WikiPermission
 import models.ContextWikiPage
 import models.WikiActors
@@ -47,16 +48,22 @@ class Diary @Inject()(implicit val
       val latestPage = models.tables.Page.selectLastRevision(name)
       val (latestText: String, latestRevision: Long) = latestPage.map(w => (w.content, w.revision)).getOrElse(("", 0L))
       val permission: WikiPermission = WikiPermission()
+      val body =
+        if (latestText == "")
+          s"[[DayHeader]]\n * $q"
+        else
+          s"$latestText\n * $q"
+      // HTML the page did not have, from someone the site's permissions do not name (RawHtml).
+      lazy val refusal = RawHtml.refusal(name, latestPage.map(_.content), body)
       // A missing page is a creation and needs Create, as it does everywhere else. Until
       // 2026-09-12 the empty text was passed wrapped in Some, which read as an existing page,
       // so Edit alone created today's page.
-      if (permission.isWritable(name, pageExists = latestPage.isDefined)) {
-        val body =
-          if (latestText == "")
-            s"[[DayHeader]]\n * $q"
-          else
-            s"$latestText\n * $q"
-
+      if (!permission.isWritable(name, pageExists = latestPage.isDefined)) {
+        Redirect(request.refererOrRoot).flashing("error" -> "forbidden.")
+      } else if (refusal.isDefined) {
+        // The page skeleton writes a flash message as HTML.
+        Redirect(request.refererOrRoot).flashing("error" -> refusal.mkString.escapeHtml())
+      } else {
         val nextRevision = latestRevision + 1
         val dateInserted = LocalDateTime.now()
         PageLogic.insert(name, nextRevision, dateInserted, "add item", isMinorEdit = false, body)
@@ -72,8 +79,6 @@ class Diary @Inject()(implicit val
         implicit val tupleDatabaseSite: (Database, Site) = (database, site)
         ahaWikiCache.PageMeta.SeqPageLatestSummary.invalidate()
         Redirect(routes.Wiki.view(name)).flashing("success" -> "saved.")
-      } else {
-        Redirect(request.refererOrRoot).flashing("error" -> "forbidden.")
       }
     }
   }}

@@ -7,6 +7,7 @@ import com.aha00a.supercsv.SupercsvUtil
 import logics._
 import logics.wikis.ExtractConvertInject
 import logics.wikis.PageLogic
+import logics.wikis.RawHtml
 import logics.wikis.WikiPermission
 import models.RequestWrapper
 import models._
@@ -86,7 +87,13 @@ class WikiSpreadsheet @Inject()(
             } else {
               page.content
             }
-            if (page.content != newPageBody) {
+            // A sheet is text from wherever its owner shares it from: a cell can close the block
+            // and open another. HTML the page did not have, from someone the site's permissions do
+            // not name, is refused here as from the editor (RawHtml).
+            lazy val refusal = RawHtml.refusal(pageName, Some(page.content), newPageBody)
+            if (page.content != newPageBody && refusal.isDefined) {
+              Forbidden(refusal.mkString)
+            } else if (page.content != newPageBody) {
               val nextRevision = page.revision + 1
               val dateInserted = LocalDateTime.now()
               val editorNickname = provider.getUser.map(_.nickname).getOrElse("Guest")

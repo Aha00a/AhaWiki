@@ -115,6 +115,9 @@ class WikiPermission private(permissionLogic: PermissionLogic, actorProvider: ()
     permissionLogic.permitted(target, actors, Permission.Action.Delete.id)
   }
 
+  /** The same reader, under only the rows that name someone: PermissionLogic.byName. */
+  def byName: WikiPermission = new WikiPermission(permissionLogic.byName, () => actors)
+
   def detail(target: String, pageExists: Boolean): WikiPermissionDetail = {
     val currentActors = actors
     val writeAction = if (pageExists) Permission.Action.Edit.id else Permission.Action.Create.id

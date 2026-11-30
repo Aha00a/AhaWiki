@@ -32,7 +32,7 @@ object InterpreterQuery extends TraitInterpreter {
     val pageContent = PageContent(content)
     val parsed = InterpreterSchema.parse(pageContent)
     QueryEngine.parse(parsed.schemaClasses, parsed.seqSeqField) match {
-      case Left(error) => MacroError.toHtmlString(s"Query - ${error.escapeHtml()}")
+      case Left(error) => MacroError.toHtmlString(s"Query - $error")
       case Right(spec) => render(spec)
     }
   }

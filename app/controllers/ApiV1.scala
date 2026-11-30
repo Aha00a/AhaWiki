@@ -17,6 +17,7 @@ import logics.SessionLogic
 import logics.SearchSnippet
 import logics.SiteLogic
 import logics.wikis.PageLogic
+import logics.wikis.RawHtml
 import logics.wikis.RenderingMode
 import logics.wikis.WikiPermission
 import models.ContextWikiPage
@@ -356,12 +357,16 @@ class ApiV1 @Inject()(
 
                 val latestPage = Page.selectLastRevision(name)
                 val (latestText, latestRevision) = latestPage.map(page => (page.content, page.revision)).getOrElse(("", 0L))
+                // HTML the page did not have, from someone the site's permissions do not name (RawHtml).
+                lazy val refusal = RawHtml.refusal(name, latestPage.map(_.content), text)
                 if (!WikiPermission().isWritable(name, pageExists = latestPage.isDefined)) {
                   JsonError(Forbidden, "Permission denied.")
                 } else if (revision != latestRevision) {
                   revisionConflict(latestRevision)
                 } else if (text == latestText) {
                   JsonError(BadRequest, "text == latestText")
+                } else if (refusal.isDefined) {
+                  JsonError(Forbidden, refusal.mkString)
                 } else {
                   val now = LocalDateTime.now()
                   val nextRevision = latestRevision + 1

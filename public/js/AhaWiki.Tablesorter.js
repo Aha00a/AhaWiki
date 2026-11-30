@@ -1,0 +1,27 @@
+// The drop-down lists in a table's filter row: what tablesorter's filter widget draws for a column
+// whose header has the class `filter-select` -- a #!Map table's Tag and Category, and any column a
+// map's header row names so, since its words become the header's classes.
+//
+// The widget writes each choice as HTML made of the cells' text, escaping only `"` (2.31.3,
+// buildSelect), and puts it in with jQuery's .html(), which runs a script it is handed. So a cell
+// that read `<script>...</script>` -- text on the page, escaped by the server -- became a script
+// that ran for whoever opened the page. Until 2026-12-01.
+//
+// Here every choice is handed to the widget escaped. The option then shows the cell's text, and
+// its value, which the browser decodes out of the attribute, is the cell's text again -- what the
+// filter compares the cells with.
+//
+// It is set on the filter widget's own defaults, before any table is set up, so the pages' tables
+// (AhaWiki.PageView.js) and a map's (Wiki/map.scala.html) both take it. Not on
+// $.tablesorter.defaults.widgetOptions: setting up a table copies each widget's own defaults over
+// that, and every table after the first went back to `null` -- table-data-bars' harness found it.
+(function () {
+    var escapeHtml = function (s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    };
+    $.tablesorter.getWidgetById('filter').options.filter_selectSource = function (table, column, onlyAvail) {
+        return $.map($.tablesorter.filter.getOptions(table, column, onlyAvail), function (option) {
+            return escapeHtml(option);
+        });
+    };
+})();

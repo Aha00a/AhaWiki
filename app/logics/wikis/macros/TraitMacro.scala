@@ -1,6 +1,5 @@
 package logics.wikis.macros
 
-import com.aha00a.commons.Implicits.RichString
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
 import models.tables.CalculatedLink
@@ -21,12 +20,13 @@ trait TraitMacro {
    * and a macro that phrased it differently looked like a different kind of failure to the
    * reader.
    *
-   * The call is quoted as text. The box is HTML, and until 2026-11-21 the argument went into it
-   * as written -- which is the page author's own text when they typed the macro, but a macro can
-   * be written by another macro, with a page name in it that someone else chose.
+   * The call is quoted as text: the box takes text (MacroColoredMessageBox). Until 2026-11-21 the
+   * argument went into it as written -- which is the page author's own text when they typed the
+   * macro, but a macro can be written by another macro, with a page name in it that someone else
+   * chose.
    */
   protected def argumentError(argument: String)(implicit wikiContext: ContextWikiPage): String =
-    MacroError.toHtmlString(s"Argument Error - ${macroCall(argument).escapeHtml()}")
+    MacroError.toHtmlString(s"Argument Error - ${macroCall(argument)}")
 
   protected def toCalculatedLink(dst: String)(implicit wikiContext: ContextWikiPage): CalculatedLink =
     AhaMarkLink(dst).toLink(wikiContext.name)

@@ -25,7 +25,9 @@ object MacroPeriod extends TraitMacro {
     match {
       case Seq(date) => between((localDateNow, Precision.Day), date)
       case Seq(date1, date2) => between(date1, date2)
-      case _ => s"[[$name(${argument.orEmpty})]]"
+      // The call as written, as text: until 2026-12-01 it went out as markup, so a call this could
+      // not read put whatever was in it on the page.
+      case _ => s"[[$name(${argument.orEmpty})]]".escapeHtml()
     }
   }
 

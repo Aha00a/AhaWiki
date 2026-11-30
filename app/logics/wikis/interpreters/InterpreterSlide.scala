@@ -40,8 +40,8 @@ object InterpreterSlide extends TraitInterpreter {
     val pageContent: PageContent = PageContent(content)
     val (eciv, chunks) = PaperSlideCore.render(content, slide = true)
 
-    val cssClass = pageContent.argument.lift(0).filter(_.nonEmpty)
-      .getOrElse(eciv.variables.getOrElse("class", ""))
+    val cssClass = PageContent.classTokens(pageContent.argument.lift(0).filter(_.nonEmpty)
+      .getOrElse(eciv.variables.getOrElse("class", ""))).mkString(" ")
 
     // Pretendard, for a keynote deck only: a page that has none fetches nothing. A stylesheet may sit
     // in the body; a second deck on the page names the same address, which the browser fetches once.

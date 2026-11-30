@@ -7,7 +7,8 @@
 } {
     <div class="wikiContent diff">
         <div class="limitWidth">
-            <h1>Diff of <a href="@name">@name</a></h1>
+            @* The page's address, not its name: a page may be named `javascript:...`. *@
+            <h1>Diff of <a href="/w/@logics.wikis.PageNameUrl.encode(name)">@name</a></h1>
             Changes between <a href="?revision=@before" rel="nofollow">revision @before - @beforeComment</a> and <a href="?revision=@after" rel="nofollow">revision @after - @afterComment</a>
 
             <div>

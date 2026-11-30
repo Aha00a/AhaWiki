@@ -14,6 +14,7 @@ import com.github.difflib.UnifiedDiffUtils
 import logics._
 import logics.wikis.PageLogic
 import logics.wikis.PageTemplate
+import logics.wikis.RawHtml
 import logics.wikis.WikiPermission
 import logics.wikis.WikiPermissionDetail
 import logics.wikis.WikiSnippet
@@ -560,11 +561,16 @@ controllerComponents: ControllerComponents,
             case _ =>
               Left("partial line range mismatch")
           }
+          // HTML the page did not have, from someone the site's permissions do not name (RawHtml).
+          lazy val refusal = mergedBodyEither.toOption.filter(_ != latestText)
+            .flatMap(body => RawHtml.refusal(name, latestPage.map(_.content), body))
           mergedBodyEither match {
             case Left(error) =>
               BadRequest(error)
             case Right(mergedBody) if mergedBody == latestText && !willChangePagePermission =>
               BadRequest("body == latestText")
+            case Right(_) if refusal.isDefined =>
+              Forbidden(refusal.mkString)
             case Right(mergedBody) =>
               val now = LocalDateTime.now()
               val bodyChanged = mergedBody != latestText

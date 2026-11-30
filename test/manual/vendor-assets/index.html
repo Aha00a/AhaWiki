@@ -29,7 +29,7 @@
     <script src="/public/vendor/mark.js/jquery.mark.min.js"></script>
     <script>
         window.MathJax = {
-            loader: { paths: { mathjax: "/public/vendor/mathjax" } },
+            loader: { load: /[?&]nosafe\b/.test(location.search) ? [] : ["ui/safe"], paths: { mathjax: "/public/vendor/mathjax" } },
             tex: { inlineMath: [['$___$','$___$']] },
             output: { fontPath: "/public/vendor/mathjax-newcm-font" },
             options: {
@@ -60,7 +60,19 @@
     <h1>Vendored page assets</h1>
     <div class="box"><i class="fas fa-check"></i> <i class="fas fa-sync-alt"></i> <i class="fab fa-github"></i> Font Awesome: three icons should show, the middle one a v5 alias name.</div>
     <div class="box mathjax" id="math">MathJax: $___$ \sum_{i=1}^{n} i = \frac{n(n+1)}{2} $___$ and $___$ \int_0^1 x^2\,dx $___$ and $___$ \mathbb{R} \mathfrak{g} \require{cancel}\cancel{x} $___$</div>
+    <!-- A formula is anyone's text. With ui/safe a \href goes to http, https or file only; ?nosafe
+         leaves the extension out, to see the check below fail. -->
+    <div class="box mathjax" id="mathHref">MathJax link: $___$ \href{javascript:pwn()}{x^2} + \href{https://ahawiki.net}{y} $___$</div>
     <div class="box"><pre class="mermaid">graph LR; A[Page] --> B[Vendor]; B --> C[No CDN];</pre></div>
+    <!-- The same diagram twice: as the server wrote a #!Mermaid block until 2026-12-01 -- as markup --
+         and as it writes one now, as text. Mermaid reads innerHTML and decodes it, so the two have
+         to draw the same words. -->
+    <div class="box"><div class="mermaid" id="mermaidAsMarkup">sequenceDiagram
+    Alice->>Bob: one<br/>two
+    Bob-->>Alice: a < b</div></div>
+    <div class="box"><div class="mermaid" id="mermaidAsText">sequenceDiagram
+    Alice-&gt;&gt;Bob: one&lt;br/&gt;two
+    Bob--&gt;&gt;Alice: a &lt; b</div></div>
     <div class="box"><div id="chart"></div></div>
     <div class="box"><table id="table"><thead><tr><th>n</th></tr></thead><tbody><tr><td>2</td></tr><tr><td>1</td></tr></tbody></table></div>
     <div class="box"><textarea id="code">= CodeMirror
@@ -100,7 +112,12 @@ text</textarea></div>
             const external = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => !n.startsWith(location.origin));
             const mathDone = document.querySelectorAll("#math mjx-container").length >= 3 && !document.querySelector("#math mjx-merror");
             const mathFonts = performance.getEntriesByType("resource").filter((e) => /vendor\/mathjax[^/]*\/.*\.(woff2|js)/.test(e.name)).length;
+            const hrefDone = !!document.querySelector("#mathHref mjx-container") && !document.querySelector("#mathHref mjx-merror");
+            const hrefs = [...document.querySelectorAll("#mathHref [href]")].map((e) => e.getAttribute("href"));
             const mermaidDone = !!document.querySelector(".mermaid svg");
+            const diagramWords = (id) => { const svg = document.querySelector(`#${id} svg`); return svg ? [...svg.querySelectorAll("text")].map((t) => t.textContent.trim()).filter(Boolean).join(" | ") : null; };
+            const asMarkup = diagramWords("mermaidAsMarkup");
+            const asText = diagramWords("mermaidAsText");
             const chartDone = !!document.querySelector("#chart canvas, #chart svg");
             const diffDone = !!document.querySelector("#diff .d2h-wrapper");
             const codeDone = !!document.querySelector(".CodeMirror");
@@ -111,7 +128,9 @@ text</textarea></div>
                 ["nothing fetched off this origin", external.length === 0, external.join(" ")],
                 ["Font Awesome rule applied to .fa-check", faDone, ""],
                 [`MathJax typeset three formulas from the local tree (${mathFonts} files loaded from it)`, mathDone && mathFonts >= 3, ""],
+                ["MathJax typeset the formula with links, and none goes to javascript: (ui/safe)", hrefDone && hrefs.some((h) => h.startsWith("https:")) && !hrefs.some((h) => /^\s*javascript:/i.test(h)), hrefs.join(" ")],
                 ["mermaid drew the diagram", mermaidDone, ""],
+                ["mermaid draws a diagram written as text the same as one written as markup", asText !== null && asText === asMarkup && /one/.test(asText) && /a < b/.test(asText), `markup: ${asMarkup}\n     text: ${asText}`],
                 ["echarts drew the chart", chartDone, ""],
                 ["CodeMirror took the textarea", codeDone, ""],
                 ["diff2html drew the diff", diffDone, ""],

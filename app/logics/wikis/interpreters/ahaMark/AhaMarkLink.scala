@@ -25,7 +25,12 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
   }
 
   def toHtmlString(set: Set[String] = Set[String]()): String = {
-    if (wikiContext.name == uri) {
+    if (logics.wikis.PageNameLogic.isExternal(uri) && runsScript(uriNormalized)) {
+      // Shown as the text it was written as, not as a link: following it would run a script in
+      // the reader's browser. `://` is all that makes a link external, so until 2026-12-01
+      // `javascript://%0Aalert(1)` was a link anyone who could write a page could hand its readers.
+      aliasWithDefault.escapeHtml()
+    } else if (wikiContext.name == uri) {
       s"""<b>$aliasWithDefault</b>"""
     } else {
       import com.aha00a.commons.utils.DateTimeUtil
@@ -130,4 +135,17 @@ object AhaMarkLink {
     case None => (uri, "")
   }
   private val regexAnchorOrQuery = """#.+$|\?(?=[^#]*=).*$""".r
+
+  /**
+   * Whether following `uri` runs a script in the page: a `javascript:` address -- or `vbscript:` or
+   * `data:`, which no wiki link needs -- read as a browser's URL parser reads an href, which first
+   * drops leading spaces and control characters and every tab and line break, wherever they are.
+   * Entities are no way round it: the href is escaped, `&` included, so the browser decodes back to
+   * exactly this.
+   */
+  def runsScript(uri: String): Boolean =
+    regexScheme.findPrefixMatchOf(uri.replaceAll("""[\t\n\r]""", "").dropWhile(_ <= ' '))
+      .exists(m => scriptSchemes.contains(m.group(1).toLowerCase))
+  private val regexScheme = """([a-zA-Z][a-zA-Z0-9+.-]*):""".r
+  private val scriptSchemes = Set("javascript", "vbscript", "data")
 }
