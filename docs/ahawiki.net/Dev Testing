@@ -67,9 +67,12 @@ H2 에는 MySQL 의 `DATE_FORMAT` 이 없다. `TestSchema.createAll` 이 테이�
 
 2026-12-01 전에는 그것으로 시각을 적는 쿼리를 지나는 스펙이 하나도 돌 수 없었다. 첨부를 지우는 요청이 모두 지나는 `Attachment.selectByObjectKey` 가 그렇고, '''페이지 계산도 첫 줄에서 멈췄다''' — `PageLogic.calculate` 는 대표 그림부터 구하는데 그것이 `Attachment.selectUploadedByPage` 를 부르고, 거기서 예외가 났다. 단어·비슷한 페이지·링크·schema.org 행을 계산하는 나머지는 어느 스펙에서도 돈 적이 없었다. 그날 전체 실행에서 계산 9번이 모두 그렇게 죽었고(액터 오류 9), 함수를 준 뒤에는 11번이 끝까지 돌고 오류가 없다. 그 뒤의 쿼리에는 H2 가 거부하는 것이 없었다.
 
-계산은 진짜 액터를 쓰는 스펙에서만 돈다 — `ReaderWithoutPermissionSpec`, `SingleConnectionRenderSpec`, 그리고 보기가 계산을 묻는 날의 `ScriptLiteralSpec`. 나머지는 `WikiActors` 를 `deadLetters` 로 두어 계산이 없다.
+`WikiActors` 를 `deadLetters` 로 두는 스펙에서는 계산이 돌지 않는다. 진짜 액터를 쓰는 스펙에서는 저장·이름 바꾸기가 건 계산과, 보기가 열에 한 번 거는 계산이 돈다 — 보기는 최근에 계산되지 않은 페이지의 계산을 묻는다(`Wiki.view`, `PageLogic.isCalculatedRecently`). 계산이 끝까지 돌면 그 사이에 페이지가 바뀌므로, 두 가지를 지킨다.
 
-계산이 끝까지 돌면 그동안 페이지가 바뀐다. 보기는 열에 한 번, 최근에 계산되지 않은 페이지의 계산을 걸고(`Wiki.view`, `PageLogic.isCalculatedRecently`), 계산이 링크를 만들면 See Also 가 붙는다. 함수를 처음 모든 스펙에 줬을 때 `SingleConnectionRenderSpec` 의 "같은 지도를 매번 똑같이 그린다" 가 실패했다: 보기가 건 계산이 두 렌더 사이에 끝나 두 번째에만 See Also 가 있었다. 그래서 '''한 페이지를 두 번 그려 견주는 스펙은 그 페이지를 먼저 계산해 둔다.''' 그 스펙은 `beforeAll` 에서 `ServicePageCalculator.calculate` 로 그렇게 한다. 계산해 둔 페이지는 보기가 계산을 물어도 액터가 건너뛴다.
+ * '''한 페이지를 두 번 그려 견주는 스펙은 그 페이지를 먼저 계산해 둔다.''' 함수를 처음 모든 스펙에 줬을 때 `SingleConnectionRenderSpec` 의 "같은 지도를 매번 똑같이 그린다" 가 실패했다: 보기가 건 계산이 두 렌더 사이에 끝나 두 번째에만 See Also 가 있었다. 그 스펙은 이제 `beforeAll` 에서 `ServicePageCalculator.calculate` 로 페이지들을 계산해 두고, 계산해 둔 페이지는 보기가 물어도 액터가 건너뛴다.
+ * '''계산이 쓰는 행을 손으로 넣는 스펙은 그 페이지를 방금 계산한 것으로 둔다''' — `PageMeta` 의 `dateUpdated` 를 지금으로. 그러지 않으면 보기가 건 계산이 그 행을 페이지 글에서 다시 만들어 덮는다. `PageColorSpec` 은 `CalculatedSchemaOrg` 에 색을 손으로 넣는데 페이지 글에는 스키마가 없어서, `Red` 가 다시 계산되면 그 색을 물려받는 `Film` 이 색을 잃었다.
+
+둘 다 확률로 나는 실패라 한 번 초록인 것은 증거가 못 된다. '''확실히 보려면''' `Wiki.view` 의 `BooleanUtil.random(0.1)` 을 잠깐 `true` 로 바꿔 모든 보기가 계산을 묻게 하고 `sbt test` 를 돌린다. 2026-12-01 에 그렇게 돌렸을 때 실패는 위의 `PageColorSpec` 하나였고, 고친 뒤에는 모두 통과했다(계산 14번, 액터 오류 0).
 
 == 이렇게 만들며 찾은 것
 

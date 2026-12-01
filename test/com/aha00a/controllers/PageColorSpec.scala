@@ -42,10 +42,17 @@ class PageColorSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
         "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (63, '', 'All', '', 'All', 255)",
         "INSERT INTO `User` (seq, nickname) VALUES (63, 'pagecolor')",
       ).foreach(sql => SQL(sql).execute())
+      // Calculated just now, as far as a view can tell. The calculation's rows below are written by
+      // hand, and a view asks for the calculation of a page not calculated recently
+      // (PageLogic.isCalculatedRecently), which would replace them with what the page's text gives:
+      // nothing, for most of these. Until 2026-12-01 the calculation stopped at its first query in
+      // the specs; when it first ran to the end, Red's colour went before Film's page was drawn.
+      def calculatedJustNow(name: String): Unit =
+        SQL("INSERT INTO PageMeta (site, name, revision, dateUpdated) VALUES (63, {name}, 1, NOW())").on("name" -> name).execute()
       Seq("Hub", "Red", "Plain", "Broken", "Film", "Episode", "OwnFilm", "Grandchild", "Twin", "Amber", "LoopA", "LoopB", "Classy", "ClassyPart", "Booky").foreach { name =>
         SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (63, {name}, 1, NOW(), 63, '127.0.0.1', '', {name})")
           .on("name" -> name).execute()
-        SQL("INSERT INTO PageMeta (site, name, revision) VALUES (63, {name}, 1)").on("name" -> name).execute()
+        calculatedJustNow(name)
       }
       // Pages whose block is drawn: the infobox reads isPartOf from the block, not from stored rows.
       Seq(
@@ -55,7 +62,7 @@ class PageColorSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       ).foreach { case (name, content) =>
         SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (63, {name}, 1, NOW(), 63, '127.0.0.1', '', {content})")
           .on("name" -> name, "content" -> content).execute()
-        SQL("INSERT INTO PageMeta (site, name, revision) VALUES (63, {name}, 1)").on("name" -> name).execute()
+        calculatedJustNow(name)
       }
       Seq("Red", "Plain", "Broken").foreach { name =>
         SQL("INSERT INTO CalculatedLink (site, src, dst, alias) VALUES (63, 'Hub', {name}, '')").on("name" -> name).execute()
