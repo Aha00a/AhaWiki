@@ -84,9 +84,12 @@ compare_on_server() {
       same) echo "$path" >> settled ;;
       varies) echo "$path" >> varies ;;
       differs)
-        # Grouped by what changed, so a change every page shares prints once.
+        # Grouped by what changed, so a change every page shares prints once. A page's own name is
+        # left out of the key: the page view's script tag carries it (data-page-name), so a change to
+        # that script made a group of every page -- 133 groups for one change on 2026-12-01, 2 with
+        # the name left out. What is printed for a group is still its first page's hunk, name and all.
         diff a c | grep '^[<>]' > hunk || true
-        key=$(md5sum < hunk | cut -c1-12)
+        key=$(sed -E 's/data-page-name="[^"]*"/data-page-name=""/g' hunk | md5sum | cut -c1-12)
         [ -e "changes/$key" ] || cp hunk "changes/$key"
         echo "$key $path" >> changed
         ;;
