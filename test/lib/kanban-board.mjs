@@ -466,6 +466,10 @@ export const settle = async () => {
 
 export const cardIds = (list) => list.querySelectorAll('.kanban-card').map((card) => card.getAttribute('data-card-id'));
 
+// An Activity entry as one string, its header followed by its details, for the specs that compare
+// what a merge kept.
+export const activityLine = (entry) => [entry.header, ...entry.details].join(' ');
+
 export const setColumnRects = (columns) => {
   columns.forEach((column, index) => {
     const left = index * 120;

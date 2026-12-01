@@ -7,7 +7,7 @@
 // the server added goes missing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKanbanHooks } from './lib/kanban-board.mjs';
+import { activityLine, loadKanbanHooks } from './lib/kanban-board.mjs';
 
 const { rebaseKanbanColumns } = loadKanbanHooks().hooks;
 
@@ -18,9 +18,8 @@ const list = (title, ...cards) => ({ title, lineNumber: 0, cards });
 // card objects and writes the server's fields into them.
 const plain = value => JSON.parse(JSON.stringify(value));
 const rebase = (base, local, server, activeCardId = '') => rebaseKanbanColumns(plain(base), plain(local), plain(server), activeCardId);
-// What a board says: its lists, and each card's id, title and Activity entries, each its header
-// followed by its details.
-const shape = columns => plain(columns).map(column => [column.title, column.cards.map(c => [c.id, c.text, c.comments.map(comment => [comment.header, ...comment.details].join(' '))])]);
+// What a board says: its lists, and each card's id, title and Activity entries.
+const shape = columns => plain(columns).map(column => [column.title, column.cards.map(c => [c.id, c.text, c.comments.map(activityLine)])]);
 const titles = columns => plain(columns).map(column => [column.title, column.cards.map(c => `${c.id}:${c.text}`)]);
 
 test('a card moved here stays moved, beside a card the server renamed', () => {
@@ -64,44 +63,8 @@ test("where both edited the same card the server's copy stays, and the card is f
     assert.equal(result.columns[0].cards[0].__remoteConflict, true);
 });
 
-test('comments added on both sides are all kept, the server’s first', () => {
-    const comment = header => ({ header, details: [] });
-    const base = [list('L1', card('a', 'A', { comments: [comment('h1')] }))];
-    const local = [list('L1', card('a', 'A', { comments: [comment('h1'), comment('here')] }))];
-    const server = [list('L1', card('a', 'A', { comments: [comment('h1'), comment('there')] }))];
-    assert.deepEqual(shape(rebase(base, local, server).columns), [['L1', [['a', 'A', ['h1', 'there', 'here']]]]]);
-});
-
-// Two files dropped on a card in one second write two Activity entries under one header, because
-// the header is the author and the time to the second (buildCommentEntry). Until 2026-12-01 the
-// merge told entries apart by header alone, within each side as well as across them, so a replay
-// kept the first of the two and the save after it wrote the page without the second.
-const atTen = '[User:Alice] [2026-12-01]T10:00:00Z';
-const upload = file => ({ header: atTen, details: [`[[Attachment(${file})]]`] });
-
-test('entries under one header all survive a replay', () => {
-    const dropped = [list('L1', card('a', 'A', { comments: [upload('one.png'), upload('two.png')] }))];
-    assert.deepEqual(shape(rebase(dropped, dropped, dropped).columns), [['L1', [['a', 'A', [`${atTen} [[Attachment(one.png)]]`, `${atTen} [[Attachment(two.png)]]`]]]]]);
-});
-
-test('entries both sides added under one header are all kept, the server’s first', () => {
-    // One author's two tabs, each dropping a file in the same second.
-    const base = [list('L1', card('a', 'A'))];
-    const local = [list('L1', card('a', 'A', { comments: [upload('here.png')] }))];
-    const server = [list('L1', card('a', 'A', { comments: [upload('there.png')] }))];
-    assert.deepEqual(shape(rebase(base, local, server).columns), [['L1', [['a', 'A', [`${atTen} [[Attachment(there.png)]]`, `${atTen} [[Attachment(here.png)]]`]]]]]);
-});
-
-test('an entry written twice stays twice, and a third written here is added', () => {
-    // A property set to a value, to another and back within one second writes the same entry twice.
-    // The merge counts entries: it keeps as many of each as the side that has more.
-    const same = { header: atTen, details: ['Card Property Update - x'] };
-    const line = `${atTen} Card Property Update - x`;
-    const twice = [list('L1', card('a', 'A', { comments: [same, same] }))];
-    const thrice = [list('L1', card('a', 'A', { comments: [same, same, same] }))];
-    assert.deepEqual(shape(rebase(twice, twice, twice).columns), [['L1', [['a', 'A', [line, line]]]]]);
-    assert.deepEqual(shape(rebase(twice, thrice, twice).columns), [['L1', [['a', 'A', [line, line, line]]]]]);
-});
+// How a card's Activity is merged, case by case and through a remote update as well as through
+// this replay: kanban.activity-merge.test.mjs.
 
 test('a card the server deleted stays deleted, and an edit made here to it is reported', () => {
     const base = [list('L1', card('a', 'A'), card('b', 'B'))];
@@ -204,10 +167,12 @@ const change = (board, rnd, times) => {
             case 3: if (withCards.length) { const target = pick(pick(withCards).cards); target.text = `${target.text} r${fresh}`; } break;
             case 4: if (withCards.length) {
                 // Every other new entry goes under the header the card's first entry has, as a
-                // second file dropped in the same second does.
+                // second file dropped in the same second does. Where it goes is the counter's too:
+                // the top, where the board writes it, or further down, where an edit of the page
+                // could put it.
                 const target = pick(pick(withCards).cards);
                 const header = fresh % 2 === 0 && target.comments.length ? target.comments[0].header : `x${fresh}`;
-                target.comments.push({ header, details: [`d${fresh}`] });
+                target.comments.splice(fresh % (target.comments.length + 1), 0, { header, details: [`d${fresh}`] });
             } break;
             case 5: lists.splice(at(lists), 0, list(`N${fresh}`)); break;
             case 6: pick(lists).title = `R${fresh}`; break;

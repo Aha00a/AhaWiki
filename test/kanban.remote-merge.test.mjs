@@ -72,41 +72,8 @@ test('a real conflict is still a conflict, and the server still wins', () => {
     assert.equal(second.columns[0].cards[0].__remoteConflict, true);
 });
 
-// Activity is merged as a union of entries, so that two tabs commenting at once both keep their
-// comments. Two files dropped on a card in one second write two entries under one header -- the
-// header is the author and the time to the second -- and until 2026-12-01 the union told entries
-// apart by header alone: a remote update kept the first of the two, and the next save wrote the
-// page without the second. The open card is merged by a call of its own, so both are run.
-const atTen = '[User:Alice] [2026-12-01]T10:00:00Z';
-const upload = file => ({ header: atTen, details: [`[[Attachment(${file})]]`] });
-const withActivity = (id, comments) => ({ ...card(id, id.toUpperCase()), comments });
-const activity = columns => plain(columns)[0].cards[0].comments.map(entry => [entry.header, ...entry.details].join(' '));
-
-test('entries under one header all survive a remote update, on a closed card and on the open one', () => {
-    const merge = loadMerge();
-    for (const activeCardId of ['', 'a']) {
-        const dropped = board(withActivity('a', [upload('one.png'), upload('two.png')]));
-        const result = merge(plain(dropped), plain(dropped), plain(dropped), activeCardId);
-        assert.deepEqual(activity(result.columns), [`${atTen} [[Attachment(one.png)]]`, `${atTen} [[Attachment(two.png)]]`], `activeCardId '${activeCardId}'`);
-
-        // One author's two tabs, each dropping a file in the same second.
-        const local = board(withActivity('a', [upload('here.png')]));
-        const server = board(withActivity('a', [upload('there.png')]));
-        const both = merge(board(card('a', 'A')), plain(local), plain(server), activeCardId);
-        assert.deepEqual(activity(both.columns), [`${atTen} [[Attachment(there.png)]]`, `${atTen} [[Attachment(here.png)]]`], `activeCardId '${activeCardId}'`);
-    }
-});
-
-test('an entry read back from the page is the entry this tab wrote, though the page trims it', () => {
-    // The board reads each line of an entry trimmed (parseKanbanText); this tab holds its entries as
-    // they were written. Were they compared as they are, padding written here would make the entry
-    // two after the next remote update.
-    const merge = loadMerge();
-    const written = board(withActivity('a', [{ header: atTen, details: [' padded '] }]));
-    const readBack = board(withActivity('a', [{ header: atTen, details: ['padded'] }]));
-    const result = merge(plain(written), plain(written), plain(readBack), '');
-    assert.deepEqual(activity(result.columns), [`${atTen} padded`]);
-});
+// How a card's Activity is merged, case by case and on the open card as well as on the others:
+// kanban.activity-merge.test.mjs.
 
 test('the base handed back is the server state, as its own copy', () => {
     const merge = loadMerge();

@@ -233,32 +233,46 @@
     // each line): a header is only the author and the time to the second, and two files dropped in
     // one second are two entries under one header. Entries are counted, and each stays as many times
     // as the side that holds it more often has it, so a list merged with itself comes back whole.
-    // The server's come first, in its order, then the rest of this side's, in its own. Why, and what
-    // this cannot tell apart: wiki page Dev Kanban Realtime, «댓글 병합이 중요한 이유».
+    // The server's entries keep the server's order. One only this side has goes right before the
+    // next entry here that the server has too, or last when none follows it here, so a new entry,
+    // which the board writes at the top, stays at the top. Why, and what this cannot tell apart:
+    // wiki page Dev Kanban Realtime, «댓글 병합이 중요한 이유».
     var activityEntryKey = function (entry) {
         return JSON.stringify([String(entry.header).trim()].concat((entry.details || []).map(function (detail) {
             return String(detail || '').trim();
         })));
     };
     var mergeComments = function (serverComments, localComments) {
-        var serverCounts = Object.create(null);
-        var result = [];
-        (serverComments || []).forEach(function (entry) {
-            if (!entry || !entry.header) { return; }
+        var hasHeader = function (entry) { return Boolean(entry && entry.header); };
+        var server = (serverComments || []).filter(hasHeader);
+        var local = (localComments || []).filter(hasHeader);
+        // The server entry each of this side's is: the n-th of a kind here is the n-th of it there.
+        var serverIndexes = Object.create(null);
+        server.forEach(function (entry, index) {
             var key = activityEntryKey(entry);
-            serverCounts[key] = (serverCounts[key] || 0) + 1;
-            result.push(entry);
+            (serverIndexes[key] = serverIndexes[key] || []).push(index);
         });
-        (localComments || []).forEach(function (entry) {
-            if (!entry || !entry.header) { return; }
-            var key = activityEntryKey(entry);
-            if (serverCounts[key] > 0) {
-                serverCounts[key] -= 1;
-                return;
+        var matched = local.map(function (entry) {
+            var indexes = serverIndexes[activityEntryKey(entry)];
+            return indexes && indexes.length > 0 ? indexes.shift() : -1;
+        });
+        var beforeServerEntry = server.map(function () { return []; });
+        var atEnd = [];
+        // Walked from the end, so that the next entry here the server has is known at each step.
+        var next = -1;
+        for (var i = local.length - 1; i >= 0; i--) {
+            if (matched[i] >= 0) {
+                next = matched[i];
+            } else {
+                (next >= 0 ? beforeServerEntry[next] : atEnd).unshift(local[i]);
             }
+        }
+        var result = [];
+        server.forEach(function (entry, index) {
+            result.push.apply(result, beforeServerEntry[index]);
             result.push(entry);
         });
-        return result;
+        return result.concat(atEnd);
     };
     // A page's #! lines come off before anything is rendered (PageContent), so the line numbers a
     // page is drawn with start after them, while a save counts from the top of the text.
