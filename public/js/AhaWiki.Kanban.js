@@ -228,15 +228,35 @@
                    JSON.stringify([b.classNames || [], b.description || [], b.properties || {}]);
         } catch (e) { return false; }
     };
+    // Activity is merged as a union of entries, so that entries added in two tabs at once both stay.
+    // An entry is its header and its details, as the page reads them back (parseKanbanText trims
+    // each line): a header is only the author and the time to the second, and two files dropped in
+    // one second are two entries under one header. Entries are counted, and each stays as many times
+    // as the side that holds it more often has it, so a list merged with itself comes back whole.
+    // The server's come first, in its order, then the rest of this side's, in its own. Why, and what
+    // this cannot tell apart: wiki page Dev Kanban Realtime, «댓글 병합이 중요한 이유».
+    var activityEntryKey = function (entry) {
+        return JSON.stringify([String(entry.header).trim()].concat((entry.details || []).map(function (detail) {
+            return String(detail || '').trim();
+        })));
+    };
     var mergeComments = function (serverComments, localComments) {
-        // server와 local 댓글을 header 기준으로 유니온 병합 (순서: server 우선, 이후 local-only)
-        var seen = Object.create(null);
+        var serverCounts = Object.create(null);
         var result = [];
-        (serverComments || []).forEach(function (c) {
-            if (c && c.header && !seen[c.header]) { seen[c.header] = true; result.push(c); }
+        (serverComments || []).forEach(function (entry) {
+            if (!entry || !entry.header) { return; }
+            var key = activityEntryKey(entry);
+            serverCounts[key] = (serverCounts[key] || 0) + 1;
+            result.push(entry);
         });
-        (localComments || []).forEach(function (c) {
-            if (c && c.header && !seen[c.header]) { seen[c.header] = true; result.push(c); }
+        (localComments || []).forEach(function (entry) {
+            if (!entry || !entry.header) { return; }
+            var key = activityEntryKey(entry);
+            if (serverCounts[key] > 0) {
+                serverCounts[key] -= 1;
+                return;
+            }
+            result.push(entry);
         });
         return result;
     };
@@ -363,7 +383,7 @@
                 mergedCol.cards[mergedCardIdx] = cloneCardData(localEntry.card);
             }
 
-            // 댓글 union 병합: server ∪ local (header 기준 중복 제거)
+            // Activity is always merged as a union, conflict or not (mergeComments).
             mergedCol.cards[mergedCardIdx].comments = mergeComments(
                 mergedCol.cards[mergedCardIdx].comments,
                 localEntry.card.comments

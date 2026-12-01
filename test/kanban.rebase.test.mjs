@@ -18,8 +18,9 @@ const list = (title, ...cards) => ({ title, lineNumber: 0, cards });
 // card objects and writes the server's fields into them.
 const plain = value => JSON.parse(JSON.stringify(value));
 const rebase = (base, local, server, activeCardId = '') => rebaseKanbanColumns(plain(base), plain(local), plain(server), activeCardId);
-// What a board says: its lists, and each card's id, title and comments.
-const shape = columns => plain(columns).map(column => [column.title, column.cards.map(c => [c.id, c.text, c.comments.map(comment => comment.header)])]);
+// What a board says: its lists, and each card's id, title and Activity entries, each its header
+// followed by its details.
+const shape = columns => plain(columns).map(column => [column.title, column.cards.map(c => [c.id, c.text, c.comments.map(comment => [comment.header, ...comment.details].join(' '))])]);
 const titles = columns => plain(columns).map(column => [column.title, column.cards.map(c => `${c.id}:${c.text}`)]);
 
 test('a card moved here stays moved, beside a card the server renamed', () => {
@@ -69,6 +70,37 @@ test('comments added on both sides are all kept, the server’s first', () => {
     const local = [list('L1', card('a', 'A', { comments: [comment('h1'), comment('here')] }))];
     const server = [list('L1', card('a', 'A', { comments: [comment('h1'), comment('there')] }))];
     assert.deepEqual(shape(rebase(base, local, server).columns), [['L1', [['a', 'A', ['h1', 'there', 'here']]]]]);
+});
+
+// Two files dropped on a card in one second write two Activity entries under one header, because
+// the header is the author and the time to the second (buildCommentEntry). Until 2026-12-01 the
+// merge told entries apart by header alone, within each side as well as across them, so a replay
+// kept the first of the two and the save after it wrote the page without the second.
+const atTen = '[User:Alice] [2026-12-01]T10:00:00Z';
+const upload = file => ({ header: atTen, details: [`[[Attachment(${file})]]`] });
+
+test('entries under one header all survive a replay', () => {
+    const dropped = [list('L1', card('a', 'A', { comments: [upload('one.png'), upload('two.png')] }))];
+    assert.deepEqual(shape(rebase(dropped, dropped, dropped).columns), [['L1', [['a', 'A', [`${atTen} [[Attachment(one.png)]]`, `${atTen} [[Attachment(two.png)]]`]]]]]);
+});
+
+test('entries both sides added under one header are all kept, the server’s first', () => {
+    // One author's two tabs, each dropping a file in the same second.
+    const base = [list('L1', card('a', 'A'))];
+    const local = [list('L1', card('a', 'A', { comments: [upload('here.png')] }))];
+    const server = [list('L1', card('a', 'A', { comments: [upload('there.png')] }))];
+    assert.deepEqual(shape(rebase(base, local, server).columns), [['L1', [['a', 'A', [`${atTen} [[Attachment(there.png)]]`, `${atTen} [[Attachment(here.png)]]`]]]]]);
+});
+
+test('an entry written twice stays twice, and a third written here is added', () => {
+    // A property set to a value, to another and back within one second writes the same entry twice.
+    // The merge counts entries: it keeps as many of each as the side that has more.
+    const same = { header: atTen, details: ['Card Property Update - x'] };
+    const line = `${atTen} Card Property Update - x`;
+    const twice = [list('L1', card('a', 'A', { comments: [same, same] }))];
+    const thrice = [list('L1', card('a', 'A', { comments: [same, same, same] }))];
+    assert.deepEqual(shape(rebase(twice, twice, twice).columns), [['L1', [['a', 'A', [line, line]]]]]);
+    assert.deepEqual(shape(rebase(twice, thrice, twice).columns), [['L1', [['a', 'A', [line, line, line]]]]]);
 });
 
 test('a card the server deleted stays deleted, and an edit made here to it is reported', () => {
@@ -138,7 +170,13 @@ const randomBoard = rnd => {
         const cardCount = Math.floor(rnd() * 5);
         for (let j = 0; j < cardCount; j++) {
             fresh += 1;
-            cards.push(card(`c${fresh}`, `Card ${fresh}`, { comments: [{ header: `h${fresh}`, details: [] }] }));
+            // Every third card holds two entries under one header, as two files dropped in one second
+            // leave. Decided by the counter rather than by rnd, so the boards are the ones they were
+            // before such cards existed.
+            const comments = fresh % 3 === 0
+                ? [{ header: `h${fresh}`, details: ['one.png'] }, { header: `h${fresh}`, details: ['two.png'] }]
+                : [{ header: `h${fresh}`, details: [] }];
+            cards.push(card(`c${fresh}`, `Card ${fresh}`, { comments }));
         }
         lists.push(list(`L${fresh}-${i}`, ...cards));
     }
@@ -164,7 +202,13 @@ const change = (board, rnd, times) => {
             case 1: { const to = pick(lists); to.cards.splice(at(to.cards), 0, card(`n${fresh}`, `New ${fresh}`)); } break;
             case 2: if (withCards.length) { const from = pick(withCards); from.cards.splice(Math.floor(rnd() * from.cards.length), 1); } break;
             case 3: if (withCards.length) { const target = pick(pick(withCards).cards); target.text = `${target.text} r${fresh}`; } break;
-            case 4: if (withCards.length) { pick(pick(withCards).cards).comments.push({ header: `x${fresh}`, details: [] }); } break;
+            case 4: if (withCards.length) {
+                // Every other new entry goes under the header the card's first entry has, as a
+                // second file dropped in the same second does.
+                const target = pick(pick(withCards).cards);
+                const header = fresh % 2 === 0 && target.comments.length ? target.comments[0].header : `x${fresh}`;
+                target.comments.push({ header, details: [`d${fresh}`] });
+            } break;
             case 5: lists.splice(at(lists), 0, list(`N${fresh}`)); break;
             case 6: pick(lists).title = `R${fresh}`; break;
             case 7: if (lists.length > 1) { lists.splice(Math.floor(rnd() * lists.length), 1); } break;

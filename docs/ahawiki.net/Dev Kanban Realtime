@@ -52,7 +52,7 @@ currentCardUpdateHandler	null	현재 열린 모달의 kanban:card.remoteupdated 
  * `deepCloneColumns(cols)` — 컬럼 배열 깊은 복사
  * `cardDataEqual(a, b)` — 두 카드의 데이터 필드 동등 비교 (id, text, classNames, description, properties)
   ** `comments`(Activity)는 항상 union 병합하므로 비교에서 제외
- * `mergeComments(serverComments, localComments)` — header 기준 유니온 병합 (server 우선, 이후 local-only 추가)
+ * `mergeComments(serverComments, localComments)` — Activity 항목의 유니온 병합. 항목은 header 와 details 를 함께 보고, 같은 항목은 개수를 센다 (server 우선, 이후 local 에만 더 있는 것). 아래 '''댓글 병합이 중요한 이유'''
  * `findKanbanBlockInRaw(rawText, hintLineStart)` — 원문에서 칸반 블록 위치 탐지, `{interpreterLineStart, lineEnd, contentText}` 반환
   ** 전체 페이지 칸반(맨 위 `#!` 줄 가운데 인터프리터가 `Kanban`), 임베드 칸반(`[[[#!Kanban...` 블록) 모두 지원
   ** `hintLineStart` 가 포함된 블록 우선 반환, 없으면 가장 가까운 블록 반환
@@ -90,8 +90,11 @@ Step 2 — 서버에 있는 카드별 데이터 필드(제목·설명·속성·c
   → 서버 데이터 그대로
 
 Step 3 — 댓글 병합 (데이터 충돌 여부와 무관하게 항상 실행)
-  merged.comments = server.comments + (local.comments 중 header 가 server 에 없는 것)
-  ※ base 는 보지 않는다. 순서는 server 먼저, local-only 가 뒤
+  항목 = header + details (페이지가 다시 읽는 대로 줄마다 trim 해서 비교)
+  merged.comments = server.comments 전부
+                  + (local.comments 가운데, 같은 항목을 server 보다 많이 가진 만큼)
+  ※ 같은 항목이 server 에 n 개, local 에 m 개면 max(n, m) 개가 남는다
+  ※ base 는 보지 않는다. 순서는 server 먼저, 그다음 local 에만 더 있는 것이 local 순서대로
   ※ 모달 열린 카드도 같은 병합을 거친다(원본 객체의 comments 를 교체)
 
 병합 뒤 base = server  (방금 받은 서버 상태의 복사본)
@@ -103,7 +106,19 @@ Step 3 — 댓글 병합 (데이터 충돌 여부와 무관하게 항상 실행)
 
 두 탭에서 같은 카드에 동시에 댓글을 달면, 양쪽 모두 `Activity`가 추가된다.
 `Activity`를 충돌 판정에 포함하면 항상 "둘 다 변경" → 서버 승리 → 로컬 댓글 소실.
-`cardDataEqual`은 `comments`를 비교하지 않고, `mergeComments(server, local)`로 두 댓글 목록을 header 기준으로 합친다. 409 재시도도 같은 방식으로 합치므로(`rebaseKanbanColumns`) 늦게 저장한 탭이 먼저 단 댓글을 서버에서 지우지 않는다. 2026-09-15 전에는 재시도가 자기 본문을 그대로 보내서, 먼저 단 댓글이 서버에서 사라지고 그 탭 화면에만 남았다.
+`cardDataEqual`은 `comments`를 비교하지 않고, `mergeComments(server, local)`로 두 댓글 목록을 항목 단위로 합친다. 409 재시도도 같은 방식으로 합치므로(`rebaseKanbanColumns`) 늦게 저장한 탭이 먼저 단 댓글을 서버에서 지우지 않는다. 2026-09-15 전에는 재시도가 자기 본문을 그대로 보내서, 먼저 단 댓글이 서버에서 사라지고 그 탭 화면에만 남았다.
+
+'''항목은 header 와 details 를 함께 본다.''' header 는 작성자와 초 단위 시각뿐이라(`buildCommentEntry`), 한 사람이 1초 안에 쓴 항목은 header 가 같다. 파일 두 개를 카드에 한 번에 끌어다 놓으면 파일마다 항목을 하나씩 써서(`attachFilesToCard`) 그렇게 된다. 2026-12-01 까지는 header 만 보았고, 양쪽 사이뿐 아니라 한쪽 목록 안에서도 걸렀다. 그래서 다음 rebase(페이지를 연 뒤 첫 저장, 409 재시도)나 원격 병합이 그런 항목 가운데 첫 것만 남겼고, 그다음 저장이 나머지 없이 페이지를 썼다. 한 사람의 두 탭이 같은 초에 쓴 서로 다른 항목도 하나가 사라졌다.
+
+'''같은 항목은 개수를 센다.''' 같은 항목이 server 에 n 개, local 에 m 개 있으면 max(n, m) 개가 남는다. 똑같은 항목이 한 목록에 둘 있을 수 있다 — 1초 안에 속성을 한 값으로, 다른 값으로, 다시 처음 값으로 바꾸면 첫째와 셋째 항목이 같다. header 와 details 로 구별하기만 하면 그런 항목이 다음 병합에서 하나로 줄어든다. 아무도 바꾸지 않은 보드를 병합이 바꾸는 것이다. 세면 어떤 목록이든 자기 자신과 병합해 그대로 돌아온다.
+
+'''비교는 페이지가 다시 읽는 모양으로 한다.''' `parseKanbanText` 는 항목의 줄을 trim 해서 읽고, 이 탭은 쓴 그대로 들고 있다. 그대로 비교하면 앞뒤 공백 하나로 한 항목이 둘이 된다. 지금 항목을 쓰는 곳은 모두 trim 한 값을 쓰지만, 비교는 그것에 기대지 않는다.
+
+'''구별하지 못하는 것.''' 두 탭이 따로 같은 항목 — 같은 작성자, 같은 초, 같은 내용 — 을 쓰면 하나만 남는다. base 를 보지 않으니 «양쪽이 이미 가진 한 항목»과 가릴 수 없다. 페이지에서는 똑같은 두 줄 가운데 하나가 빠지는 것이라 잃는 내용은 없다.
+
+'''택하지 않은 것 — base 를 넣은 개수(server + local − base).''' 위의 경우도 가리고, 편집기에서 지운 항목을 다른 탭이 되살리지도 않는다. 하지만 base 가 서버보다 뒤처져 있으면 항목이 두 번 들어간다. base 는 저장이 성공했다는 응답이나 원격 병합으로만 바뀌는데, 저장한 탭은 자기 저장의 `page.updated` 를 받지 않는다([Dev WebSocket]). 그래서 저장이 서버에는 들어갔는데 응답을 받지 못하면 base 는 그 저장 전 상태로 남고, 그 탭의 다음 저장은 409 를 받아 그 base 로 rebase 한다. 그 저장이 더한 항목은 server 와 local 에 있고 base 에는 없으니 둘이 된다. max(n, m) 은 base 가 어떻든 양쪽이 이미 가진 항목을 늘리지 않는다.
+
+확인: `test/kanban.rebase.test.mjs`, `test/kanban.remote-merge.test.mjs`. rebase 의 무작위 보드도 세 카드에 하나꼴로 한 header 아래 항목 둘을 가진다 — 2026-12-01 전의 무작위 보드는 항목마다 header 가 달라서 이 경우를 만들지 못했다.
 
 === active card 참조 보존 + 모달 in-place 업데이트
 
@@ -214,7 +229,7 @@ mutationQueue = mutationQueue
 
  * 모달 열린 채 원격에서 카드 삭제 — 병합 때 보드에서는 사라지지만 모달은 그대로 열려 있고, 그 뒤 모달에서 한 편집은 저장되지 않는다(카드가 `columns` 에 없다). 카드가 `baseColumns` 에 없을 때(이 탭에서 추가했는데 저장이 성공하지 못한 카드)만 Step 1 이 다시 넣는다 — 원격으로 들어온 카드는 그 병합에서 base 에 들어간다. 다시 넣는 것도 `cloneCardData` 사본이라 모달의 `card` 는 여전히 `columns` 밖이고, 그 뒤 모달 편집은 저장되지 않는다
  * 대용량 페이지 성능 — `action=raw` 전체 텍스트 fetch. 장기적으로 칸반 블록만 반환하는 API 추가 검토
- * 댓글 시간순 정렬 — `mergeComments`는 server 우선 + local-only 추가 순으로 병합하므로 타임스탬프 역순이 어긋날 수 있음. 추후 header의 timestamp 파싱 후 정렬 고려
+ * 댓글 순서 — 보드는 새 항목을 맨 위에 쓰는데(`unshift`), `mergeComments` 는 이 탭에만 있는 항목을 server 의 항목 뒤에 붙인다. 그래서 rebase 를 거치는 저장 — 페이지를 연 뒤 첫 저장과 409 재시도 — 이 더한 항목은 맨 아래로 간다(2026-12-01 실제 스크립트로 확인). header 의 시각으로 정렬하는 안을 생각할 수 있다
 
 == 관련 문서
  * [Dev WebSocket] — 기존 WebSocket 인프라 (PageCursorHub, saveSenderId, page.updated 상세)
