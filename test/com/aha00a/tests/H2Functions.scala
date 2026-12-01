@@ -8,20 +8,15 @@ import java.time.LocalDateTime
 import scala.util.matching.Regex
 
 /**
- * MySQL functions H2 does not have, for a spec whose requests run SQL that calls one. A spec asks
- * for them with `createAliases()` after TestSchema.createAll.
+ * MySQL functions H2 does not have, which the app's SQL calls. TestSchema.createAll creates them
+ * after the tables, for every spec.
  *
  * `DATE_FORMAT` is the one so far. Several queries the app runs format a time with it, and until
- * 2026-12-01 no spec could pass one: `Attachment.selectByObjectKey` is among them, and every
- * request that deletes an attachment runs it (WikiAttachmentDeleteSpec).
- *
- * Not given to every spec, because of what it would change. `PageLogic.calculate` starts with a
- * page's representative image, which runs `Attachment.selectUploadedByPage`; without the function
- * that throws, and the rest of the calculation -- terms, similar pages, links, schema.org rows --
- * has never run in a spec. With it the calculation runs to the end, and a spec that renders a page
- * twice while a calculation queued earlier is still running gets two different pages:
- * SingleConnectionRenderSpec's map does. Letting the calculation run in every spec is its own
- * change; wiki page Dev Testing.
+ * 2026-12-01 no spec could pass one. `Attachment.selectByObjectKey` is among them, and every request
+ * that deletes an attachment runs it. So is `Attachment.selectUploadedByPage`, the first query of a
+ * page calculation (`PageLogic.calculate`): in every spec the calculation stopped there, and what it
+ * does after -- terms, similar pages, links, schema.org rows -- had never run in one. What running
+ * it changed is on the wiki page Dev Testing, «H2 에 없는 MySQL 함수».
  */
 object H2Functions {
   def createAliases()(implicit connection: Connection): Unit =

@@ -2,7 +2,6 @@ package com.aha00a.controllers
 
 import anorm.SqlParser.str
 import anorm._
-import com.aha00a.tests.H2Functions
 import com.aha00a.tests.TestApplication
 import com.aha00a.tests.TestSchema
 import logics.SessionLogic
@@ -59,8 +58,6 @@ class WikiAttachmentDeleteSpec extends PlaySpec with GuiceOneAppPerSuite with Be
     super.beforeAll()
     db.withConnection { implicit connection =>
       TestSchema.createAll()
-      // Attachment.selectByObjectKey, which every delete runs, formats a time with DATE_FORMAT.
-      H2Functions.createAliases()
       Seq(
         "INSERT INTO Site (seq, name, abbr, mainDomain) VALUES (1, 'TestWiki', 'TestWiki', 'localhost')",
         "INSERT INTO SiteDomain (site, domain) VALUES (1, 'localhost')",

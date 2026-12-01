@@ -621,8 +621,8 @@ object ApiAdminReport {
    *
    * The SQL is YEAR() and MONTH() rather than DATE_FORMAT(), which H2 does not have, so that
    * the spec can run this against the test schema. The other reports in this file predate
-   * that concern; since 2026-12-01 a spec that runs one can give H2 a DATE_FORMAT() for the
-   * letters the app writes (H2Functions in the tests).
+   * that concern. Since 2026-12-01 the specs' H2 has a DATE_FORMAT() for the letters the app
+   * writes (H2Functions in the tests), so they could be run there too.
    *
    * `now` is a parameter so the spec can fix it. Every month in the series is returned, with
    * zeros where nothing happened — a month missing from a table reads as a gap in the data,

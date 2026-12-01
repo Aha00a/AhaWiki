@@ -63,9 +63,13 @@ ssh <host> "mysqldump --defaults-file=<admin cnf> --default-character-set=utf8mb
 
 === H2 에 없는 MySQL 함수
 
-H2 에는 MySQL 의 `DATE_FORMAT` 이 없어서, 그것으로 시각을 적는 쿼리를 지나는 스펙은 2026-12-01 까지 하나도 돌 수 없었다 — 첨부를 지우는 요청이 모두 지나는 `Attachment.selectByObjectKey` 가 그렇다. 그런 스펙은 `TestSchema.createAll` 뒤에 `H2Functions.createAliases` 를 불러, `CREATE ALIAS` 로 그 이름을 `H2Functions.dateFormat` 에 잇는다(`WikiAttachmentDeleteSpec`). 앱이 쓰는 형식 글자(`%Y %m %d %H %i %s`)만 알고, 다른 글자를 만나면 그 글자를 대며 실패한다.
+H2 에는 MySQL 의 `DATE_FORMAT` 이 없다. `TestSchema.createAll` 이 테이블을 다 만든 뒤 `H2Functions.createAliases` 를 불러, `CREATE ALIAS` 로 그 이름을 `H2Functions.dateFormat` 에 잇는다. 앱이 쓰는 형식 글자(`%Y %m %d %H %i %s`)만 알고, 다른 글자를 만나면 그 글자를 대며 실패한다.
 
-'''모든 스펙에 주지 않았다.''' 그러면 바뀌는 것이 이것보다 크다. `PageLogic.calculate` 는 페이지의 대표 그림부터 구하는데, 그것이 `Attachment.selectUploadedByPage` 를 부르고, 스펙에서는 거기서 `DATE_FORMAT` 이 없다며 예외가 난다. 그래서 '''스펙에서는 페이지 계산이 첫 줄에서 멈춰 왔다''' — 단어·비슷한 페이지·링크·schema.org 행을 계산하는 나머지는 어느 스펙에서도 돈 적이 없다. 2026-12-01 에 모든 스펙에 줘 보니 계산이 끝까지 돌았고, `SingleConnectionRenderSpec` 의 "같은 지도를 매번 똑같이 그린다" 가 실패했다: 앞 단계가 건 계산이 두 번의 렌더 사이에 끝나서 두 번째에만 See Also 가 붙었다. 계산이 끝까지 도는 스펙은 따로 할 일이다.
+2026-12-01 전에는 그것으로 시각을 적는 쿼리를 지나는 스펙이 하나도 돌 수 없었다. 첨부를 지우는 요청이 모두 지나는 `Attachment.selectByObjectKey` 가 그렇고, '''페이지 계산도 첫 줄에서 멈췄다''' — `PageLogic.calculate` 는 대표 그림부터 구하는데 그것이 `Attachment.selectUploadedByPage` 를 부르고, 거기서 예외가 났다. 단어·비슷한 페이지·링크·schema.org 행을 계산하는 나머지는 어느 스펙에서도 돈 적이 없었다. 그날 전체 실행에서 계산 9번이 모두 그렇게 죽었고(액터 오류 9), 함수를 준 뒤에는 11번이 끝까지 돌고 오류가 없다. 그 뒤의 쿼리에는 H2 가 거부하는 것이 없었다.
+
+계산은 진짜 액터를 쓰는 스펙에서만 돈다 — `ReaderWithoutPermissionSpec`, `SingleConnectionRenderSpec`, 그리고 보기가 계산을 묻는 날의 `ScriptLiteralSpec`. 나머지는 `WikiActors` 를 `deadLetters` 로 두어 계산이 없다.
+
+계산이 끝까지 돌면 그동안 페이지가 바뀐다. 보기는 열에 한 번, 최근에 계산되지 않은 페이지의 계산을 걸고(`Wiki.view`, `PageLogic.isCalculatedRecently`), 계산이 링크를 만들면 See Also 가 붙는다. 함수를 처음 모든 스펙에 줬을 때 `SingleConnectionRenderSpec` 의 "같은 지도를 매번 똑같이 그린다" 가 실패했다: 보기가 건 계산이 두 렌더 사이에 끝나 두 번째에만 See Also 가 있었다. 그래서 '''한 페이지를 두 번 그려 견주는 스펙은 그 페이지를 먼저 계산해 둔다.''' 그 스펙은 `beforeAll` 에서 `ServicePageCalculator.calculate` 로 그렇게 한다. 계산해 둔 페이지는 보기가 계산을 물어도 액터가 건너뛴다.
 
 == 이렇게 만들며 찾은 것
 
@@ -111,8 +115,6 @@ MySQL 날짜 함수	`UPDATE` 안의 `DATE_ADD(...)`
 ]]]
 
  `ALTER` 만이 아니다 — `TRUNCATE`, `rename table`, 데이터를 고치는 `UPDATE` 도 있다. 덤프에는 하나도 없다 — `CREATE TABLE` 뿐이다 — evolution 이 안 되는 곳에서 덤프가 되는 이유가 그것이다.
-
- * 스펙에서는 페이지 계산(`PageLogic.calculate`)이 첫 줄에서 멈춘다 — 위 '''H2 에 없는 MySQL 함수'''.
 
  * `schema/schema.sql` 갱신은 여전히 손으로 하는 단계이고, 아무도 덤프하지 않은 스키마 변경은 스펙을 어제의 모양으로 테스트하게 놔둔다. 실패 양상은 전보다 순하다 — 스펙마다 제각각의 발명품 대신 스위트 전체가 하나의 낡은 스키마에서 돈다 — 하지만 그것을 일어나게 만드는 것은 없다.
 

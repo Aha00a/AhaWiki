@@ -29,8 +29,8 @@ import scala.util.matching.Regex
  * Three adjustments happen while loading, each for a MySQL/H2 difference rather than a
  * difference of opinion about the schema: foreign keys are added afterwards, `tinyint(1)` is
  * read back as BOOLEAN, and keys onto non-unique columns are dropped. The wiki page
- * `docs/ahawiki.net/Dev Testing` explains each and what the third one costs. The MySQL functions
- * H2 lacks are not added here: a spec that needs one asks for it (H2Functions).
+ * `docs/ahawiki.net/Dev Testing` explains each and what the third one costs. After the tables come
+ * the MySQL functions the app's SQL calls and H2 lacks (H2Functions).
  */
 object TestSchema {
   private val createTableName: Regex = """CREATE TABLE `(\w+)`""".r
@@ -102,5 +102,6 @@ object TestSchema {
   def createAll()(implicit connection: Connection): Unit = {
     createStatements.foreach(statement => SQL(statement).execute())
     alterStatements.foreach(statement => SQL(statement).execute())
+    H2Functions.createAliases()
   }
 }

@@ -26,8 +26,8 @@ import play.api.test.Helpers._
   *
   * A pool of one makes that deterministic: any second connection asked for while the first is
   * held can never arrive. The timeout is a second rather than Hikari's minimum so that waiting for
-  * another thread's short use of the connection (the page calculation a view sometimes queues)
-  * still succeeds; waiting for oneself never does.
+  * another thread's short use of the connection (the page calculation an edit queues, or the check
+  * a view's request for one makes) still succeeds; waiting for oneself never does.
   *
   * The site has a seq and host of its own, because the memory caches are shared by every spec in
   * the JVM and keyed by site. */
@@ -111,6 +111,16 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
     // In production the access-log filter resolves the site before the action opens its
     // connection, so the view never loads this cache itself. Specs run without filters.
     logics.AhaWikiCacheMemoryDomainSite.refresh()(app.injector.instanceOf[play.api.db.Database])
+    // Each page calculated before anything renders it, as a saved page is in production. A view
+    // asks for a calculation only of a page whose last one is old or of an older revision
+    // (PageLogic.isCalculatedRecently), so nothing below changes a page between two renders of it.
+    // Until 2026-12-01 a calculation stopped at its first query in the specs (H2Functions); when it
+    // first ran to the end, one a view had asked for landed between the map case's two renders,
+    // and only the second had the See Also its links give.
+    implicit val wikiActors: models.WikiActors = app.injector.instanceOf[models.WikiActors]
+    val calculator = app.injector.instanceOf[services.ServicePageCalculator]
+    val site = models.tables.Site(61, "SingleConnection", "SingleConnection", host)
+    Seq("Other", "Pool", "Places").foreach(name => calculator.calculate(site, name))
   }
 
   override def afterAll(): Unit = {
