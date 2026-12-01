@@ -1,0 +1,148 @@
+package com.aha00a.controllers
+
+import anorm.SqlParser.str
+import anorm._
+import com.aha00a.tests.H2Functions
+import com.aha00a.tests.TestApplication
+import com.aha00a.tests.TestSchema
+import logics.SessionLogic
+import models.WikiActors
+import models.tables.Page
+import org.apache.pekko.actor.ActorSystem
+import org.scalatest.BeforeAndAfterAll
+import org.scalatestplus.play.PlaySpec
+import org.scalatestplus.play.guice.GuiceOneAppPerSuite
+import play.api.Application
+import play.api.cache.SyncCacheApi
+import play.api.db.Database
+import play.api.inject.bind
+import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.mvc.Result
+import play.api.test.FakeRequest
+import play.api.test.Helpers._
+
+import java.time.LocalDateTime
+import scala.concurrent.Future
+
+/**
+ * What `POST /api/deleteAttachment` deletes. Since 2026-12-01 a file the page's latest text still
+ * names is kept, with 409, unless the request says `evenIfNamed=true` (WikiAttachment.deleteAttachment).
+ * Until then any attachment of the page was deleted on request, and a Kanban board asked for every
+ * file a deleted card listed -- other cards' files among them -- before the card's removal was saved.
+ *
+ * S3 is not configured here, so a delete that gets past the check fails at S3 with 500 and its row
+ * stays Uploaded. 500 is how these cases tell a file the check let through from one it kept.
+ */
+class WikiAttachmentDeleteSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
+
+  private val dbName = TestApplication.randomDbName("attachment_delete")
+  private lazy val actorSystem = ActorSystem("attachment-delete-spec")
+
+  override def fakeApplication(): Application =
+    GuiceApplicationBuilder()
+      .configure(TestApplication.baseConfiguration(dbName) ++ Map(
+        // Blank already; said here because what the cases mean depends on it.
+        "AhaWiki.aws.AWS_REGION" -> "",
+        "AhaWiki.aws.s3.bucket" -> "",
+      ))
+      .overrides(
+        bind[SyncCacheApi].toInstance(new TestApplication.TestSyncCacheApi),
+        bind[WikiActors].toInstance(WikiActors(actorSystem.deadLetters, actorSystem.deadLetters)),
+      )
+      .build()
+
+  private def db: Database = app.injector.instanceOf[Database]
+
+  private implicit val site: models.tables.Site = models.tables.Site(1, "TestWiki", "TestWiki", "localhost")
+
+  override def beforeAll(): Unit = {
+    super.beforeAll()
+    db.withConnection { implicit connection =>
+      TestSchema.createAll()
+      // Attachment.selectByObjectKey, which every delete runs, formats a time with DATE_FORMAT.
+      H2Functions.createAliases()
+      Seq(
+        "INSERT INTO Site (seq, name, abbr, mainDomain) VALUES (1, 'TestWiki', 'TestWiki', 'localhost')",
+        "INSERT INTO SiteDomain (site, domain) VALUES (1, 'localhost')",
+        "INSERT INTO User (seq, nickname) VALUES (1, 'owner')",
+        "INSERT INTO UserEmail (`user`, email, isPrimary) VALUES (1, 'owner@example.com', TRUE)",
+        "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (1, '', 'All', '', 'Login', 255)",
+      ).foreach(sql => SQL(sql).execute())
+    }
+    TestApplication.resetMemoryCaches()
+  }
+
+  override def afterAll(): Unit = {
+    actorSystem.terminate()
+    super.afterAll()
+  }
+
+  private def insertPage(name: String, content: String): Unit =
+    db.withConnection { implicit connection =>
+      Page.insert(Page(name, 1, LocalDateTime.now(), None, Some(1), "127.0.0.1", "r1", isMinorEdit = false, content))
+    }
+
+  private def insertAttachment(pageName: String, objectKey: String): Unit =
+    db.withConnection { implicit connection =>
+      SQL"""
+        INSERT INTO Attachment (site, pageName, originalFilename, storedFilename, bucket, objectKey, contentType, fileSize, status)
+        VALUES (1, $pageName, 'a.png', 'a.png', 'test-bucket', $objectKey, 'image/png', 10, 'Uploaded')
+      """.executeUpdate()
+    }
+
+  private def statusOf(objectKey: String): String =
+    db.withConnection { implicit connection =>
+      SQL"SELECT status FROM Attachment WHERE objectKey = $objectKey".as(str("status").single)
+    }
+
+  private def delete(pageName: String, objectKey: String, more: (String, String)*): Future[Result] =
+    route(app, FakeRequest(POST, "/api/deleteAttachment")
+      .withSession(SessionLogic.sessionKeySeq -> "1", SessionLogic.sessionKeyNickname -> "owner")
+      .withFormUrlEncodedBody(Seq("pageName" -> pageName, "objectKey" -> objectKey) ++ more: _*)).get
+
+  // A board with one card left, which names the file the deleted card named too.
+  private def board(argument: String): String =
+    Seq("[[[#!Kanban", "=== ToDo", "==== Keeper ==== #keeper", "===== Property", s" * Attachment: [[Attachment($argument)]]", "===== Activity", "]]]").mkString("\n")
+
+  "Deleting an attachment" should {
+    "keep a file the page still names, and say so with 409" in {
+      insertPage("Named", board("a.png/a.2026-12-01T10-00-00.png"))
+      insertAttachment("Named", "Attachment/1/Named/a.png/a.2026-12-01T10-00-00.png")
+
+      val result = delete("Named", "a.png/a.2026-12-01T10-00-00.png")
+
+      status(result) mustBe CONFLICT
+      contentAsString(result) must include("still names")
+      statusOf("Attachment/1/Named/a.png/a.2026-12-01T10-00-00.png") mustBe "Uploaded"
+    }
+
+    "keep it whichever spelling of the key the request and the page use" in {
+      insertPage("Whole", board("Attachment/1/Whole/b.png/b.2026-12-01T10-00-00.png"))
+      insertAttachment("Whole", "Attachment/1/Whole/b.png/b.2026-12-01T10-00-00.png")
+
+      status(delete("Whole", "b.png/b.2026-12-01T10-00-00.png")) mustBe CONFLICT
+      status(delete("Whole", "Attachment/1/Whole/b.png/b.2026-12-01T10-00-00.png")) mustBe CONFLICT
+    }
+
+    "go on to delete a file the page no longer names" in {
+      insertPage("Unnamed", board("other.png/other.2026-12-01T10-00-00.png"))
+      insertAttachment("Unnamed", "Attachment/1/Unnamed/c.png/c.2026-12-01T10-00-00.png")
+
+      status(delete("Unnamed", "c.png/c.2026-12-01T10-00-00.png")) mustBe INTERNAL_SERVER_ERROR
+    }
+
+    "go on to delete a file of a page that was never saved, which names nothing" in {
+      insertAttachment("NeverSaved", "Attachment/1/NeverSaved/d.png/d.2026-12-01T10-00-00.png")
+
+      status(delete("NeverSaved", "d.png/d.2026-12-01T10-00-00.png")) mustBe INTERNAL_SERVER_ERROR
+    }
+
+    "go on to delete a file the page still names when the request says evenIfNamed, as the editor's list does" in {
+      insertPage("Picked", board("e.png/e.2026-12-01T10-00-00.png"))
+      insertAttachment("Picked", "Attachment/1/Picked/e.png/e.2026-12-01T10-00-00.png")
+
+      status(delete("Picked", "e.png/e.2026-12-01T10-00-00.png", "evenIfNamed" -> "true")) mustBe INTERNAL_SERVER_ERROR
+      status(delete("Picked", "e.png/e.2026-12-01T10-00-00.png", "evenIfNamed" -> "false")) mustBe CONFLICT
+    }
+  }
+}

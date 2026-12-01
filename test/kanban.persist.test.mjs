@@ -6,7 +6,7 @@
 // saved in between.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bootBoard, loadKanbanHooks, setColumnRects } from './lib/kanban-board.mjs';
+import { bootBoard, fakeKanbanServer as fakeServer, loadKanbanHooks, setColumnRects, settle } from './lib/kanban-board.mjs';
 
 const board = [
     '=== List 1', '==== One ==== #c1', '===== Property', '===== Activity',
@@ -17,28 +17,6 @@ const board = [
 // after it. Drawn, the board's opener is line 2; in the text it is line 3.
 const page = lines => ['#!var x y', '= Title', '[[[#!Kanban', ...lines, ']]]', 'after the board'].join('\n');
 const drawnAt = { lineStart: 2, lineEnd: 15 };
-
-function fakeServer({ text, revision, beforeSave = () => {} }) {
-    const server = { text, revision, posts: [], postHeaders: [] };
-    server.fetch = async (url, options = {}) => {
-        if (url === '/api/csrf') return { ok: true, json: async () => ({ value: 'csrf' }) };
-        if (url.startsWith('/api/pageRevision/')) return { ok: true, json: async () => ({ revision: server.revision }) };
-        if (url.endsWith('?action=raw')) return { ok: true, text: async () => server.text };
-        if (url.startsWith('/w/') && options.method === 'POST') {
-            const params = Object.fromEntries(new URLSearchParams(options.body));
-            server.posts.push(params);
-            server.postHeaders.push(options.headers || {});
-            beforeSave(server, server.posts.length);
-            if (Number(params.revision) !== server.revision) return { ok: false, status: 409 };
-            const lines = server.text.split('\n');
-            server.text = [...lines.slice(0, params.lineStart - 1), ...params.text.split('\n'), ...lines.slice(params.lineEnd - 1)].join('\n');
-            server.revision += 1;
-            return { ok: true, status: 200 };
-        }
-        throw new Error(`unexpected request: ${url}`);
-    };
-    return server;
-}
 
 // Drags the card in List 3 into List 1, as kanban.readonly.test.mjs does.
 function dragThreeIntoOne({ board: boardElement, sortableCreates }) {
@@ -52,9 +30,6 @@ function dragThreeIntoOne({ board: boardElement, sortableCreates }) {
         originalEvent: { clientX: 50, clientY: 340 },
     });
 }
-const settle = async () => {
-    for (let i = 0; i < 100; i++) await new Promise(resolve => setImmediate(resolve));
-};
 
 // The page around the board is untouched, and the third card now sits in the first list.
 function assertMovedIntoPlace(text) {

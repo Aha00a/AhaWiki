@@ -61,6 +61,12 @@ ssh <host> "mysqldump --defaults-file=<admin cnf> --default-character-set=utf8mb
 
 2026-08-17 실측: 동일. 양쪽 다 24개 테이블 488줄. 두 스키마는 갈라지지 않았고, 갈라지면 이것이 알아내는 방법이다.
 
+=== H2 에 없는 MySQL 함수
+
+H2 에는 MySQL 의 `DATE_FORMAT` 이 없어서, 그것으로 시각을 적는 쿼리를 지나는 스펙은 2026-12-01 까지 하나도 돌 수 없었다 — 첨부를 지우는 요청이 모두 지나는 `Attachment.selectByObjectKey` 가 그렇다. 그런 스펙은 `TestSchema.createAll` 뒤에 `H2Functions.createAliases` 를 불러, `CREATE ALIAS` 로 그 이름을 `H2Functions.dateFormat` 에 잇는다(`WikiAttachmentDeleteSpec`). 앱이 쓰는 형식 글자(`%Y %m %d %H %i %s`)만 알고, 다른 글자를 만나면 그 글자를 대며 실패한다.
+
+'''모든 스펙에 주지 않았다.''' 그러면 바뀌는 것이 이것보다 크다. `PageLogic.calculate` 는 페이지의 대표 그림부터 구하는데, 그것이 `Attachment.selectUploadedByPage` 를 부르고, 스펙에서는 거기서 `DATE_FORMAT` 이 없다며 예외가 난다. 그래서 '''스펙에서는 페이지 계산이 첫 줄에서 멈춰 왔다''' — 단어·비슷한 페이지·링크·schema.org 행을 계산하는 나머지는 어느 스펙에서도 돈 적이 없다. 2026-12-01 에 모든 스펙에 줘 보니 계산이 끝까지 돌았고, `SingleConnectionRenderSpec` 의 "같은 지도를 매번 똑같이 그린다" 가 실패했다: 앞 단계가 건 계산이 두 번의 렌더 사이에 끝나서 두 번째에만 See Also 가 붙었다. 계산이 끝까지 도는 스펙은 따로 할 일이다.
+
 == 이렇게 만들며 찾은 것
 
 이것이 대체한 손으로 쓴 사본은 운영과 여러 군데가 달랐다 — 정수 폭 아홉, VARCHAR(255) 로 선언된 TEXT 컬럼 둘, 진짜 컬럼이라면 거부할 `targetType` 을 스펙이 넣을 수 있도록 VARCHAR 로 선언된 ENUM 컬럼 셋, evolution 55 가 떨어뜨린 `UserSite` 테이블 하나.
@@ -105,6 +111,8 @@ MySQL 날짜 함수	`UPDATE` 안의 `DATE_ADD(...)`
 ]]]
 
  `ALTER` 만이 아니다 — `TRUNCATE`, `rename table`, 데이터를 고치는 `UPDATE` 도 있다. 덤프에는 하나도 없다 — `CREATE TABLE` 뿐이다 — evolution 이 안 되는 곳에서 덤프가 되는 이유가 그것이다.
+
+ * 스펙에서는 페이지 계산(`PageLogic.calculate`)이 첫 줄에서 멈춘다 — 위 '''H2 에 없는 MySQL 함수'''.
 
  * `schema/schema.sql` 갱신은 여전히 손으로 하는 단계이고, 아무도 덤프하지 않은 스키마 변경은 스펙을 어제의 모양으로 테스트하게 놔둔다. 실패 양상은 전보다 순하다 — 스펙마다 제각각의 발명품 대신 스위트 전체가 하나의 낡은 스키마에서 돈다 — 하지만 그것을 일어나게 만드는 것은 없다.
 

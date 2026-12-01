@@ -280,12 +280,28 @@ class WikiAttachment @Inject()(
     }
   }
 
+  /**
+   * Deletes one of a page's attachments: the object in S3, and its row marked Deleted.
+   *
+   * A file the page's latest text still names is kept and answered with 409
+   * (MacroAttachment.isNamedIn), unless the request says `evenIfNamed=true`. Until 2026-12-01 any
+   * attachment of the page was deleted on request. A Kanban board deleted every file a card's
+   * Attachment property listed when the card was deleted, before the card's removal was saved --
+   * and the property is page text, so a card listing another card's files, or every file of the
+   * page, took them all. The board now saves the card away first and asks without the flag; the
+   * check here is what holds for a tab still running the old script, and for a name the board
+   * cannot see: outside it, or saved by another session meanwhile.
+   *
+   * The flag is for a file a person picked: the editor's list of attachments, where the text being
+   * edited -- not the saved text -- is what will name the file, and the trash beside a card's
+   * attachment, which has checked that only that card's record of the upload still names it.
+   */
   def deleteAttachment(): Action[AnyContent] = Action { implicit request =>
     import play.api.libs.json.Json
 
-    val form = Form(tuple("pageName" -> text, "objectKey" -> text)).bindFromRequest()
+    val form = Form(tuple("pageName" -> text, "objectKey" -> text, "evenIfNamed" -> optional(boolean))).bindFromRequest()
     form.fold(_ => BadRequest("invalid form"), {
-      case (pageNameRaw, objectKeyRaw) =>
+      case (pageNameRaw, objectKeyRaw, evenIfNamed) =>
         val pageName = pageNameRaw.trim
         val objectKey = objectKeyRaw.trim
         if (pageName.isEmpty || objectKey.isEmpty) {
@@ -299,9 +315,13 @@ class WikiAttachment @Inject()(
                 implicit val contextWikiPage: ContextWikiPage = contextWikiPage0
                 implicit val provider: RequestWrapper = provider0
                 val resolvedObjectKey = resolveAttachmentObjectKey(site.seq, pageName, objectKey)
+                lazy val stillNamed = models.tables.Page.selectLastRevision(pageName)
+                  .exists(page => logics.wikis.macros.MacroAttachment.isNamedIn(page.content, resolvedObjectKey, site.seq, pageName))
                 Attachment.selectByObjectKey(site.seq, pageName, resolvedObjectKey) match {
                   case None =>
                     NotFound("Attachment not found")
+                  case Some(_) if !evenIfNamed.contains(true) && stillNamed =>
+                    Conflict("The page still names this file, so it was kept.")
                   case Some(_) =>
                     try {
                       S3Logic.deleteObject(applicationConf, resolvedObjectKey)

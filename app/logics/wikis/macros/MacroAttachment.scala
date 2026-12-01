@@ -66,6 +66,30 @@ object MacroAttachment extends TraitMacro {
     case _ => (argument.trim, None)
   }
 
+  /** An Attachment macro anywhere in a page's text; its group is the whole argument, width and all. */
+  val regexInText: Regex = """(?is)\[\[Attachment\((.*?)\)]]""".r
+
+  /**
+   * Whether a page's text still names one of its attachments, in which case
+   * WikiAttachment.deleteAttachment keeps the file unless asked not to: an Attachment macro whose
+   * key resolves to it as the page draws it, or the file's stored name -- the key's last part,
+   * which holds its upload time -- anywhere in the text.
+   *
+   * The stored name catches a macro in any spelling, relative or whole, and the ways to name a
+   * file that are not a macro; what it costs is a file kept that could have gone. The macro catches
+   * what the stored name cannot: one written by hand with a character the key holds as `_`, which
+   * the page still draws as the file. The board looks for the stored name too
+   * (`attachmentStoredName` in AhaWiki.Kanban.js).
+   *
+   * The whole text is read, code blocks included, so a file named where it is not drawn is kept as
+   * well. Other pages are not read, though a page can draw another page's attachment by its whole key.
+   */
+  def isNamedIn(content: String, objectKey: String, siteSeq: Long, pageName: String): Boolean = {
+    val storedName = objectKey.split('/').lastOption.getOrElse(objectKey)
+    content.contains(storedName) ||
+      regexInText.findAllMatchIn(content).exists(m => normalizeObjectKey(parseArgument(m.group(1))._1, siteSeq, pageName) == objectKey)
+  }
+
   override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String = {
     val (rawObjectKey, widthOption) = parseArgument(argument)
     val objectKey = normalizeObjectKey(rawObjectKey)

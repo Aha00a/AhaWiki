@@ -299,12 +299,14 @@ const matches = (element, selector) => {
   return false;
 };
 
-export const bootBoard = ({ writable, content, hash = '', currentUserNickname = '', fetchImpl = null, revision = 1, wrap = null } = {}) => {
+// `confirm` answers the board's confirm() dialogs; each message it is asked is kept in `confirms`.
+export const bootBoard = ({ writable, content, hash = '', currentUserNickname = '', fetchImpl = null, revision = 1, wrap = null, confirm = () => true } = {}) => {
   let onReady = null;
   let sortableCreateCount = 0;
   let fetchCalls = 0;
   const copiedTexts = [];
   const sortableCreates = [];
+  const confirms = [];
   const root = new Element('div');
   root.classList.add('InterpreterKanban');
   root.setAttribute('data-page-name', 'Page');
@@ -387,6 +389,7 @@ export const bootBoard = ({ writable, content, hash = '', currentUserNickname = 
       cancelAnimationFrame: () => {},
       addEventListener: () => {},
       removeEventListener: () => {},
+      confirm: (message) => { confirms.push(String(message)); return confirm(String(message)); },
       AhaWikiCurrentUserNickname: currentUserNickname,
       Sortable: {
         create: (element, options) => {
@@ -416,7 +419,49 @@ export const bootBoard = ({ writable, content, hash = '', currentUserNickname = 
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   if (onReady) onReady();
-  return { root, board, body: documentObj.body, copiedTexts, sortableCreateCount, sortableCreates, getFetchCalls: () => fetchCalls, revisionLink, metaWrapper };
+  return { root, board, body: documentObj.body, copiedTexts, confirms, sortableCreateCount, sortableCreates, getFetchCalls: () => fetchCalls, revisionLink, metaWrapper };
+};
+
+// A server holding one page's text. It checks the revision a save was read at and splices the save
+// into its lines as Wiki.save does. Moved here from kanban.persist.test.mjs on 2026-12-01, when the
+// card-delete tests needed the same server.
+//
+// It answers a delete of an attachment as well, and keeps each in `deletes` with the page's text
+// as it was when the delete came: whether the card naming the file was saved away first is part
+// of what those tests check. `refuseDelete` stands in for the real server's refusal (409) of a file
+// the page still names.
+export function fakeKanbanServer({ text, revision, beforeSave = () => {}, refuseDelete = () => false }) {
+    const server = { text, revision, posts: [], postHeaders: [], deletes: [] };
+    server.fetch = async (url, options = {}) => {
+        if (url === '/api/csrf') return { ok: true, json: async () => ({ value: 'csrf' }) };
+        if (url.startsWith('/api/pageRevision/')) return { ok: true, json: async () => ({ revision: server.revision }) };
+        if (url.startsWith('/api/renderAhaMark/')) return { ok: true, json: async () => ({ html: '' }) };
+        if (url.endsWith('?action=raw')) return { ok: true, text: async () => server.text };
+        if (url === '/api/deleteAttachment' && options.method === 'POST') {
+            const params = Object.fromEntries(new URLSearchParams(options.body));
+            server.deletes.push({ ...params, pageText: server.text });
+            if (refuseDelete(params, server)) return { ok: false, status: 409, text: async () => 'The page still names this file.' };
+            return { ok: true, status: 200, json: async () => ({ ok: true }), text: async () => '' };
+        }
+        if (url.startsWith('/w/') && options.method === 'POST') {
+            const params = Object.fromEntries(new URLSearchParams(options.body));
+            server.posts.push(params);
+            server.postHeaders.push(options.headers || {});
+            beforeSave(server, server.posts.length);
+            if (Number(params.revision) !== server.revision) return { ok: false, status: 409 };
+            const lines = server.text.split('\n');
+            server.text = [...lines.slice(0, params.lineStart - 1), ...params.text.split('\n'), ...lines.slice(params.lineEnd - 1)].join('\n');
+            server.revision += 1;
+            return { ok: true, status: 200 };
+        }
+        throw new Error(`unexpected request: ${url}`);
+    };
+    return server;
+}
+
+// Lets every promise the board started run out.
+export const settle = async () => {
+    for (let i = 0; i < 100; i++) await new Promise(resolve => setImmediate(resolve));
 };
 
 export const cardIds = (list) => list.querySelectorAll('.kanban-card').map((card) => card.getAttribute('data-card-id'));

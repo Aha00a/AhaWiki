@@ -121,7 +121,7 @@ Source API:
  * 업로드 성공 시 `[[Attachment(...)]]` macro를 cursor 위치에 삽입한다.
  * image attachment는 thumbnail로 표시하고, 그 외 파일은 icon으로 표시한다.
  * attachment list의 insert button은 macro를 다시 삽입한다.
- * delete button은 `POST /api/deleteAttachment`를 호출한다.
+ * delete button은 `POST /api/deleteAttachment`를 `evenIfNamed=true` 로 호출한다 — 저장된 글이 아직 적고 있는 파일도 지운다. 왜 그런지는 [Dev Attachment] '''첨부파일 삭제'''.
  * `integrityStatus`가 `S3_ONLY`인 항목은 insert/delete action을 숨긴다.
 
 == Wikipedia InfoBox

@@ -846,6 +846,10 @@
         })).then(function () { return true; });
     };
 
+    // A macro's argument can end in a width, `[[Attachment(a.png/a.….png, 300px)]]`, and the width
+    // is not part of the file's key: the same pattern as MacroAttachment.parseArgument. Until
+    // 2026-12-01 the board sent it along when it deleted the file, and the server found no such file.
+    var attachmentWidthSuffixRegex = /,\s*\d+(px|%)?$/;
     var extractAttachmentObjectKeyFromMacro = function (macro) {
         var raw = String(macro || '').trim();
         if (!raw) {
@@ -855,20 +859,119 @@
         if (!match || !match[1]) {
             return '';
         }
-        return match[1].trim();
+        return match[1].replace(attachmentWidthSuffixRegex, '').trim();
     };
 
+    // A file's stored name, the last part of its key: `a.2026-12-01T10-00-00.png`. The upload time
+    // in it makes it one file's alone, and it is there however the key is written -- relative to
+    // the page or whole. It is what the board looks for in a card's text to tell whether the card
+    // names the file, and what the server looks for in the page's text before it deletes one
+    // (MacroAttachment.isNamedIn).
+    var attachmentStoredName = function (objectKey) {
+        var segments = String(objectKey || '').split('/');
+        return (segments[segments.length - 1] || '').trim();
+    };
+
+    var isAttachmentNamedIn = function (text, objectKey) {
+        var storedName = attachmentStoredName(objectKey);
+        return Boolean(storedName) && String(text || '').indexOf(storedName) >= 0;
+    };
+
+    // An Activity entry holding nothing but one file: what a drop or a paste writes when it uploads
+    // a file to a card, beside the file's place in the Attachment property.
+    var isAttachmentUploadRecord = function (comment, storedName) {
+        var details = (comment && comment.details) || [];
+        return details.length === 1 && attachmentStoredName(extractAttachmentObjectKeyFromMacro(details[0])) === storedName;
+    };
+
+    // Everything a card says, as the board saves it -- its title, description, properties and
+    // Activity -- for looking up the files it names. The entries that uploaded `exceptUploadOf`
+    // are left out when it is given: they are the card's record of the file, not a use of it.
+    var cardTextForNames = function (card, exceptUploadOf) {
+        var lines = [card.text || ''].concat(card.description || []);
+        Object.keys(card.properties || {}).forEach(function (key) {
+            (card.properties[key] || []).forEach(function (value) { lines.push(String(value || '')); });
+        });
+        (card.comments || []).forEach(function (comment) {
+            if (exceptUploadOf && isAttachmentUploadRecord(comment, exceptUploadOf)) {
+                return;
+            }
+            lines.push((comment && comment.header) || '');
+            ((comment && comment.details) || []).forEach(function (detail) { lines.push(String(detail || '')); });
+        });
+        return lines.join('\n');
+    };
+
+    // The board's text with `card`'s replaced by `cardText`: '' for a card about to be deleted.
+    var boardTextForNames = function (columns, card, cardText) {
+        var parts = [cardText || ''];
+        (columns || []).forEach(function (column) {
+            (column.cards || []).forEach(function (other) {
+                if (other !== card) {
+                    parts.push(cardTextForNames(other));
+                }
+            });
+        });
+        return parts.join('\n');
+    };
+
+    // The files a card's Attachment property names, one key per file.
     var extractCardAttachmentObjectKeys = function (card) {
         if (!card || !card.properties || !Array.isArray(card.properties.Attachment)) {
             return [];
         }
-        var objectKeys = card.properties.Attachment
+        var seen = {};
+        return card.properties.Attachment
             .map(extractAttachmentObjectKeyFromMacro)
-            .filter(function (objectKey) { return Boolean(objectKey); });
-        return Array.from(new Set(objectKeys));
+            .filter(function (objectKey) {
+                var storedName = attachmentStoredName(objectKey);
+                if (!storedName || seen[storedName]) {
+                    return false;
+                }
+                seen[storedName] = true;
+                return true;
+            });
     };
 
-    var requestDeleteAttachmentObject = function (pageName, objectKey) {
+    // What deleting `card` deletes: the files its Attachment property names that no other card on
+    // the board names. A card can list any file of the page -- the property is page text, and
+    // anyone who may edit the page writes it -- so until 2026-12-01 deleting a card that listed
+    // another card's file, as spam or as a copy, deleted the file for both.
+    var splitCardFilesForDelete = function (columns, card) {
+        var otherText = boardTextForNames(columns, card, '');
+        var files = { deleted: [], kept: [] };
+        extractCardAttachmentObjectKeys(card).forEach(function (objectKey) {
+            (isAttachmentNamedIn(otherText, objectKey) ? files.kept : files.deleted).push(objectKey);
+        });
+        return files;
+    };
+
+    // The confirm names every file the delete takes with it -- that list is what shows a card
+    // listing files that are not its own -- up to a length a dialog can show, and counts the rest.
+    var CARD_DELETE_CONFIRM_FILE_LIMIT = 20;
+    var buildCardDeleteConfirm = function (card, files) {
+        var lines = ['Delete card "' + (card.text || '') + '"?'];
+        if (files.deleted.length > 0) {
+            lines.push('', 'These files are deleted with it:');
+            files.deleted.slice(0, CARD_DELETE_CONFIRM_FILE_LIMIT).forEach(function (objectKey) {
+                lines.push(' - ' + attachmentStoredName(objectKey));
+            });
+            if (files.deleted.length > CARD_DELETE_CONFIRM_FILE_LIMIT) {
+                lines.push(' - and ' + (files.deleted.length - CARD_DELETE_CONFIRM_FILE_LIMIT) + ' more');
+            }
+        }
+        if (files.kept.length === 1) {
+            lines.push('', '1 file it names is kept, because another card names it too.');
+        } else if (files.kept.length > 1) {
+            lines.push('', files.kept.length + ' files it names are kept, because other cards name them too.');
+        }
+        return lines.join('\n');
+    };
+
+    // Without evenIfNamed the server deletes only a file the page no longer names, and answers 409
+    // for one it still does. evenIfNamed is for a file a person picked, which the board has checked
+    // nothing but its own card's record of the upload still names.
+    var requestDeleteAttachmentObject = function (pageName, objectKey, evenIfNamed) {
         if (!pageName || !objectKey) {
             return Promise.resolve(false);
         }
@@ -877,6 +980,9 @@
             params.append('csrfToken', tokenValue);
             params.append('pageName', pageName);
             params.append('objectKey', objectKey);
+            if (evenIfNamed) {
+                params.append('evenIfNamed', 'true');
+            }
 
             return fetch('/api/deleteAttachment', {
                 method: 'POST',
@@ -886,11 +992,42 @@
             }).then(function (response) {
                 if (!response.ok) {
                     return response.text().then(function (bodyText) {
-                        throw new Error(bodyText || ('Failed to delete attachment. status=' + response.status));
+                        var error = new Error(bodyText || ('Failed to delete attachment. status=' + response.status));
+                        error.status = response.status;
+                        throw error;
                     });
                 }
                 return true;
             });
+        });
+    };
+
+    var reportKeptAttachments = function (storedNames) {
+        if (storedNames.length > 0) {
+            showKanbanConflictToast((storedNames.length === 1 ? 'A file was kept, because the page still names it: ' : storedNames.length + ' files were kept, because the page still names them: ') + storedNames.join(', '));
+        }
+    };
+
+    // Deletes files whose names have just been saved away. The server deletes only a file the page
+    // no longer names and answers 409 for one it still does -- named outside the board, say, which
+    // the board does not see, or by another session's save since. Those are reported; any other
+    // failure is logged, as it was.
+    var deleteAttachmentsNoLongerNamed = function (pageName, objectKeys) {
+        return Promise.allSettled(objectKeys.map(function (objectKey) {
+            return requestDeleteAttachmentObject(pageName, objectKey);
+        })).then(function (results) {
+            var kept = [];
+            results.forEach(function (result, index) {
+                if (result.status === 'fulfilled') {
+                    return;
+                }
+                if (result.reason && result.reason.status === 409) {
+                    kept.push(attachmentStoredName(objectKeys[index]));
+                    return;
+                }
+                console.error('[Kanban] failed to delete an attachment', { objectKey: objectKeys[index], error: result.reason });
+            });
+            reportKeptAttachments(kept);
         });
     };
 
@@ -2748,11 +2885,36 @@
                     if (!block) { return null; }
                     var activeOverlay = getOpenedCardOverlay();
                     return {
+                        rawText: rawText,
                         block: block,
                         serverColumns: parseKanbanText(block.contentText, block.interpreterLineStart),
                         activeCardId: activeOverlay ? (activeOverlay.getAttribute('data-card-id') || '') : ''
                     };
                 });
+        };
+        // Whether the page as the server holds it names a file anywhere but in the Activity entries
+        // of `card` that uploaded it: in the text around this board, in another card, or elsewhere
+        // in the card. Asked after the trash beside one of a card's attachments has saved the file
+        // off the card, and before the file is deleted. The server cannot ask it -- it does not
+        // read a board's cards -- so the delete that follows says evenIfNamed, as the editor's
+        // does. A card that cannot be told apart from the others counts as naming it.
+        var isNamedBeyondUploadRecord = function (card, objectKey) {
+            if (!card.id) {
+                return Promise.resolve(true);
+            }
+            return readServerBoard().then(function (read) {
+                if (!read) { return true; }
+                var lines = read.rawText.split(/\r?\n/);
+                var around = lines.slice(0, read.block.interpreterLineStart - 1).concat(lines.slice(read.block.lineEnd - 1)).join('\n');
+                var serverCard = null;
+                read.serverColumns.forEach(function (column) {
+                    (column.cards || []).forEach(function (candidate) {
+                        if (candidate.id === card.id) { serverCard = candidate; }
+                    });
+                });
+                var cardText = serverCard ? cardTextForNames(serverCard, attachmentStoredName(objectKey)) : '';
+                return isAttachmentNamedIn(around, objectKey) || isAttachmentNamedIn(boardTextForNames(read.serverColumns, serverCard, cardText), objectKey);
+            });
         };
         var adoptServerBlock = function (block, revision) {
             interpreterStartLine = block.interpreterLineStart;
@@ -4374,31 +4536,53 @@
                                 removeButton.title = '첨부파일 삭제';
                                 removeButton.setAttribute('aria-label', '첨부파일 삭제');
                                 removeButton.className = 'kanban-attachment-remove-btn';
+                                // The attachment comes off the card and that is saved; then the file
+                                // is deleted, unless anything but the card's own record of the upload
+                                // still names it -- another card, the page around the board, the rest
+                                // of this card. Until 2026-12-01 the file was deleted first, whatever
+                                // else showed it. The record stays in the Activity, as it did: the
+                                // board saves Activity as a union of entries, and cannot take one out.
                                 removeButton.addEventListener('click', function () {
-                                    if (!window.confirm('이 첨부파일을 삭제할까요?')) {
+                                    var attachmentObjectKey = extractAttachmentObjectKeyFromMacro(rawValue);
+                                    var storedName = attachmentStoredName(attachmentObjectKey);
+                                    var cardAfter = { text: card.text, description: card.description, properties: Object.assign({}, card.properties), comments: card.comments };
+                                    removeAttachmentFromCardProperty(cardAfter, rawValue);
+                                    var namedOnBoard = isAttachmentNamedIn(boardTextForNames(columns, card, cardTextForNames(cardAfter, storedName)), attachmentObjectKey);
+                                    if (!window.confirm(namedOnBoard
+                                        ? '이 첨부를 카드에서 뺄까요? 보드의 다른 곳에서도 쓰는 파일이라 파일은 지우지 않습니다.'
+                                        : '이 첨부파일을 삭제할까요?')) {
                                         return;
                                     }
-                                    var attachmentObjectKey = extractAttachmentObjectKeyFromMacro(rawValue);
-                                    requestDeleteAttachmentObject(pageName, attachmentObjectKey).then(function () {
-                                        if (removeAttachmentFromCardProperty(card, rawValue)) {
-                                            renderProperties();
-                                            updateCardCommentCount(card);
-                                            renderColumns();
-                                            enqueueMutation(function () {
-                                                return persistColumns('card:property:update', {
-                                                    eventPrefix: 'User:' + getCurrentAuthor(),
-                                                    cardId: card.id || '',
-                                                    cardTitle: card.text || '',
-                                                    property: 'Attachment',
-                                                    value: (card.properties && card.properties.Attachment) || []
-                                                }).catch(function (error) {
-                                                    console.error('[Kanban] failed to persist attachment property after delete', error);
+                                    if (!removeAttachmentFromCardProperty(card, rawValue)) {
+                                        return;
+                                    }
+                                    renderProperties();
+                                    updateCardCommentCount(card);
+                                    renderColumns();
+                                    enqueueMutation(function () {
+                                        return persistColumns('card:property:update', {
+                                            eventPrefix: 'User:' + getCurrentAuthor(),
+                                            cardId: card.id || '',
+                                            cardTitle: card.text || '',
+                                            property: 'Attachment',
+                                            value: (card.properties && card.properties.Attachment) || []
+                                        }).then(function () {
+                                            if (namedOnBoard || !attachmentObjectKey) {
+                                                return null;
+                                            }
+                                            return isNamedBeyondUploadRecord(card, attachmentObjectKey).then(function (named) {
+                                                if (named) {
+                                                    reportKeptAttachments([storedName]);
+                                                    return null;
+                                                }
+                                                return requestDeleteAttachmentObject(pageName, attachmentObjectKey, true).catch(function (error) {
+                                                    console.error('[Kanban] failed to delete attachment from detail popup', error);
+                                                    alert('Attachment delete failed. ' + (error && error.message ? error.message : ''));
                                                 });
                                             });
-                                        }
-                                    }).catch(function (error) {
-                                        console.error('[Kanban] failed to delete attachment from detail popup', error);
-                                        alert('Attachment delete failed. ' + (error && error.message ? error.message : ''));
+                                        }).catch(function (error) {
+                                            console.error('[Kanban] failed to take an attachment off a card', error);
+                                        });
                                     });
                                 });
                                 if (attachmentItem) {
@@ -4764,11 +4948,10 @@
 
             if (isWritable) {
             deleteCardButton.addEventListener('click', function () {
-                var shouldDelete = window.confirm('Delete card "' + (card.text || '') + '"?');
-                if (!shouldDelete) {
+                var files = splitCardFilesForDelete(columns, card);
+                if (!window.confirm(buildCardDeleteConfirm(card, files))) {
                     return;
                 }
-                var cardAttachmentObjectKeys = extractCardAttachmentObjectKeys(card);
 
                 columns.forEach(function (targetColumn) {
                     var cardIndex = (targetColumn.cards || []).indexOf(card);
@@ -4781,23 +4964,17 @@
                 closeOpenedCardOverlay();
                 clearHashCardId(card.id || '');
 
+                // The card is saved away first and its files deleted after: the server deletes only
+                // a file the page no longer names, and a save that fails leaves the card with its
+                // files. Until 2026-12-01 the files went first, whether the save came or not.
                 enqueueMutation(function () {
-                    return Promise.allSettled(cardAttachmentObjectKeys.map(function (objectKey) {
-                        return requestDeleteAttachmentObject(pageName, objectKey);
-                    })).then(function (results) {
-                        results.forEach(function (result, index) {
-                            if (result.status !== 'fulfilled') {
-                                console.error('[Kanban] failed to delete attachment for deleted card', {
-                                    objectKey: cardAttachmentObjectKeys[index],
-                                    error: result.reason
-                                });
-                            }
+                    return persistColumns('card:delete', { eventPrefix: 'User:' + getCurrentAuthor(), cardId: card.id || '', cardTitle: card.text || '' })
+                        .then(function () {
+                            return deleteAttachmentsNoLongerNamed(pageName, files.deleted);
+                        })
+                        .catch(function (error) {
+                            console.error('[Kanban] failed to delete card', error);
                         });
-                    }).then(function () {
-                        return persistColumns('card:delete', { eventPrefix: 'User:' + getCurrentAuthor(), cardId: card.id || '', cardTitle: card.text || '' });
-                    }).catch(function (error) {
-                        console.error('[Kanban] failed to delete card', error);
-                    });
                 });
             });
             }

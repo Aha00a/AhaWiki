@@ -59,7 +59,7 @@ object PageLogic {
 
 
   private val regexMacroImage = """(?is)\[\[Image\((.*?)\)]]""".r
-  private val regexMacroAttachment = """(?is)\[\[Attachment\((.*?)\)]]""".r
+  private val regexMacroAttachment = MacroAttachment.regexInText
   private val regexSchemaBlock = """(?is)\[\[\[#!\s*Schema[^\n]*\n(.*?)]]]""".r
 
   private def normalizeImageValue(value: String, pageName: String)(implicit site: models.tables.Site): String = {

@@ -1931,10 +1931,14 @@ function editText(key) {
                     $delete.on('click', function () {
                         if (!confirm(editText('attachment.deleteConfirm')))
                             return;
+                        // evenIfNamed: without it the server keeps a file the saved text still
+                        // names, and here a person picked the file while editing the text that
+                        // will name it or not (WikiAttachment.deleteAttachment).
                         $.post('/api/deleteAttachment', {
                             csrfToken: $('[name=csrfToken]').val(),
                             pageName: AhaWikiEditConfig.pageName,
-                            objectKey: attachment.objectKey
+                            objectKey: attachment.objectKey,
+                            evenIfNamed: true
                         }).done(function () {
                             loadAttachments();
                         }).fail(function (jqXHR) {
