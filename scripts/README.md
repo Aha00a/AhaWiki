@@ -206,15 +206,29 @@ What the whole of ahawiki.net, whohow.net and aha00a.com (3,823 pages) gave on 2
 no uncaught exception and no `console.error` anywhere, and every one of the 33,384 requests the
 server took answered within five seconds, none with a 5xx.
 
+On 2026-12-01, after the day's changes to the page scripts, ahawiki.net (137 pages) and
+aha00a.com (3,983, in four parts at once) again had no uncaught exception, no `console.error`
+and no 5xx. What aha00a.com did report was two things from outside: Google's maps embedded in
+105 pages, and one Wikipedia logo -- the first and third bullets below.
+
 A cheaper check — collect the image and link addresses out of every page's source through the
 API and fetch each one — flags things that are fine in a browser: example addresses written in
 a document, Google Docs iframes, source links, `http` addresses the browser upgrades to `https`,
 code samples. Nor does the sweep see inside an iframe (embedded Facebook posts). Call a link dead
-only after a browser has failed to open it too. Three things such checks keep running into:
+only after a browser has failed to open it too. What such checks keep running into:
 
+ * Google's maps, embedded in a page, write a report-only CSP note to the console and send a
+   report to `csp.withgoogle.com`, which Chrome refuses (`ERR_BLOCKED_BY_ORB`). The sweep lists
+   both as problems; they are Google's, and the map is drawn.
  * A direct `upload.wikimedia.org` address does not follow a file rename, and English
    Wikipedia's non-free files (posters, title cards, logos) are deleted when a newer one
-   replaces them. For a page's image, use a free file on Commons — Wikidata's logo (P154).
+   replaces them. For a page's image, use a free file on Commons — Wikidata's logo (P154) —
+   unless the site says otherwise: aha00a.com's `SchemaConvention` takes the infobox's file.
+ * A file moved from English Wikipedia to Commons keeps its name and its `a/a9`-style folder,
+   but its address changes `/wikipedia/en/` for `/wikipedia/commons/`, and the old one answers
+   404 -- which Chrome reports for an `<img>` as `ERR_BLOCKED_BY_ORB`. aha00a.com's TikTok logo
+   did that, and showed broken on every date page that draws the page's picture; changing the
+   one segment mended them all (2026-12-01).
  * `<video>` has no `referrerpolicy`. A video that is served only without a Referer loads inside
    a `srcdoc` iframe whose document carries `<meta name='referrer' content='no-referrer'>`.
  * archive.ph times out from some networks; from the server it answers with a 302 to
