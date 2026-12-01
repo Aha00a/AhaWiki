@@ -90,6 +90,34 @@ object WikiMacrosUnit {
       assertEquals(redacted.linesIterator.size, source.linesIterator.size)
     }
 
+    // redact reads a page the way rendering does (2026-12-01). Each source below renders `value` as a
+    // Secret -- asserted first, so a change to rendering that stops drawing one fails here rather than
+    // leaving a test that no longer tests anything -- and redact must not quote it.
+    {
+      def drawnAsSecret(source: String, value: String): Boolean =
+        logics.wikis.interpreters.Interpreters.toHtmlString(source).contains(s"""type="password" autocomplete="off" value="$value"""")
+      def check(source: String, value: String, expected: String): Unit = {
+        assertEquals(drawnAsSecret(source, value), true)
+        val redacted = MacroSecret.redact(source)
+        assertEquals(redacted, expected)
+        assertEquals(redacted.split("\n", -1).length, source.split("\n", -1).length)
+      }
+      // A value given through a variable: the #!var line holds it, at the head of the page or of a block.
+      check("#!var pw fake-1\n= t\n[[Secret({{pw}})]]", "fake-1", "#!var pw ******\n= t\n[[Secret(******)]]")
+      check("[[[#!var pw fake-2\n[[Secret({{pw}})]]\n]]]", "fake-2", "[[[#!var pw ******\n[[Secret(******)]]\n]]]")
+      check("#!var pw fake-3\r\n= t\r\n[[Secret({{pw}})]]\r\n", "fake-3", "#!var pw ******\r\n= t\r\n[[Secret(******)]]\r\n")
+      // A one-line literal block does not lend its backtick to the short form after it.
+      check("[[[#!Text ``]]] s``fake-4``", "fake-4", "[[[#!Text ``]]] s``******``")
+      // Backticks are paired before macros: the macro's two go to a span that ends past it.
+      check("[[Secret(a``b)]] c``s``fake-5``", "fake-5", "[[Secret(******)]] c``s``******``")
+      // A [[[ in a directive line opens nothing: rendering never sees that line.
+      check("#!var note [[[\n= t\ns``fake]]]6``", "fake]]]6", "#!var note [[[\n= t\ns``******``")
+      // A variable no Secret names keeps its value, and so does a short form that names one: its
+      // backticks are pulled before variables are applied, so it draws the braces.
+      assertEquals(MacroSecret.redact("#!var title Hello\n#!var pw kept\n[[Secret(x)]] {{title}} s``{{pw}}``"),
+        "#!var title Hello\n#!var pw kept\n[[Secret(******)]] {{title}} s``******``")
+    }
+
     // A macro that throws while rendering shows an error box where it stands, so the next macro
     // with a hole like the ones above does not take the page down. Its argument and the exception
     // are text in the box, not markup.

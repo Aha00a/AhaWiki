@@ -8,6 +8,8 @@ import scala.collection.mutable.ArrayBuffer
 import scala.util.matching.Regex
 
 class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
+  import ExtractConvertInjectBackQuote._
+
   // Backticks are pulled before [[[blocks]]] are, so a backtick can shield a [[[ or {{var}} written
   // inside it. But a block whose body is not wiki text must keep the backtick it was written with.
   // Two kinds:
@@ -51,7 +53,6 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
     }.mkString
 
   private def extractBackQuotes(s: String): String = {
-    import ExtractConvertInjectBackQuote._
     val s1 = regexDoubleBackquote.replaceAllIn(s, _ match {
       case regexDoubleBackquote(secret, _) if secret != null =>
         val uniqueKey = getUniqueKey
@@ -72,6 +73,12 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
     })
   }
 
+  override def convert(s: String)(implicit wikiContext: ContextWikiPage): String = s
+}
+
+object ExtractConvertInjectBackQuote {
+  // The reading of literal blocks below is the companion's, not the extractor's, so that
+  // redactShortSecrets reads a page the way the extractor renders it: one partition for both.
   private val regexDoubleBackquotePrefix = """``.+?``""".r
   private val regexSingleBackquotePrefix = """`.+?`""".r
   private val literalInterpreters = Set(
@@ -145,10 +152,6 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
     out.toSeq
   }
 
-  override def convert(s: String)(implicit wikiContext: ContextWikiPage): String = s
-}
-
-object ExtractConvertInjectBackQuote {
   // Compiled once; they were compiled on every call, which is once per stretch of text between blocks.
   //
   // A double backtick is Copyable, and `s` right before it makes it Secret (MacroSecret) -- the way
@@ -162,11 +165,31 @@ object ExtractConvertInjectBackQuote {
 
   /**
    * The text with each short-form Secret's value replaced, Copyable spans and everything else
-   * left as they are. For MacroSecret.redact; it lives here so the short form is read by the one
-   * pattern that renders it. It does not set literal blocks (#!Text, #!Vim) aside the way rendering
-   * does: a `s``x``` shown there is hidden in search results too, which costs nothing.
+   * left as they are. For MacroSecret.redact; it lives here so the short form is read as rendering
+   * reads it: by the one pattern that renders it, past the page's directive lines, and once per
+   * stretch between literal blocks -- the runs `extract` pulls. Until 2026-12-01 the pattern ran
+   * over the whole source, so a backtick inside a one-line literal block paired with the opening of
+   * a value written after the block and left that value in search results: `[[[#!Text ``]]] s``x```.
+   * The directive lines are skipped for the same reason: rendering never sees them, so a [[[ written
+   * in one must not open a block here. A literal block's own interior is searched as well, which
+   * rendering does not do: a `s``x``` shown there is hidden in search results too, which costs nothing.
    */
-  private[wikis] def redactShortSecrets(s: String, placeholder: String): String =
-    regexDoubleBackquote.replaceAllIn(s, m =>
+  private[wikis] def redactShortSecrets(s: String, placeholder: String): String = {
+    def redactRun(text: String): String = regexDoubleBackquote.replaceAllIn(text, m =>
       Regex.quoteReplacement(if (m.group(1) != null) s"s``$placeholder``" else m.matched))
+    val (directives, content) = s.splitAt(directivesEnd(s))
+    redactRun(directives) + partitionLiteralBlocks(content).map { case (_, run) => redactRun(run) }.mkString
+  }
+
+  // Where a page's leading #! lines end: what PageContent takes off before rendering starts. It reads
+  // the same lines, but keeps no offsets and joins the rest with \n; a redaction has to leave every
+  // character where it was, so this walks the raw text instead of asking PageContent.
+  private def directivesEnd(s: String): Int = {
+    var i = if (s.startsWith("\n#!")) 1 else 0
+    while (s.startsWith("#!", i)) {
+      val nl = s.indexOf('\n', i)
+      i = if (nl < 0) s.length else nl + 1
+    }
+    i
+  }
 }
