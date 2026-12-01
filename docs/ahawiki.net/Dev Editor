@@ -196,7 +196,7 @@ Source API:
   ** token 은 한 번, 2분 동안만 통한다. 그래서 미리 받아 두지 않는다. 2026-09-13 전에는 열 때와 60초마다 받아 두어서, 1분 안의 두 번째 저장은 이미 쓴 token 을, 첫 token 이 오기 전의 저장은 빈 token 을 보냈다.
   ** token 을 받지 못하면 저장하지 않고 알린다. 광고 차단기가 reCAPTCHA 를 막으면 이렇게 된다.
   ** token 을 받는 코드는 `AhaWiki.ReCaptcha.js` 하나이고, [InterpreterKanban] 도 이것을 쓴다. Google 의 스크립트는 처음 필요할 때 읽는다(편집 화면은 열 때 미리).
- * `saveSenderId`를 hidden field에 넣어 WebSocket page update broadcast에서 자기 tab의 저장 알림을 제외한다.
+ * `saveSenderId`를 hidden field에 넣어 WebSocket page update broadcast에서 자기 tab의 저장 알림을 제외한다. 값은 페이지 보기·칸반과 같은 `AhaWiki.SenderId.js` 가 만든다 — 어떻게 만드는지는 [Dev WebSocket].
 
 오류 처리:
  * `403` - permission denied

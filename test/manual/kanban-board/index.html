@@ -181,6 +181,8 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
         document.getElementById('page').innerHTML = '<p>A page with a board on it, and <a href="#elsewhere" id="linkOutside">a link in its text</a>.</p>'
             + '<div class="InterpreterRenderMetaWrapper Kanban" style="position: relative;" data-line-start="' + (lines.indexOf('[[[#!Kanban') + 1)
             + '" data-line-end="' + (lines.indexOf(']]]') + 2) + '"><div class="InterpreterRenderContent">' + written + '</div></div>';
+        // What a page loads before the board's script, and the board needs: the id a save is sent with.
+        await load('../../../public/js/AhaWiki.SenderId.js');
         await load(fileOf('script', 'public/js/AhaWiki.Kanban.js'));
 
         const root = document.querySelector('.InterpreterKanban');

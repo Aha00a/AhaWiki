@@ -1282,7 +1282,7 @@
                 params.set('recaptcha', recaptchaToken || '');
                 params.set('lineStart', String(lineStart));
                 params.set('lineEnd', String(lineEnd));
-                params.set('saveSenderId', getOrCreateSaveSenderId());
+                params.set('saveSenderId', window.AhaWiki.SenderId.get());
                 return fetch('/w/' + encodeURIComponent(pageName), {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -1355,44 +1355,6 @@
         return window.AhaWikiCurrentUserNickname || 'Anonymous';
     };
 
-    var SENDER_ID_COOKIE_NAME = 'ahaWikiEditorSenderId';
-    var SENDER_ID_TAB_STORAGE_KEY = 'ahaWikiEditorTabSenderId';
-    var SENDER_ID_COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
-
-    var createSenderId = function () {
-        return (window.crypto && window.crypto.randomUUID)
-            ? window.crypto.randomUUID()
-            : ('sender-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-    };
-
-    var readCookie = function (name) {
-        var escaped = String(name || '').replace(/[-/\^$*+?.()|[\]{}]/g, '\\$&');
-        var matched = document.cookie.match(new RegExp('(?:^|; )' + escaped + '=([^;]*)'));
-        return matched ? decodeURIComponent(matched[1]) : '';
-    };
-
-    var writeCookie = function (name, value, maxAgeSeconds) {
-        document.cookie = name + '=' + encodeURIComponent(value) + '; Path=/; Max-Age=' + String(maxAgeSeconds) + '; SameSite=Lax';
-    };
-
-    var getOrCreateSaveSenderId = function () {
-        try {
-            var browserId = readCookie(SENDER_ID_COOKIE_NAME);
-            if (!browserId) {
-                browserId = createSenderId();
-            }
-            writeCookie(SENDER_ID_COOKIE_NAME, browserId, SENDER_ID_COOKIE_MAX_AGE_SECONDS);
-
-            var tabId = window.sessionStorage.getItem(SENDER_ID_TAB_STORAGE_KEY);
-            if (!tabId) {
-                tabId = createSenderId();
-                window.sessionStorage.setItem(SENDER_ID_TAB_STORAGE_KEY, tabId);
-            }
-            return browserId + ':' + tabId;
-        } catch (e) {
-            return createSenderId() + ':' + createSenderId();
-        }
-    };
     var toUserLinkMarkup = function (author) {
         var safeAuthor = (author || '').trim();
         if (!safeAuthor) {

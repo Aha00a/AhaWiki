@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
-
-const source = fs.readFileSync('public/js/AhaWiki.Kanban.js', 'utf8');
+import { runKanbanScript } from './lib/kanban-board.mjs';
 
 const loadHooks = () => {
   let onReady = null;
@@ -27,7 +25,7 @@ const loadHooks = () => {
     CSS: { escape: (v) => String(v) }
   };
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  runKanbanScript(sandbox);
   if (onReady) onReady();
   return sandbox.window.__AhaWikiKanbanTestHooks;
 };
@@ -54,7 +52,7 @@ test('card:comment:add 앞뒤 공백 정리', () => {
 });
 
 test('card:comment:add 이모지/한글 포함 첫 줄 유지', () => {
-  assert.equal(shortenCardCommentForRevision('한글��� 테스트\n다음줄'), '한글��� 테스트');
+  assert.equal(shortenCardCommentForRevision('한글��� 테스트\n다음줄'), '한글��� 테스트');
 });
 
 test('card:property:update 단일값 직렬화', () => {

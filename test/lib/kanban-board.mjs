@@ -7,6 +7,15 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source = fs.readFileSync('public/js/AhaWiki.Kanban.js', 'utf8');
+const senderIdSource = fs.readFileSync('public/js/AhaWiki.SenderId.js', 'utf8');
+
+// The board's script into a sandbox, after what a page loads before it and the board needs: the
+// id a save is sent with (AhaWiki.SenderId.js, from _baseSkeleton.scala.html). Every test that
+// runs the board's script runs it through this, since 2026-12-01, when that id moved out of it.
+export const runKanbanScript = (sandbox) => {
+  vm.runInContext(senderIdSource, sandbox);
+  vm.runInContext(source, sandbox);
+};
 
 class ClassList {
   constructor(element) {
@@ -417,7 +426,7 @@ export const bootBoard = ({ writable, content, hash = '', currentUserNickname = 
   };
   sandbox.Sortable = sandbox.window.Sortable;
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  runKanbanScript(sandbox);
   if (onReady) onReady();
   return { root, board, body: documentObj.body, copiedTexts, confirms, sortableCreateCount, sortableCreates, getFetchCalls: () => fetchCalls, revisionLink, metaWrapper };
 };
@@ -509,7 +518,7 @@ export function loadKanbanHooks({ fetchImpl = () => Promise.reject(new Error('th
         URLSearchParams,
     };
     vm.createContext(sandbox);
-    vm.runInContext(source, sandbox);
+    runKanbanScript(sandbox);
     onReady();
     // Set after the script has run, as the page does: AhaWiki.ReCaptcha.js is its own script.
     if (reCaptcha) {

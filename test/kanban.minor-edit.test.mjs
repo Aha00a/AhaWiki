@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
-
-const source = fs.readFileSync('public/js/AhaWiki.Kanban.js', 'utf8');
+import { runKanbanScript } from './lib/kanban-board.mjs';
 
 const boot = ({ revision = 1, fetchImpl = async () => ({ ok: true, json: async () => ({}) }) } = {}) => {
   let onReady = null;
@@ -31,7 +29,7 @@ const boot = ({ revision = 1, fetchImpl = async () => ({ ok: true, json: async (
     URLSearchParams
   };
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  runKanbanScript(sandbox);
   if (onReady) onReady();
   return { hooks: sandbox.window.__AhaWikiKanbanTestHooks, revisionNode };
 };

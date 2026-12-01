@@ -45,9 +45,6 @@
             var helloAckedSender = {};
             var staleThresholdMs = 15000;
             var smoothingAlpha = 0.35;
-            var senderIdCookieName = 'ahaWikiEditorSenderId';
-            var senderIdTabStorageKey = 'ahaWikiEditorTabSenderId';
-            var senderIdCookieMaxAgeSeconds = 365 * 24 * 60 * 60;
             var saveSenderId = null;
             var lastPageUpdatedRevision = null;
             var pageUpdateToast = null;
@@ -56,59 +53,6 @@
                 var d = evt && evt.detail;
                 if (d && Number.isFinite(d.revision)) { kanbanSyncedRevisions[d.revision] = true; }
             });
-
-            function readCookie(name) {
-                var escaped = String(name || '').replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
-                var match = document.cookie.match(new RegExp('(?:^|; )' + escaped + '=([^;]*)'));
-                return match ? decodeURIComponent(match[1]) : '';
-            }
-
-            function writeCookie(name, value, maxAgeSeconds) {
-                document.cookie = name + '=' + encodeURIComponent(value) + '; Path=/; Max-Age=' + String(maxAgeSeconds) + '; SameSite=Lax';
-            }
-
-            function createSenderId() {
-                return (window.crypto && window.crypto.randomUUID)
-                    ? window.crypto.randomUUID()
-                    : ('sender-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-            }
-
-            function getOrCreateClientSenderId() {
-                try {
-                    var fromCookie = readCookie(senderIdCookieName);
-                    if (fromCookie) {
-                        writeCookie(senderIdCookieName, fromCookie, senderIdCookieMaxAgeSeconds);
-                        return fromCookie;
-                    }
-
-                    var created = createSenderId();
-                    writeCookie(senderIdCookieName, created, senderIdCookieMaxAgeSeconds);
-                    return created;
-                } catch (e) {
-                    var fallback = createSenderId();
-                    try {
-                        writeCookie(senderIdCookieName, fallback, senderIdCookieMaxAgeSeconds);
-                    } catch (ignore) {
-                    }
-                    return fallback;
-                }
-            }
-
-            function getOrCreateTabSenderId() {
-                try {
-                    var tabId = window.sessionStorage.getItem(senderIdTabStorageKey);
-                    if (tabId) return tabId;
-                    tabId = createSenderId();
-                    window.sessionStorage.setItem(senderIdTabStorageKey, tabId);
-                    return tabId;
-                } catch (e) {
-                    return createSenderId();
-                }
-            }
-
-            function getOrCreateSaveSenderId() {
-                return getOrCreateClientSenderId() + ':' + getOrCreateTabSenderId();
-            }
 
             function showPageUpdateToast(message) {
                 if (!pageUpdateToast) {
@@ -213,7 +157,7 @@
                 socket.onopen = function () {
                     wasOpen = true;
                     failedHandshakes = 0;
-                    saveSenderId = getOrCreateSaveSenderId();
+                    saveSenderId = window.AhaWiki.SenderId.get();
                     socket.send(JSON.stringify({ type: 'cursor.hello', saveSenderId: saveSenderId }));
                     try {
                         document.dispatchEvent(new CustomEvent('wiki:ws.connected', {
@@ -240,7 +184,7 @@
                             };
                             if (helloSenderId !== mySenderId && !helloAckedSender[helloSenderId] && socket && socket.readyState === WebSocket.OPEN) {
                                 helloAckedSender[helloSenderId] = true;
-                                socket.send(JSON.stringify({ type: 'cursor.hello', saveSenderId: getOrCreateSaveSenderId() }));
+                                socket.send(JSON.stringify({ type: 'cursor.hello', saveSenderId: window.AhaWiki.SenderId.get() }));
                             }
                             return;
                         }
