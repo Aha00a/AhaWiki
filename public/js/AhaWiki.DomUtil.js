@@ -4,6 +4,17 @@
     }
 
     window.AhaWiki.DomUtil = {
+        // Text as it may stand in markup: between tags, in a quoted attribute, in SVG. Every script
+        // that writes markup out of text uses this one. Until 2026-12-01 four had their own, and they
+        // escaped different characters -- the editor's grid left quotes alone until 2026-11-21, and a
+        // cell lost what followed its first quote (wiki page Dev Editor). Its callers look it up when
+        // they run, so a script loaded before this one (AhaWiki.Tablesorter.js) can use it too.
+        escapeHtml: value => String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;'),
         input: {
             resizeInputToContent: input => {
                 const mirror = document.createElement('span');

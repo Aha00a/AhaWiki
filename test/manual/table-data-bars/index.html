@@ -18,6 +18,8 @@ document.documentElement.classList.add(new URLSearchParams(location.search).get(
 <script src="../../../public/vendor/jquery/jquery.min.js"></script>
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"></script>
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
+<!-- What a page loads and AhaWiki.Tablesorter.js calls: the one HTML escaper. -->
+<script src="../../../public/js/AhaWiki.DomUtil.js"></script>
 <script>
 // ?unescaped leaves AhaWiki.Tablesorter.js out, to see the drop-down check below fail.
 if (!new URLSearchParams(location.search).has('unescaped')) document.write('<script src="../../../public/js/AhaWiki.Tablesorter.js"><\/script>');

@@ -9,10 +9,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source = fs.readFileSync('public/js/AhaWiki.Gantt.js', 'utf8').replace(/^﻿/, '');
+// What a page loads before the chart's script, and a draw calls: the one HTML escaper (2026-12-01).
+const domUtil = fs.readFileSync('public/js/AhaWiki.DomUtil.js', 'utf8');
 
 function loadGantt() {
     const sandbox = { window: {}, document: { addEventListener() {} } };
     vm.createContext(sandbox);
+    vm.runInContext(domUtil, sandbox);
     vm.runInContext(source, sandbox);
     return sandbox.window.__AhaWikiGanttTestHooks;
 }

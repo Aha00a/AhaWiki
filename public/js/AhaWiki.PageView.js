@@ -78,12 +78,6 @@
                 return 'hsla(' + hue + ', 85%, 55%, 0.28)';
             }
 
-            function escapeHtml(text) {
-                return String(text || '').replace(/[&<>"']/g, function (ch) {
-                    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
-                });
-            }
-
             function upsertCursor(senderId, x, y) {
                 if (!senderId || senderId === mySenderId) return;
                 var key = 'cursor-' + senderId;
@@ -106,8 +100,8 @@
                 }
 
                 var meta = pointerMeta[key] || {};
-                var safeNickname = escapeHtml(meta.nickname || 'Guest');
-                var safeProfileImageUrl = escapeHtml(meta.profileImageUrl || '');
+                var safeNickname = window.AhaWiki.DomUtil.escapeHtml(meta.nickname || 'Guest');
+                var safeProfileImageUrl = window.AhaWiki.DomUtil.escapeHtml(meta.profileImageUrl || '');
                 var avatarHtml = safeProfileImageUrl
                     ? '<img src="' + safeProfileImageUrl + '" alt="' + safeNickname + '" style="width:16px;height:16px;border-radius:50%;object-fit:cover;border: 1px solid ' + dotColor + ';"/>'
                     : '<span style="width:16px;height:16px;border-radius:50%;background:' + dotColor + ';display:inline-block;"></span>';

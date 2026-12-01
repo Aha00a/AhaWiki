@@ -7,7 +7,7 @@
 // that read `<script>...</script>` -- text on the page, escaped by the server -- became a script
 // that ran for whoever opened the page. Until 2026-12-01.
 //
-// Here every choice is handed to the widget escaped. The option then shows the cell's text, and
+// Here every choice is handed to the widget escaped (AhaWiki.DomUtil.escapeHtml). The option then shows the cell's text, and
 // its value, which the browser decodes out of the attribute, is the cell's text again -- what the
 // filter compares the cells with.
 //
@@ -16,12 +16,9 @@
 // $.tablesorter.defaults.widgetOptions: setting up a table copies each widget's own defaults over
 // that, and every table after the first went back to `null` -- table-data-bars' harness found it.
 (function () {
-    var escapeHtml = function (s) {
-        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    };
     $.tablesorter.getWidgetById('filter').options.filter_selectSource = function (table, column, onlyAvail) {
         return $.map($.tablesorter.filter.getOptions(table, column, onlyAvail), function (option) {
-            return escapeHtml(option);
+            return window.AhaWiki.DomUtil.escapeHtml(option);
         });
     };
 })();

@@ -277,23 +277,12 @@ function editText(key) {
                     $textarea.hide();
                 }
             }
-            // A cell's text as it may stand inside a quoted attribute. jQuery's .text().html() was used
-            // here until 2026-11-21: it escapes < > & but not the quote, so a cell holding `27" monitor`
-            // ended the value at the quote, the grid showed `27`, and the next edit of any cell wrote
-            // `27` back into the page. A cell starting with a quote (`["Name: X"]`, a quoted csv field)
-            // lost everything. The rest of such a value became attributes of the input, too.
-            function escapeAttribute(value) {
-                return String(value == null ? '' : value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;');
-            }
+            // A cell's text goes into a quoted attribute, its quotes escaped too: until 2026-11-21 they
+            // were not, and a cell lost what followed its first quote (wiki page Dev Editor).
             function renderTableGrid($grid, rows) {
                 const maxCol = Math.max(1, ...rows.map(r => r.length));
                 const html = rows.map((row, rIdx) => {
-                    const tds = Array.from({length: maxCol}).map((_, cIdx) => `<td><input type="text" data-r="${rIdx}" data-c="${cIdx}" value="${escapeAttribute(row[cIdx])}"></td>`).join('');
+                    const tds = Array.from({length: maxCol}).map((_, cIdx) => `<td><input type="text" data-r="${rIdx}" data-c="${cIdx}" value="${window.AhaWiki.DomUtil.escapeHtml(row[cIdx])}"></td>`).join('');
                     return `<tr>${tds}</tr>`;
                 }).join('');
                 $grid.html(html || '<tr><td><input type="text" data-r="0" data-c="0" value=""></td></tr>');
@@ -397,10 +386,10 @@ function editText(key) {
                     const paddingLeft = row.depth * 20 + 6;
                     const isSelected = ganttSelectedRows.has(rIdx);
                     const rowNumTd = `<td class="ganttRowNum${isSelected ? ' ganttRowNumSelected' : ''}" data-r="${rIdx}">${rIdx + 1}</td>`;
-                    const nameTd = `<td><input class="ganttNameInput" type="text" data-r="${rIdx}" data-c="${GANTT_COL_NAME}" style="padding-left:${paddingLeft}px" value="${escapeAttribute(row.name)}" placeholder="Task name"></td>`;
-                    const startTd = `<td><input class="ganttStartOrRefInput" type="text" data-r="${rIdx}" data-c="${GANTT_COL_START}" value="${escapeAttribute(row.startOrRef)}" placeholder="YYYY-MM-DD or ref"></td>`;
-                    const estTd = `<td><input class="ganttEstInput" type="number" min="0" data-r="${rIdx}" data-c="${GANTT_COL_EST}" value="${escapeAttribute(row.est)}" placeholder="days"></td>`;
-                    const progressTd = `<td><input class="ganttProgressInput" type="number" min="0" max="100" data-r="${rIdx}" data-c="${GANTT_COL_PROGRESS}" value="${escapeAttribute(row.progress)}" placeholder="%"></td>`;
+                    const nameTd = `<td><input class="ganttNameInput" type="text" data-r="${rIdx}" data-c="${GANTT_COL_NAME}" style="padding-left:${paddingLeft}px" value="${window.AhaWiki.DomUtil.escapeHtml(row.name)}" placeholder="Task name"></td>`;
+                    const startTd = `<td><input class="ganttStartOrRefInput" type="text" data-r="${rIdx}" data-c="${GANTT_COL_START}" value="${window.AhaWiki.DomUtil.escapeHtml(row.startOrRef)}" placeholder="YYYY-MM-DD or ref"></td>`;
+                    const estTd = `<td><input class="ganttEstInput" type="number" min="0" data-r="${rIdx}" data-c="${GANTT_COL_EST}" value="${window.AhaWiki.DomUtil.escapeHtml(row.est)}" placeholder="days"></td>`;
+                    const progressTd = `<td><input class="ganttProgressInput" type="number" min="0" max="100" data-r="${rIdx}" data-c="${GANTT_COL_PROGRESS}" value="${window.AhaWiki.DomUtil.escapeHtml(row.progress)}" placeholder="%"></td>`;
                     return `<tr data-r="${rIdx}" data-depth="${row.depth}"${isSelected ? ' class="ganttRowSelected"' : ''}>${rowNumTd}${nameTd}${startTd}${estTd}${progressTd}</tr>`;
                 }).join('');
                 $ganttInlineEditorGrid.html(html);

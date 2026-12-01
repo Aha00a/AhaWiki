@@ -8,9 +8,10 @@ It exists because both grids built each `<input value="...">` with jQuery's `.te
 which escapes `<`, `>` and `&` but not `"`. A cell holding `27" monitor` showed as `27`, a cell
 starting with a quote (`["Name: X"]`, a quoted csv field, a Gantt task `"Phase 1" kickoff`) showed
 as nothing, and the next edit of any cell wrote those losses into the page -- silently, on the
-block a section's Edit link opens straight into the grid. Fixed on 2026-11-21
-(`escapeAttribute` in `public/js/Wiki/edit.page.js`). With the old script this page prints five
-FAILs, with the text each cell came out as.
+block a section's Edit link opens straight into the grid. Fixed on 2026-11-21 with an escaper of
+the editor's own; since 2026-12-01 it is the one every page script uses, `escapeHtml` in
+`public/js/AhaWiki.DomUtil.js`, which this page loads before the editor's scripts as a page does.
+With the old script this page prints five FAILs, with the text each cell came out as.
 
 ## Running it
 

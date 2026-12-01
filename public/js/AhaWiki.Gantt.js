@@ -204,10 +204,6 @@
 
     var ROOT_COLORS = ['#4c8bf5','#e05a5a','#34a853','#fbbc04','#9c27b0','#00897b','#f57c00','#546e7a'];
 
-    function xmlEsc(s) {
-        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    }
-
     function fmtDate(d) {
         return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
     }
@@ -459,12 +455,12 @@
                 o.push('<g class="gantt-toggle" data-id="' + node.id + '">');
                 o.push('<rect x="' + (ROWNUM_W + 3) + '" y="' + y + '" width="' + (LABEL_W - ROWNUM_W - 3) + '" height="' + ROW_H + '" fill="rgba(0,0,0,0.001)"/>');
                 o.push('<polygon points="' + triPoints(lx, cy, collapsed) + '" class="gantt-tri"/>');
-                o.push('<text x="' + (lx + TRI_OFFSET) + '" y="' + ly + '" class="gantt-label">' + xmlEsc(node.name) + '</text>');
+                o.push('<text x="' + (lx + TRI_OFFSET) + '" y="' + ly + '" class="gantt-label">' + window.AhaWiki.DomUtil.escapeHtml(node.name) + '</text>');
                 o.push(info);
                 o.push('</g>');
             } else {
                 o.push('<rect x="' + (lx + 2) + '" y="' + (cy - 2) + '" width="4" height="4" rx="1" class="gantt-leaf-dot"/>');
-                o.push('<text x="' + (lx + TRI_OFFSET) + '" y="' + ly + '" class="gantt-label">' + xmlEsc(node.name) + '</text>');
+                o.push('<text x="' + (lx + TRI_OFFSET) + '" y="' + ly + '" class="gantt-label">' + window.AhaWiki.DomUtil.escapeHtml(node.name) + '</text>');
                 o.push(info);
             }
         });
@@ -553,7 +549,7 @@
             var startLabel = fmtDate(node.start);
             o.push('<text x="' + (bx - 4) + '" y="' + labelY + '" class="gantt-bar-start-label">' + startLabel + '</text>');
             o.push('<text x="' + (bx + bw + 4) + '" y="' + labelY + '" class="gantt-bar-outer-label">' +
-                xmlEsc(node.name) + ' (' + node.est + 'd)</text>');
+                window.AhaWiki.DomUtil.escapeHtml(node.name) + ' (' + node.est + 'd)</text>');
             if (isLeaf) {
                 var by = y + 5, bh = ROW_H - 10;
                 var baseOpacity = node.progress !== null ? '0.35' : '0.85';
@@ -808,9 +804,9 @@
             var parts = item.split(' ');
             var label = parts[0];
             var value = parts.slice(1).join(' ');
-            o.push('<text x="' + x + '" y="17" font-family="sans-serif" font-size="10" fill="' + v.text + '" opacity="0.55">' + xmlEsc(label) + '</text>');
+            o.push('<text x="' + x + '" y="17" font-family="sans-serif" font-size="10" fill="' + v.text + '" opacity="0.55">' + window.AhaWiki.DomUtil.escapeHtml(label) + '</text>');
             x += label.length * 6 + 2;
-            o.push('<text x="' + x + '" y="17" font-family="sans-serif" font-size="10" font-weight="600" fill="' + v.text + '">' + xmlEsc(value) + '</text>');
+            o.push('<text x="' + x + '" y="17" font-family="sans-serif" font-size="10" font-weight="600" fill="' + v.text + '">' + window.AhaWiki.DomUtil.escapeHtml(value) + '</text>');
             x += value.length * 7 + 16;
         });
         o.push('</g>');
