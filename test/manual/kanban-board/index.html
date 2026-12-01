@@ -212,7 +212,26 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
         const more = root.querySelector('.kanban-card-assignee-more');
         say(!!more && more.textContent === '+1' && cardOf('card-a').querySelectorAll('.kanban-card-assignee-avatar').length === 5, 'a card shows four assignees and counts the rest');
 
+        // A card's footer row -- assignees, due date, count of comments -- inside its card, and no
+        // list scrolling sideways because of one. Until 2026-12-01 the row did not wrap, and card-a's
+        // took 245px where a list at its narrowest leaves a card 191px, so that list scrolled sideways.
+        const overflowing = () => columns().flatMap(column => [...column.querySelectorAll('.kanban-card-meta')]
+            .filter(meta => meta.scrollWidth > meta.clientWidth + 0.5)
+            .map(meta => meta.closest('.kanban-card').dataset.cardId + ' needs ' + meta.scrollWidth + 'px of ' + meta.clientWidth)
+            .concat(listOf(column).scrollWidth > listOf(column).clientWidth + 0.5 ? ['«' + titleOf(column) + '» scrolls sideways'] : []));
+        const fits = () => { const wrong = overflowing(); return wrong.length ? ' -- ' + wrong.join(', ') : ''; };
+
         if (phone) return onAPhone();
+        say(!fits(), 'every card\'s footer fits in its card' + fits());
+        // A list is as wide as what is in it, from 260px to 340px, and a board with more lists than
+        // its page has room for narrows them to 260px. A board narrower than three of those does it here.
+        {
+            board.style.maxWidth = '400px';
+            const widths = columns().map(column => Math.round(box(column).width));
+            const narrowed = fits();
+            board.style.maxWidth = '';
+            say(widths.every(width => width === 260) && !narrowed, 'and with the lists at their narrowest' + (widths.every(width => width === 260) ? '' : ' -- they are ' + widths.join(', ') + 'px, not 260px') + narrowed);
+        }
         say(css(cardOf('card-c')).boxShadow !== css(cardOf('card-b')).boxShadow, 'the card assigned to whoever is looking has a ring around it');
         await stage('the board');
 
@@ -450,6 +469,7 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
             say(tabs.length === 3 && drawn.length === 1 && titleOf(drawn[0]) === 'To do', 'the board is a row of tabs and the one list of the first of them');
             say(!window.Sortable.get(board) && !window.Sortable.get(listOf(drawn[0])), 'and nothing on it is dragged: a finger scrolls');
             say(document.documentElement.scrollWidth <= view.width, 'the page is no wider than the phone');
+            say(!fits(), 'every card\'s footer fits in its card' + fits());
             await stage('the board');
             tabs[1].click();
             const now = columns().filter(column => css(column).display !== 'none');

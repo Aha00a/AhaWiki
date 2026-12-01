@@ -207,10 +207,10 @@
   font-size: 11px;
   color: var(--kanban-muted);
   display: flex;
-  gap: 12px;
+  gap: 6px 12px;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .InterpreterKanban .kanban-card-stats {
   display: inline-flex;
@@ -613,10 +613,10 @@ body.kanban-list-dragging-global * {
   font-size: 11px;
   color: var(--kanban-muted);
   display: flex;
-  gap: 12px;
+  gap: 6px 12px;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .kanban-list-drag-preview .kanban-card-stats {
   display: inline-flex;
@@ -808,10 +808,10 @@ body.kanban-list-dragging-global * {
   font-size: 11px;
   color: var(--kanban-muted);
   display: flex;
-  gap: 12px;
+  gap: 6px 12px;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .kanban-card-drag-preview .kanban-card-stats {
   display: inline-flex;

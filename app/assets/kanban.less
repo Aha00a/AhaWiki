@@ -69,8 +69,12 @@
 		flex-direction: column;
 		gap: 6px;
 	}
+	// The row wraps: four assignees and the count of the rest, a due date and a count of comments
+	// take 245px, and a list at its narrowest (260px) leaves a card 206px, a 320px phone 242px.
+	// Until 2026-12-01 it did not, and the list scrolled sideways. The stats keep margin-left:auto,
+	// so on a line of their own they stay at the right.
 	.kanban-card-meta {
-		font-size:11px; color:var(--kanban-muted); display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:nowrap;
+		font-size:11px; color:var(--kanban-muted); display:flex; gap:6px 12px; align-items:center; justify-content:space-between; flex-wrap:wrap;
 	}
 	.kanban-card-stats { display:inline-flex; align-items:center; justify-content:flex-end; gap:8px; flex:0 0 auto; margin-left:auto; }
 	.kanban-card-stats > span:last-child { margin-left:0; }

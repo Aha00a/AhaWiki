@@ -12,6 +12,11 @@ What it checks:
  * **The board.** Its lists and cards are drawn. An assignee's picture fills its circle -- on the
    board, and in the copies of a dragged card and a dragged list. A card shows four assignees and
    counts the rest. The card assigned to whoever is looking has a ring.
+ * **A card's footer fits in its card**, and no list scrolls sideways for one: on the board as it
+   is drawn, with its lists at their narrowest (260px -- the board is made narrower than three of
+   them for the check, and as wide again after it), and on each phone. Until 2026-12-01 the row of
+   assignees, due date and count of comments did not wrap; card-a's took 245px of the 206px a
+   list at its narrowest leaves a card, and 245 of 242 on a 320px phone.
  * **A card, dragged.** What follows the pointer is a copy on `<body>`, 64% opaque, with a shadow.
    **The copy is drawn as the card was**: every computed property of everything in it is the
    card's, and its own box has the card's padding, border, corners and background, and its ring.
@@ -36,7 +41,7 @@ What it checks:
    top, and has round corners at the top only.
 
 The result is printed under the page as `PASS`/`FAIL` lines, the phones' after the page's own, and
-the last line counts them: `PASS — 89 checks`.
+the last line counts them: `PASS — N checks`.
 
 ## Why it exists
 
