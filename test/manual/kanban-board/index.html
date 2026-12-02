@@ -103,9 +103,15 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
         const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
 
         // The board. Three lists; the first card has more assignees than a card shows and enough
-        // comments that its dialog has to scroll, the third is assigned to whoever is looking.
+        // comments that its dialog has to scroll, the third is assigned to whoever is looking. Their
+        // due dates are one of each kind: passed, tomorrow, later, and passed in the last list. The
+        // third is the card dragged below, so its copy is compared with a coloured date in it.
         const me = 'Alice';
         const pageName = 'KanbanHarness';
+        // Its own and not the board's, as in test/kanban.due-date.test.mjs: a check that worked out
+        // tomorrow with the code it checks would agree with it when both were wrong.
+        const ymd = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+        const today = new Date(), tomorrow = ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
         const boardText = [
             '=== To do',
             '==== 설계 문서 쓰기 ==== #card-a',
@@ -129,16 +135,18 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
             ' * BlockedBy: [#card-a 설계 문서 쓰기]',
             '==== 내가 맡은 카드 ==== #card-c',
             '===== Property',
-            ' * DueDate: [2099-12-31]',
+            ' * DueDate: [' + tomorrow + ']',
             ' * Assignee: [User:' + me + ']',
             ' * RelatedCard: [#card-a 설계 문서 쓰기]',
             '=== Doing',
             '==== 진행 중인 일 ==== #card-d',
             '===== Property',
+            ' * DueDate: [2099-12-31]',
             ' * ParentCard: [#card-a 설계 문서 쓰기]',
             '=== Done',
             '==== 끝난 일 ==== #card-e',
             '===== Property',
+            ' * DueDate: [2020-01-01]',
             ' * Assignee: [User:Bob]',
             ' * BlockedBy: [#card-b 검토 받기]',
         ]).join('\n');
@@ -233,6 +241,24 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
             const narrowed = fits();
             board.style.maxWidth = '';
             say(widths.every(width => width === 260) && !narrowed, 'and with the lists at their narrowest' + (widths.every(width => width === 260) ? '' : ' -- they are ' + widths.join(', ') + 'px, not 260px') + narrowed);
+        }
+        // A due date that has passed is drawn bold in the colour of an error, one that is today or
+        // tomorrow bold in that of a warning, and any other in its row's colour -- and so is one in
+        // the last list, where finished cards go, though it has passed. The stylesheet had both
+        // colours from 2026-05-23, but nothing gave a card either until 2026-12-02.
+        {
+            const resolved = name => { const probe = document.body.appendChild(document.createElement('span')); probe.style.color = 'var(' + name + ')'; const colour = css(probe).color; probe.remove(); return colour; };
+            const dateOf = id => cardOf(id).querySelector('.kanban-card-due-date');
+            const missing = ['card-a', 'card-c', 'card-d', 'card-e'].filter(id => !dateOf(id));
+            say(!missing.length, 'a card draws its due date as .kanban-card-due-date' + (missing.length ? ' -- not ' + missing.join(', ') : ''));
+            if (!missing.length) {
+                const drawnAs = id => css(dateOf(id)).color + (Number(css(dateOf(id)).fontWeight) >= 600 ? ' bold' : '');
+                const rowOf = id => css(dateOf(id).closest('.kanban-card-meta')).color;
+                say(drawnAs('card-a') === resolved('--color-flash-error-text') + ' bold', 'a due date that has passed is drawn bold in the colour of an error (' + drawnAs('card-a') + ')');
+                say(drawnAs('card-c') === resolved('--color-flash-warning-text') + ' bold', 'one that is tomorrow, bold in the colour of a warning (' + drawnAs('card-c') + ')');
+                say(drawnAs('card-d') === rowOf('card-d'), 'a later one in the colour of the rest of its row (' + drawnAs('card-d') + ')');
+                say(drawnAs('card-e') === rowOf('card-e'), 'and one in the last list as well, though it has passed (' + drawnAs('card-e') + ')');
+            }
         }
         say(css(cardOf('card-c')).boxShadow !== css(cardOf('card-b')).boxShadow, 'the card assigned to whoever is looking has a ring around it');
         await stage('the board');

@@ -17,6 +17,11 @@ What it checks:
    them for the check, and as wide again after it), and on each phone. Until 2026-12-01 the row of
    assignees, due date and count of comments did not wrap; card-a's took 245px of the 206px a
    list at its narrowest leaves a card, and 245 of 242 on a 320px phone.
+ * **A card's due date** is drawn bold in the colour of an error when it has passed, bold in that
+   of a warning when it is today or tomorrow, and otherwise in its row's colour -- and so is one
+   in the last list, where finished cards go, though it has passed. The card dragged below has
+   tomorrow's date, so its copy is compared with a coloured date in it. The stylesheet had both
+   colours from 2026-05-23, and nothing gave a card either until 2026-12-02.
  * **A card, dragged.** What follows the pointer is a copy on `<body>`, 64% opaque, with a shadow.
    **The copy is drawn as the card was**: every computed property of everything in it is the
    card's, and its own box has the card's padding, border, corners and background, and its ring.
@@ -72,8 +77,9 @@ the three had come apart. A dragged card grew: 14px of padding for the board's 1
 either copy, and were drawn as plain text in the page's own size. A list dragged with its «Add a
 Card» open showed the browser's own textarea and buttons. With that stylesheet the copy of the
 card here differs from the card in 197 places -- a computed property of an element in it -- and
-the copy of the list in 592. The rules are written once now, as mixins that the board and both
-copies call, and the three checks say that a copy is drawn as what it copies. What a rule cannot
+the copy of the list in 596 (592 until 2026-12-02 gave the card in that list a due date). The
+rules are written once now, as mixins that the board and both copies call, and the three checks
+say that a copy is drawn as what it copies. What a rule cannot
 give a copy is what the card took from where it was: on a wiki page that is where lines break,
 two properties, and the copies are given them.
 
@@ -146,11 +152,15 @@ git show d030da95:app/assets/kanban.css | sed 's/ !important//g' > test/manual/k
 npm run harnesses -- "kanban-board?css=_old/three-copies.css" "kanban-board?css=_old/stripped.css" --lines
 ```
 
-`587c87b7` is the last commit with the look written three times: `FAIL — 3 of 89`, the two copies
-and the ring. `d030da95` is the last with the sixty `!important`, and its stylesheet with every
-one of them deleted gives `FAIL — 18 of 89`: those three, and the six kinds above with their
-repeats on the phones. `?script=` and `?template=` load another `AhaWiki.Kanban.js` and another
-template the same way, and `?theme=dark` draws the dark theme. Delete `_old` afterwards.
+`587c87b7` is the last commit with the look written three times: `FAIL — 5 of 99`, the two copies
+and the ring, and the two checks of a card's footer, which did not wrap before 2026-12-01.
+`d030da95` is the last with the sixty `!important`, and its stylesheet with every one of them
+deleted gives `FAIL — 20 of 99`: those five, and the six kinds above with their repeats on the
+phones. These counts were 3 and 18 of 89 until the footer checks came, and nobody changed them
+here then; they were found stale and set right on 2026-12-02. `?script=` and `?template=` load
+another `AhaWiki.Kanban.js` and another template the same way -- the script of `f9c7bea1`, the
+last before due dates were coloured, gives `FAIL — 1 of 95`, no card drawing its date as
+`.kanban-card-due-date` -- and `?theme=dark` draws the dark theme. Delete `_old` afterwards.
 
 ## A picture of a drag half way
 

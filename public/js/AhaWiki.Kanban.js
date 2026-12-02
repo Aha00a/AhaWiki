@@ -1754,6 +1754,35 @@
         return attachments.filter(function (value) { return Boolean((value || '').trim()); }).length;
     };
 
+    // The class that colours a card's due date, or '' for none. It reads only the form the date
+    // picker writes -- YYYY-MM-DD, which the card shows without its brackets -- and goes by the
+    // viewer's own calendar: a date before today is overdue, today or tomorrow is soon. Any other
+    // text, `11/30 <tentative>` say, is left as it was written. Leaving out the list of finished
+    // cards is the caller's part, since only the board knows its lists. The stylesheet carried both
+    // colours from 2026-05-23, and nothing gave a card either class until 2026-12-02.
+    var getDueDateClass = function (dueDateText, now) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDateText || '')) {
+            return '';
+        }
+        var day = function (offset) {
+            var date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+            return date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2);
+        };
+        if (dueDateText < day(0)) {
+            return 'due-date-overdue';
+        }
+        if (dueDateText <= day(1)) {
+            return 'due-date-soon';
+        }
+        return '';
+    };
+
+    if (typeof window !== 'undefined') {
+        window.__AhaWikiKanbanTestHooks = Object.assign({}, window.__AhaWikiKanbanTestHooks || {}, {
+            getDueDateClass: getDueDateClass
+        });
+    }
+
     var updateCardCommentCount = function (card) {
         if (!card) {
             return;
@@ -2189,6 +2218,15 @@
             var dueDateText = dueDateValues.length > 0 ? String(dueDateValues[0]).replace(/^\[|\]$/g, '').trim() : '';
             var dueDateElement = document.createElement('span');
             if (dueDateText) {
+                dueDateElement.className = 'kanban-card-stat kanban-card-due-date';
+                // The last list is where finished cards go -- it is on both boards the wiki's own
+                // pages draw -- and a date there is a record, not a warning. A board of one list has
+                // no list of finished cards, so its dates are coloured.
+                var isLastOfLists = columns.length > 1 && index === columns.length - 1;
+                var dueDateClass = isLastOfLists ? '' : getDueDateClass(dueDateText, new Date());
+                if (dueDateClass) {
+                    dueDateElement.classList.add(dueDateClass);
+                }
                 // The date is page text: it goes in as text, as the card's title does. It was
                 // written with innerHTML until 2026-11-21, so `11/30 <tentative>` lost its last word.
                 var dueDateIcon = document.createElement('i');
