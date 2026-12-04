@@ -19,6 +19,7 @@ import play.api.Environment
 import play.api.Logging
 import play.api.db.Database
 import play.api.http.Status.FORBIDDEN
+import play.api.http.Status.INTERNAL_SERVER_ERROR
 import play.api.libs.ws.WSClient
 import play.api.mvc._
 
@@ -27,6 +28,7 @@ import javax.inject.Named
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.duration._
+import scala.util.Failure
 import scala.util.Random
 
 
@@ -148,21 +150,32 @@ class FilterAccessLog @Inject()(
         enqueueAndDeny(makeInsert(FORBIDDEN, duration), s"RateLimit:$remoteAddress")
       }
     } else {
-      nextFilter(requestHeader).map { result =>
+      // Writes down a request that reached the application, and says how long it took.
+      def written(status: Int): Int = {
         val duration = (System.currentTimeMillis - startTime).toInt
-        logRequest(rh.method, result.header.status, duration, remoteAddress, uri, url, rh.userAgent.getOrElse(""))
+        logRequest(rh.method, status, duration, remoteAddress, uri, url, rh.userAgent.getOrElse(""))
         if (shouldSkipAccessLogUri(uri))
           logger.debug(s"Skip AccessLog insert: uri=$uri")
-        else if (shouldInsertAccessLog(result.header.status))
-          enqueue(makeInsert(result.header.status, duration))
+        else if (shouldInsertAccessLog(status))
+          enqueue(makeInsert(status, duration))
         else
-          logger.debug(s"Skip AccessLog insert by policy: status=${result.header.status}")
+          logger.debug(s"Skip AccessLog insert by policy: status=$status")
         // Every referral, not a sample: one from another site is rare, and the sample would lose
         // most of them (evolution 73).
-        models.tables.Referral.of(rh.method, result.header.status, uri, rh.host, rh.referer)
+        models.tables.Referral.of(rh.method, status, uri, rh.host, rh.referer)
           .foreach(visit => actorAccessLog ! ActorAccessLog.Referral(site, visit))
-        result.withHeaders("Request-Time" -> duration.toString)
+        duration
       }
+
+      nextFilter(requestHeader)
+        // A request that ends in an exception has no Result here to read a status from: the error
+        // handler answers it, further out than this filter. Until 2026-12-05 nothing was written
+        // for one, so a day with a 500 in the log had none in the access log or in AccessLog.
+        // The answer is always a 500 -- Play's default handler, which nothing here replaces; a
+        // handler of our own that answers otherwise would have to be followed here. andThen, so
+        // that the exception goes on to that handler as it was, whatever happens in the writing.
+        .andThen { case Failure(_) => written(INTERNAL_SERVER_ERROR) }
+        .map(result => result.withHeaders("Request-Time" -> written(result.header.status).toString))
     }
   }
 }

@@ -31,7 +31,8 @@ import java.time.LocalDate
  * writes what the filter sends it, and that the admin report reads it back.
  *
  * Specs run without HTTP filters, so FilterAccessLog's one line that sends the message is not
- * reached here; the deploy checks it against the live site.
+ * reached here. FilterAccessLogRequestSpec calls the filter itself and checks that line; until
+ * 2026-12-05 only a deploy did, against the live site.
  */
 class ReferralSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
 
