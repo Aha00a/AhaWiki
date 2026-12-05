@@ -31,7 +31,11 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       // `javascript://%0Aalert(1)` was a link anyone who could write a page could hand its readers.
       aliasWithDefault.escapeHtml()
     } else if (wikiContext.name == uri) {
-      s"""<b>$aliasWithDefault</b>"""
+      // The page it is on: bold, not a link. Its words are text, as every other link's are. Until
+      // 2026-12-05 they went out as written. A `#!Schema` value that is the page's own name comes
+      // here unescaped, so on a page named `A & B` the block failed -- `<b>A & B</b>` is not XML --
+      // and on a page whose name is markup, that markup was drawn.
+      s"""<b>${aliasWithDefault.escapeHtml()}</b>"""
     } else {
       import com.aha00a.commons.utils.DateTimeUtil
       import logics.DefaultPageLogic

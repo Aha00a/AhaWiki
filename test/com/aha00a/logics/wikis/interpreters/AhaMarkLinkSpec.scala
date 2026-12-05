@@ -46,6 +46,29 @@ class AhaMarkLinkSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
   }
 
+  "a link to the page it is on" - {
+    def on(page: String): ContextWikiPage = new ContextWikiPage(Seq(page), RenderingMode.Normal)
+
+    "is bold, not a link" in {
+      assert(AhaMarkLink("Elsewhere").toHtmlString(Set("Elsewhere")) === "<b>Elsewhere</b>")
+    }
+
+    "writes the page's name as text" in {
+      assert(AhaMarkLink("Jerry & Marge Go Large")(on("Jerry & Marge Go Large")).toHtmlString() === "<b>Jerry &amp; Marge Go Large</b>")
+      assert(AhaMarkLink("<i>Markup</i>")(on("<i>Markup</i>")).toHtmlString() === "<b>&lt;i&gt;Markup&lt;/i&gt;</b>")
+    }
+
+    "writes its alias as text" in {
+      assert(AhaMarkLink("Elsewhere", "<i>here</i> & now").toHtmlString() === "<b>&lt;i&gt;here&lt;/i&gt; &amp; now</b>")
+    }
+
+    "is XML, which #!Schema reads it as" in {
+      val html = AhaMarkLink("Jerry & Marge Go Large")(on("Jerry & Marge Go Large")).toHtmlString()
+
+      assert(scala.xml.XML.loadString(html).text === "Jerry & Marge Go Large")
+    }
+  }
+
   "a query after a name is left as it was" in {
     val html = AhaMarkLink("Page?revision=3").toHtmlString(Set("Page"))
 

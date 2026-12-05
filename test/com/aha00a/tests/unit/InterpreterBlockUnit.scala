@@ -530,6 +530,28 @@ object InterpreterBlockUnit {
         assertEquals(Interpreters.toSeqSchemaOrg(wikiMarkup), extractSchemaResult)
       }
 
+      // A value that is the page's own name is drawn bold rather than as a link to the page it is
+      // on (AhaMarkLink), and as text. Until 2026-12-05 it was drawn as written: on a page named
+      // `Jerry & Marge Go Large` the block failed where the name was read as XML, and on a page
+      // whose name is markup the markup was drawn.
+      {
+        def drawnOn(page: String): String =
+          Interpreters.toHtmlString(s"[[[#!Schema Movie\nname\t$page\n]]]\n[$page]")(contextWikiPage.push(page))
+
+        val ampersand = drawnOn("Jerry & Marge Go Large")
+        assertEquals(ampersand.contains("failed"), false)
+        assertEquals(ampersand.contains("""<dd class="schemaFieldValue" property="name"><b>Jerry &amp; Marge Go Large</b></dd>"""), true)
+        // The JSON-LD has the name itself; HtmlJson writes its `&` as an escape.
+        assertEquals(ampersand.contains("\"name\":\"Jerry \\u0026 Marge Go Large\""), true)
+        // The same link written in the page's text.
+        assertEquals(ampersand.contains("<b>Jerry &amp; Marge Go Large</b></p>"), true)
+
+        val markup = drawnOn("<i>Markup</i>")
+        assertEquals(markup.contains("failed"), false)
+        assertEquals(markup.contains("<i>Markup</i>"), false)
+        assertEquals(markup.contains("""<dd class="schemaFieldValue" property="name"><b>&lt;i&gt;Markup&lt;/i&gt;</b></dd>"""), true)
+      }
+
 
       assertEquals(
         InterpreterSchema.toSeqSchemaOrg(
