@@ -81,6 +81,21 @@ class InterpreterWikiLinkSpec extends AnyFreeSpec with Matchers {
     parse("[https://example.com/a 설명]") mustBe Some(("https://example.com/a", "설명"))
   }
 
+  "a bare URL leaves the mark that closes around it" in {
+    // ~~http://x/~~ is a struck address, not an address ending in ~~. Until 2026-12-05 the address
+    // took the mark: the link stored for that line was `http://x/~~`, and nothing closed the strike.
+    parse("~~http://a.com/~~ gone") mustBe Some(("http://a.com/", ""))
+    parse("'''http://a.com'''") mustBe Some(("http://a.com", ""))
+    parse("''see http://a.com''") mustBe Some(("http://a.com", ""))
+    // Only at its end, before a space or the end of the line.
+    parse("http://a.com/a''b") mustBe Some(("http://a.com/a''b", ""))
+    parse("http://a.com/~~x") mustBe Some(("http://a.com/~~x", ""))
+    parse("http://a.com/it's") mustBe Some(("http://a.com/it's", ""))
+    // A __ stays: addresses end in one, and one on aha00a.com ends in twenty-nine.
+    parse("http://a.com/#object.__init__ next") mustBe Some(("http://a.com/#object.__init__", ""))
+    parse("http://a.com/200712____") mustBe Some(("http://a.com/200712____", ""))
+  }
+
   "prefixes are page names to the parser; the renderer is what treats them specially" in {
     for (s <- Seq("schema:Person", "User:aha00a", "wiki:FrontPage", "#anchor", "?action=edit", "KR"))
       parse(s"[$s]") mustBe Some((s, ""))
@@ -95,14 +110,14 @@ class InterpreterWikiLinkSpec extends AnyFreeSpec with Matchers {
   }
 
   "[ ] is not a link" in {
-    // replaceLink turns it into a checkbox before the link pattern runs; the pattern must not
-    // claim it either, since `[^]\s]+` can take nothing from a single space.
+    // inlineToHtmlString turns it into a checkbox after the links are read, so the pattern must
+    // not claim it -- and does not, since `[^]\s]+` can take nothing from a single space.
     parse("[ ]") mustBe None
   }
 
   "a macro would parse as a link, which is why macros are extracted first" in {
     // `[` is neither `]` nor whitespace, so [[Kbd(f)]] matches with a target of "[Kbd(f)".
-    // ExtractConvertInjectMacro removes macros before replaceLink ever sees the text; a tool that
+    // ExtractConvertInjectMacro removes macros before inlineToHtmlString ever sees the text; a tool that
     // scans raw source for links has to do the same or it will read every macro as a broken link.
     parse("[[Kbd(f)]]") mustBe Some(("[Kbd(f)", ""))
   }

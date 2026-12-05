@@ -15,10 +15,11 @@
  * Groups: 1 escape, 2 URL, 3 ["Page"], 4+5 [Page|alias], 6 [Page], 7+8 ["Page" alias],
  * 9+10 [target label] for a target that is not a page title (URL, #anchor, Page#anchor, ?query,
  * prefix:), 11 [Page Name], the whole text. Before 2026-09-14, 9+10 was [first rest] for every
- * target and there was no 11.
+ * target and there was no 11. Since 2026-12-05 a URL leaves a '' ''' or ~~ at its end where it is:
+ * ~~http://x/~~ is a struck address.
  */
 export const regexLink =
-    /((?<!\\)\\)?(?:([a-zA-Z][-a-zA-Z0-9+._]+:\/\/\S+)|\["([^\]"]+)"\]|\[(?![?"])((?:(?!:\/\/)[^\]|])+)\|([^\]]+)\]|\[([^\]\s]+)\]|\["([^\]"]+)"\s+([^\]]+)\]|\[((?:[a-zA-Z][-a-zA-Z0-9+._]*:|[#?]|[^\]\s#]*#)[^\]\s]*)\s+([^\]]+)\]|\[([^\]\s](?:[^\]]*[^\]\s])?)\])/g;
+    /((?<!\\)\\)?(?:([a-zA-Z][-a-zA-Z0-9+._]+:\/\/\S+?(?=(?:'''?|~~)?(?:\s|$)))|\["([^\]"]+)"\]|\[(?![?"])((?:(?!:\/\/)[^\]|])+)\|([^\]]+)\]|\[([^\]\s]+)\]|\["([^\]"]+)"\s+([^\]]+)\]|\[((?:[a-zA-Z][-a-zA-Z0-9+._]*:|[#?]|[^\]\s#]*#)[^\]\s]*)\s+([^\]]+)\]|\[([^\]\s](?:[^\]]*[^\]\s])?)\])/g;
 
 /** The page an alternative names, whichever alternative matched, or undefined for a URL. */
 export function linkTarget(match) {

@@ -413,11 +413,18 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
   // Until 2026-09-14 the first space started the label for every target, so [Forrest Gump] went to
   // Forrest and showed Gump. Links written in that sense were rewritten to [first|rest] in the
   // database the same day, before this shipped; scripts/README.md has the migration.
+  //
+  // A bare address runs to the next space, except that it leaves a '' ''' or ~~ at its end where it
+  // is: ~~http://x/~~ is a struck address, not an address that ends in ~~. Until 2026-12-05 it took
+  // them, and the address stored for that line was `http://x/~~`. A __ at the end stays in the
+  // address, because addresses do end in one: .../datamodel.html#object.__init__.
+  //
+  // scripts/lib/ahamark.mjs holds this pattern again for the scripts; change the two together.
   val regexLink: Regex =
     """(?x)
           ((?<!\\)\\)?                                  # 1: Optional escape
           (?:
-            ([a-zA-Z][-a-zA-Z0-9+._]+ :// \S+)    |     # 2: URL with scheme (http://...)
+            ([a-zA-Z][-a-zA-Z0-9+._]+ :// \S+? (?= (?:'''?|~~)? (?:\s|$) )) |     # 2: URL with scheme (http://...)
             \[" ([^]"]+) "]                       |     # 3: ["Page"]
             \[ (?![?"]) ((?:(?!://)[^]|])+) \| ([^]]+) ] | # 4+5: [Page Name|Alias]
             \[ ([^]\s]+) ]                        |     # 6: [FrontPage]
@@ -459,29 +466,31 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     ))
 
   private val regexEmptyCheckbox: Regex = """\[ \]""".r
+  private val emptyCheckbox: String = Regex.quoteReplacement("""<input type="checkbox" disabled>""")
 
-  def replaceLink(s:String)(implicit wikiContext:ContextWikiPage):String = {
-    // Every alternative of regexLink, and the checkbox, needs a `[` or a `://`. Most lines have
-    // neither, and trying the pattern at every position of such a line still costs.
-    if (s.indexOf('[') < 0 && !s.contains("://")) return s
-    val s2 = regexEmptyCheckbox.replaceAllIn(s, Regex.quoteReplacement("""<input type="checkbox" disabled>"""))
+  /**
+   * `line` with a key where each link was, the link's HTML held in `links` under that key. An
+   * escaped link is given back as it was written, without the backslash, and is text like the
+   * rest of the line.
+   */
+  private def holdLinks(line: String, links: HtmlPlaceholders)(implicit wikiContext: ContextWikiPage): String = {
     val set: Set[String] = wikiContext.setPageNameByPermission
 
-    regexLink.replaceAllIn(s2, m =>
+    regexLink.replaceAllIn(line, m => Regex.quoteReplacement(
       if (m.group(1) != null) {
         // Escaped: give back what was written, without the backslash. Rebuilding it from the
         // groups meant every new alternative needed a branch here too, and one that was forgotten
         // would have printed "wrong : ..." into the page.
-        Regex.quoteReplacement(m.matched.substring(1))
+        m.matched.substring(1)
       } else {
         uriAndAlias(m) match {
           // A bare URL is passed no page set, so it is never marked as a missing page.
-          case Some((uri, _)) if m.group(2) != null => Regex.quoteReplacement(AhaMarkLink(uri).toHtmlString())
-          case Some((uri, alias))                   => Regex.quoteReplacement(AhaMarkLink(uri, alias).toHtmlString(set))
+          case Some((uri, _)) if m.group(2) != null => links.hold(AhaMarkLink(uri).toHtmlString())
+          case Some((uri, alias))                   => links.hold(AhaMarkLink(uri, alias).toHtmlString(set))
           case None                                 => "wrong : " + m.matched
         }
       }
-    )
+    ))
   }
 
   def extractLinkMarkup(content:String)(implicit wikiContext:ContextWikiPage):Iterator[AhaMarkLink] = {
@@ -508,13 +517,37 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     ("""~~(.+?)~~""".r, "<s>$1</s>"),
   )
 
+  /** `s` with every `<` as text and its bold, italic, underline and strike drawn. */
+  private def formatInline(s: String): String =
+    inlineReplacements.foldLeft(s) { case (drawn, (regex, replacement)) => regex.replaceAllIn(drawn, replacement) }
+
+  /**
+   * One line of a page's text as HTML: its links, its bold, italic, underline and strike, and its
+   * empty checkboxes; every `<` in it as text.
+   *
+   * The links are read first, from the line as it was written, and stand aside as keys
+   * (HtmlPlaceholders) while the rest is escaped and formatted. A link is then the link that was
+   * written -- the one extractLinkMarkup stores, which has always read the line as written -- and
+   * what AhaMarkLink makes of it is not touched again.
+   *
+   * Until 2026-12-05 the links were read last, from what the other steps had made of the line. A
+   * `<` in a link's words reached AhaMarkLink as `&lt;` and was escaped again, so [Page|a<b] showed
+   * `a&lt;b`, and a page whose name holds a `<` could not be linked. A `__` in an address became
+   * `<u>`: http://x/__init__ went to `http://x/<u>init</u>`. And the contents list, whose entries
+   * are links written as markup ([#id title]), lost its way to any heading with one of these in
+   * its title. A link's words were never markup -- '''bold''' in them showed as the tag it had been
+   * turned into -- and still are not: they show as written.
+   */
   def inlineToHtmlString(line: String)(implicit wikiContext:ContextWikiPage): String = {
-    var s = line
-    for((regex, replacement) <- inlineReplacements) {
-      s = regex.replaceAllIn(s, replacement)
+    // Every alternative of regexLink, and the checkbox, needs a `[` or a `://`. Most lines have
+    // neither, and trying the pattern at every position of such a line still costs.
+    if (line.indexOf('[') < 0 && !line.contains("://")) {
+      formatInline(line)
+    } else {
+      val links = new HtmlPlaceholders
+      val formatted = formatInline(holdLinks(line, links))
+      links.restore(regexEmptyCheckbox.replaceAllIn(formatted, emptyCheckbox))
     }
-    s = InterpreterWiki.replaceLink(s)
-    s
   }
 
 

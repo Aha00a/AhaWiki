@@ -68,6 +68,15 @@ test('the check can tell the shapes apart', () => {
 
     // A macro is not a link, and would otherwise be read as one -- `[` is neither `]` nor space.
     assert.deepEqual([...linkableText('[[Kbd(f)]]').matchAll(regexLink)], []);
+
+    // A bare address leaves the '' ''' or ~~ that closes around it, and keeps a __ it ends in:
+    // InterpreterWiki.regexLink since 2026-12-05, which this pattern has to follow.
+    const struck = [...linkableText('~~http://a.com/~~ gone').matchAll(regexLink)][0];
+    assert.equal(struck[2], 'http://a.com/');
+    const bold = [...linkableText("'''http://a.com'''").matchAll(regexLink)][0];
+    assert.equal(bold[2], 'http://a.com');
+    const dunder = [...linkableText('http://a.com/#object.__init__ next').matchAll(regexLink)][0];
+    assert.equal(dunder[2], 'http://a.com/#object.__init__');
 });
 
 // The other shape a page name gets written in by mistake: `[[Dev Kanban Realtime]]`. It is not a

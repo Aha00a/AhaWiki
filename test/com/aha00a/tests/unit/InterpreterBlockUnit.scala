@@ -361,6 +361,48 @@ object InterpreterBlockUnit {
       assertEquals(InterpreterWiki.inlineToHtmlString("""\\["Some Page"]"""), """\\<a href="/w/Some Page" class="missing" rel="nofollow">Some Page</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""\\["Some Page" Alias]"""), """\\<a href="/w/Some Page" class="missing" rel="nofollow">Alias</a>""")
 
+      // A link is read from the line as it was written, before the line's `<` is escaped and its
+      // bold, italic, underline and strike are drawn. Until 2026-12-05 it was read after them, from
+      // what they had made of the line: a `<` in a link's words was escaped twice and shown as
+      // `&lt;`, and a `__` or a `''` in an address or a name became a tag inside it.
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[FrontPage|a<b]"""), """<a href="/w/FrontPage">a&lt;b</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[a<b]"""), """<a href="/w/a&lt;b" class="missing" rel="nofollow">a&lt;b</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""http://a.com/?q=<x> tail"""), """<a href="http://a.com/?q=&lt;x>" target="_blank" rel="noopener">http://a.com/?q=&lt;x&gt;</a> tail""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""http://a.com/__init__ tail"""), """<a href="http://a.com/__init__" target="_blank" rel="noopener">http://a.com/__init__</a> tail""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[http://a.com/a__b__c label]"""), """<a href="http://a.com/a__b__c" target="_blank" rel="noopener">label</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[snake__case__name]"""), """<a href="/w/snake__case__name" class="missing" rel="nofollow">snake__case__name</a>""")
+      // A link's words are text: what is written is what is shown.
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[FrontPage|'''bold''' words]"""), """<a href="/w/FrontPage">'''bold''' words</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[FrontPage|&lt;x&gt;]"""), """<a href="/w/FrontPage">&amp;lt;x&amp;gt;</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""text ''it'' [FrontPage|it''s] ''more''"""), """text <i>it</i> <a href="/w/FrontPage">it''s</a> <i>more</i>""")
+      // What is drawn around a link is drawn as it was.
+      assertEquals(InterpreterWiki.inlineToHtmlString("""'''[FrontPage]'''"""), """<b><a href="/w/FrontPage">FrontPage</a></b>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""''see [FrontPage|here]''"""), """<i>see <a href="/w/FrontPage">here</a></i>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""__under [FrontPage] line__"""), """<u>under <a href="/w/FrontPage">FrontPage</a> line</u>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""~~[FrontPage|gone]~~"""), """<s><a href="/w/FrontPage">gone</a></s>""")
+      // A bare address too, which leaves the mark that closes around it (InterpreterWikiLinkSpec).
+      assertEquals(InterpreterWiki.inlineToHtmlString("""~~http://a.com/~~ gone"""), """<s><a href="http://a.com/" target="_blank" rel="noopener">http://a.com/</a></s> gone""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""'''http://a.com'''"""), """<b><a href="http://a.com" target="_blank" rel="noopener">http://a.com</a></b>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""''see http://a.com''"""), """<i>see <a href="http://a.com" target="_blank" rel="noopener">http://a.com</a></i>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""a<b [FrontPage]"""), """a&lt;b <a href="/w/FrontPage">FrontPage</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""\[a<b]"""), """[a&lt;b]""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[ ] todo [FrontPage]"""), """<input type="checkbox" disabled> todo <a href="/w/FrontPage">FrontPage</a>""")
+      // The link drawn is the link stored: both are read from the line as written.
+      assertEquals(InterpreterWiki.extractLinkMarkup("""[snake__case__name] [a<b]""").toList, Seq(AhaMarkLink("snake__case__name"), AhaMarkLink("a<b")))
+
+      // An entry of the contents list is a link to its heading, written as one, so it goes where the
+      // heading is whatever the title holds. Until 2026-12-05 the entry of `== a<b` went to
+      // `#a&lt;b`, where nothing is, and the entry of a title with `__` in it likewise.
+      {
+        val html = InterpreterWiki.toHtmlString("== a<b\n== object.__init__\n== '''Bold''' one\n" + (4 to 7).map(i => s"== h$i").mkString("\n"))
+        assertEquals(html.contains("""<h2 id="a&lt;b" """), true)
+        assertEquals(html.contains("""<a href="#a&lt;b">a&lt;b</a>"""), true)
+        assertEquals(html.contains("""<h2 id="object.__init__" """), true)
+        assertEquals(html.contains("""<a href="#object.__init__">object.__init__</a>"""), true)
+        assertEquals(html.contains("""<h2 id="'''Bold'''-one" """), true)
+        assertEquals(html.contains("""<a href="#'''Bold'''-one">"""), true)
+      }
+
 
       assertEquals(AhaMarkLink("""http://example.com""").toHtmlString(), """<a href="http://example.com" target="_blank" rel="noopener">http://example.com</a>""")
       assertEquals(AhaMarkLink("""AhaWiki""").toHtmlString(), """<a href="/w/AhaWiki">AhaWiki</a>""")
@@ -550,6 +592,8 @@ object InterpreterBlockUnit {
         assertEquals(markup.contains("failed"), false)
         assertEquals(markup.contains("<i>Markup</i>"), false)
         assertEquals(markup.contains("""<dd class="schemaFieldValue" property="name"><b>&lt;i&gt;Markup&lt;/i&gt;</b></dd>"""), true)
+        // In the page's text too: the link is read as written, so it is known for the page's own.
+        assertEquals(markup.contains("<b>&lt;i&gt;Markup&lt;/i&gt;</b></p>"), true)
       }
 
 
