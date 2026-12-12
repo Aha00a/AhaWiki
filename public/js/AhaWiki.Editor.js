@@ -12,32 +12,51 @@
         return value.substring(0, start) + text + value.substring(end);
     }
 
-    function normalizeKey({key, code, shiftKey, isComposing}) {
-        if (isComposing)
-            return { key, fromCode: false };
-
-        const fallbackAllowed = key === 'Unidentified' || key === '' || key === 'Process';
-        if (!fallbackAllowed)
-            return { key, fromCode: false };
-
-        const byCode = {
-            BracketLeft: shiftKey ? '{' : '[',
-            BracketRight: shiftKey ? '}' : ']',
-            Quote: shiftKey ? '"' : "'",
-            Backquote: shiftKey ? '~' : '`',
-            Digit9: shiftKey ? '(' : '9',
-            Digit0: shiftKey ? ')' : '0',
-        };
-
-        return { key: byCode[code] ?? key, fromCode: !!byCode[code] };
+    // A keydown that does not say which character is coming: an input method has taken the key
+    // (`Process`), or a phone's keyboard does not tell (`Unidentified`, or nothing).
+    //
+    // Until 2026-12-13 the character was guessed from the key's place (`code`): the key right of
+    // L was taken to write `'`, and the closing `'` went in before the input method wrote
+    // anything. That is the 두벌식 layout. On 세벌식 390 the same key is the initial ㅌ, so a word
+    // starting with ㅌ came out as `ㅌ'`. A place says nothing about what a layout writes there, so
+    // nothing is guessed now: the keydown is noted, and the pair is closed after the input method
+    // has written -- `closeAfterWrite` below -- and only if what it wrote opens a pair.
+    function keyIsUnknown(key) {
+        return key === 'Process' || key === 'Unidentified' || key === '';
     }
 
-    function applyEditorRule({value, selectionStart, selectionEnd, key, code, shiftKey, isComposing}) {
-        const normalized = normalizeKey({key, code, shiftKey, isComposing});
-        const normalizedKey = normalized.key;
+    function opensPair(text) {
+        return openClose.some(({ open }) => open === text);
+    }
+
+    /**
+     * What the rules make of `written`, a character the input method wrote after a keydown that
+     * did not say what it would be. `before` is the text and selection at that keydown; `now` the
+     * text after the write. Null when the write is not one character that opens a pair, or when
+     * `now` is not `before` with that character in it -- something else happened in between, such
+     * as a syllable being committed, and the rules would be applied to the wrong text.
+     *
+     * The character may have replaced the selection, or gone in at either end of it: an input
+     * method sometimes drops a textarea's selection before the keydown.
+     */
+    function closeAfterWrite(before, now, written) {
+        if (!before || !opensPair(written))
+            return null;
+        const { value, start, end } = before;
+        const head = value.substring(0, start);
+        const selected = value.substring(start, end);
+        const tail = value.substring(end);
+        const shapes = [head + written + tail, head + written + selected + tail, head + selected + written + tail];
+        if (shapes.indexOf(now) === -1)
+            return null;
+        const result = applyEditorRule({ value, selectionStart: start, selectionEnd: end, key: written, shiftKey: false, isComposing: false });
+        return result.handled ? result : null;
+    }
+
+    function applyEditorRule({value, selectionStart, selectionEnd, key, shiftKey, isComposing}) {
         const selected = value.substring(selectionStart, selectionEnd);
 
-        if (normalizedKey === 'Tab') {
+        if (key === 'Tab') {
             if (selectionStart === 0 || value.length === selectionStart)
                 return { handled: false };
 
@@ -82,7 +101,7 @@
             };
         }
 
-        if (normalizedKey === 'Enter' && !isComposing) {
+        if (key === 'Enter' && !isComposing) {
             const lastNewlineIndex = selectionStart === 0 ? -1 : value.lastIndexOf('\n', selectionStart - 1);
             const lineStart = lastNewlineIndex + 1;
             const linePrefix = value.substring(lineStart, selectionStart);
@@ -101,7 +120,7 @@
             }
         }
 
-        if (normalizedKey === '[' && !(normalized.fromCode && key === 'Process')) {
+        if (key === '[') {
             if (value.slice(selectionStart - 3, selectionStart) === '[[[') {
                 const insertText = '[' + selected + '\n]';
                 const newValue = replaceRange(value, selectionStart, selectionEnd, insertText);
@@ -140,20 +159,7 @@
         }
 
         for (const { open, close } of openClose) {
-            if (normalizedKey === open) {
-                if (normalized.fromCode && key === 'Process') {
-                    const newValue = replaceRange(value, selectionStart, selectionEnd, selected + close);
-                    // 커서를 선택 영역 앞에 두면 IME가 삽입하는 open 문자가 선택 영역 앞에 붙음
-                    // e.g. "def]" → 커서(4) → IME가 "[" 삽입 → "[def]"
-                    const newPos = selectionStart;
-                    return {
-                        handled: true,
-                        value: newValue,
-                        selectionStart: newPos,
-                        selectionEnd: newPos,
-                    };
-                }
-
+            if (key === open) {
                 const insertText = open + selected + close;
                 const newValue = replaceRange(value, selectionStart, selectionEnd, insertText);
                 return {
@@ -165,7 +171,7 @@
             }
         }
 
-        if (normalizedKey === 'Backspace') {
+        if (key === 'Backspace') {
             if (
                 value.slice(selectionStart - 3, selectionStart) === '[[[' &&
                 value[selectionEnd] === '\n' &&
@@ -210,25 +216,27 @@
         return { handled: false };
     }
 
-    function applyToTextareaElement(el, e, selectionOverride) {
-        const result = applyEditorRule({
-            value: el.value,
-            selectionStart: selectionOverride ? selectionOverride.start : el.selectionStart,
-            selectionEnd:   selectionOverride ? selectionOverride.end   : el.selectionEnd,
-            key: e.key,
-            code: e.code,
-            shiftKey: !!e.shiftKey,
-            isComposing: !!e.isComposing,
-        });
-        if (!result.handled)
-            return false;
-
-        e.preventDefault();
+    function setTextarea(el, result) {
         el.value = result.value;
         el.selectionStart = result.selectionStart;
         el.selectionEnd = result.selectionEnd;
         $(el).trigger('input');
-        return true;
+    }
+
+    function applyToTextareaElement(el, e) {
+        const result = applyEditorRule({
+            value: el.value,
+            selectionStart: el.selectionStart,
+            selectionEnd: el.selectionEnd,
+            key: e.key,
+            shiftKey: !!e.shiftKey,
+            isComposing: !!e.isComposing,
+        });
+        if (!result.handled)
+            return;
+
+        e.preventDefault();
+        setTextarea(el, result);
     }
 
     // 이미 다른 핸들러가 처리한 키에는 손대지 않는다. 자동완성처럼 떠 있는 동안 Tab·Enter를
@@ -242,22 +250,29 @@
         return !!e.defaultPrevented;
     }
 
-    function applyToCodeMirrorInstance(cm, e) {
-        if (alreadyHandled(e))
-            return;
+    function codeMirrorSelection(cm) {
         const doc = cm.getDoc();
-        const from = doc.getCursor('from');
-        const to = doc.getCursor('to');
-        const value = doc.getValue();
-        const selectionStart = cm.indexFromPos(from);
-        const selectionEnd = cm.indexFromPos(to);
+        return {
+            value: doc.getValue(),
+            start: cm.indexFromPos(doc.getCursor('from')),
+            end: cm.indexFromPos(doc.getCursor('to')),
+        };
+    }
 
+    function setCodeMirror(cm, result) {
+        const doc = cm.getDoc();
+        doc.setValue(result.value);
+        doc.setSelection(cm.posFromIndex(result.selectionStart), cm.posFromIndex(result.selectionEnd));
+        cm.focus();
+    }
+
+    function applyToCodeMirrorInstance(cm, e) {
+        const at = codeMirrorSelection(cm);
         const result = applyEditorRule({
-            value,
-            selectionStart,
-            selectionEnd,
+            value: at.value,
+            selectionStart: at.start,
+            selectionEnd: at.end,
             key: e.key,
-            code: e.code,
             shiftKey: !!e.shiftKey,
             isComposing: !!e.isComposing,
         });
@@ -266,9 +281,7 @@
             return;
 
         e.preventDefault();
-        doc.setValue(result.value);
-        doc.setSelection(cm.posFromIndex(result.selectionStart), cm.posFromIndex(result.selectionEnd));
-        cm.focus();
+        setCodeMirror(cm, result);
     }
 
     function addEventListener(selector, options) {
@@ -277,7 +290,7 @@
             const el = this;
             // 한글 IME는 keydown 전에 선택 범위를 강제 해제하는 경우가 있음.
             // mouseup/keyup 시점에 비선택(collapsed) 상태가 아닐 때만 저장해 두고,
-            // keydown에서 IME(key==='Process')로 선택이 사라져 있으면 복원.
+            // keydown에서 IME(key==='Process')로 선택이 사라져 있으면 그것을 쓴다.
             let savedSel = null;
 
             function updateSavedSel() {
@@ -289,34 +302,37 @@
             el.addEventListener('mouseup', updateSavedSel);
             el.addEventListener('keyup',   updateSavedSel);
 
+            // The text and selection at the last keydown that did not say what it would write.
+            let unknownKeyAt = null;
+
             $(el).on('keydown', function (e) {
+                unknownKeyAt = null;
                 if (skipWhen && skipWhen(e))
                     return;
                 if (alreadyHandled(e))
                     return;
-                let override = null;
-                if (
-                    e.key === 'Process' &&
-                    el.selectionStart === el.selectionEnd &&
-                    savedSel !== null &&
-                    savedSel.value === el.value
-                ) {
-                    override = { start: savedSel.start, end: savedSel.end };
+                if (keyIsUnknown(e.key)) {
+                    const dropped = el.selectionStart === el.selectionEnd && savedSel !== null && savedSel.value === el.value;
+                    unknownKeyAt = dropped
+                        ? { value: el.value, start: savedSel.start, end: savedSel.end }
+                        : { value: el.value, start: el.selectionStart, end: el.selectionEnd };
+                    return;
                 }
-                const handled = applyToTextareaElement(el, e, override);
-                // override를 사용해 처리된 경우: IME가 open 문자(1글자)를 삽입한 뒤
-                // 선택을 복원한다. setTimeout(fn,0)은 한글 IME 타이밍 이슈의 표준 해법으로,
-                // 현재 이벤트 루프(IME 문자 삽입 포함)가 끝난 뒤 실행된다.
-                if (override && handled) {
-                    const restoreStart = override.start + 1; // open 문자 1글자만큼 뒤로
-                    const restoreEnd   = override.end   + 1;
-                    setTimeout(() => {
-                        el.selectionStart = restoreStart;
-                        el.selectionEnd   = restoreEnd;
-                        // 이후 IME 연속 입력에 대비해 savedSel도 갱신
-                        savedSel = { start: restoreStart, end: restoreEnd, value: el.value };
-                    }, 0);
-                }
+                applyToTextareaElement(el, e);
+            });
+            el.addEventListener('compositionstart', function () {
+                unknownKeyAt = null;
+            });
+            // A character written straight in is `insertText`; one being composed is
+            // `insertCompositionText`, and is never a pair's opening.
+            el.addEventListener('input', function (e) {
+                const before = unknownKeyAt;
+                unknownKeyAt = null;
+                if (e.inputType !== 'insertText' || e.isComposing)
+                    return;
+                const result = closeAfterWrite(before, el.value, e.data || '');
+                if (result)
+                    setTextarea(el, result);
             });
         });
     }
@@ -334,10 +350,30 @@
         if (!cm || typeof cm.on !== 'function')
             return;
         const skipWhen = skipper(options);
+        // The text and selection at the last keydown that did not say what it would write.
+        let unknownKeyAt = null;
         cm.on('keydown', function (instance, e) {
+            unknownKeyAt = null;
             if (skipWhen && skipWhen(e))
                 return;
+            if (alreadyHandled(e))
+                return;
+            if (keyIsUnknown(e.key)) {
+                unknownKeyAt = codeMirrorSelection(instance);
+                return;
+            }
             applyToCodeMirrorInstance(instance, e);
+        });
+        // CodeMirror says `+input` for a character written straight in, `*compose` for one an
+        // input method is composing, and `paste` for a paste. Only the first can open a pair.
+        cm.on('inputRead', function (instance, change) {
+            const before = unknownKeyAt;
+            unknownKeyAt = null;
+            if (change.origin !== '+input')
+                return;
+            const result = closeAfterWrite(before, instance.getDoc().getValue(), change.text.join('\n'));
+            if (result)
+                setCodeMirror(instance, result);
         });
     }
 

@@ -114,9 +114,38 @@ const EXPECTED = { value: ' * [JIH0]', ch: 8 };
         say('    Tab -> ' + JSON.stringify(cm.getValue()) + '  ' + (ok ? 'OK' : 'MISMATCH'));
     }
 
+    // The key right of L, taken by an input method. The keydown says `Process` and not what is
+    // coming; then the input method writes into CodeMirror's hidden textarea and says so. On
+    // 세벌식 390 it writes ㅌ there, on 두벌식 it writes '. Until 2026-12-13 the editor guessed '
+    // from the key's place and wrote the closing ' at the keydown, so ㅌ came out as ㅌ'.
+    async function imeWrites(text, composed) {
+        cm.setValue('가나 ');
+        cm.setCursor({ line: 0, ch: 3 });
+        cm.focus();
+        const field = cm.getInputField();
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', code: 'Quote', keyCode: 229, bubbles: true, cancelable: true }));
+        if (composed) field.dispatchEvent(new CompositionEvent('compositionstart', { data: '', bubbles: true }));
+        field.value = text;
+        if (composed) field.dispatchEvent(new CompositionEvent('compositionupdate', { data: text, bubbles: true }));
+        field.dispatchEvent(new InputEvent('input', { inputType: composed ? 'insertCompositionText' : 'insertText', data: text, isComposing: composed, bubbles: true }));
+        if (composed) field.dispatchEvent(new CompositionEvent('compositionend', { data: text, bubbles: true }));
+        await sleep(250);
+        return { value: cm.getValue(), ch: cm.getCursor().ch };
+    }
+    for (const [name, text, composed, expected] of [
+        ['세벌식 390: ㅌ', 'ㅌ', true, { value: '가나 ㅌ', ch: 4 }],
+        ["두벌식: '", "'", false, { value: "가나 ''", ch: 4 }],
+    ]) {
+        const got = await imeWrites(text, composed);
+        const ok = got.value === expected.value && got.ch === expected.ch;
+        if (!ok) bad++;
+        say('--- the key right of L, taken by the input method | ' + name);
+        say('    after  ' + JSON.stringify(got.value) + ' ch=' + got.ch + '  ' + (ok ? 'OK' : 'MISMATCH, expected ' + JSON.stringify(expected.value) + ' ch=' + expected.ch));
+    }
+
     say(bad === 0
-        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', and the table options follow the word'
-        : 'FAIL — ' + bad + ' of 3');
+        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, and only a written quote is closed'
+        : 'FAIL — ' + bad + ' of 5');
     document.title = 'done';
 })();
 </script>
