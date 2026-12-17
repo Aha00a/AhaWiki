@@ -83,6 +83,24 @@ class QueryEngineSpec extends AnyFreeSpec {
       assert(pages(Seq("where", "k", "<", "1988")) === Seq("Date1979", "Year1923"))
     }
 
+    "asks a date of the date, not of the year-month kept beside it" in {
+      // `#!Schema` stores `1980-05-18` as itself and as `1980-05`. Until 2026-12-18 the month was
+      // compared too, and `1980-05` is before `1980-05-17`, so a page of the 18th was before the 17th.
+      val works = Map(
+        "The17th" -> Map("k" -> Seq("1980-05", "1980-05-17")),
+        "The18th" -> Map("k" -> Seq("1980-05", "1980-05-18")),
+        "MayOnly" -> Map("k" -> Seq("1980-05")),
+      )
+      def pages(lines: Seq[String]*): Seq[String] = QueryEngine.run(spec(lines: _*), works, Some(works.keySet), today).rows.map(_.page)
+
+      assert(pages(Seq("where", "k", "<", "1980-05-17")) === Seq("MayOnly"))
+      assert(pages(Seq("where", "k", "<=", "1980-05-17")) === Seq("MayOnly", "The17th"))
+      assert(pages(Seq("where", "k", ">", "1980-05-17")) === Seq("The18th"))
+      // A question about a month is still answered by the month.
+      assert(pages(Seq("where", "k", "<=", "1980-05")) === Seq("MayOnly", "The17th", "The18th"))
+      assert(pages(Seq("where", "k", "=", "1980-05")) === Seq("MayOnly", "The17th", "The18th"))
+    }
+
     "two conditions on one property may be met by two of its values, so a start and an end overlap a period" in {
       val works = Map(
         "Span" -> Map("k" -> Seq("1915", "1989"), "tag" -> Seq("KR", "JP", "History")),
@@ -120,6 +138,19 @@ class QueryEngineSpec extends AnyFreeSpec {
       assert(QueryEngine.run(spec(Seq("sort", "k")), works, Some(works.keySet), today).rows.map(_.page) === Seq("Year1923", "Date1979", "Year1997", "Date2017"))
     }
 
+    "sorts dates of one month by their day" in {
+      // The names run against the days: until 2026-12-18 the year-month was compared, the two
+      // dates were a tie, and a tie is by name.
+      val works = Map(
+        "A" -> Map("k" -> Seq("2026-09", "2026-09-16")),
+        "B" -> Map("k" -> Seq("2026-09", "2026-09-23")),
+        "C" -> Map("k" -> Seq("2026-02", "2026-02-11")),
+      )
+      def pages(direction: String): Seq[String] = QueryEngine.run(spec(Seq("sort", "k", direction)), works, Some(works.keySet), today).rows.map(_.page)
+      assert(pages("desc") === Seq("B", "A", "C"))
+      assert(pages("asc") === Seq("C", "A", "B"))
+    }
+
     "descending reverses it" in {
       assert(names(spec(Seq("where", "score", "has"), Seq("sort", "score", "desc"))) === Seq("Me", "Ada", "Grace"))
     }
@@ -143,6 +174,16 @@ class QueryEngineSpec extends AnyFreeSpec {
       val s = spec(Seq("group", "birthPlace"))
       assert(names(s) === Seq("Ada", "Grace", "Me", "NoDate").sortBy(n => (n match { case "Ada" => "London"; case "Grace" => "New York"; case "NoDate" => "Nowhere"; case _ => "~~" }, n)))
     }
+  }
+
+  "a date is grouped by its month and sorted by its day within the group" in {
+    val works = Map(
+      "A" -> Map("k" -> Seq("2026-09", "2026-09-16")),
+      "B" -> Map("k" -> Seq("2026-09", "2026-09-23")),
+      "C" -> Map("k" -> Seq("2026-02", "2026-02-11")),
+    )
+    val rows = QueryEngine.run(spec(Seq("group", "k"), Seq("sort", "k", "desc")), works, Some(works.keySet), today).rows
+    assert(rows.map(r => r.page -> r.first("k")) === Seq("C" -> Some("2026-02"), "B" -> Some("2026-09"), "A" -> Some("2026-09")))
   }
 
   "limit" - {
@@ -181,6 +222,20 @@ class QueryEngineSpec extends AnyFreeSpec {
     "keeps a date written with no year, and ordinary values alike" in {
       assert(QueryEngine.displayValues(Seq("--10-23")) === Seq("--10-23"))
       assert(QueryEngine.displayValues(Seq("London", "Lon")) === Seq("London", "Lon"))
+    }
+  }
+
+  "displayValues keeps a name that is the start of another name" in {
+    assert(QueryEngine.displayValues(Seq("Spider", "Spider-Man")) === Seq("Spider", "Spider-Man"))
+  }
+
+  "isPlainNumber" - {
+    "is a number that names nothing, as a rating does" in {
+      Seq("9.0", "10", "7", "660", "-1").foreach(v => assert(QueryEngine.isPlainNumber(v), v))
+    }
+
+    "is not a year, a date, or a text with a number in it" in {
+      Seq("1923", "1980-05", "1980-05-18", "--10-23", "PT104M", "1987 (Movie)", "").foreach(v => assert(!QueryEngine.isPlainNumber(v), v))
     }
   }
 

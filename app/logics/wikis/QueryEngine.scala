@@ -37,7 +37,10 @@ object QueryEngine {
 
   /** One page that answered, with the values of the properties the query read. */
   case class Row(page: String, values: Map[String, Seq[String]]) {
+    /** What the page is grouped by. Of a date that is its year-month, so a date groups by month. */
     def first(prop: String): Option[String] = values.get(prop).flatMap(_.headOption)
+    /** What the page is sorted by. Of a date, the date: by its year-month, the days of one month were ties. */
+    def firstShown(prop: String): Option[String] = displayValues(values.getOrElse(prop, Seq.empty)).headOption
   }
 
   case class Result(rows: Seq[Row], total: Int)
@@ -110,11 +113,11 @@ object QueryEngine {
     val sorted = spec.sortBy match {
       case Some((prop, descending)) =>
         // A page with no value sorts last whichever way the order runs: it is missing, not smallest.
-        val (having, lacking) = rows.partition(_.first(prop).isDefined)
-        val key = keyAmong(having.flatMap(_.first(prop)))
+        val (having, lacking) = rows.partition(_.firstShown(prop).isDefined)
+        val key = keyAmong(having.flatMap(_.firstShown(prop)))
         // Ties are by name, whichever way the order runs, so a result does not shuffle between renders.
         val ordered = having.sortWith { (a, b) =>
-          val c = KeyOrdering.compare(key(a.first(prop).get), key(b.first(prop).get))
+          val c = KeyOrdering.compare(key(a.firstShown(prop).get), key(b.firstShown(prop).get))
           if (c == 0) a.page < b.page else if (descending) c > 0 else c < 0
         }
         ordered ++ lacking.sortBy(_.page)
@@ -132,19 +135,27 @@ object QueryEngine {
    * The values to show for a property.
    *
    * `#!Schema` stores a date as itself and also as its year and month (`1972-10-17`, `1972-10`), so
-   * that pages can be found by month. Showing both reads as two birthdays. A value that is only the
-   * beginning of another value of the same property is dropped from what is shown; it stays in the
-   * data, where the month lookup wants it.
+   * that pages can be found by month. Showing both reads as two birthdays. A year-month that is only
+   * the beginning of another value of the same property is dropped from what is shown; it stays in
+   * the data, where the month lookup wants it.
    */
   def displayValues(values: Seq[String]): Seq[String] =
-    values.filterNot(v => values.exists(other => other != v && other.startsWith(v + "-")))
+    values.filterNot(v => YearMonth.matches(v) && values.exists(_.startsWith(v + "-")))
+
+  /**
+   * Whether a value is a number that names nothing, as a rating does. A year is not one: it is the
+   * name of a page. Linked like other values, `9.0` read as a page nobody had written.
+   */
+  def isPlainNumber(value: String): Boolean = PlainNumber.matches(value) && !Year.matches(value)
 
   private sealed trait Key
   private case class Num(n: BigDecimal) extends Key
   private case class Text(s: String) extends Key
 
   private val Year = """^\d{4}$""".r
-  private val YearMonthOrDate = """^\d{4}-\d{2}(?:-\d{2})?$""".r
+  private val YearMonth = """^\d{4}-\d{2}$""".r
+  private val Date = """^\d{4}-\d{2}-\d{2}$""".r
+  private val PlainNumber = """^-?\d+(?:\.\d+)?$""".r
 
   /**
    * How to read each of the `values` being compared with one another: numbers as numbers, everything else as text
@@ -154,7 +165,7 @@ object QueryEngine {
    * is read as text, which puts it where it belongs; as a number it came before every date.
    */
   private def keyAmong(values: Seq[String]): String => Key = {
-    val dated = values.exists(v => YearMonthOrDate.matches(v.trim))
+    val dated = values.map(_.trim).exists(v => YearMonth.matches(v) || Date.matches(v))
     value => value.trim match {
       case year@Year() if dated => Text(year)
       case trimmed => Try(BigDecimal(trimmed)).toOption.map(Num).getOrElse(Text(value.toLowerCase))
@@ -198,7 +209,10 @@ object QueryEngine {
         val target = monthDayOf(wanted)
         target.isDefined && have.exists(v => monthDayOf(v) == target)
       case "<" | "<=" | ">" | ">=" =>
-        have.exists { v =>
+        // Asked about a day, a date answers as itself. The year-month kept beside it would answer
+        // too, and `1980-05` is before `1980-05-17`, so 1980-05-18 was before the 17th.
+        val compared = if (Date.matches(wanted)) displayValues(have) else have
+        compared.exists { v =>
           val key = keyAmong(Seq(v, wanted))
           val c = KeyOrdering.compare(key(v), key(wanted))
           condition.op match { case "<" => c < 0; case "<=" => c <= 0; case ">" => c > 0; case _ => c >= 0 }

@@ -73,8 +73,12 @@ object InterpreterQuery extends TraitInterpreter {
   private def link(name: String)(implicit wikiContext: ContextWikiPage): String =
     AhaMarkLink(name, noFollow = true).toHtmlString(wikiContext.setPageNameByPermission)
 
+  /** A value is a link to the page it names, except a number that names none: `9.0` is a rating, not a page to write. */
+  private def value(v: String)(implicit wikiContext: ContextWikiPage): String =
+    if (QueryEngine.isPlainNumber(v) && !wikiContext.setPageNameByPermission.contains(v)) v.escapeHtml() else link(v)
+
   private def cell(row: Row, prop: String)(implicit wikiContext: ContextWikiPage): String =
-    QueryEngine.displayValues(row.values.getOrElse(prop, Seq.empty)).map(link).mkString(", ")
+    QueryEngine.displayValues(row.values.getOrElse(prop, Seq.empty)).map(value).mkString(", ")
 
   private def renderTable(spec: QueryEngine.Spec, rows: Seq[Row])(implicit wikiContext: ContextWikiPage): String = {
     val head = ("Name" +: spec.show).map(h => s"<th>${h.escapeHtml()}</th>").mkString
@@ -86,7 +90,7 @@ object InterpreterQuery extends TraitInterpreter {
       spec.group.foreach { prop =>
         val group = row.first(prop)
         if (!previousGroup.contains(group)) {
-          sb.append(s"""<tr class="queryGroup"><th colspan="$columns">${group.map(g => link(g)).getOrElse("—")}</th></tr>""")
+          sb.append(s"""<tr class="queryGroup"><th colspan="$columns">${group.map(g => value(g)).getOrElse("—")}</th></tr>""")
           previousGroup = Some(group)
         }
       }
@@ -106,7 +110,7 @@ object InterpreterQuery extends TraitInterpreter {
         val group = row.first(prop)
         if (!previousGroup.contains(group)) {
           if (open) sb.append("</ul>")
-          sb.append(s"""<h4 class="queryGroup">${group.map(g => link(g)).getOrElse("—")}</h4><ul>""")
+          sb.append(s"""<h4 class="queryGroup">${group.map(g => value(g)).getOrElse("—")}</h4><ul>""")
           open = true
           previousGroup = Some(group)
         }
