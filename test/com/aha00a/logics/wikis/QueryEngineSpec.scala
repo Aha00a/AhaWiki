@@ -66,6 +66,23 @@ class QueryEngineSpec extends AnyFreeSpec {
       assert(names(spec(Seq("where", "birthDate", ">=", "1900-01-01"))) === Seq("Grace"))
     }
 
+    "compares a year written alone with a date as text, so the year comes where it belongs" in {
+      // `1923` reads as a number and `1910-08-29` does not. Until 2026-12-17 a number came before
+      // any text, so a year was earlier than every date: 1923 was not after 1910-08-29, and every
+      // date was after 1988.
+      val works = Map(
+        "Year1923" -> Map("k" -> Seq("1923")),
+        "Year1997" -> Map("k" -> Seq("1997")),
+        "Date1979" -> Map("k" -> Seq("1979-12-12", "1979-12")),
+        "Date2017" -> Map("k" -> Seq("2017-05-25", "2017-05")),
+      )
+      def pages(lines: Seq[String]*): Seq[String] = QueryEngine.run(spec(lines: _*), works, Some(works.keySet), today).rows.map(_.page)
+
+      assert(pages(Seq("where", "k", ">=", "1910-08-29"), Seq("where", "k", "<", "1945-08-15")) === Seq("Year1923"))
+      assert(pages(Seq("where", "k", ">=", "1988")) === Seq("Date2017", "Year1997"))
+      assert(pages(Seq("where", "k", "<", "1988")) === Seq("Date1979", "Year1923"))
+    }
+
     "all conditions must hold" in {
       assert(names(spec(Seq("where", "birthDate", "md", "--10-23"), Seq("where", "birthPlace", "has"))) === Seq("Ada"))
     }
@@ -78,6 +95,16 @@ class QueryEngineSpec extends AnyFreeSpec {
 
     "sorts numbers as numbers" in {
       assert(names(spec(Seq("where", "score", "has"), Seq("sort", "score"))) === Seq("Grace", "Ada", "Me"))
+    }
+
+    "sorts a column of years and dates together by time" in {
+      val works = Map(
+        "Year1923" -> Map("k" -> Seq("1923")),
+        "Year1997" -> Map("k" -> Seq("1997")),
+        "Date1979" -> Map("k" -> Seq("1979-12-12")),
+        "Date2017" -> Map("k" -> Seq("2017-05-25")),
+      )
+      assert(QueryEngine.run(spec(Seq("sort", "k")), works, Some(works.keySet), today).rows.map(_.page) === Seq("Year1923", "Date1979", "Year1997", "Date2017"))
     }
 
     "descending reverses it" in {

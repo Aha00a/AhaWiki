@@ -111,9 +111,10 @@ object QueryEngine {
       case Some((prop, descending)) =>
         // A page with no value sorts last whichever way the order runs: it is missing, not smallest.
         val (having, lacking) = rows.partition(_.first(prop).isDefined)
+        val key = keyAmong(having.flatMap(_.first(prop)))
         // Ties are by name, whichever way the order runs, so a result does not shuffle between renders.
         val ordered = having.sortWith { (a, b) =>
-          val c = KeyOrdering.compare(sortKey(a.first(prop).get), sortKey(b.first(prop).get))
+          val c = KeyOrdering.compare(key(a.first(prop).get), key(b.first(prop).get))
           if (c == 0) a.page < b.page else if (descending) c > 0 else c < 0
         }
         ordered ++ lacking.sortBy(_.page)
@@ -138,13 +139,27 @@ object QueryEngine {
   def displayValues(values: Seq[String]): Seq[String] =
     values.filterNot(v => values.exists(other => other != v && other.startsWith(v + "-")))
 
-  /** Numbers compare as numbers, everything else as text — so dates in ISO form sort as dates. */
   private sealed trait Key
   private case class Num(n: BigDecimal) extends Key
   private case class Text(s: String) extends Key
 
-  private def sortKey(value: String): Key =
-    Try(BigDecimal(value.trim)).toOption.map(Num).getOrElse(Text(value.toLowerCase))
+  private val Year = """^\d{4}$""".r
+  private val YearMonthOrDate = """^\d{4}-\d{2}(?:-\d{2})?$""".r
+
+  /**
+   * How to read each of the `values` being compared with one another: numbers as numbers, everything else as text
+   * -- so dates in ISO form sort as dates.
+   *
+   * A year written alone is a number by itself and a date among dates. `1923` next to `1910-08-29`
+   * is read as text, which puts it where it belongs; as a number it came before every date.
+   */
+  private def keyAmong(values: Seq[String]): String => Key = {
+    val dated = values.exists(v => YearMonthOrDate.matches(v.trim))
+    value => value.trim match {
+      case year@Year() if dated => Text(year)
+      case trimmed => Try(BigDecimal(trimmed)).toOption.map(Num).getOrElse(Text(value.toLowerCase))
+    }
+  }
 
   private object KeyOrdering extends Ordering[Key] {
     override def compare(a: Key, b: Key): Int = (a, b) match {
@@ -184,7 +199,8 @@ object QueryEngine {
         target.isDefined && have.exists(v => monthDayOf(v) == target)
       case "<" | "<=" | ">" | ">=" =>
         have.exists { v =>
-          val c = KeyOrdering.compare(sortKey(v), sortKey(wanted))
+          val key = keyAmong(Seq(v, wanted))
+          val c = KeyOrdering.compare(key(v), key(wanted))
           condition.op match { case "<" => c < 0; case "<=" => c <= 0; case ">" => c > 0; case _ => c >= 0 }
         }
       case _ => false
