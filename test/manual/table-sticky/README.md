@@ -1,0 +1,42 @@
+# Sticky table headings harness
+
+Draws three long sorted tables with the real stylesheets and `AhaWiki.StickyHeadings.js`, under
+the navigation bar every page has, and measures where their headings end up as the page scrolls:
+
+- a `#!Table` that fits the page, and what `[[PageList]]` writes: no scroll box inside the page,
+  the headings at the top of the screen right under the bar, the filter row under them and over
+  their bottom edge, nothing drawn over the headings, and at the end of the table the bar on top;
+- a `#!Table` wider than the page: it scrolls sideways, has no scroll box up and down, and its
+  first column stays at the left. Its headings do not stay at the top -- with a sideways scroll
+  box CSS cannot hold them to the page.
+
+Why it exists. From 2026-11-18 the box of a long table was held to 80% of the screen and scrolled
+inside the page, so that the headings had a box to stick to; on 2026-12-17 the owner asked for the
+scroll inside the scroll to go. Now the box drops its sideways scroll when the table fits, and the
+headings stick to the page. Doing that showed a strip about 1.7px high between the headings and
+the filter row through which the rows passing under could be read: the collapsed border between
+two header rows is painted by neither. The filter row now sticks 2px into the row above.
+
+That strip is a matter of paint, which a page cannot read back. The check stands for it by
+position -- the filter row's top above the headings' bottom edge -- which is what the fix is.
+Looking is the other half: scroll to the middle of the first table and zoom in on the headings.
+
+The stacking check (the bar over the headings at a table's end) passes even with the box's
+`isolation: isolate` taken out, because the table's own `backdrop-filter` makes a stacking context
+too. `_mixins.less` says why the line is there anyway.
+
+## Running it
+
+`npm run harnesses table-sticky`, or serve the repository root (`python -m http.server 9998`) and
+open <http://localhost:9998/test/manual/table-sticky/>. It ends in `PASS — N checks` or
+`FAIL — n of N`. Nothing else is needed: no server, no login.
+
+`--width=` on `scripts/harnesses.mjs` changes the window; Chrome makes none narrower than about
+500px. For a phone's width, open it with `Emulation.setDeviceMetricsOverride` at 360 and 320.
+
+## Trusting it
+
+Before the change, with the stylesheets of `8912c675` (`git show 8912c675:app/assets/wiki.css`,
+and `interpreter.css` the same) put in place of this checkout's, it says `FAIL — 9 of 13`: all
+three boxes scroll inside the page, and the headings stick to the top of their box, two thousand
+pixels above the screen. Put the files back with `git checkout` afterwards.

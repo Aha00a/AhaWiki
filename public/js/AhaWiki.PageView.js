@@ -451,24 +451,10 @@
         // filter for each column (Tag, Category, Score).
         $('.tablesorter').not('[id^="mapTable"]').tablesorter({ widgets: ["filter"] });
 
-        // A sorted table's header rows stay at the top of its box (.stickyHeaderRows() in
-        // _mixins.less), each below the ones above it -- the headings, then the filter row the
-        // line above just added. How far below is their height, which only the browser knows:
-        // written on each row as --sticky-top, and again whenever the header changes size (a
-        // narrower screen wraps it). The same tables the line above sets up; a row that does not
-        // stick has no use for the property.
+        // A sorted table's headings stay in view: AhaWiki.StickyHeadings.js says how. The same
+        // tables the line above sets up, after it, so the filter row it adds is measured too.
         $('.tablesorter').not('[id^="mapTable"]').each(function () {
-            var thead = this.tHead;
-            if (!thead || thead.rows.length < 2) return;
-            var place = function () {
-                var top = 0;
-                Array.prototype.forEach.call(thead.rows, function (tr) {
-                    tr.style.setProperty('--sticky-top', top + 'px');
-                    top += tr.getBoundingClientRect().height;
-                });
-            };
-            place();
-            if (window.ResizeObserver) new ResizeObserver(place).observe(thead);
+            window.AhaWiki.StickyHeadings.place(this);
         });
 
 

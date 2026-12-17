@@ -62,19 +62,32 @@
 // [[PageList]] (_wiki_table.less).
 //
 // A box that scrolls sideways scrolls up and down too as far as CSS is concerned, so `top: 0`
-// holds a cell to that box, not to the page -- and a box as tall as its table never scrolls. So
-// the box of a table taller than the screen is held to 80% of it and the table scrolls inside; a
-// shorter one is not changed. The price is a scroll box within the page on a long table. Printed,
-// the whole table is there.
+// holds a cell to that box, not to the page -- and a box as tall as its table never scrolls.
+// From 2026-11-18 to 12-17 the box of a long table was held to 80% of the screen so that it did,
+// and the headings stuck to its top: a scroll inside the scrolling page, which the owner did not
+// want. Now the box stops scrolling sideways when its table fits in it -- AhaWiki.StickyHeadings.js
+// measures that and adds `fitsPage` -- and the headings stick to the page, under the navigation
+// bar (--navbar-height, written by the same script). A table wider than its box keeps the
+// sideways scroll and loses the headings at the top; its first header column still stays at
+// the left. Without the script every box scrolls sideways, as it did before any of this.
+//
+// The box is made a stacking context of its own, at the page's level: a stuck heading is z-index
+// 2 and the bar 1, and at the end of a table the headings leave with it, up past the bar, which
+// would then be drawn under them. Today the table's backdrop-filter makes one too, so taking this
+// out changes nothing test/manual/table-sticky/ can see -- it is here so the bar does not depend
+// on how a table is decorated.
 .stickyHeadingsBox() {
-	@media screen {
-		max-height: 80vh;
+	&.fitsPage {
+		overflow-x: visible;
+		isolation: isolate;
+		--sticky-offset: var(--navbar-height, 0px);
 	}
 }
 
 // On the table. Each header row's offset is the height of the rows above it -- the filter row
-// sits under the headings -- which only the browser knows, so AhaWiki.PageView.js writes it as
-// --sticky-top on the row.
+// sits under the headings -- which only the browser knows, so AhaWiki.StickyHeadings.js writes it
+// as --sticky-top on the row. Above that is --sticky-offset: the bar's height when the headings
+// stick to the page, nothing when they stick to a box.
 //
 // A stuck cell needs a background of its own, or the cells passing under it show through the
 // header's translucent colour: the page's colour under the header's. A collapsed border is
@@ -86,10 +99,18 @@
 	--sticky-bg: ~"linear-gradient(var(--color-table-header-bg), var(--color-table-header-bg)), var(--color-bg)";
 	> thead > tr > * {
 		position: sticky;
-		top: calc(var(--sticky-top, 0px) - 1px);
+		top: calc(var(--sticky-offset, 0px) + var(--sticky-top, 0px) - 1px);
 		z-index: 2;
 		background: var(--sticky-bg);
 		box-shadow: inset 0 -1px var(--color-table-border);
+	}
+	// A row under another -- the filter row -- sticks 2px into the one above, and draws the line
+	// between them itself. The collapsed border between two header rows belongs to neither cell's
+	// background, so when they stuck edge to edge the rows passing under showed through a strip
+	// about 1.7px high (2026-12-17, once the headings stuck to the page; test/manual/table-sticky/).
+	> thead > tr + tr > * {
+		top: calc(var(--sticky-offset, 0px) + var(--sticky-top, 0px) - 3px);
+		box-shadow: inset 0 1px var(--color-table-border), inset 0 -1px var(--color-table-border);
 	}
 }
 

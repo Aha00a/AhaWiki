@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sticky table headings harness</title>
+<!-- The stylesheets and scripts _baseSkeleton.scala.html loads for a table, in its order, and the
+     one AhaWiki.PageView.js calls for each sorted table. -->
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/interpreter.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"></script>
+<script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
+<script src="../../../public/js/AhaWiki.DomUtil.js"></script>
+<script src="../../../public/js/AhaWiki.Tablesorter.js"></script>
+<script src="../../../public/js/AhaWiki.StickyHeadings.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<!-- The bar _base.scala.html puts at the top of every page. It sticks too, so a heading that
+     sticks to the page has to stop below it. -->
+<nav class="topNavbar"><div class="wrap"><a class="homeLink" href="#">Harness <small>AhaWiki</small></a></div></nav>
+<pre id="result">running…</pre>
+<!-- The wrappers view.scala.html puts around a page, and what InterpreterTable writes inside the
+     ones the engine wraps a block in. The rows are written by the script below. -->
+<div role="main" class="wikiContent">
+<div class="limitWidth">
+<div>
+
+<h2>A long table that fits the page</h2>
+<div class="InterpreterRenderMetaWrapper Table" id="fitsBox"><div class="InterpreterRenderContent">
+<table id="fits" class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Name</p></div></th><th class="numeric sorter-digit"><div><p>Coins</p></div></th><th><div><p>Note</p></div></th></tr></thead><tbody></tbody></table>
+</div></div>
+<p>The page goes on below the table.</p>
+
+<h2>A long table wider than the page</h2>
+<div class="InterpreterRenderMetaWrapper Table" id="wideBox"><div class="InterpreterRenderContent">
+<table id="wide" class="InterpreterTable wikiTableSimple tablesorter"><thead><tr></tr></thead><tbody></tbody></table>
+</div></div>
+
+<h2>What [[PageList]] writes</h2>
+<div class="wikiTableSimpleScroll" id="listBox">
+<table id="list" class="wikiTableSimple tablesorter"><thead><tr><th>Page</th><th>Date</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div id="tail"></div>
+</div>
+</div>
+</div>
+
+<script>
+const out = [];
+let checks = 0, bad = 0;
+function say(s) { out.push(s); document.getElementById('result').textContent = out.join('\n'); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name);
+    if (!ok && detail) say('    ' + detail);
+}
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const px = (n) => Math.round(n * 10) / 10 + 'px';
+
+// Rows. The long tables are three screens long; the wide one's cells do not wrap.
+const fits = document.querySelector('#fits tbody');
+for (let i = 1; i <= 80; i++) fits.insertAdjacentHTML('beforeend', `<tr><td><div><p>Gift ${i}</p></div></td><td class="numeric"><div><p>${i * 7}</p></div></td><td><div><p>row ${i}</p></div></td></tr>`);
+const wideHead = document.querySelector('#wide thead tr');
+for (let c = 0; c < 14; c++) wideHead.insertAdjacentHTML('beforeend', `<th><div><p>Column_heading_${c}_that_is_long</p></div></th>`);
+const wide = document.querySelector('#wide tbody');
+for (let i = 1; i <= 60; i++) {
+    let row = `<th><div><p>Row ${i}</p></div></th>`;
+    for (let c = 1; c < 14; c++) row += `<td><div><p>value_${i}_${c}_without_a_break</p></div></td>`;
+    wide.insertAdjacentHTML('beforeend', `<tr>${row}</tr>`);
+}
+const list = document.querySelector('#list tbody');
+for (let i = 1; i <= 80; i++) list.insertAdjacentHTML('beforeend', `<tr><td>Page ${i}</td><td>2026-12-${String(i % 28 + 1).padStart(2, '0')}</td></tr>`);
+for (let i = 0; i < 40; i++) document.getElementById('tail').insertAdjacentHTML('beforeend', '<p>More of the page.</p>');
+
+// What AhaWiki.PageView.js does for each sorted table.
+$('.tablesorter').tablesorter({ widgets: ['filter'] });
+$('.tablesorter').each(function () { window.AhaWiki.StickyHeadings.place(this); });
+
+(async () => {
+    await frame();
+    await new Promise(r => setTimeout(r, 300));
+    const navbar = document.querySelector('nav.topNavbar');
+
+    // A box that scrolls up and down inside the scrolling page is what this is about.
+    for (const id of ['fitsBox', 'wideBox', 'listBox']) {
+        const box = document.getElementById(id);
+        check(box.scrollHeight <= box.clientHeight + 1, `${id}: no scroll inside the page`,
+            `the box is ${px(box.clientHeight)} high and scrolls through ${px(box.scrollHeight)}`);
+    }
+
+    // Scrolled to the middle of a table that fits: its headings are at the top of the screen,
+    // right under the bar, and the filter row under them.
+    async function headingsStayUnderTheBar(tableId) {
+        const table = document.getElementById(tableId);
+        const rows = table.tHead.rows;
+        window.scrollTo(0, window.scrollY + table.getBoundingClientRect().top + table.offsetHeight / 2);
+        await frame();
+        const barBottom = navbar.getBoundingClientRect().bottom;
+        const first = rows[0].cells[0].getBoundingClientRect();
+        const second = rows[1] ? rows[1].cells[0].getBoundingClientRect() : null;
+        check(Math.abs(first.top - barBottom) <= 1.5, `${tableId}: the headings stay at the top, under the bar`,
+            `heading top ${px(first.top)}, bar bottom ${px(barBottom)}`);
+        // Into the headings' bottom edge, not against it: the collapsed border between the two
+        // rows is painted by neither, and edge to edge the rows passing under showed through it.
+        if (second) check(second.top <= first.bottom - 1.5 && second.top >= first.bottom - 3, `${tableId}: the filter row stays under the headings, over their bottom edge`,
+            `filter row top ${px(second.top)}, headings bottom ${px(first.bottom)}`);
+        const x = first.left + Math.min(first.width / 2, 20), y = first.top + first.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        check(!!hit && rows[0].contains(hit), `${tableId}: nothing is drawn over the headings`,
+            `at (${px(x)}, ${px(y)}) is ${hit ? hit.tagName.toLowerCase() + '.' + hit.className : 'nothing'}`);
+    }
+    await headingsStayUnderTheBar('fits');
+    await headingsStayUnderTheBar('list');
+
+    // At the end of the table the headings leave with it, up past the bar. The bar stays on top.
+    async function barStaysOnTop(tableId) {
+        const table = document.getElementById(tableId);
+        const barBottom = navbar.getBoundingClientRect().bottom;
+        window.scrollTo(0, window.scrollY + table.getBoundingClientRect().bottom - barBottom - 10);
+        await frame();
+        const heading = table.tHead.rows[0].cells[0].getBoundingClientRect();
+        const x = heading.left + 10, y = barBottom - 3;
+        const hit = document.elementFromPoint(x, y);
+        check(heading.top < y && !!hit && navbar.contains(hit), `${tableId}: at its end the headings go under the bar`,
+            `heading top ${px(heading.top)}; at (${px(x)}, ${px(y)}) is ${hit ? hit.tagName.toLowerCase() + '.' + hit.className : 'nothing'}`);
+    }
+    await barStaysOnTop('fits');
+    await barStaysOnTop('list');
+
+    // A table wider than the page still scrolls sideways, and its first column stays at the left.
+    const wideBox = document.getElementById('wideBox');
+    check(wideBox.scrollWidth > wideBox.clientWidth, 'wideBox: the wide table scrolls sideways',
+        `scrollWidth ${px(wideBox.scrollWidth)}, clientWidth ${px(wideBox.clientWidth)}`);
+    window.scrollTo(0, window.scrollY + wideBox.getBoundingClientRect().top - 100);
+    wideBox.scrollLeft = 400;
+    await frame();
+    const rowHead = document.querySelector('#wide tbody tr:nth-child(3) th').getBoundingClientRect();
+    const boxLeft = wideBox.getBoundingClientRect().left + wideBox.clientLeft;
+    check(Math.abs(rowHead.left - boxLeft) <= 1.5, 'wideBox: its first column stays at the left',
+        `row heading left ${px(rowHead.left)}, box left ${px(boxLeft)}`);
+
+    window.scrollTo(0, 0);
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+})();
+</script>
+</body>
+</html>

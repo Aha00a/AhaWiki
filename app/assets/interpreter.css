@@ -242,10 +242,10 @@
   overflow-x: auto;
   margin-left: var(--wiki-indent-body, 30px);
 }
-@media screen {
-  .AhaWiki .InterpreterRenderMetaWrapper.Table {
-    max-height: 80vh;
-  }
+.AhaWiki .InterpreterRenderMetaWrapper.Table.fitsPage {
+  overflow-x: visible;
+  isolation: isolate;
+  --sticky-offset: var(--navbar-height, 0px);
 }
 .AhaWiki .InterpreterRenderMetaWrapper.Table .InterpreterRenderContent {
   --wiki-indent-body: var(--wiki-contained-indent-body, 0px);
@@ -270,10 +270,14 @@
 }
 .AhaWiki .InterpreterRenderMetaWrapper.Table .InterpreterRenderContent .InterpreterTable > thead > tr > * {
   position: sticky;
-  top: calc(var(--sticky-top, 0px) - 1px);
+  top: calc(var(--sticky-offset, 0px) + var(--sticky-top, 0px) - 1px);
   z-index: 2;
   background: var(--sticky-bg);
   box-shadow: inset 0 -1px var(--color-table-border);
+}
+.AhaWiki .InterpreterRenderMetaWrapper.Table .InterpreterRenderContent .InterpreterTable > thead > tr + tr > * {
+  top: calc(var(--sticky-offset, 0px) + var(--sticky-top, 0px) - 3px);
+  box-shadow: inset 0 1px var(--color-table-border), inset 0 -1px var(--color-table-border);
 }
 .AhaWiki .InterpreterRenderMetaWrapper.Table .InterpreterRenderContent .InterpreterTable > tbody > tr > th:first-child {
   position: sticky;
