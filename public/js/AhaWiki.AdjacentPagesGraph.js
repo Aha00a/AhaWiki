@@ -882,11 +882,10 @@ window.AhaWikiAdjacentPagesGraph = {
             updateFullscreenButton();
             // The graph sits at the foot of the page, and its layout took 30 seconds of a phone's main
             // thread on a page nobody had scrolled through. It starts when it is about to be seen.
-            controls.restOutOfSight($wrapper.get(0), function() {
-                return state.running ? state.simulation : null;
-            }, function(inSight) {
-                state.inSight = inSight;
-                if(inSight && !state.started) render();
+            controls.drawInSight($wrapper.get(0), {
+                draw: function() { if(!state.started) render(); },
+                runningSimulation: function() { return state.running ? state.simulation : null; },
+                onSight: function(inSight) { state.inSight = inSight; },
             });
         });
     }

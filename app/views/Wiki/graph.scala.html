@@ -482,10 +482,10 @@
                 start();
             }
 
-            render();
-            window.AhaWikiD3CanvasControls.restOutOfSight(canvas, function() {
-                return state.running ? state.simulation : null;
-            });
+            @* At once, in sight or not: it is laid out for a few seconds and stops, and a page that is
+               printed before anyone scrolled to the graph has it laid out. From 2026-12-17 to 18 it
+               waited out of sight, and printed as the heap a layout starts from. *@
+            window.AhaWikiD3CanvasControls.withD3(render);
             $(document).on('ahawiki:themeChanged.d3canvas@(id)', function() {
                 draw();
             });

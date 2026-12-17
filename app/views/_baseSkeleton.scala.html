@@ -55,18 +55,25 @@
         <link rel="stylesheet" href="@logics.PublicAsset.url("interpreter.css")">
         <link rel="stylesheet" href="@logics.PublicAsset.url("adjacent.css")">
 
+        @* Only jQuery holds up the page. A page's own text may carry a script that uses it as it
+           is read (#!Html), and the frame's own inline scripts hand it what they do once the page is
+           ready. Everything else here is `defer`: fetched meanwhile, run in this order once the text
+           is there, before anything handed to $(...) -- so an inline script uses them only from
+           inside $(...). Until 2026-12-18 the text waited for all of it, most of the time a phone
+           on a slow line took to show any. test/ahawiki.deferred-scripts.test.mjs keeps it so, and
+           the wiki page Dev Page has the measurements.
+           What one kind of page needs is named by that page (the form plugins), or fetched when it
+           is needed by the script that needs it, which gets the address as data-*. *@
         <script src="@logics.PublicAsset.url("vendor/jquery/jquery.min.js")"></script>
-        <script src="@logics.PublicAsset.url("vendor/jquery-validation/jquery.validate.min.js")"></script>
-        <script src="@logics.PublicAsset.url("vendor/jquery-form/jquery.form.min.js")"></script>
-        <script src="@logics.PublicAsset.url("vendor/devbridge-autocomplete/jquery.autocomplete.min.js")"></script>
-        <script src="@logics.PublicAsset.url("vendor/tablesorter/jquery.tablesorter.min.js")"></script>
-        <script src="@logics.PublicAsset.url("vendor/tablesorter/jquery.tablesorter.widgets.min.js")"></script>
-        <script src="@logics.PublicAsset.url("js/AhaWiki.Tablesorter.js")"></script>
-        <script src="@logics.PublicAsset.url("js/AhaWiki.StickyHeadings.js")"></script>
+        <script defer src="@logics.PublicAsset.url("vendor/devbridge-autocomplete/jquery.autocomplete.min.js")"></script>
+        <script defer src="@logics.PublicAsset.url("vendor/tablesorter/jquery.tablesorter.min.js")"></script>
+        <script defer src="@logics.PublicAsset.url("vendor/tablesorter/jquery.tablesorter.widgets.min.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.Tablesorter.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.StickyHeadings.js")"></script>
         @* Vendored because this copy carries a local options signature change. *@
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/jquery.hotkeys.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/jquery.hotkeys.js")"></script>
 
-        <script src="@logics.PublicAsset.url("vendor/mark.js/jquery.mark.min.js")"></script>
+        <script defer src="@logics.PublicAsset.url("vendor/mark.js/jquery.mark.min.js")"></script>
 
         <script>
             @* ui/safe: a formula is anyone's text, and TeX can make a link (\href) or set a class or a
@@ -89,20 +96,21 @@
                 },
             };
         </script>
-        <script src="@logics.PublicAsset.url("js/AhaWiki.ScriptLoader.js")"></script>
-        <script src="@logics.PublicAsset.url("js/AhaWiki.Math.js")" data-library="@logics.PublicAsset.url("vendor/mathjax/tex-chtml.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.ScriptLoader.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.Math.js")" data-library="@logics.PublicAsset.url("vendor/mathjax/tex-chtml.js")"></script>
 
-        <script src="@logics.PublicAsset.url("vendor/d3/d3.min.js")"></script>
-        <script src="@logics.PublicAsset.url("vendor/sortablejs/Sortable.min.js")"></script>
         @if(contextSite.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key()) {
             <script type="text/javascript">
                 var arrayOnGoogleMapLoaded = [];
                 var objectMap = {};
                 function onGoogleMapLoaded() {
-                    for (var i = 0; i < arrayOnGoogleMapLoaded.length; i++) {
-                        var result = arrayOnGoogleMapLoaded[i]();
-                        objectMap[result.id] = result.map;
-                    }
+                    @* Google may answer before the deferred scripts above have run, and a map's table uses them. *@
+                    $(function () {
+                        for (var i = 0; i < arrayOnGoogleMapLoaded.length; i++) {
+                            var result = arrayOnGoogleMapLoaded[i]();
+                            objectMap[result.id] = result.map;
+                        }
+                    });
                 }
             </script>
         }
@@ -110,28 +118,22 @@
             <script data-ad-client="@(contextSite.applicationConf.AhaWiki.google.AdSense.adClient())" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
         }
 
-        <script src="@logics.PublicAsset.url("vendor/dayjs/dayjs.min.js")"></script>
-        <script src="@logics.PublicAsset.url("vendor/dayjs/plugin/duration.js")"></script>
-        <script src="@logics.PublicAsset.url("vendor/dayjs/plugin/relativeTime.js")"></script>
-        <script>
-            dayjs.extend(dayjs_plugin_duration);
-            dayjs.extend(dayjs_plugin_relativeTime);
-        </script>
+        <script defer src="@logics.PublicAsset.url("vendor/dayjs/dayjs.min.js")"></script>
 
-        <script src="@logics.PublicAsset.url("js/AhaWiki.Mermaid.js")" data-library="@logics.PublicAsset.url("vendor/mermaid/mermaid.min.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.Mermaid.js")" data-library="@logics.PublicAsset.url("vendor/mermaid/mermaid.min.js")"></script>
 
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.Color.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/js.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.Clipboard.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.ReCaptcha.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.DomUtil.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.SenderId.js")"></script>
-        <script src="@logics.PublicAsset.url("js/AhaWiki.KanbanLoader.js")" data-library="@logics.PublicAsset.url("js/AhaWiki.Kanban.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.Gantt.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.Slide.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.D3CanvasControls.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.GraphGlow.js")"></script>
-        <script type="text/javascript" src="@logics.PublicAsset.url("js/AhaWiki.Loader.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.Color.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/js.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.Clipboard.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.ReCaptcha.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.DomUtil.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.SenderId.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.KanbanLoader.js")" data-library="@logics.PublicAsset.url("js/AhaWiki.Kanban.js")" data-sortable="@logics.PublicAsset.url("vendor/sortablejs/Sortable.min.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.Gantt.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.Slide.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.D3CanvasControls.js")" data-library="@logics.PublicAsset.url("vendor/d3/d3.min.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.GraphGlow.js")"></script>
+        <script defer src="@logics.PublicAsset.url("js/AhaWiki.Loader.js")"></script>
 
         @head
     </head>

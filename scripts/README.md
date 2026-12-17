@@ -97,6 +97,9 @@ Rules of the copy:
    to itself it would take the fonts from jsdelivr too.
  * Mermaid is not on the skeleton's script list. `AhaWiki.Mermaid.js` fetches it when a page has
    a diagram, because 12.x is twice the size of 11.12 and few pages have one.
+ * d3 and Sortable left the skeleton's list on 2026-12-18. `AhaWiki.D3CanvasControls.js` fetches d3
+   for a graph and `AhaWiki.KanbanLoader.js` Sortable for a board, each by the address on its own
+   tag. The two form plugins are named by the screens with a form. The wiki page Dev Page has why.
  * Pretendard is not on the skeleton's list either. `InterpreterSlide` links its stylesheet in
    front of a `keynote` slide deck, the one thing drawn in it, so a page without one fetches
    nothing. It is the dynamic subset: the stylesheet names ninety-two files, each a slice of

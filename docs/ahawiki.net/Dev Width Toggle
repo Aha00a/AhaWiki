@@ -3,7 +3,7 @@
 == Result Summary
 
 본문 가로폭을 사용자가 직접 전환할 수 있는 내비게이션 버튼을 추가했다.
-설정은 `localStorage`에 저장되어 페이지 이동 뒤에도 유지된다.
+설정은 `localStorage`에 저장되어 페이지 이동 뒤에도 유지된다. 저장된 폭은 글이 그려지기 전에 놓인다(2026-12-18, [Dev Page] «글은 스크립트를 기다리지 않는다»).
 
  * 버튼 위치: 상단 내비게이션의 `themePickerInline` 그룹(테마 토글 옆). 767px 이하에서는 숨긴다
  * 저장 키: `ahawiki-limit-width`
@@ -23,7 +23,7 @@
 
  * `app/views/_base.scala.html`
   * `widthToggle` 버튼 추가
-  * `ahawiki-limit-width` 저장/복원
+  * `ahawiki-limit-width` 저장/복원 — 키와 클래스 이름은 본문 맨 앞의 `window.AhaWikiLook` 에 있고, 버튼 쪽은 그것을 쓴다
   * `Wide`, `1600`, `1280`, `960` 단계 순환 처리
  * `app/assets/wiki.less` (2026-05-26 less 분할 때 `less.less` 에서 옮겨 감)
   * `.limitWidth` 기본 padding 정리

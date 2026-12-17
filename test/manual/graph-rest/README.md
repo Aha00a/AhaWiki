@@ -18,9 +18,9 @@ What is checked, in order:
    scrolled back, and one that was stopped stays stopped.
 
 Why each is as it is, and what was measured on live pages, is on the wiki page MacroAdjacentPages;
-the glow's part is on Dev GraphGlow. `#!Graph` and `[[PageMap]]` rest by the same two functions
-of `AhaWiki.D3CanvasControls.js`, but their script is written into their page by
-`graph.scala.html` and cannot be loaded from a file, so they are not drawn here.
+the glow's part is on Dev GraphGlow. `#!Graph` and `[[PageMap]]` come to rest by the same
+function of `AhaWiki.D3CanvasControls.js`, and do not wait out of sight. Their script is written
+into their page by `graph.scala.html` and cannot be loaded from a file, so they are not drawn here.
 
 ## Running it
 

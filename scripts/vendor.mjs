@@ -52,8 +52,6 @@ const manifest = [
   { pkg: "sortablejs", from: "Sortable.min.js", to: "sortablejs/Sortable.min.js" },
   { pkg: "echarts", from: "dist/echarts.min.js", to: "echarts/echarts.min.js" },
   { pkg: "dayjs", from: "dayjs.min.js", to: "dayjs/dayjs.min.js" },
-  { pkg: "dayjs", from: "plugin/duration.js", to: "dayjs/plugin/duration.js" },
-  { pkg: "dayjs", from: "plugin/relativeTime.js", to: "dayjs/plugin/relativeTime.js" },
   { pkg: "mermaid", from: "dist/mermaid.min.js", to: "mermaid/mermaid.min.js" },
   // tex-chtml.js holds the TeX input and the HTML output. What it can fetch at run time is
   // beside it, and the fonts are their own package. Not copied: sre/, the speech engine, which

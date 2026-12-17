@@ -1,6 +1,7 @@
 @(page: models.tables.Page)(implicit wikiContext: models.ContextWikiPage, request: play.api.mvc.Request[Any])
 @import helper._
 @_base(page.name, "") {
+    <script defer src="@logics.PublicAsset.url("vendor/jquery-form/jquery.form.min.js")"></script>
     <script type="text/javascript">
         var timer;
         $(function(){

@@ -38,6 +38,41 @@
     @views.html.Wiki.hotkey(enablePageActions = wikiContextOpt.isDefined)
     @head
 } {
+    @* The width and the hue this reader chose, before anything is painted: the first thing in the
+       body, and with no script but itself. Until 2026-12-18 the script further down did it once the
+       page was ready, which by then is after the text has been shown, and the page would have
+       been laid out again under the reader's eyes. That script still draws the controls, and works
+       the choices through this object. _themeClass.scala.html does the same for the theme. *@
+    <script>
+        window.AhaWikiLook = {
+            widthKey: 'ahawiki-limit-width',
+            widthClasses: [null, 'width-1600', 'width-1280', 'width-960'],
+            storedWidthStep: function () {
+                try {
+                    var step = parseInt(localStorage.getItem(this.widthKey), 10);
+                    return step > 0 && step < this.widthClasses.length ? step : 0;
+                } catch (e) {
+                    return 0;
+                }
+            },
+            applyWidthStep: function (step) {
+                this.widthClasses.forEach(function (name, i) {
+                    if (name) document.body.classList.toggle(name, i === step);
+                });
+            },
+            hueKey: 'ahawiki-hue-oklch',
+            defaultHue: @{contextSite.defaultHue.getOrElse(logics.SiteThemeLogic.DefaultHue)},
+            // Anything that is not a hue is the site's own. Answers with the one applied.
+            applyHue: function (hue) {
+                var h = parseInt(hue, 10);
+                var applied = h >= 0 && h <= 360 ? h : this.defaultHue;
+                document.documentElement.style.setProperty('--hue', String(applied));
+                return applied;
+            }
+        };
+        AhaWikiLook.applyWidthStep(AhaWikiLook.storedWidthStep());
+        try { AhaWikiLook.applyHue(localStorage.getItem(AhaWikiLook.hueKey)); } catch (e) { AhaWikiLook.applyHue(null); }
+    </script>
     <a class="skipToContent" href="#mainContent">@f("skipToContent")</a>
     <nav class="topNavbar">
         <div id="scrollProgressBar"></div>
@@ -210,34 +245,26 @@
                 applyTheme(next);
             });
 
-            const widthStorageKey = 'ahawiki-limit-width';
+            const look = window.AhaWikiLook;
             const $widthToggle = $nav.find('.widthToggle');
             const widthSteps = [
-                { label: 'Wide', icon: 'fa-arrows-left-right',      bodyClass: null,         maxWidth: Infinity },
-                { label: '1600', icon: 'fa-compress',      bodyClass: 'width-1600', maxWidth: 1600 },
-                { label: '1280', icon: 'fa-compress',      bodyClass: 'width-1280', maxWidth: 1280 },
-                { label: '960',  icon: 'fa-compress',      bodyClass: 'width-960',  maxWidth: 960 },
+                { label: 'Wide', icon: 'fa-arrows-left-right', maxWidth: Infinity },
+                { label: '1600', icon: 'fa-compress', maxWidth: 1600 },
+                { label: '1280', icon: 'fa-compress', maxWidth: 1280 },
+                { label: '960',  icon: 'fa-compress', maxWidth: 960 },
             ];
-            const widthBodyClasses = ['width-1600', 'width-1280', 'width-960'];
-            let currentWidthStep = 0;
+            let currentWidthStep = look.storedWidthStep();
 
             function applyWidthStep(idx) {
                 const step = widthSteps[idx];
-                widthBodyClasses.forEach(function (cls) { $('body').removeClass(cls); });
-                if (step.bodyClass) { $('body').addClass(step.bodyClass); }
+                look.applyWidthStep(idx);
                 $widthToggle.toggleClass('active', idx !== 0)
                     .attr('aria-pressed', idx !== 0 ? 'true' : 'false');
                 $widthToggle.find('i').attr('class', 'fas ' + step.icon);
                 $widthToggle.find('.themeOptionLabel').text(step.label);
             }
 
-            (function () {
-                try {
-                    const stored = parseInt(localStorage.getItem(widthStorageKey), 10);
-                    if (stored > 0 && stored < widthSteps.length) { currentWidthStep = stored; }
-                } catch (e) {}
-                applyWidthStep(currentWidthStep);
-            })();
+            applyWidthStep(currentWidthStep);
 
             $widthToggle.on('click', function (event) {
                 event.stopPropagation();
@@ -247,19 +274,17 @@
                     next = (next + 1) % widthSteps.length;
                 }
                 currentWidthStep = next;
-                try { localStorage.setItem(widthStorageKey, String(currentWidthStep)); } catch (e) {}
+                try { localStorage.setItem(look.widthKey, String(currentWidthStep)); } catch (e) {}
                 applyWidthStep(currentWidthStep);
             });
 
             // An OKLCH hue since 2026-11-16 (less.less has why). Until then the slider stored an HSL
             // hue under 'ahawiki-hue'; such a value is turned into the OKLCH hue that looks the same,
             // stored under the new key, and the old one removed -- once, on the first page after.
-            const hueStorageKey = 'ahawiki-hue-oklch';
             const hslHueStorageKey = 'ahawiki-hue';
-            const defaultHue = @{contextSite.defaultHue.getOrElse(logics.SiteThemeLogic.DefaultHue)};
 
             function storedHue() {
-                const hue = localStorage.getItem(hueStorageKey);
+                const hue = localStorage.getItem(look.hueKey);
                 if (hue !== null) {
                     return hue;
                 }
@@ -268,15 +293,13 @@
                     return null;
                 }
                 const converted = String(Math.round(window.AhaWiki.Color.hueFromHsl(hslHue)) % 360);
-                localStorage.setItem(hueStorageKey, converted);
+                localStorage.setItem(look.hueKey, converted);
                 localStorage.removeItem(hslHueStorageKey);
                 return converted;
             }
 
             function applyHue(hue) {
-                const h = parseInt(hue, 10);
-                const v = (!isNaN(h) && h >= 0 && h <= 360) ? h : defaultHue;
-                document.documentElement.style.setProperty('--hue', String(v));
+                const v = look.applyHue(hue);
                 // A page's own colour was fitted to the old background, so it is fitted again.
                 if (window.AhaWiki && window.AhaWiki.Color) {
                     window.AhaWiki.Color.applyPageColors(document);
@@ -285,7 +308,7 @@
             }
 
             (function () {
-                try { applyHue(storedHue()); } catch (e) { applyHue(defaultHue); }
+                try { applyHue(storedHue()); } catch (e) { applyHue(null); }
             })();
 
             $nav.find('.authHuePicker').on('click mousedown pointerdown', function (event) {
@@ -294,13 +317,13 @@
 
             $nav.find('.hueSlider').on('input', function () {
                 const hue = $(this).val();
-                try { localStorage.setItem(hueStorageKey, hue); } catch (e) {}
+                try { localStorage.setItem(look.hueKey, hue); } catch (e) {}
                 applyHue(hue);
             });
 
             $nav.find('.hueReset').on('click', function () {
-                try { localStorage.removeItem(hueStorageKey); } catch (e) {}
-                applyHue(defaultHue);
+                try { localStorage.removeItem(look.hueKey); } catch (e) {}
+                applyHue(null);
             });
 
             $authToggle.on('click', function (event) {

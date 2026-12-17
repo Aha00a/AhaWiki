@@ -3,6 +3,7 @@
   font-style: italic;
   font-weight: 400;
   font-stretch: normal;
+  font-display: optional;
   src: url(https://fonts.gstatic.com/s/notosans/v42/o-0kIpQlx3QUlC5A4PNr4C5OaxRsfNNlKbCePevHtVtX57DGjDU1QDce2VDSzQ.ttf) format('truetype');
 }
 @font-face {
@@ -10,6 +11,7 @@
   font-style: italic;
   font-weight: 700;
   font-stretch: normal;
+  font-display: optional;
   src: url(https://fonts.gstatic.com/s/notosans/v42/o-0kIpQlx3QUlC5A4PNr4C5OaxRsfNNlKbCePevHtVtX57DGjDU1QNAZ2VDSzQ.ttf) format('truetype');
 }
 @font-face {
@@ -17,6 +19,7 @@
   font-style: normal;
   font-weight: 400;
   font-stretch: normal;
+  font-display: optional;
   src: url(https://fonts.gstatic.com/s/notosans/v42/o-0mIpQlx3QUlC5A4PNB6Ryti20_6n1iPHjcz6L1SoM-jCpoiyD9A-9a6Vc.ttf) format('truetype');
 }
 @font-face {
@@ -24,6 +27,7 @@
   font-style: normal;
   font-weight: 700;
   font-stretch: normal;
+  font-display: optional;
   src: url(https://fonts.gstatic.com/s/notosans/v42/o-0mIpQlx3QUlC5A4PNB6Ryti20_6n1iPHjcz6L1SoM-jCpoiyAaBO9a6Vc.ttf) format('truetype');
 }
 .defaultFont {
@@ -33,24 +37,28 @@
   font-family: 'Ubuntu Mono';
   font-style: italic;
   font-weight: 400;
+  font-display: optional;
   src: url(https://fonts.gstatic.com/s/ubuntumono/v19/KFOhCneDtsqEr0keqCMhbCc_OsbSlQ.ttf) format('truetype');
 }
 @font-face {
   font-family: 'Ubuntu Mono';
   font-style: italic;
   font-weight: 700;
+  font-display: optional;
   src: url(https://fonts.gstatic.com/s/ubuntumono/v19/KFO8CneDtsqEr0keqCMhbCc_Mn33hY9uew.ttf) format('truetype');
 }
 @font-face {
   font-family: 'Ubuntu Mono';
   font-style: normal;
   font-weight: 400;
+  font-display: optional;
   src: url(https://fonts.gstatic.com/s/ubuntumono/v19/KFOjCneDtsqEr0keqCMhbCc6CsE.ttf) format('truetype');
 }
 @font-face {
   font-family: 'Ubuntu Mono';
   font-style: normal;
   font-weight: 700;
+  font-display: optional;
   src: url(https://fonts.gstatic.com/s/ubuntumono/v19/KFO-CneDtsqEr0keqCMhbC-BL9H1tYg.ttf) format('truetype');
 }
 .hueTrack {

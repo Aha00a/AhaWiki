@@ -20,6 +20,8 @@ lessc --source-map wiki.less wiki.css
 
  * `less.less` 는 2026-10-04 까지 `Noto Sans KR` 을 import 했다. `lessc` 가 받은 그 TTF 에는 한글 글리프가 하나도 없었다(라틴 218자). 게다가 바로 아래 `.defaultFont` 규칙이 `'Noto Sans', sans-serif` 로 덮어써서 쓰인 적도 없다. 그래서 뺐다 — 운영 페이지 6개를 지금 CSS 와 뺀 CSS 로 그려 픽셀을 비교해 차이가 없음을 봤다. 한글은 시스템의 sans-serif 로 그려진다.
  * 진짜 한글 웹폰트를 쓰려면 `@import (css) url(…)` 로 브라우저가 직접 받게 해야 한다. 모든 사이트의 한글 모양이 바뀌므로 하지 않았다.
+ * `npm run less` 는 `less.less` 를 건너뛴다(아래 까닭). 고쳤으면 `app/assets` 에서 `node ../../node_modules/less/bin/lessc --source-map less.less less.css` 로 직접 컴파일하고, 바뀐 줄이 뜻한 것뿐인지 본다. 2026-11-02 의 `display=swap` 은 이것을 하지 않아서 운영에 닿은 적이 없었다.
+ * 두 글꼴의 주소에 `display=optional` 이 붙어 있다(2026-12-18). 글이 보인 뒤에 온 글꼴은 그 화면에서 쓰지 않는다. 까닭은 [Dev Page] «글은 스크립트를 기다리지 않는다».
  * 같은 이유로, 손대지 않은 `.less` 를 다시 컴파일해도 Google 이 그 사이 올린 폰트 버전이 들어온다. 2026-10-04 에 `less.less` 를 그대로 다시 컴파일하니 `notosanskr/v39` 가 `v40` 이 됐다. 커밋된 `.css` 와 다른 줄이 그런 주소뿐이면 정상이다.
 
 `.defaultFont()` 를 부르면 그 이름을 가진 것이 '''모두''' 적용된다 — `_mixins.less` 의 믹스인과 `less.less` 의 `.defaultFont` 규칙이 차례로 `font-family` 를 한 줄씩 내놓고, 마지막 줄이 이긴다. 글꼴 순서를 바꾸려면 마지막에 오는 것을 고쳐야 한다.

@@ -1,6 +1,9 @@
 (function(window, $) {
     if(window.AhaWikiD3CanvasControls) return;
 
+    // Only the template can give a file its digest, so the address comes on this script's tag.
+    var d3Url = document.currentScript && document.currentScript.getAttribute('data-library');
+
     window.AhaWikiD3CanvasControls = {
         bindRangeControl: function(selector, onChange) {
             $(selector).off('input change').on('input change', function() {
@@ -19,17 +22,39 @@
         startLayout: function(simulation) {
             simulation.alpha(Math.max(simulation.alpha(), 0.3)).restart();
         },
-        // Stops a graph's layout while nobody can see the graph, and takes it up again from where it
-        // was. In sight is within 300px of it, so that it moves by the time it is seen.
-        //   runningSimulation() -- the simulation, or null when the graph is stopped or not yet drawn
-        //   onChange(inSight)   -- told first, at once and then at each change; may be left out
-        restOutOfSight: function(element, runningSimulation, onChange) {
-            function tell(inSight) {
-                if(onChange) onChange(inSight);
-                var simulation = runningSimulation();
+        // Calls back once d3 is there. It is a third of the script every page carried until
+        // 2026-12-18, and only a graph uses it.
+        withD3: function(then) {
+            if(window.d3) then();
+            else window.AhaWiki.loadScript(d3Url).then(then).catch(function(error) { console.error(error); });
+        },
+        // Draws a graph when it is first in sight, stops its layout while nobody can see it, and takes
+        // the layout up again from where it was. In sight is within 300px of it, so that it moves by
+        // the time it is seen.
+        //   graph.draw()              -- draws it, with d3 there
+        //   graph.runningSimulation() -- its layout, or null while it is stopped or not yet drawn
+        //   graph.onSight(inSight)    -- told first, at once and then at each change
+        drawInSight: function(element, graph) {
+            var controls = this;
+            var asked = false;
+            var seen = false;
+            function rest() {
+                var simulation = graph.runningSimulation();
                 if(!simulation) return;
-                if(inSight) simulation.restart();
+                if(seen) simulation.restart();
                 else simulation.stop();
+            }
+            function tell(inSight) {
+                seen = inSight;
+                graph.onSight(inSight);
+                if(inSight && !asked) {
+                    asked = true;
+                    controls.withD3(function() {
+                        graph.draw();
+                        rest();
+                    });
+                }
+                else rest();
             }
             if(typeof IntersectionObserver !== 'function') {
                 tell(true);

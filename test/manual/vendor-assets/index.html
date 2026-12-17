@@ -48,9 +48,6 @@
     <script src="/public/vendor/sortablejs/Sortable.min.js"></script>
     <script src="/public/vendor/echarts/echarts.min.js"></script>
     <script src="/public/vendor/dayjs/dayjs.min.js"></script>
-    <script src="/public/vendor/dayjs/plugin/duration.js"></script>
-    <script src="/public/vendor/dayjs/plugin/relativeTime.js"></script>
-    <script>dayjs.extend(dayjs_plugin_duration); dayjs.extend(dayjs_plugin_relativeTime);</script>
     <script src="/public/js/AhaWiki.ScriptLoader.js"></script>
     <script src="/public/js/AhaWiki.Mermaid.js" data-library="/public/vendor/mermaid/mermaid.min.js?v=digest"></script>
     <script src="/public/vendor/codemirror/codemirror.min.js"></script>
@@ -94,7 +91,7 @@ text</textarea></div>
         // Two hours, not ninety minutes. humanize() reads the clock twice, and when a millisecond
         // passes between the readings ninety minutes is a hair under an hour and a half and comes
         // out as «an hour». It did on a CI runner on 2026-11-26, once in two runs.
-        check("dayjs + duration + relativeTime", () => typeof dayjs.duration === "function" && typeof dayjs().fromNow === "function" && dayjs.duration(2, "hours").humanize() === "2 hours");
+        check("dayjs", () => dayjs("2026-12-18").format("YYYY-MM-DD") === "2026-12-18");
         check("mermaid's loader", () => typeof AhaWiki.Mermaid.renderAll === "function");
         check("CodeMirror 5", () => CodeMirror.version);
         check("Diff2HtmlUI", () => typeof Diff2HtmlUI === "function");
