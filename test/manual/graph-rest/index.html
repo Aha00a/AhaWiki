@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>graph rest harness</title>
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/adjacent.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/vendor/d3/d3.min.js"></script>
+<script src="../../../public/js/AhaWiki.D3CanvasControls.js"></script>
+<script>
+// ?graph= and ?glow= load another copy of a script -- the one from before a change, to see the checks fail.
+const query = new URLSearchParams(location.search);
+const graphFile = query.get('graph') || '../../../public/js/AhaWiki.AdjacentPagesGraph.js';
+document.write(`<script src="${encodeURI(query.get('glow') || '../../../public/js/AhaWiki.GraphGlow.js')}"><\/script>`);
+</script>
+<script src="../lib/adjacent-graph.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    .aspectRatioWrapper { width: 960px; height: 540px; margin: 8px 0 24px; }
+    .aspectRatioWrapper canvas { width: 960px; height: 540px; }
+    #below { height: 3000px; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<h1>Graph rest harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+<div id="graphs"></div>
+<div id="below"></div>
+
+<script>
+const { sleep, asked } = adjacentGraph;
+const out = [];
+let checks = 0, bad = 0;
+// Shown all at once, at the end: a page that goes quiet after a PASS reads as done (scripts/harnesses.mjs).
+function say(s) { out.push(s); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' (' + detail + ')' : ''));
+}
+
+// A small wiki of films. Home links to four pages every film is in. The first forty films have
+// fourteen pages of their own, and the other forty have none: 645 pages, of which a graph takes the
+// first 500. Films that share four pages are drawn to one place, and those with nothing of their own
+// around them came to lie there on top of each other.
+const films = 80, filmsWithPages = 40, ownPages = 14, inEveryFilm = ['2019', 'Drama', 'Korea', 'Film'];
+const everyPage = 1 + inEveryFilm.length + films + filmsWithPages * ownPages;
+const poster = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="120"><rect width="80" height="120" fill="#b55"/><circle cx="40" cy="50" r="24" fill="#fd8"/></svg>');
+const table = [];
+const link = (src, dst) => table.push({ src, dst, srcImageUrl: /^Film \d+$/.test(src) ? poster + '#' + src.slice(5) : '', dstImageUrl: '' });
+for (const name of inEveryFilm) link('Home', name);
+for (let i = 1; i <= films; i++) {
+    for (const name of inEveryFilm) link(`Film ${i}`, name);
+    for (let j = 1; i <= filmsWithPages && j <= ownPages; j++) link(`Film ${i}`, `Film ${i}, actor ${j}`);
+}
+adjacentGraph.answerLinks((name) => table.filter((l) => l.src === name || l.dst === name));
+adjacentGraph.neverHidden();
+
+// What the layout and the drawing do, counted from outside: the ticks of each simulation, and for
+// each canvas how often it was drawn and the posters of its last whole picture, as drawn.
+let ticks = 0;
+const forceSimulation = d3.forceSimulation;
+d3.forceSimulation = function () {
+    return forceSimulation.apply(this, arguments).force('count', () => { ticks++; });
+};
+const pictures = new Map();
+const pictureOf = (canvas) => pictures.get(canvas) || pictures.set(canvas, { drawn: 0, posters: [], whole: [] }).get(canvas);
+const { clearRect, drawImage } = CanvasRenderingContext2D.prototype;
+CanvasRenderingContext2D.prototype.clearRect = function () {
+    const picture = pictureOf(this.canvas);
+    picture.drawn++;
+    picture.whole = picture.posters;
+    picture.posters = [];
+    return clearRect.apply(this, arguments);
+};
+CanvasRenderingContext2D.prototype.drawImage = function (image, sx, sy, sw, sh, x, y, size) {
+    pictureOf(this.canvas).posters.push({ x: x + size / 2, y: y + size / 2, r: size / 2 });
+    return drawImage.apply(this, arguments);
+};
+async function perSecond(graph, seconds) {
+    const before = { ticks, drawn: pictureOf(graph.canvas).drawn, asked: asked.length };
+    await sleep(seconds * 1000);
+    return { ticks: (ticks - before.ticks) / seconds, drawn: (pictureOf(graph.canvas).drawn - before.drawn) / seconds, asked: asked.length - before.asked };
+}
+async function until(done, seconds) {
+    const started = performance.now();
+    while (!done() && performance.now() - started < seconds * 1000) await sleep(100);
+    return (performance.now() - started) / 1000;
+}
+// How long until a whole second passes without a tick, or Infinity.
+async function cooled(graph, seconds) {
+    const started = performance.now();
+    while (performance.now() - started < seconds * 1000) {
+        if ((await perSecond(graph, 1)).ticks === 0) return (performance.now() - started) / 1000;
+    }
+    return Infinity;
+}
+const full = (graph) => graph.nodes() > 500 && graph.linksWaiting() === 0;
+
+(async () => {
+    const graphs = document.getElementById('graphs');
+    const graph = await adjacentGraph.draw(graphFile, 'Home', graphs);
+    graph.box.scrollIntoView({ block: 'center' });
+
+    // Filling. It used to ask for one page every 750 ms, whatever the server took to answer.
+    const filled = await until(() => full(graph), 60);
+    check(filled < 22, 'the first 500 pages are in the graph within 22 seconds', filled.toFixed(1) + ' s');
+    check(adjacentGraph.mostWaiting() <= 3, 'no more than three questions are out at once', String(adjacentGraph.mostWaiting()));
+    check(graph.nodes() <= 560, 'and it does not ask far past the 500 it needs', graph.nodes() + ' pages, ' + asked.length + ' asked for');
+
+    // Full, the layout cools and stops; until 2026-12-17 it went on for as long as the page was open.
+    const rest = await cooled(graph, 15);
+    check(rest < Infinity, 'a full graph comes to rest', rest < Infinity ? 'after ' + rest.toFixed(0) + ' s' : 'still moving after 15 s');
+    const atRest = await perSecond(graph, 3);
+    check(atRest.drawn <= 12 && atRest.drawn > 2, 'at rest only the glow draws, some ten times a second', atRest.drawn.toFixed(0) + ' a second');
+
+    // The posters of the picture as it stands.
+    const posters = pictureOf(graph.canvas).whole;
+    let touching = 0, worst = 0;
+    const buried = new Set();
+    posters.forEach((a, i) => posters.slice(i + 1).forEach((b) => {
+        const apart = Math.hypot(a.x - b.x, a.y - b.y);
+        const over = (a.r + b.r - apart) / Math.min(a.r, b.r);
+        if (over > 0.1) touching++;
+        worst = Math.max(worst, over);
+        if (apart < b.r) buried.add(a);         // b is drawn later, on the middle of a
+    }));
+    check(posters.length === films && buried.size === 0, 'no poster lies on the middle of another', buried.size + ' of ' + posters.length + ' do');
+    check(touching === 0, 'nor on its edge, by more than a tenth of it', touching + ' pairs, the worst by ' + Math.round(worst * 100) + '%');
+
+    // More widens it again, and it rests again.
+    graph.more();
+    await until(() => graph.nodes() === everyPage && graph.linksWaiting() === 0, 60);
+    check(graph.nodes() === everyPage, 'More widens a graph that was at rest', graph.nodes() + ' of ' + everyPage);
+    // There are no pages left to find, but those that are there are still asked for, one after another.
+    graph.engine.stop();
+    check((await perSecond(graph, 1)).ticks === 0, 'Stop stops it');
+
+    // Out of sight nothing goes on: no layout, no questions, no drawing.
+    const away = await adjacentGraph.draw(graphFile, 'Film 1', graphs);
+    away.box.scrollIntoView({ block: 'center' });
+    await sleep(2500);
+    scrollTo(0, document.body.scrollHeight);
+    await sleep(700);
+    const before = away.nodes();
+    const unseen = await perSecond(away, 3);
+    check(before > 1 && unseen.ticks === 0 && unseen.drawn === 0 && unseen.asked === 0, 'a graph scrolled away stands still',
+        `${unseen.ticks.toFixed(0)} ticks and ${unseen.drawn.toFixed(0)} pictures a second, ${unseen.asked} asked for`);
+    away.box.scrollIntoView({ block: 'center' });
+    await until(() => away.nodes() > before + 50, 15);
+    check(away.nodes() > before + 50, 'and goes on when it is scrolled back', before + ' pages, then ' + away.nodes());
+    away.engine.stop();
+    scrollTo(0, document.body.scrollHeight);
+    await sleep(700);
+    away.box.scrollIntoView({ block: 'center' });
+    await sleep(700);
+    check((await perSecond(away, 1)).ticks === 0, 'one that was stopped stays stopped when it comes back');
+
+    graph.box.scrollIntoView({ block: 'center' });      // for whoever opened the page to look
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+    document.getElementById('result').textContent = out.join('\n');
+})().catch((error) => { document.getElementById('result').textContent = out.join('\n') + '\nFAIL — ' + error; });
+</script>
+</body>
+</html>

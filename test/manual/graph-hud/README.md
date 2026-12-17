@@ -120,10 +120,12 @@ The state the three faults above were in is commit `d66f7562`:
 ```bash
 d=test/manual/graph-hud/_old && mkdir -p $d
 git show d66f7562:app/assets/adjacent.css > $d/adjacent.css
-git show d66f7562:public/js/AhaWiki.D3CanvasControls.js > $d/AhaWiki.D3CanvasControls.js
+for f in AhaWiki.D3CanvasControls.js AhaWiki.AdjacentPagesGraph.js; do git show d66f7562:public/js/$f > $d/$f; done
 ```
 
-then open `index.html?css=_old/adjacent.css&controls=_old/AhaWiki.D3CanvasControls.js`. It should
+then open `index.html?css=_old/adjacent.css&controls=_old/AhaWiki.D3CanvasControls.js&graph=_old/AhaWiki.AdjacentPagesGraph.js`
+-- the graph's script comes along because since 2026-12-17 it asks the other for more than that one
+had. It should
 end in `FAIL — 67 of 276`, among them `on a 360px phone, Adjacent Pages: the legend is whole in the
 bar, beside the buttons: it runs 11px past the bar` and `on a 390px phone, #!Graph: with Control
 open, nothing reaches out of the graph: topLeft by 20px`. Thirty of the 67 are the three checks of

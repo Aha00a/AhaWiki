@@ -18,7 +18,8 @@
  *    positive, because JavaScript's `%` of a negative number is negative, and an undefined colour
  *    throws in the middle of draw() and leaves the frame half painted.
  *  - It keeps asking for frames while it breathes, because the simulation may be stopped. It stops
- *    when the canvas is off screen or the tab is hidden.
+ *    when the canvas is off screen or the tab is hidden. Each of its frames is the whole graph drawn
+ *    again, so it takes ten a second and no more: the breath is too slow for anyone to see them.
  *  - It does not look at prefers-reduced-motion. Nothing here moves -- only the brightness changes,
  *    which is not what that setting is for -- and the nodes' movement belongs to the simulation.
  */
@@ -55,7 +56,12 @@
     var DARK_BOOST = 1.6;
     var RING_ALPHA = 0.85;
     var RING_EASE = 0.1;
-    var FRAME_MS = 33;
+    // Between two pictures this far apart the brightest cloud changes by about one step of the 255 a
+    // colour has, at its fastest. Until 2026-12-17 it was 33, and 500 pages standing still took a sixth
+    // of a core.
+    var BREATH_MS = 100;
+    // A ring on its way to another colour moves at each picture, and is drawn as often as it was.
+    var FADE_MS = 33;
 
     function colorOf(group) {
         var n = GROUP_RGB.length;
@@ -140,7 +146,7 @@
         function frame() {
             loop = 0;
             if(!(breathing || fading) || !onScreen || document.hidden) return;
-            if(now() - lastPaintAt >= FRAME_MS) redraw();
+            if(now() - lastPaintAt >= (fading ? FADE_MS : BREATH_MS)) redraw();
             ensureLoop();
         }
 

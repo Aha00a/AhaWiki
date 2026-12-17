@@ -27,6 +27,7 @@ document.write('<link rel="stylesheet" href="' + quoted(fileOf('css', 'app/asset
 document.write('<script src="' + quoted(fileOf('controls', 'public/js/AhaWiki.D3CanvasControls.js')) + '"><\/script>');
 </script>
 <script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
+<script src="../lib/adjacent-graph.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; margin: 16px; }
     /* A graph is as wide as what holds it. Each box is one such width, and none is wider than the page. */
@@ -178,31 +179,10 @@ document.write('<script src="' + quoted(fileOf('controls', 'public/js/AhaWiki.D3
         // graph.scala.html and cannot be loaded from a file; its buttons are drawn and clicked all the same.)
         const links = [['Root', 'A'], ['Root', 'B'], ['Root', 'C'], ['A', 'D']].map(([src, dst]) => ({ src, dst }));
         const pageCount = new Set(links.flatMap(link => [link.src, link.dst])).size;
-        const ajax = $.ajax;
-        $.ajax = function (options) {
-            const asked = /^\/api\/links\/(.*)$/.exec(options.url);
-            if (!asked) return ajax.apply(this, arguments);
-            setTimeout(() => {
-                options.success(links.filter(link => [link.src, link.dst].includes(decodeURIComponent(asked[1]))));
-                options.complete();
-            });
-        };
-        // A pane nobody is looking at says it is hidden, and the script asks for nothing while hidden.
-        Object.defineProperty(document, 'hidden', { get: () => false });
+        adjacentGraph.answerLinks(name => links.filter(link => [link.src, link.dst].includes(name)));
+        adjacentGraph.neverHidden();
         const withScript = fixtures.filter(fixture => fixture.shape === 'adjacentPages');
-        for (const fixture of withScript) {
-            await new Promise((resolve, reject) => {
-                const script = document.createElement('script');
-                script.setAttribute('data-graph-id', fixture.id);
-                script.setAttribute('data-enable-wiki-link', 'false');
-                script.onload = resolve;
-                script.onerror = () => reject(new Error(script.src + ' did not load'));
-                script.src = fileOf('graph', 'public/js/AhaWiki.AdjacentPagesGraph.js');
-                document.head.appendChild(script);
-            });
-        }
-        await new Promise(resolve => $(resolve));       // after the script's own $(function…)
-        withScript.forEach(fixture => $(document).trigger('adjacent-pages-d3canvas:rerender-' + fixture.id));
+        for (const fixture of withScript) (await adjacentGraph.load(fileOf('graph', 'public/js/AhaWiki.AdjacentPagesGraph.js'), fixture.id)).render();
 
         if (!document.documentElement.clientWidth) throw new Error('nothing is laid out -- is the pane hidden?');
         const box = el => el.getBoundingClientRect();
@@ -318,12 +298,14 @@ document.write('<script src="' + quoted(fileOf('controls', 'public/js/AhaWiki.D3
         }
 
         // Metrics counts what the script drew. It fetches a page at a time, so this takes a few seconds.
-        await Promise.all(withScript.map(async fixture => {
+        // Each is brought into sight for it: out of sight a graph stands still.
+        for (const fixture of withScript) {
             const count = fixture.hud.querySelector('.nodeCountSummaryD3Canvas');
             const all = pageCount + '/' + pageCount;
-            for (let waited = 0; count && count.textContent !== all && waited < 20000; waited += 250) await new Promise(resolve => setTimeout(resolve, 250));
+            fixture.wrapper.scrollIntoView({ block: 'center' });
+            for (let waited = 0; count && count.textContent !== all && waited < 20000; waited += 250) await adjacentGraph.sleep(250);
             say(!!count && count.textContent === all, fixture.name + ': Metrics counts the pages the script drew (' + (count ? count.textContent : 'no counter') + ', of ' + all + ')');
-        }));
+        }
 
         // For the picture: the checks leave every panel closed, and this opens them again.
         const leaveOpen = params.get('open');

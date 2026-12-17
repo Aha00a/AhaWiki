@@ -214,6 +214,11 @@ test('the frame loop redraws only when nothing has drawn lately, and stops when 
     frames.shift()();
     assert.equal(redraws, 0);
 
+    // Nor does it hurry: each of its pictures is the whole graph again, and the breath is slow.
+    clock.t += 50;
+    frames.shift()();
+    assert.equal(redraws, 0, 'sixty milliseconds is too soon for a breath');
+
     // Nothing has drawn for a while (the simulation is stopped): the loop draws.
     clock.t += 100;
     frames.shift()();
@@ -228,6 +233,20 @@ test('the frame loop redraws only when nothing has drawn lately, and stops when 
     clock.t += 100;
     assert.equal(frames.length, 0);
     assert.equal(redraws, stopped);
+});
+
+test('a ring on its way to another colour is drawn three times as often as a breath', () => {
+    const { api, clock, frames } = load();
+    let redraws = 0;
+    const paint = () => { glow.paint(recordingCtx(), g.nodes, g.links, view); g.nodes.forEach(n => glow.ringColor(n)); };
+    const glow = api.create({ canvas: null, redraw() { redraws++; paint(); } });
+    const g = graphOf(clique('a', 6, 0), clique('b', 6, 800));
+    paint();
+    g.nodes[0].glowRgb = [255, 255, 255];          // as if it had just changed cluster
+    paint();
+    clock.t += 40;
+    frames.shift()();
+    assert.equal(redraws, 1);
 });
 
 test('nothing here consults prefers-reduced-motion', () => {

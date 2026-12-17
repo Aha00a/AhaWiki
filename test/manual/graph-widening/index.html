@@ -11,6 +11,7 @@
 <script src="../../../public/vendor/d3/d3.min.js"></script>
 <script src="../../../public/js/AhaWiki.D3CanvasControls.js"></script>
 <script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
+<script src="../lib/adjacent-graph.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
     .aspectRatioWrapper { width: 640px; height: 360px; margin: 8px 0 24px; }
@@ -56,53 +57,25 @@ around('Over', 100, 'only by Over');
 around('At', 99, 'by At');
 around('Twice', 59, 'by Twice');
 for (let i = 1; i <= 59; i++) link('Twice', `by Twice ${i}`);
-// Copies, as an answer read from JSON is: the script marks the links it is given.
-const of = (name) => table.filter((l) => l.src === name || l.dst === name).map((l) => ({ ...l }));
+const of = (name) => table.filter((l) => l.src === name || l.dst === name);
+adjacentGraph.answerLinks(of);
+adjacentGraph.neverHidden();
 
-// /api/links, answered here, and what was asked for.
-const asked = [];
-$.ajax = function (options) {
-    const name = decodeURIComponent(options.url.replace(/^\/api\/links\//, ''));
-    asked.push(name);
-    setTimeout(() => { options.success(of(name)); options.complete(); });
-};
-// A pane nobody is looking at says it is hidden, and the script asks for nothing while hidden.
-Object.defineProperty(document, 'hidden', { get: () => false });
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let graphCount = 0;
 // Draws the graph of `root` with the real script and waits until each page of `until` has been
 // asked for and what came back is in the graph. Answers with the counts its Metrics panel shows.
 async function widen(root, until) {
-    asked.length = 0;
-    const id = `1000000${graphCount++}-0000-4000-8000-000000000000`;
-    const box = document.createElement('div');
-    box.className = 'aspectRatioWrapper adjacentPagesGraphWrapper ' + id;
-    box.innerHTML = `<canvas id="graphD3Canvas-${id}"></canvas><input type="hidden" name="wikiContextName">`
-        + ['nodeCountSummary', 'linkCountSummary', 'queueStatus'].map((name) => `<span hidden class="${name}D3Canvas ${id}"></span>`).join('');
-    box.querySelector('input').value = root;
-    document.getElementById('graphs').append(Object.assign(document.createElement('h2'), { textContent: root }), box);
-    await new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.setAttribute('data-graph-id', id);
-        script.setAttribute('data-enable-wiki-link', 'false');
-        script.onload = resolve;
-        script.onerror = () => reject(new Error(script.src + ' did not load'));
-        script.src = scriptFile;
-        document.head.appendChild(script);
-    });
-    await new Promise((resolve) => $(resolve));
-    $(document).trigger('adjacent-pages-d3canvas:rerender-' + id);
-    const shown = (name) => box.querySelector(`.${name}D3Canvas`).textContent.split('/').pop().trim();
+    adjacentGraph.asked.length = 0;
+    const graph = await adjacentGraph.draw(scriptFile, root, document.getElementById('graphs'));
+    graph.box.scrollIntoView({ block: 'center' });      // out of sight it would stand still
+    const names = () => adjacentGraph.asked.map((a) => a.name);
     const started = Date.now();
     while (Date.now() - started < 40000) {
-        await sleep(200);
-        if (until.every((name) => asked.includes(name)) && shown('queueStatus') === '0') break;
+        await adjacentGraph.sleep(200);
+        if (until.every((name) => names().includes(name)) && graph.linksWaiting() === 0) break;
     }
-    await sleep(400);
-    const answer = { nodes: Number(shown('nodeCountSummary')), links: Number(shown('linkCountSummary')), asked: [...asked] };
-    window['adjacentPagesD3CanvasEngine' + id].stop();
-    return answer;
+    await adjacentGraph.sleep(400);
+    graph.engine.stop();
+    return { nodes: graph.nodes(), links: graph.links(), asked: names() };
 }
 
 (async () => {

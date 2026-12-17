@@ -236,7 +236,7 @@ Google Maps API(200 KB 남짓)도 2026-11-02 부터 `#!Map` 이 있는 화면에
 
 `AhaWiki.Math.js`·`AhaWiki.Mermaid.js`·`AhaWiki.KanbanLoader.js` 가 스크립트를 한 번만 불러오는 일은 `AhaWiki.ScriptLoader.js` 하나가 한다. 셋째가 생길 때 뽑았다. Math 쪽은 불러온 뒤를 기다리지 않는다는 이유로 따로 두었었는데, 기다리지 않는 쪽도 같은 함수를 부르고 결과를 버리면 된다.
 
-d3 는 그대로 골격에 둔다. 모든 페이지의 인접 문서 그래프가 쓴다. 대신 그래프는 화면 가까이 왔을 때 시작한다(`adjacentPagesD3CanvasHost.scala.html`) — 2026-11-02 PageSpeed 모바일에서 레이아웃 계산이 메인 스레드를 30 초쯤 썼다.
+d3 는 그대로 골격에 둔다. 모든 페이지의 인접 문서 그래프가 쓴다. 대신 그래프는 화면 가까이 왔을 때 시작한다(`AhaWiki.AdjacentPagesGraph.js`) — 2026-11-02 PageSpeed 모바일에서 레이아웃 계산이 메인 스레드를 30 초쯤 썼다. 시작한 뒤에 언제 쉬는지는 [MacroAdjacentPages] «채우고 쉬기» 에 있다.
 
 모바일 목차는 처음부터 CSS 로 접혀 있고, 스크립트가 `tocReady` 를 붙인 뒤로는 `collapsed` 가 정한다. 스크립트가 뒤늦게 접으면 본문이 381px 위로 뛰어 CLS 0.26 이 났다. 처음에는 광고를 의심했는데, 광고를 막아도 같았다.
 

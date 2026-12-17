@@ -43,12 +43,19 @@ window.AhaWikiAdjacentPagesGraph = {
                 linkDistance: 80,
                 chargeStrength: -120,
                 showThumbnails: true,
+                started: false,
+                inSight: true,
                 imageCache: new Map(),
                 imageRetryCount: new Map(),
             };
 
-            var intervalFetchMs = 750;
+            // Until 2026-12-17 it asked every 750 ms. The server answers in some 20, so nearly all of the
+            // minute a graph took to fill was spent waiting for the next question.
+            var intervalFetchMs = 200;
             var maxInFlight = 3;
+            // With this many links waiting to be drawn it asks for no more until some of them are. It
+            // would only be asking for pages the graph has no room for.
+            var maxLinksWaiting = 20;
             // A page with more neighbours than this is drawn, with its lines to the pages that are
             // there, but the graph does not go on through it -- unless it is the page whose graph
             // this is. Two pages that share `ko`, `US` or `schema:Movie` have nothing to do with
@@ -61,6 +68,7 @@ window.AhaWikiAdjacentPagesGraph = {
             var radiusDefault = 7;
             var radiusHighlight = 15;
             var imageNodeRadiusMultiplier = 4;
+            var gapBetweenNodes = 4;
             var initialScale = 0.5;
             var minScale = 0.1;
             var maxScale = 2.5;
@@ -351,12 +359,27 @@ window.AhaWikiAdjacentPagesGraph = {
                 return null;
             }
 
-            function getNodeRadius(node, isHover) {
+            function getNodeRadius(node, isHover, withImage) {
                 var degree = state.nodeDegree.get(node.id) || 0;
                 var r = (Math.min(18, radiusDefault + Math.log(degree + 1) * 2)) * state.nodeScale;
                 if(node.id === state.rootNodeName || isHover) r = Math.max(r, radiusHighlight * state.nodeScale);
-                if(getDrawableNodeImage(node)) r *= imageNodeRadiusMultiplier;
+                if(withImage === undefined ? getDrawableNodeImage(node) : withImage) r *= imageNodeRadiusMultiplier;
                 return r;
+            }
+
+            // The room the layout keeps for a node: what is drawn, and a thumbnail's from before it has
+            // arrived, so that its neighbours do not have to move when it does. The ones past
+            // maxPreloadImageCount are never asked for and get none.
+            function getNodeRoom(node) {
+                var expectsImage = state.showThumbnails && !!node.imageUrl
+                    && (state.imageCache.has(node.imageUrl) || state.imageCache.size < maxPreloadImageCount);
+                return getNodeRadius(node, false, expectsImage) + gapBetweenNodes / 2;
+            }
+
+            // Two linked thumbnails are wider than the distance a link asks for, and a link that pulled
+            // them closer than they fit would hold them on top of each other.
+            function getLinkDistance(link) {
+                return Math.max(state.linkDistance, getNodeRoom(link.source) + getNodeRoom(link.target));
             }
 
             function getNodeAlpha(degree, isRoot, isHover, isNeighbor) {
@@ -484,21 +507,25 @@ window.AhaWikiAdjacentPagesGraph = {
             function createSimulation() {
                 if(state.simulation) state.simulation.stop();
                 var size = syncCanvasSize();
+                recomputeDerivedGraphState();
                 state.simulation = d3.forceSimulation(state.nodes)
-                    .force('link', d3.forceLink(state.links).id(function(d) { return d.id; }).distance(state.linkDistance))
+                    .force('link', d3.forceLink(state.links).id(function(d) { return d.id; }).distance(getLinkDistance))
                     .force('charge', d3.forceManyBody().strength(state.chargeStrength))
+                    .force('collide', d3.forceCollide(getNodeRoom))
                     .force('center', d3.forceCenter(size.width / 2, size.height / 2));
                 state.simulation.on('tick', draw);
-                recomputeDerivedGraphState();
             }
 
+            // Lays the graph out again, after it has grown or a slider has moved. The forces are handed
+            // what they had so that they work their sizes out anew, which come from the counts of links
+            // recomputed first.
             function restart() {
                 if(!state.simulation) return;
+                recomputeDerivedGraphState();
                 state.simulation.nodes(state.nodes);
-                state.simulation.force('link').links(state.links).distance(state.linkDistance);
+                state.simulation.force('link').links(state.links);
                 state.simulation.force('charge').strength(state.chargeStrength);
                 state.simulation.alpha(0.8).restart();
-                recomputeDerivedGraphState();
                 updateCounter();
                 draw();
             }
@@ -533,8 +560,8 @@ window.AhaWikiAdjacentPagesGraph = {
             }
 
             function processQueueFetch() {
-                if(document.hidden || state.queueFetch.length === 0 || state.nodes.length > state.limit) return;
-                if(state.inFlightSet.size >= maxInFlight) return;
+                if(document.hidden || !state.inSight || state.queueFetch.length === 0 || state.nodes.length > state.limit) return;
+                if(state.inFlightSet.size >= maxInFlight || state.queueGraph.length >= maxLinksWaiting) return;
 
                 while(state.queueFetch.length > 0) {
                     var next = state.queueFetch.shift();
@@ -546,7 +573,7 @@ window.AhaWikiAdjacentPagesGraph = {
             }
 
             function processQueueGraph() {
-                if(state.queueGraph.length === 0) return;
+                if(!state.inSight || state.queueGraph.length === 0) return;
                 var changed = false;
                 var consumed = 0;
                 while(state.queueGraph.length > 0 && consumed < graphBatchSize) {
@@ -554,6 +581,8 @@ window.AhaWikiAdjacentPagesGraph = {
                     // Asked here and not when the links came: whatever was queued before them is in
                     // the graph by now. Not counted in the batch, since nothing is drawn.
                     if(v.onlyBetweenDrawn && !(getNode(v.src) && getNode(v.dst))) continue;
+                    // Nor is a link that is there already: the pages at both its ends answer with it.
+                    if(state.linkKeySet.has(linkKey(v.src, v.dst))) continue;
                     if(!getNode(v.src)) {
                         ensureNode(v.src);
                         if(!state.fetchedSet.has(v.src) && !state.inFlightSet.has(v.src)) state.queueFetch.push(v.src);
@@ -587,13 +616,11 @@ window.AhaWikiAdjacentPagesGraph = {
                 state.intervalGraph = null;
             }
 
+            // Each batch of links warms the layout again (restart), so it rests once the last is in.
             function start() {
-                if(state.running) {
-                    state.simulation.alphaTarget(0.3).restart();
-                    return;
-                }
+                controls.startLayout(state.simulation);
+                if(state.running) return;
                 state.running = true;
-                state.simulation.alphaTarget(0.3).restart();
                 state.intervalFetch = setInterval(processQueueFetch, intervalFetchMs);
                 state.intervalGraph = setInterval(processQueueGraph, intervalAddMs);
                 $('.controlStartD3Canvas.' + id).addClass('active');
@@ -733,6 +760,7 @@ window.AhaWikiAdjacentPagesGraph = {
             }
 
             function render() {
+                state.started = true;
                 clearIntervals();
                 state.limit = 500;
                 state.running = false;
@@ -810,7 +838,7 @@ window.AhaWikiAdjacentPagesGraph = {
             controls.bindRangeControl('.nodeScaleD3Canvas.' + id, function() {
                 state.nodeScale = parseFloat($(this).val());
                 $('.nodeScaleValueD3Canvas.' + id).text(state.nodeScale.toFixed(1) + 'x');
-                draw();
+                restart();
             });
 
             controls.bindRangeControl('.linkDistanceD3Canvas.' + id, function() {
@@ -829,11 +857,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 state.showThumbnails = !state.showThumbnails;
                 $('.thumbnailToggleD3Canvas.' + id).prop('checked', state.showThumbnails);
                 $('.thumbnailToggleValueD3Canvas.' + id).text(state.showThumbnails ? 'ON' : 'OFF');
-                draw();
-            });
-
-            $(document).on('adjacent-pages-d3canvas:rerender-' + id, function() {
-                render();
+                restart();
             });
 
             $(document).on('fullscreenchange.d3canvas' + id, function() {
@@ -856,6 +880,14 @@ window.AhaWikiAdjacentPagesGraph = {
             };
 
             updateFullscreenButton();
+            // The graph sits at the foot of the page, and its layout took 30 seconds of a phone's main
+            // thread on a page nobody had scrolled through. It starts when it is about to be seen.
+            controls.restOutOfSight($wrapper.get(0), function() {
+                return state.running ? state.simulation : null;
+            }, function(inSight) {
+                state.inSight = inSight;
+                if(inSight && !state.started) render();
+            });
         });
     }
 };

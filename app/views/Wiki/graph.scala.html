@@ -241,7 +241,7 @@
             function start() {
                 if(!state.simulation) return;
                 state.running = true;
-                state.simulation.alphaTarget(0.3).restart();
+                window.AhaWikiD3CanvasControls.startLayout(state.simulation);
                 $('.controlStartD3Canvas.@(id)').addClass('active');
                 $('.controlStopD3Canvas.@(id)').removeClass('active');
             }
@@ -483,6 +483,9 @@
             }
 
             render();
+            window.AhaWikiD3CanvasControls.restOutOfSight(canvas, function() {
+                return state.running ? state.simulation : null;
+            });
             $(document).on('ahawiki:themeChanged.d3canvas@(id)', function() {
                 draw();
             });

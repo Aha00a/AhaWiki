@@ -18,7 +18,7 @@ and the graph of a page of many still holds all of them.
 
 `npm run harnesses graph-widening`, or serve the repository root (`python -m http.server 9998`)
 and open <http://localhost:9998/test/manual/graph-widening/>. It prints everything at once when it
-is done, after some ten seconds, and ends in `PASS — N checks` or `FAIL — n of N`.
+is done, and ends in `PASS — N checks` or `FAIL — n of N`.
 
 ## Trusting it
 
@@ -29,5 +29,7 @@ graph holds 412 pages where it ought to hold 164. The fourth check, a page of ma
 passes there too; it is the one that says the change did not go too far. Delete `_old.js`
 afterwards.
 
-Each answer is a copy of the links, as one read from JSON is. The script marks the links it is
-given, and with the same objects handed to both graphs the second one came out empty.
+The graphs are drawn and `/api/links` is answered by `../lib/adjacent-graph.js`, which
+[graph-rest](../graph-rest/) and [graph-hud](../graph-hud/) use too. Each answer is a copy of the
+links, as one read from JSON is. The script marks the links it is given, and with the same objects
+handed to both graphs the second one came out empty.
