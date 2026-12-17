@@ -83,6 +83,19 @@ class QueryEngineSpec extends AnyFreeSpec {
       assert(pages(Seq("where", "k", "<", "1988")) === Seq("Date1979", "Year1923"))
     }
 
+    "two conditions on one property may be met by two of its values, so a start and an end overlap a period" in {
+      val works = Map(
+        "Span" -> Map("k" -> Seq("1915", "1989"), "tag" -> Seq("KR", "JP", "History")),
+        "Before" -> Map("k" -> Seq("1923"), "tag" -> Seq("KR", "History")),
+        "After" -> Map("k" -> Seq("1997"), "tag" -> Seq("JP", "History")),
+      )
+      def pages(lines: Seq[String]*): Seq[String] = QueryEngine.run(spec(lines: _*), works, Some(works.keySet), today).rows.map(_.page)
+
+      assert(pages(Seq("where", "k", ">=", "1948-08-15"), Seq("where", "k", "<", "1960-04-26")) === Seq("Span"))
+      assert(pages(Seq("where", "tag", "=", "KR"), Seq("where", "tag", "=", "History")) === Seq("Before", "Span"))
+      assert(pages(Seq("where", "tag", "=", "KR"), Seq("where", "tag", "=", "JP")) === Seq("Span"))
+    }
+
     "all conditions must hold" in {
       assert(names(spec(Seq("where", "birthDate", "md", "--10-23"), Seq("where", "birthPlace", "has"))) === Seq("Ada"))
     }
