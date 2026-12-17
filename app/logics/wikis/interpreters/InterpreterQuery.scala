@@ -24,7 +24,8 @@ import models.tables.Site
  * lines, tab-separated like `#!Schema`'s. What the lines mean is `QueryEngine`'s; this reads the
  * rows the database has, asks the engine, and draws the answer.
  *
- * It reads when the page is drawn, so a page it lists appears as soon as its `#!Schema` is saved.
+ * It reads when the page is drawn, so a page it lists appears as soon as its `#!Schema` has been
+ * calculated -- after the save, one page at a time (`ActorPageCalculator`).
  */
 object InterpreterQuery extends TraitInterpreter {
 
