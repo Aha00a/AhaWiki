@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>graph widening harness</title>
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/adjacent.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/vendor/d3/d3.min.js"></script>
+<script src="../../../public/js/AhaWiki.D3CanvasControls.js"></script>
+<script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    .aspectRatioWrapper { width: 640px; height: 360px; margin: 8px 0 24px; }
+    .aspectRatioWrapper canvas { width: 640px; height: 360px; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<h1>Graph widening harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+<div id="graphs"></div>
+
+<script>
+// ?graph= loads another copy of the script -- the one from before a change, to see the checks fail.
+const scriptFile = new URLSearchParams(location.search).get('graph') || '../../../public/js/AhaWiki.AdjacentPagesGraph.js';
+const out = [];
+let checks = 0, bad = 0;
+// Shown all at once, at the end: a graph widens for seconds between two checks, and a page that goes
+// quiet after a PASS reads as done (scripts/harnesses.mjs).
+function say(s) { out.push(s); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name);
+    if (!ok && detail) say('    ' + detail);
+}
+
+// A small wiki, every link of it. "Movie" links to five pages:
+//   ko       a language: 150 pages are in it, and that says nothing about any two of them
+//   Over     101 neighbours, one more than a page may have and be passed through
+//   At       100, the most it may have
+//   Twice    60 neighbours with a link each way -- 120 links, as a schema.org class has more links
+//            than pages. Neighbours are what count.
+//   Sequel   a page like Movie, and in ko too
+const table = [];
+const link = (src, dst) => table.push({ src, dst });
+const around = (name, neighbours, kind) => { for (let i = 1; i <= neighbours; i++) link(`${kind} ${i}`, name); };
+for (const name of ['ko', 'Over', 'At', 'Twice', 'Sequel']) link('Movie', name);
+link('Sequel', 'ko');
+link('Twice', 'Movie');
+around('ko', 148, 'only in ko');
+around('Over', 100, 'only by Over');
+around('At', 99, 'by At');
+around('Twice', 59, 'by Twice');
+for (let i = 1; i <= 59; i++) link('Twice', `by Twice ${i}`);
+// Copies, as an answer read from JSON is: the script marks the links it is given.
+const of = (name) => table.filter((l) => l.src === name || l.dst === name).map((l) => ({ ...l }));
+
+// /api/links, answered here, and what was asked for.
+const asked = [];
+$.ajax = function (options) {
+    const name = decodeURIComponent(options.url.replace(/^\/api\/links\//, ''));
+    asked.push(name);
+    setTimeout(() => { options.success(of(name)); options.complete(); });
+};
+// A pane nobody is looking at says it is hidden, and the script asks for nothing while hidden.
+Object.defineProperty(document, 'hidden', { get: () => false });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let graphCount = 0;
+// Draws the graph of `root` with the real script and waits until each page of `until` has been
+// asked for and what came back is in the graph. Answers with the counts its Metrics panel shows.
+async function widen(root, until) {
+    asked.length = 0;
+    const id = `1000000${graphCount++}-0000-4000-8000-000000000000`;
+    const box = document.createElement('div');
+    box.className = 'aspectRatioWrapper adjacentPagesGraphWrapper ' + id;
+    box.innerHTML = `<canvas id="graphD3Canvas-${id}"></canvas><input type="hidden" name="wikiContextName">`
+        + ['nodeCountSummary', 'linkCountSummary', 'queueStatus'].map((name) => `<span hidden class="${name}D3Canvas ${id}"></span>`).join('');
+    box.querySelector('input').value = root;
+    document.getElementById('graphs').append(Object.assign(document.createElement('h2'), { textContent: root }), box);
+    await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.setAttribute('data-graph-id', id);
+        script.setAttribute('data-enable-wiki-link', 'false');
+        script.onload = resolve;
+        script.onerror = () => reject(new Error(script.src + ' did not load'));
+        script.src = scriptFile;
+        document.head.appendChild(script);
+    });
+    await new Promise((resolve) => $(resolve));
+    $(document).trigger('adjacent-pages-d3canvas:rerender-' + id);
+    const shown = (name) => box.querySelector(`.${name}D3Canvas`).textContent.split('/').pop().trim();
+    const started = Date.now();
+    while (Date.now() - started < 40000) {
+        await sleep(200);
+        if (until.every((name) => asked.includes(name)) && shown('queueStatus') === '0') break;
+    }
+    await sleep(400);
+    const answer = { nodes: Number(shown('nodeCountSummary')), links: Number(shown('linkCountSummary')), asked: [...asked] };
+    window['adjacentPagesD3CanvasEngine' + id].stop();
+    return answer;
+}
+
+(async () => {
+    const hubs = ['ko', 'Over', 'At', 'Twice', 'Sequel'];
+    // What ought to be there: Movie, its five, and what At and Twice bring.
+    const drawn = new Set(['Movie', ...hubs, ...of('At').map((l) => l.src), ...of('Twice').map((l) => l.src)]);
+    const lines = table.filter((l) => drawn.has(l.src) && drawn.has(l.dst));
+    const movie = await widen('Movie', hubs);
+    check(movie.nodes === drawn.size, "Movie's graph holds what its pages of 100 neighbours or fewer bring, and no more",
+        `${movie.nodes} nodes, expected ${drawn.size}`);
+    // ko and Sequel are both in it, so the line between them is there.
+    check(movie.links === lines.length, 'a page of many is drawn, with its lines to the pages that are there',
+        `${movie.links} lines, expected ${lines.length}`);
+    check(!movie.asked.some((name) => /^only/.test(name)), 'and nothing beyond it is asked for',
+        'asked for ' + movie.asked.filter((name) => /^only/.test(name)).slice(0, 5).join(', '));
+
+    // The page whose graph it is brings all of its neighbours, however many: ko and its 150, and the
+    // three more that Movie, the first of them, links to. This held before the change as well.
+    const ko = await widen('ko', ['ko', 'Movie', 'Sequel']);
+    check(ko.nodes === 154, "ko's own graph holds all 150 of its neighbours", `${ko.nodes} nodes, expected 154`);
+
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+    document.getElementById('result').textContent = out.join('\n');
+})();
+</script>
+</body>
+</html>

@@ -49,6 +49,13 @@ window.AhaWikiAdjacentPagesGraph = {
 
             var intervalFetchMs = 750;
             var maxInFlight = 3;
+            // A page with more neighbours than this is drawn, with its lines to the pages that are
+            // there, but the graph does not go on through it -- unless it is the page whose graph
+            // this is. Two pages that share `ko`, `US` or `schema:Movie` have nothing to do with
+            // each other, and one such page filled most of the graph's 500: until 2026-12-17,
+            // 260 of them came into one film's graph through `schema:Movie` alone. Why 100, and
+            // what else was weighed: the wiki page MacroAdjacentPages.
+            var maxNeighborsToGoThrough = 100;
             var intervalAddMs = 100;
             var graphBatchSize = 5;
             var radiusDefault = 7;
@@ -496,12 +503,21 @@ window.AhaWikiAdjacentPagesGraph = {
                 draw();
             }
 
+            // Neighbours, not links: a page can have several links to one page.
+            function countNeighbors(name, links) {
+                var neighbors = new Set();
+                links.forEach(function(l) { neighbors.add(l.src === name ? l.dst : l.src); });
+                return neighbors.size;
+            }
+
             function fetchLinks(name) {
                 if(!name || state.fetchedSet.has(name) || state.inFlightSet.has(name)) return;
                 state.inFlightSet.add(name);
                 $.ajax({
                     url: '/api/links/' + encodeURIComponent(name),
                     success: function(data) {
+                        if(name !== state.rootNodeName && countNeighbors(name, data) > maxNeighborsToGoThrough)
+                            data.forEach(function(l) { l.onlyBetweenDrawn = true; });
                         state.queueGraph = state.queueGraph.concat(data);
                         state.fetchedSet.add(name);
                         updateCounter();
@@ -535,6 +551,9 @@ window.AhaWikiAdjacentPagesGraph = {
                 var consumed = 0;
                 while(state.queueGraph.length > 0 && consumed < graphBatchSize) {
                     var v = state.queueGraph.shift();
+                    // Asked here and not when the links came: whatever was queued before them is in
+                    // the graph by now. Not counted in the batch, since nothing is drawn.
+                    if(v.onlyBetweenDrawn && !(getNode(v.src) && getNode(v.dst))) continue;
                     if(!getNode(v.src)) {
                         ensureNode(v.src);
                         if(!state.fetchedSet.has(v.src) && !state.inFlightSet.has(v.src)) state.queueFetch.push(v.src);
