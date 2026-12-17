@@ -633,6 +633,12 @@
 		div.InterpreterQuery {
 			margin: 12px 0;
 
+			// The body-indent list at the top of .commonAhaWiki() names tables and not these two, so
+			// they stood 30px to the left of the table and the text until 2026-12-17. It is the
+			// variable, so that in a place that takes the indent away the count goes with its table.
+			.queryCount, &.empty {
+				margin-left: var(--wiki-indent-body, 30px);
+			}
 			.queryCount {
 				margin-top: 4px;
 				font-size: 0.85em;

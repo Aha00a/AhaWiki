@@ -816,6 +816,10 @@
 .AhaWiki .wikiContent div.InterpreterQuery {
   margin: 12px 0;
 }
+.AhaWiki .wikiContent div.InterpreterQuery .queryCount,
+.AhaWiki .wikiContent div.InterpreterQuery.empty {
+  margin-left: var(--wiki-indent-body, 30px);
+}
 .AhaWiki .wikiContent div.InterpreterQuery .queryCount {
   margin-top: 4px;
   font-size: 0.85em;
@@ -1635,6 +1639,10 @@
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery {
   margin: 12px 0;
+}
+.AhaWiki .paperContent .page .pageContent div.InterpreterQuery .queryCount,
+.AhaWiki .paperContent .page .pageContent div.InterpreterQuery.empty {
+  margin-left: var(--wiki-indent-body, 30px);
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery .queryCount {
   margin-top: 4px;
