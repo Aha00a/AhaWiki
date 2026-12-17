@@ -8,7 +8,9 @@ window.adjacentGraph = (function () {
     let mostWaiting = 0;
 
     // Answers /api/links from here. `linksOf(name)` gives a page's links, {src, dst}; each answer is a
-    // copy, as one read from JSON is, because the script marks the links it is given.
+    // copy, as one read from JSON is, because the script marks the links it is given. A page it gives
+    // null for is never answered, and three of those are as many as the script will wait for: the graph
+    // stands at what it was told, for as long as it takes to count it.
     function answerLinks(linksOf) {
         const ajax = $.ajax;
         $.ajax = function (options) {
@@ -17,9 +19,10 @@ window.adjacentGraph = (function () {
             const name = decodeURIComponent(path[1]);
             asked.push({ name, at: performance.now() });
             mostWaiting = Math.max(mostWaiting, ++waiting);
-            setTimeout(() => {
+            const links = linksOf(name);
+            if (links) setTimeout(() => {
                 waiting--;
-                options.success(linksOf(name).map((link) => ({ ...link })));
+                options.success(links.map((link) => ({ ...link })));
                 options.complete();
             });
         };

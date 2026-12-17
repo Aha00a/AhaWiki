@@ -58,12 +58,17 @@ around('At', 99, 'by At');
 around('Twice', 59, 'by Twice');
 for (let i = 1; i <= 59; i++) link('Twice', `by Twice ${i}`);
 const of = (name) => table.filter((l) => l.src === name || l.dst === name);
-adjacentGraph.answerLinks(of);
+let answered = [];
+adjacentGraph.answerLinks((name) => answered.includes(name) ? of(name) : null);
 adjacentGraph.neverHidden();
 
-// Draws the graph of `root` with the real script and waits until each page of `until` has been
-// asked for and what came back is in the graph. Answers with the counts its Metrics panel shows.
-async function widen(root, until) {
+// Draws the graph of `root` with the real script, answering for the pages of `pages` and no other, and
+// waits until all they have is in the graph. Answers with the counts its Metrics panel shows.
+// Until 2026-12-17 every page was answered, and this looked for a moment when nothing waited to be
+// drawn. It looked every 200 ms, and on the day the script began to ask every 200 ms as well, a
+// machine where the two kept step never saw one: CI counted the graph half a minute late.
+async function widen(root, pages) {
+    answered = pages;
     adjacentGraph.asked.length = 0;
     const graph = await adjacentGraph.draw(scriptFile, root, document.getElementById('graphs'));
     graph.box.scrollIntoView({ block: 'center' });      // out of sight it would stand still
@@ -71,9 +76,10 @@ async function widen(root, until) {
     const started = Date.now();
     while (Date.now() - started < 40000) {
         await adjacentGraph.sleep(200);
-        if (until.every((name) => names().includes(name)) && graph.linksWaiting() === 0) break;
+        if (pages.every((name) => names().includes(name)) && graph.linksWaiting() === 0) break;
     }
-    await adjacentGraph.sleep(400);
+    // The last answer may have been on its way when the loop looked.
+    await adjacentGraph.sleep(1000);
     graph.engine.stop();
     return { nodes: graph.nodes(), links: graph.links(), asked: names() };
 }
@@ -83,7 +89,7 @@ async function widen(root, until) {
     // What ought to be there: Movie, its five, and what At and Twice bring.
     const drawn = new Set(['Movie', ...hubs, ...of('At').map((l) => l.src), ...of('Twice').map((l) => l.src)]);
     const lines = table.filter((l) => drawn.has(l.src) && drawn.has(l.dst));
-    const movie = await widen('Movie', hubs);
+    const movie = await widen('Movie', ['Movie', ...hubs]);
     check(movie.nodes === drawn.size, "Movie's graph holds what its pages of 100 neighbours or fewer bring, and no more",
         `${movie.nodes} nodes, expected ${drawn.size}`);
     // ko and Sequel are both in it, so the line between them is there.
