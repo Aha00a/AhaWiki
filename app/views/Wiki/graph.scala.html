@@ -66,17 +66,6 @@
                 }
             ];
 
-            function syncCanvasSize() {
-                var $el = $(canvasSelector);
-                var w = $el.width() || 800;
-                var h = $el.height() || 450;
-                if(canvas.width !== w || canvas.height !== h) {
-                    canvas.width = w;
-                    canvas.height = h;
-                }
-                return { width: w, height: h };
-            }
-
             function cssVar(name, fallback) {
                 var value = getComputedStyle(document.documentElement).getPropertyValue(name);
                 value = value ? value.trim() : '';
@@ -150,9 +139,9 @@
             }
 
             function draw() {
-                var size = syncCanvasSize();
+                view.fit();
                 var palette = graphPalette();
-                ctx.clearRect(0, 0, size.width, size.height);
+                ctx.clearRect(0, 0, view.width, view.height);
                 glow.paint(ctx, state.nodes, state.links, { toScreen: view.toScreen, scale: view.scale });
 
                 var neighbors = state.hoverNodeId ? (state.adjacency.get(state.hoverNodeId) || new Set()) : new Set();
@@ -204,7 +193,6 @@
 
             function createSimulation() {
                 if(state.simulation) state.simulation.stop();
-                var size = syncCanvasSize();
                 // resetView pins the root at world (0, 0) and pans that point to the canvas centre,
                 // so the centring force aims there too. Until 2026-09-10 it aimed at (w/2, h/2), the
                 // frame of adjacentPagesD3Canvas this view was made from, which here is the canvas's
@@ -365,10 +353,10 @@
             }
 
             function resetView() {
-                var size = syncCanvasSize();
+                view.fit();
                 view.scale = 1;
-                view.panX = size.width / 2;
-                view.panY = size.height / 2;
+                view.panX = view.width / 2;
+                view.panY = view.height / 2;
                 var root = getNode(state.rootNodeName);
                 if(root) {
                     root.fx = 0;

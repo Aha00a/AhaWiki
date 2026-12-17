@@ -74,10 +74,40 @@
         createView: function(canvas, options) {
             var buttonStep = 1.25;
             var wheelStep = 1.1;
+            // A phone has up to four dots to the px. Past two the eye gains little, and the canvas
+            // has twice the dots to fill.
+            var maxDotsPerPx = 2;
             var view = {
+                width: 0,
+                height: 0,
                 panX: 0,
                 panY: 0,
                 scale: 1,
+                // Gives the canvas the size it is shown at, and has to be called before each drawing.
+                // The size is in the screen's own dots -- until 2026-12-18 in px, and a phone, which has
+                // two or three dots to the px, showed every graph blurred. What is drawn is measured in
+                // px all the same: the canvas is told how many dots that is. What was in the middle of
+                // the graph stays there when the size changes.
+                fit: function() {
+                    var width = $(canvas).width() || 800;
+                    var height = $(canvas).height() || 450;
+                    var dots = Math.min(window.devicePixelRatio || 1, maxDotsPerPx);
+                    // Whole, as the canvas will have it: one compared with 340.4 is never right, and is
+                    // made anew for each drawing.
+                    var across = Math.round(width * dots);
+                    var down = Math.round(height * dots);
+                    if(canvas.width !== across || canvas.height !== down) {
+                        canvas.width = across;
+                        canvas.height = down;
+                    }
+                    canvas.getContext('2d').setTransform(across / width, 0, 0, down / height, 0, 0);
+                    if(view.width) {
+                        view.panX += (width - view.width) / 2;
+                        view.panY += (height - view.height) / 2;
+                    }
+                    view.width = width;
+                    view.height = height;
+                },
                 toScreen: function(x, y) {
                     return { x: x * view.scale + view.panX, y: y * view.scale + view.panY };
                 },
@@ -105,7 +135,7 @@
             };
 
             function zoomAtMiddle(factor) {
-                view.zoomAt(canvas.width / 2, canvas.height / 2, factor);
+                view.zoomAt(view.width / 2, view.height / 2, factor);
             }
             this.bindActionControl(options.zoomIn, function() { zoomAtMiddle(buttonStep); });
             this.bindActionControl(options.zoomOut, function() { zoomAtMiddle(1 / buttonStep); });
@@ -153,6 +183,10 @@
                 view.panY += held.y - before.y;
                 view.zoomAt(held.x, held.y, before.spread && held.spread ? held.spread / before.spread : 1);
             }, { passive: false });
+
+            // A phone turned on its side, a window made wider. A graph at rest is drawn by its glow, and
+            // one too small for a glow by nothing.
+            if(typeof ResizeObserver === 'function') new ResizeObserver(function() { options.onChange(); }).observe(canvas);
 
             return view;
         }

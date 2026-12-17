@@ -73,6 +73,14 @@ const near = (a, b, by) => Math.abs(a - b) <= (by || 0.5);
 const shows = (done, from, to) => near(done.of(from).x, to.x) && near(done.of(from).y, to.y) && done.off < 0.5;
 const told = (done) => 'scaled by ' + done.scale.toFixed(2) + ', the top left corner now at ' + round(done.of({ x: 0, y: 0 }).x) + ', ' + round(done.of({ x: 0, y: 0 }).y);
 
+// A phone's screen has two or three dots across one px. This window's has as many as it is told.
+let dots = 1;
+Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => dots });
+// How often a canvas has been given a size. Each time empties it, and costs what a new one does.
+let sized = 0;
+const widthOf = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...widthOf, set(value) { sized++; widthOf.set.call(this, value); } });
+
 (async () => {
     const graph = await adjacentGraph.draw(graphFile, 'Home', document.getElementById('graphs'));
     const { canvas, box } = graph;
@@ -198,6 +206,36 @@ const told = (done) => 'scaled by ' + done.scale.toFixed(2) + ', the top left co
     delete document.fullscreenElement;
     const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => /:fullscreen/.test(rule.selectorText || '') && rule.style.touchAction === 'none');
     check(rules.length === 1, 'and there the browser is told to leave every finger to it', rules.map((rule) => rule.selectorText).join(', ') || 'no such rule');
+
+    // The screen's own dots. `press` draws the graph again, as anything does that happens to it.
+    const redraw = () => { press('In'); press('Out'); };
+    const colourAt = (x, y) => [...canvas.getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data].join();
+    for (const [across, want] of [[2, 2], [1.5, 1.5], [3, 2]]) {
+        dots = across;
+        before = picture();
+        redraw();
+        done = change(before, picture());
+        check(canvas.width === 340 * want && canvas.height === 340 * want, `on a screen of ${across} dots to the px the graph is drawn in ${want}`, canvas.width + '×' + canvas.height + ' for 340×340');
+        const { x, y } = picture().Home;
+        check(near(done.scale, 1, 0.001) && shows(done, { x: 0, y: 0 }, { x: 0, y: 0 }) && colourAt(x * want, y * want) !== colourAt(x * want, (y + 40) * want), 'and everything is where it was, as large as it was', told(done));
+    }
+
+    // A graph is seldom a whole number of px wide. The canvas is, and until 2026-12-18 the two were
+    // compared, found unlike, and the canvas made anew for every picture.
+    canvas.style.width = box.style.width = '340.4px';
+    await sleep(200);
+    redraw();
+    sized = 0;
+    for (let i = 0; i < 5; i++) redraw();
+    check(sized === 0, 'a canvas that is as large as it should be is left alone', sized + ' times in 10 pictures');
+
+    // A phone turned on its side. Nothing else draws a graph this small once it is at rest.
+    before = picture();
+    for (const el of [box, canvas]) { el.style.width = '500px'; el.style.height = '280px'; }
+    await sleep(300);
+    done = change(before, picture());
+    check(canvas.width === 1000 && canvas.height === 560, 'a graph that changes its size is drawn again by itself', canvas.width + '×' + canvas.height + ' for 500×280');
+    check(near(done.scale, 1, 0.001) && shows(done, { x: 170.2, y: 170 }, { x: 250, y: 140 }), 'and what was in its middle is in its middle', told(done));
 
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
     document.getElementById('result').textContent = out.join('\n');

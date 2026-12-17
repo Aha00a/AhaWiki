@@ -17,9 +17,16 @@ What is checked:
  * **The buttons** zoom around the middle of the graph, and one undoes the other.
  * **The wheel** alone is the page's; with Ctrl it zooms around the pointer.
  * **In fullscreen** one finger moves the graph.
+ * **The canvas has the screen's dots**, up to two to the px, and what is drawn on it stays where it was
+   and as large as it was. The page says how many dots its screen has.
+ * **A canvas that is as large as it should be is left alone**, in a graph 340.4px wide as well. One
+   that is given its size again is made anew.
+ * **A graph that changes its size**, as on a phone turned on its side, is drawn again by itself, with
+   its middle in the middle.
 
 Why it is one finger for the page and two for the graph is on the wiki page MacroAdjacentPages,
-«움직이고 확대하기». `#!Graph` and `[[PageMap]]` have all of this from the same function, `createView`
+«움직이고 확대하기», and why two dots and not three, under «화면 해상도에 맞춰 그리기».
+`#!Graph` and `[[PageMap]]` have all of this from the same function, `createView`
 of `AhaWiki.D3CanvasControls.js`. Their script is written into their page by `graph.scala.html` and
 cannot be loaded from a file, so they are not drawn here.
 
@@ -31,6 +38,9 @@ the stylesheet tells the browser who has which finger (`touch-action`), and that
 the browser each move the graph follows. The second was learned from a real touch. Until the script
 kept them, a graph in fullscreen went a fifth of the way its finger went, because Chrome sent only
 some of the moves; with the touches made here it followed exactly.
+
+Nor does it see whether a graph looks sharp, or what the dots cost. Take a picture at a
+`deviceScaleFactor` of 3, and count the pictures a second while two fingers move.
 
 After a change to how fingers are handled, send real ones: `Input.dispatchTouchEvent` of the DevTools
 protocol, with `Emulation.setTouchEmulationEnabled`, through `scripts/lib/headless-chrome.mjs`.
@@ -54,5 +64,6 @@ done
 node scripts/harnesses.mjs "graph-touch?controls=_old.AhaWiki.D3CanvasControls.js&graph=_old.AhaWiki.AdjacentPagesGraph.js"
 ```
 
-it says `FAIL — 9 of 19`: everything two fingers do, the zoom button, and one finger in fullscreen.
-Delete both files afterwards.
+it says `FAIL — 16 of 28`: everything two fingers do, the zoom button, one finger in fullscreen, and
+all that has to do with the canvas. With the ones of `ca583e14`, which has the fingers and draws one
+dot to the px, it says `FAIL — 9 of 28`. Delete both files afterwards.

@@ -150,17 +150,6 @@ window.AhaWikiAdjacentPagesGraph = {
                 el.requestFullscreen();
             }
 
-            function syncCanvasSize() {
-                var $el = $(canvasSelector);
-                var w = $el.width() || 800;
-                var h = $el.height() || 450;
-                if(canvas.width !== w || canvas.height !== h) {
-                    canvas.width = w;
-                    canvas.height = h;
-                }
-                return { width: w, height: h };
-            }
-
             function addAdj(src, dst) {
                 if(!state.adjacency.has(src)) state.adjacency.set(src, new Set());
                 if(!state.adjacency.has(dst)) state.adjacency.set(dst, new Set());
@@ -192,12 +181,6 @@ window.AhaWikiAdjacentPagesGraph = {
                 addAdj(src, dst);
                 state.links.push({ source: src, target: dst, key: key });
                 return true;
-            }
-
-            function keepViewportCenteredAfterResize(oldWidth, oldHeight) {
-                if(!oldWidth || !oldHeight) return;
-                var size = syncCanvasSize();
-                view.moveBy((size.width - oldWidth) / 2, (size.height - oldHeight) / 2);
             }
 
             function buildDepthMap(originId, maxDepth) {
@@ -381,14 +364,14 @@ window.AhaWikiAdjacentPagesGraph = {
             }
 
             function draw() {
-                var size = syncCanvasSize();
+                view.fit();
                 var palette = graphPalette();
-                ctx.clearRect(0, 0, size.width, size.height);
-                var bg = ctx.createLinearGradient(0, 0, size.width, size.height);
+                ctx.clearRect(0, 0, view.width, view.height);
+                var bg = ctx.createLinearGradient(0, 0, view.width, view.height);
                 bg.addColorStop(0, palette.bgStart);
                 bg.addColorStop(1, palette.bgEnd);
                 ctx.fillStyle = bg;
-                ctx.fillRect(0, 0, size.width, size.height);
+                ctx.fillRect(0, 0, view.width, view.height);
                 glow.paint(ctx, state.nodes.filter(isNodeVisible), state.links, { toScreen: view.toScreen, scale: view.scale });
 
                 var neighbors = state.hoverNodeId ? (state.adjacency.get(state.hoverNodeId) || new Set()) : new Set();
@@ -498,13 +481,13 @@ window.AhaWikiAdjacentPagesGraph = {
 
             function createSimulation() {
                 if(state.simulation) state.simulation.stop();
-                var size = syncCanvasSize();
+                view.fit();
                 recomputeDerivedGraphState();
                 state.simulation = d3.forceSimulation(state.nodes)
                     .force('link', d3.forceLink(state.links).id(function(d) { return d.id; }).distance(getLinkDistance))
                     .force('charge', d3.forceManyBody().strength(state.chargeStrength))
                     .force('collide', d3.forceCollide(getNodeRoom))
-                    .force('center', d3.forceCenter(size.width / 2, size.height / 2));
+                    .force('center', d3.forceCenter(view.width / 2, view.height / 2));
                 state.simulation.on('tick', draw);
             }
 
@@ -743,12 +726,12 @@ window.AhaWikiAdjacentPagesGraph = {
 
                 var wikiContextName = $('.aspectRatioWrapper.' + id + ' input[name=wikiContextName]').val();
                 state.rootNodeName = wikiContextName;
-                var size = syncCanvasSize();
+                view.fit();
                 var root = ensureNode(wikiContextName);
-                root.fx = size.width / 2;
-                root.fy = size.height / 2;
-                view.panX = size.width * (1 - view.scale) / 2;
-                view.panY = size.height * (1 - view.scale) / 2;
+                root.fx = view.width / 2;
+                root.fy = view.height / 2;
+                view.panX = view.width * (1 - view.scale) / 2;
+                view.panY = view.height * (1 - view.scale) / 2;
                 state.queueFetch = [wikiContextName];
 
                 createSimulation();
@@ -820,11 +803,7 @@ window.AhaWikiAdjacentPagesGraph = {
             });
 
             $(document).on('fullscreenchange.d3canvas' + id, function() {
-                var oldWidth = canvas.width;
-                var oldHeight = canvas.height;
-                keepViewportCenteredAfterResize(oldWidth, oldHeight);
                 updateFullscreenButton();
-                draw();
             });
 
             $(document).on('ahawiki:themeChanged.d3canvas' + id, function() {
