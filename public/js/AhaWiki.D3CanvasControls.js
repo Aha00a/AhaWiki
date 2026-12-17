@@ -63,6 +63,98 @@
             new IntersectionObserver(function(entries) {
                 tell(entries[entries.length - 1].isIntersecting);
             }, { rootMargin: '300px' }).observe(element);
+        },
+        // Which part of a graph its canvas shows, and what changes that the same way in every graph:
+        // Ctrl + scroll, two fingers, and the two zoom buttons. The mouse is left to each graph's own
+        // script, because it drags nodes as well; it moves the graph with moveBy().
+        //   options.minScale, options.maxScale
+        //   options.zoomIn, options.zoomOut -- the selectors of the two buttons
+        //   options.onChange()              -- told after each change, to draw it
+        // A point (x, y) of the layout is drawn at (x * scale + panX, y * scale + panY).
+        createView: function(canvas, options) {
+            var buttonStep = 1.25;
+            var wheelStep = 1.1;
+            var view = {
+                panX: 0,
+                panY: 0,
+                scale: 1,
+                toScreen: function(x, y) {
+                    return { x: x * view.scale + view.panX, y: y * view.scale + view.panY };
+                },
+                toWorld: function(x, y) {
+                    return { x: (x - view.panX) / view.scale, y: (y - view.panY) / view.scale };
+                },
+                // Where on the canvas a mouse event or a finger is.
+                at: function(pointer) {
+                    var rect = canvas.getBoundingClientRect();
+                    return { x: pointer.clientX - rect.left, y: pointer.clientY - rect.top };
+                },
+                moveBy: function(dx, dy) {
+                    view.panX += dx;
+                    view.panY += dy;
+                    options.onChange();
+                },
+                // Larger or smaller around a point of the canvas, which goes on showing what it shows.
+                zoomAt: function(x, y, factor) {
+                    var under = view.toWorld(x, y);
+                    view.scale = Math.max(options.minScale, Math.min(options.maxScale, view.scale * factor));
+                    view.panX = x - under.x * view.scale;
+                    view.panY = y - under.y * view.scale;
+                    options.onChange();
+                }
+            };
+
+            function zoomAtMiddle(factor) {
+                view.zoomAt(canvas.width / 2, canvas.height / 2, factor);
+            }
+            this.bindActionControl(options.zoomIn, function() { zoomAtMiddle(buttonStep); });
+            this.bindActionControl(options.zoomOut, function() { zoomAtMiddle(1 / buttonStep); });
+
+            canvas.addEventListener('wheel', function(e) {
+                if(!e.ctrlKey && !e.metaKey) return;
+                e.preventDefault();
+                var at = view.at(e);
+                view.zoomAt(at.x, at.y, Math.pow(wheelStep, -Math.sign(e.deltaY)));
+            }, { passive: false });
+
+            // One finger scrolls the page, as it does on everything else: a graph is as wide as a phone,
+            // and one that took the finger would not let its reader past. Two move and zoom the graph.
+            // In fullscreen there is no page to scroll, and one finger moves the graph. adjacent.less
+            // tells the browser the same (touch-action), and the two have to agree.
+            var held = null;        // the fingers as last seen: their middle, and how far they are from it
+            var taken = false;      // two fingers have had the graph, and one or both are still down
+            function look(touches) {
+                var fingers = Array.prototype.map.call(touches, view.at);
+                if(!fingers.length) return null;
+                var mean = function(of) { return fingers.reduce(function(sum, finger) { return sum + of(finger); }, 0) / fingers.length; };
+                var x = mean(function(finger) { return finger.x; });
+                var y = mean(function(finger) { return finger.y; });
+                return { x: x, y: y, spread: mean(function(finger) { return Math.hypot(finger.x - x, finger.y - y); }) };
+            }
+            // A finger more or less moves the middle of them, and that is not the hand moving.
+            function fingersChanged(e) {
+                held = look(e.targetTouches);
+                if(!held) taken = false;
+            }
+            canvas.addEventListener('touchstart', fingersChanged, { passive: true });
+            canvas.addEventListener('touchend', fingersChanged);
+            canvas.addEventListener('touchcancel', fingersChanged);
+            canvas.addEventListener('touchmove', function(e) {
+                var before = held;
+                held = look(e.targetTouches);
+                // Not cancelable: the page is scrolling already, and goes on.
+                if(!e.cancelable || !before) return;
+                if(e.targetTouches.length > 1) taken = true;
+                if(!taken && !(document.fullscreenElement && document.fullscreenElement.contains(canvas))) return;
+                // Every move the graph follows. After one that is left to the browser, Chrome sends
+                // only some of the rest, and those not cancelable.
+                e.preventDefault();
+                view.panX += held.x - before.x;
+                view.panY += held.y - before.y;
+                view.zoomAt(held.x, held.y, before.spread && held.spread ? held.spread / before.spread : 1);
+            }, { passive: false });
+
+            return view;
         }
     };
 

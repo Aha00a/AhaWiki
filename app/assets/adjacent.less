@@ -124,6 +124,16 @@
 		}
 	}
 
+	// One finger on a graph scrolls the page under it, two are the graph's: the browser is told not to
+	// zoom the page with them. In fullscreen there is no page to scroll, and every finger is the
+	// graph's. The other half of this is createView in AhaWiki.D3CanvasControls.js.
+	canvas.graphD3Canvas {
+		touch-action: pan-x pan-y;
+	}
+	.aspectRatioWrapper:fullscreen canvas.graphD3Canvas {
+		touch-action: none;
+	}
+
 	.adjacentPagesHud {
 		[data-hud-label]::before {
 			content: attr(data-hud-label);
@@ -281,10 +291,14 @@
 		}
 
 		.hudActions {
+			// As high as each other: the zoom buttons are icons at any width, and an icon is lower than a word.
+			align-items: stretch;
 			a {
 				display: inline-flex;
 				align-items: center;
 				gap: 4px;
+				// Pressed twice quickly, a button is pressed twice, and the page is not zoomed.
+				touch-action: manipulation;
 				padding: 3px 7px;
 				border-radius: 4px;
 				border: 1px solid var(--color-adjacent-hud-border);
@@ -336,14 +350,15 @@
 
 	// A narrow graph keeps its buttons as icons. Narrow by the graph's own width, not the screen's: a
 	// #!Graph in a table cell is narrow on a wide screen. A phone used to hide the whole HUD,
-	// Fullscreen with it. 520px is where the bar's words stop fitting on one line.
+	// Fullscreen with it. The widest bar, Adjacent Pages', has room for its words and the legend from
+	// 530px on, as measured; 560px leaves some over for a reader whose font is wider.
 	// A container in both directions: its width decides this, and its height is the room an open
 	// panel has (cqh, above). The HUD's own size comes from the graph it lies over, never from what
 	// is in it, which is what a size container has to be.
 	.adjacentPagesHud {
 		container-type: size;
 	}
-	@container (max-width: 519px) {
+	@container (max-width: 559px) {
 		.adjacentPagesHud {
 			.hudToggle > [data-hud-label],
 			.hudActions [data-hud-label] {

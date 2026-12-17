@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>graph touch harness</title>
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/adjacent.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/vendor/d3/d3.min.js"></script>
+<script>
+// ?controls= and ?graph= load another copy of a script -- the one from before a change, to see the checks fail.
+const query = new URLSearchParams(location.search);
+const graphFile = query.get('graph') || '../../../public/js/AhaWiki.AdjacentPagesGraph.js';
+document.write(`<script src="${encodeURI(query.get('controls') || '../../../public/js/AhaWiki.D3CanvasControls.js')}"><\/script>`);
+</script>
+<script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
+<script src="../lib/adjacent-graph.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    .aspectRatioWrapper, .aspectRatioWrapper canvas { width: 340px; height: 340px; }
+    .aspectRatioWrapper { margin: 8px 0 24px; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<h1>Graph touch harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+<div id="graphs"></div>
+
+<script>
+const { sleep } = adjacentGraph;
+const out = [];
+let checks = 0, bad = 0;
+// Shown all at once, at the end: a page that goes quiet after a PASS reads as done (scripts/harnesses.mjs).
+function say(s) { out.push(s); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' (' + detail + ')' : ''));
+}
+
+const table = [['Home', 'A'], ['Home', 'B'], ['Home', 'C'], ['A', 'D']].map(([src, dst]) => ({ src, dst }));
+adjacentGraph.answerLinks((name) => table.filter((l) => l.src === name || l.dst === name));
+adjacentGraph.neverHidden();
+
+// Where each page is drawn, read off the canvas: its circle, and then its name beside it.
+let circle = null;
+let drawn = {};
+const { arc, fillText } = CanvasRenderingContext2D.prototype;
+CanvasRenderingContext2D.prototype.arc = function (x, y) {
+    circle = { x, y };
+    return arc.apply(this, arguments);
+};
+CanvasRenderingContext2D.prototype.fillText = function (name) {
+    drawn[name] = circle;
+    return fillText.apply(this, arguments);
+};
+const picture = () => ({ ...drawn });
+const round = (n) => Math.round(n * 10) / 10;
+// The one move and scale that takes the picture `from` to the picture `to`, and how far from it the
+// worst page is. What a gesture did, from outside: nothing is asked of the script.
+function change(from, to) {
+    const apart = (p) => Math.hypot(p.A.x - p.Home.x, p.A.y - p.Home.y);
+    const scale = apart(to) / apart(from);
+    const x = to.Home.x - from.Home.x * scale, y = to.Home.y - from.Home.y * scale;
+    const off = Math.max(...Object.keys(from).map((name) => Math.hypot(from[name].x * scale + x - to[name].x, from[name].y * scale + y - to[name].y)));
+    return { scale, off, of: (p) => ({ x: p.x * scale + x, y: p.y * scale + y }) };
+}
+const near = (a, b, by) => Math.abs(a - b) <= (by || 0.5);
+// Whether (x, y) of the canvas shows what (fromX, fromY) showed.
+const shows = (done, from, to) => near(done.of(from).x, to.x) && near(done.of(from).y, to.y) && done.off < 0.5;
+const told = (done) => 'scaled by ' + done.scale.toFixed(2) + ', the top left corner now at ' + round(done.of({ x: 0, y: 0 }).x) + ', ' + round(done.of({ x: 0, y: 0 }).y);
+
+(async () => {
+    const graph = await adjacentGraph.draw(graphFile, 'Home', document.getElementById('graphs'));
+    const { canvas, box } = graph;
+    box.scrollIntoView({ block: 'center' });
+    for (let waited = 0; graph.nodes() < 5 && waited < 10000; waited += 100) await sleep(100);
+    graph.engine.stop();                    // what moves from here on, moves under a finger
+    check(graph.nodes() === 5, 'the graph is drawn', graph.nodes() + ' of 5 pages');
+
+    // Touches, as the browser would send them: `points` is every finger that is on the canvas after
+    // the event. Answers whether the script kept the event from the browser -- which is what stops
+    // the page from scrolling under two fingers.
+    function touch(type, points, cancelable) {
+        const at = canvas.getBoundingClientRect();
+        const fingers = points.map((p, i) => new Touch({ identifier: p.id === undefined ? i : p.id, target: canvas, clientX: at.left + p.x, clientY: at.top + p.y }));
+        return !canvas.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: cancelable !== false, touches: fingers, targetTouches: fingers, changedTouches: fingers }));
+    }
+    const pair = (x, y, half) => [{ x: x - half, y }, { x: x + half, y }];
+    // Puts fingers down at `from`, moves them to `to` in ten steps, and leaves them there.
+    function drag(from, to, cancelable) {
+        touch('touchstart', from);
+        const kept = [];
+        for (let i = 1; i <= 10; i++) kept.push(touch('touchmove', from.map((p, n) => ({ x: p.x + (to[n].x - p.x) * i / 10, y: p.y + (to[n].y - p.y) * i / 10 })), cancelable));
+        return kept;
+    }
+    const lift = () => touch('touchend', []);
+
+    // One finger is the page's. The browser is told so by the stylesheet, and the script lets it be.
+    const start = picture();
+    const one = drag([{ x: 170, y: 250 }], [{ x: 150, y: 120 }]);
+    lift();
+    const afterOne = change(start, picture());
+    check(one.every((kept) => !kept) && near(afterOne.scale, 1, 0.001) && shows(afterOne, { x: 0, y: 0 }, { x: 0, y: 0 }), 'one finger scrolls the page, and the graph stands', told(afterOne));
+    check(getComputedStyle(canvas).touchAction === 'pan-x pan-y', 'the browser may scroll the page over a graph, and not zoom it', getComputedStyle(canvas).touchAction);
+
+    // Two fingers spread: what is under them stays under them.
+    let before = picture();
+    const spread = drag(pair(120, 200, 20), pair(120, 200, 40));
+    lift();
+    let done = change(before, picture());
+    check(spread.every(Boolean), 'two fingers are kept from the page', spread.filter(Boolean).length + ' of ' + spread.length + ' moves');
+    check(near(done.scale, 2, 0.01) && shows(done, { x: 120, y: 200 }, { x: 120, y: 200 }), 'two fingers spread to twice as far make the graph twice as large, around them', told(done));
+
+    // Two fingers moved together, and then both at once, as a hand does.
+    before = picture();
+    drag(pair(120, 200, 30), pair(165, 130, 30));
+    lift();
+    done = change(before, picture());
+    check(near(done.scale, 1, 0.001) && shows(done, { x: 120, y: 200 }, { x: 165, y: 130 }), 'two fingers moved together move it', told(done));
+    before = picture();
+    drag(pair(150, 150, 40), pair(200, 180, 20));
+    lift();
+    done = change(before, picture());
+    check(near(done.scale, 0.5, 0.01) && shows(done, { x: 150, y: 150 }, { x: 200, y: 180 }), 'moved and closed at once, what was between them is still between them', told(done));
+
+    // A hand does not lift two fingers in one moment. The one left behind goes on holding the graph:
+    // it neither jumps, nor does the page take the finger and scroll.
+    drag(pair(150, 150, 40), pair(150, 150, 40));
+    before = picture();
+    touch('touchend', [{ x: 190, y: 150, id: 1 }]);
+    const left = touch('touchmove', [{ x: 196, y: 141, id: 1 }]);
+    done = change(before, picture());
+    check(left && near(done.scale, 1, 0.001) && shows(done, { x: 190, y: 150 }, { x: 196, y: 141 }), 'one of the two lifted, the graph goes on under the other', told(done));
+    lift();
+    before = picture();
+    const again = drag([{ x: 170, y: 250 }], [{ x: 170, y: 200 }]);
+    lift();
+    done = change(before, picture());
+    check(again.every((kept) => !kept) && shows(done, { x: 0, y: 0 }, { x: 0, y: 0 }), 'and once both are up, one finger is the page\'s again', told(done));
+
+    // A page that is already scrolling cannot be stopped, and the browser says so. Then the graph
+    // does not move as well.
+    before = picture();
+    drag(pair(150, 150, 20), pair(150, 100, 60), false);
+    lift();
+    done = change(before, picture());
+    check(near(done.scale, 1, 0.001) && shows(done, { x: 0, y: 0 }, { x: 0, y: 0 }), 'a second finger on a page that is scrolling does nothing', told(done));
+
+    // How near and how far it goes.
+    const scaleShown = () => box.querySelector('.zoomScaleD3Canvas').textContent;
+    for (let i = 0; i < 4; i++) { drag(pair(170, 170, 20), pair(170, 170, 80)); lift(); }
+    const nearest = scaleShown();
+    for (let i = 0; i < 5; i++) { drag(pair(170, 170, 80), pair(170, 170, 20)); lift(); }
+    check(nearest === '2.50x' && scaleShown() === '0.10x', 'it stops at its nearest and its farthest', nearest + ' and ' + scaleShown());
+    drag(pair(170, 170, 20), pair(170, 170, 100));
+    lift();
+    check(scaleShown() === '0.50x', 'and comes back from there at once', scaleShown());
+
+    // The buttons, around the middle of the graph.
+    const press = (which) => { const button = box.querySelector('.controlZoom' + which + 'D3Canvas'); if (button) button.click(); };
+    before = picture();
+    press('In');
+    done = change(before, picture());
+    check(done.scale > 1.1 && shows(done, { x: 170, y: 170 }, { x: 170, y: 170 }), 'the zoom button makes it larger, around its middle', told(done));
+    press('Out');
+    done = change(before, picture());
+    check(near(done.scale, 1, 0.001) && shows(done, { x: 0, y: 0 }, { x: 0, y: 0 }), 'and the other one brings it back', told(done));
+
+    // A mouse, as before: the wheel is the page's, and with Ctrl the graph's.
+    const wheel = (deltaY, ctrlKey) => {
+        const at = canvas.getBoundingClientRect();
+        return !canvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, ctrlKey, clientX: at.left + 100, clientY: at.top + 60 }));
+    };
+    before = picture();
+    const plain = wheel(-100, false);
+    done = change(before, picture());
+    check(!plain && near(done.scale, 1, 0.001), 'the wheel alone scrolls the page');
+    const withCtrl = wheel(-100, true);
+    done = change(before, picture());
+    check(withCtrl && done.scale > 1.05 && shows(done, { x: 100, y: 60 }, { x: 100, y: 60 }), 'with Ctrl it zooms the graph, around the pointer', told(done));
+
+    // As large as the screen there is no page to scroll, so one finger moves the graph. A script
+    // cannot go fullscreen by itself, so here it is only told that it is; the stylesheet is asked
+    // whether it has the rule that goes with it.
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => box });
+    before = picture();
+    const alone = drag([{ x: 170, y: 250 }], [{ x: 150, y: 120 }]);
+    lift();
+    done = change(before, picture());
+    check(near(done.scale, 1, 0.001) && shows(done, { x: 170, y: 250 }, { x: 150, y: 120 }), 'in fullscreen one finger moves the graph', told(done));
+    // Left to the browser, a move is followed by few others, and those not cancelable: under a real
+    // finger the graph went a fifth of the way.
+    check(alone.every(Boolean), 'and the script keeps each of its moves from the browser, or it is sent only some', alone.filter(Boolean).length + ' of ' + alone.length);
+    delete document.fullscreenElement;
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => /:fullscreen/.test(rule.selectorText || '') && rule.style.touchAction === 'none');
+    check(rules.length === 1, 'and there the browser is told to leave every finger to it', rules.map((rule) => rule.selectorText).join(', ') || 'no such rule');
+
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+    document.getElementById('result').textContent = out.join('\n');
+})().catch((error) => { document.getElementById('result').textContent = out.join('\n') + '\nFAIL — ' + error; });
+</script>
+</body>
+</html>

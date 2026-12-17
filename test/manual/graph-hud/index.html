@@ -147,6 +147,8 @@ document.write('<script src="' + quoted(fileOf('controls', 'public/js/AhaWiki.D3
         ] : [
             { name: 'Adjacent Pages in 960px', shape: 'adjacentPages', width: 960 },
             { name: '#!Graph, 700px', shape: 'graph', width: 700 },
+            // (The graph with the most buttons. Its block is indented 30px, so it is that much wider.)
+            { name: 'Adjacent Pages, ' + narrowBelow + 'px, the narrowest with words', shape: 'adjacentPages', width: narrowBelow + 30 },
             { name: '#!Graph, ' + narrowBelow + 'px, the narrowest with words', shape: 'graph', width: narrowBelow },
             { name: '#!Graph, ' + (narrowBelow - 1) + 'px, a pixel narrower', shape: 'graph', width: narrowBelow - 1 },
             { name: '#!Graph in a help page\'s table', shape: 'preview', width: 960 },

@@ -74,6 +74,12 @@
   font-size: 12px;
   color: var(--color-adjacent-placeholder-muted);
 }
+.AhaWiki canvas.graphD3Canvas {
+  touch-action: pan-x pan-y;
+}
+.AhaWiki .aspectRatioWrapper:fullscreen canvas.graphD3Canvas {
+  touch-action: none;
+}
 .AhaWiki .adjacentPagesHud {
   position: absolute;
   top: 0;
@@ -210,10 +216,14 @@
 .AhaWiki .adjacentPagesHud .row + .row {
   margin-top: 6px;
 }
+.AhaWiki .adjacentPagesHud .hudActions {
+  align-items: stretch;
+}
 .AhaWiki .adjacentPagesHud .hudActions a {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  touch-action: manipulation;
   padding: 3px 7px;
   border-radius: 4px;
   border: 1px solid var(--color-adjacent-hud-border);
@@ -258,7 +268,7 @@
 .AhaWiki .adjacentPagesHud {
   container-type: size;
 }
-@container (max-width: 519px) {
+@container (max-width: 559px) {
   .AhaWiki .adjacentPagesHud .hudToggle > [data-hud-label],
   .AhaWiki .adjacentPagesHud .hudActions [data-hud-label] {
     display: none;

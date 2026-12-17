@@ -21,7 +21,15 @@
             var canvasSelector = '#graphD3Canvas-@(id)';
             var canvas = $(canvasSelector).get(0);
             var ctx = canvas.getContext('2d');
+            var controls = window.AhaWikiD3CanvasControls;
             var glow = window.AhaWikiGraphGlow.create({ canvas: canvas, redraw: function() { draw(); } });
+            var view = controls.createView(canvas, {
+                minScale: 0.25,
+                maxScale: 2.5,
+                zoomIn: '.controlZoomInD3Canvas.@(id)',
+                zoomOut: '.controlZoomOutD3Canvas.@(id)',
+                onChange: function() { updateMetrics(); draw(); }
+            });
 
             var state = {
                 simulation: null,
@@ -38,11 +46,7 @@
                 mouseDownNodeId: null,
                 dragNode: null,
                 isPanning: false,
-                panX: 0,
-                panY: 0,
-                zoomScale: 1,
-                lastMouseX: 0,
-                lastMouseY: 0,
+                lastMouse: null,
                 config: {
                     minDegree: 0,
                     labelScale: 1,
@@ -142,28 +146,14 @@
                 $('.linkCountSummaryD3Canvas.@(id)').text(visibleLinkCount + '/' + totalLinkCount);
                 $('.avgDegreeD3Canvas.@(id)').text(avgDegree.toFixed(2));
                 $('.depthCoverageD3Canvas.@(id)').text(connectedRatio.toFixed(1) + '%');
-                $('.zoomScaleD3Canvas.@(id)').text(state.zoomScale.toFixed(2) + 'x');
-            }
-
-            function worldToScreen(x, y) {
-                return {
-                    x: (x * state.zoomScale) + state.panX,
-                    y: (y * state.zoomScale) + state.panY
-                };
-            }
-
-            function screenToWorld(x, y) {
-                return {
-                    x: (x - state.panX) / state.zoomScale,
-                    y: (y - state.panY) / state.zoomScale
-                };
+                $('.zoomScaleD3Canvas.@(id)').text(view.scale.toFixed(2) + 'x');
             }
 
             function draw() {
                 var size = syncCanvasSize();
                 var palette = graphPalette();
                 ctx.clearRect(0, 0, size.width, size.height);
-                glow.paint(ctx, state.nodes, state.links, { toScreen: worldToScreen, scale: state.zoomScale });
+                glow.paint(ctx, state.nodes, state.links, { toScreen: view.toScreen, scale: view.scale });
 
                 var neighbors = state.hoverNodeId ? (state.adjacency.get(state.hoverNodeId) || new Set()) : new Set();
 
@@ -178,8 +168,8 @@
                     ctx.strokeStyle = highlighted ? palette.linkHighlight : palette.link;
                     ctx.globalAlpha = highlighted ? 0.95 : 0.55;
                     ctx.lineWidth = highlighted ? 1.8 : 1;
-                    var s = worldToScreen(sNode.x || 0, sNode.y || 0);
-                    var t = worldToScreen(tNode.x || 0, tNode.y || 0);
+                    var s = view.toScreen(sNode.x || 0, sNode.y || 0);
+                    var t = view.toScreen(tNode.x || 0, tNode.y || 0);
                     ctx.beginPath();
                     ctx.moveTo(s.x, s.y);
                     ctx.lineTo(t.x, t.y);
@@ -192,7 +182,7 @@
                     var isHover = n.id === state.hoverNodeId;
                     var isNeighbor = state.hoverNodeId && neighbors.has(n.id);
                     var r = (isRoot || isHover ? radiusHighlight : radiusDefault) * state.config.nodeScale;
-                    var p = worldToScreen(n.x || 0, n.y || 0);
+                    var p = view.toScreen(n.x || 0, n.y || 0);
 
                     ctx.beginPath();
                     ctx.fillStyle = isRoot ? palette.root : (isHover ? palette.hover : (isNeighbor ? palette.neighbor : palette.other));
@@ -241,7 +231,7 @@
             function start() {
                 if(!state.simulation) return;
                 state.running = true;
-                window.AhaWikiD3CanvasControls.startLayout(state.simulation);
+                controls.startLayout(state.simulation);
                 $('.controlStartD3Canvas.@(id)').addClass('active');
                 $('.controlStopD3Canvas.@(id)').removeClass('active');
             }
@@ -267,10 +257,8 @@
             function bindCanvasEvents() {
                 $(canvasSelector).off('.d3canvas@(id)');
                 $(canvasSelector).on('mousemove.d3canvas@(id)', function(e) {
-                    var rect = canvas.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    var world = screenToWorld(x, y);
+                    var at = view.at(e);
+                    var world = view.toWorld(at.x, at.y);
                     if(state.dragNode) {
                         state.dragNode.fx = world.x;
                         state.dragNode.fy = world.y;
@@ -279,12 +267,9 @@
                         return;
                     }
                     if(state.isPanning) {
-                        state.panX += (x - state.lastMouseX);
-                        state.panY += (y - state.lastMouseY);
-                        state.lastMouseX = x;
-                        state.lastMouseY = y;
-                        updateMetrics();
-                        draw();
+                        var last = state.lastMouse;
+                        state.lastMouse = at;
+                        view.moveBy(at.x - last.x, at.y - last.y);
                         return;
                     }
                     var n = nodeAt(world.x, world.y);
@@ -293,15 +278,12 @@
                 });
 
                 $(canvasSelector).on('mousedown.d3canvas@(id)', function(e) {
-                    var rect = canvas.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    var world = screenToWorld(x, y);
+                    var at = view.at(e);
+                    var world = view.toWorld(at.x, at.y);
                     var n = nodeAt(world.x, world.y);
                     state.mouseDownAt = new Date().getTime();
                     state.mouseDownNodeId = n ? n.id : null;
-                    state.lastMouseX = x;
-                    state.lastMouseY = y;
+                    state.lastMouse = at;
                     if(n) {
                         state.dragNode = n;
                         n.fx = world.x;
@@ -313,10 +295,8 @@
                 });
 
                 $(canvasSelector).on('mouseup.d3canvas@(id)', function(e) {
-                    var rect = canvas.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    var world = screenToWorld(x, y);
+                    var at = view.at(e);
+                    var world = view.toWorld(at.x, at.y);
                     var n = nodeAt(world.x, world.y);
                     var diff = new Date().getTime() - state.mouseDownAt;
                     if(n && state.mouseDownNodeId === n.id && diff < 300) {
@@ -343,25 +323,6 @@
                         state.dragNode = null;
                         state.simulation.alphaTarget(0);
                     }
-                    draw();
-                });
-
-                $(canvasSelector).on('wheel.d3canvas@(id)', function(e) {
-                    var oe = e.originalEvent;
-                    if(!oe.ctrlKey && !oe.metaKey) {
-                        return;
-                    }
-                    e.preventDefault();
-                    var deltaY = oe.deltaY || 0;
-                    var rect = canvas.getBoundingClientRect();
-                    var x = oe.clientX - rect.left;
-                    var y = oe.clientY - rect.top;
-                    var worldBefore = screenToWorld(x, y);
-                    var zoomStep = deltaY > 0 ? 0.92 : 1.08;
-                    state.zoomScale = Math.max(0.25, Math.min(2.5, state.zoomScale * zoomStep));
-                    state.panX = x - (worldBefore.x * state.zoomScale);
-                    state.panY = y - (worldBefore.y * state.zoomScale);
-                    updateMetrics();
                     draw();
                 });
             }
@@ -405,9 +366,9 @@
 
             function resetView() {
                 var size = syncCanvasSize();
-                state.zoomScale = 1;
-                state.panX = size.width / 2;
-                state.panY = size.height / 2;
+                view.scale = 1;
+                view.panX = size.width / 2;
+                view.panY = size.height / 2;
                 var root = getNode(state.rootNodeName);
                 if(root) {
                     root.fx = 0;
@@ -418,8 +379,6 @@
             }
 
             function bindHudControls() {
-                var controls = window.AhaWikiD3CanvasControls;
-
                 controls.bindRangeControl('.degreeFilterD3Canvas.@(id)', function() {
                     state.config.minDegree = parseInt($(this).val(), 10) || 0;
                     $('.degreeFilterValueD3Canvas.@(id)').text(state.config.minDegree <= 0 ? 'all' : state.config.minDegree + '+');
@@ -485,7 +444,7 @@
             @* At once, in sight or not: it is laid out for a few seconds and stops, and a page that is
                printed before anyone scrolled to the graph has it laid out. From 2026-12-17 to 18 it
                waited out of sight, and printed as the heap a layout starts from. *@
-            window.AhaWikiD3CanvasControls.withD3(render);
+            controls.withD3(render);
             $(document).on('ahawiki:themeChanged.d3canvas@(id)', function() {
                 draw();
             });

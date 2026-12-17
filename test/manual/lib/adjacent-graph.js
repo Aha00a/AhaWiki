@@ -1,4 +1,4 @@
-// What the harnesses that draw an Adjacent Pages graph share (graph-widening, graph-rest, graph-hud):
+// What the harnesses that draw an Adjacent Pages graph share (graph-widening, graph-rest, graph-touch, graph-hud):
 // /api/links answered in the page, and the real script started for a graph.
 window.adjacentGraph = (function () {
     'use strict';
@@ -50,16 +50,17 @@ window.adjacentGraph = (function () {
         return window['adjacentPagesD3CanvasEngine' + id];
     }
 
-    // A graph without its buttons: the canvas, the page's name, and the counts the Metrics panel shows.
+    // A graph without its panels: the canvas, the page's name, the counts the Metrics panel shows, and
+    // the buttons a harness presses, unseen. (graph-hud draws the real ones, from their template.)
     let count = 0;
     async function draw(file, root, parent) {
         // A UUID, as a page's graphs have, and one that starts with a digit: not every selector takes it.
         const id = `1000000${count++}-0000-4000-8000-000000000000`;
         const box = document.createElement('div');
         box.className = 'aspectRatioWrapper adjacentPagesGraphWrapper ' + id;
-        box.innerHTML = `<canvas id="graphD3Canvas-${id}"></canvas><input type="hidden" name="wikiContextName">`
-            + ['nodeCountSummary', 'linkCountSummary', 'queueStatus'].map((name) => `<span hidden class="${name}D3Canvas ${id}"></span>`).join('')
-            + `<a hidden class="moreD3Canvas ${id}"></a>`;
+        box.innerHTML = `<canvas id="graphD3Canvas-${id}" class="graph graphD3Canvas ${id}"></canvas><input type="hidden" name="wikiContextName">`
+            + ['nodeCountSummary', 'linkCountSummary', 'queueStatus', 'zoomScale'].map((name) => `<span hidden class="${name}D3Canvas ${id}"></span>`).join('')
+            + ['more', 'controlZoomOut', 'controlZoomIn'].map((name) => `<a hidden class="${name}D3Canvas ${id}"></a>`).join('');
         box.querySelector('input').value = root;
         parent.append(Object.assign(document.createElement('h2'), { textContent: root }), box);
         const engine = await load(file, id);

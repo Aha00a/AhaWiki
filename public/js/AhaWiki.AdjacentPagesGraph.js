@@ -6,7 +6,15 @@ window.AhaWikiAdjacentPagesGraph = {
             var canvasSelector = '#graphD3Canvas-' + id;
             var canvas = $(canvasSelector).get(0);
             var ctx = canvas.getContext('2d');
+            var controls = window.AhaWikiD3CanvasControls;
             var glow = window.AhaWikiGraphGlow.create({ canvas: canvas, redraw: function() { draw(); } });
+            var view = controls.createView(canvas, {
+                minScale: 0.1,
+                maxScale: 2.5,
+                zoomIn: '.controlZoomInD3Canvas.' + id,
+                zoomOut: '.controlZoomOutD3Canvas.' + id,
+                onChange: function() { draw(); },
+            });
 
             var state = {
                 simulation: null,
@@ -29,11 +37,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 mouseDownNodeId: null,
                 dragNode: null,
                 isPanning: false,
-                panX: 0,
-                panY: 0,
-                scale: 1,
-                lastMouseX: 0,
-                lastMouseY: 0,
+                lastMouse: null,
                 nodeDegree: new Map(),
                 depthFromRoot: new Map(),
                 focusDepth: 32,
@@ -70,8 +74,6 @@ window.AhaWikiAdjacentPagesGraph = {
             var imageNodeRadiusMultiplier = 4;
             var gapBetweenNodes = 4;
             var initialScale = 0.5;
-            var minScale = 0.1;
-            var maxScale = 2.5;
             var maxPreloadImageCount = 120;
             var maxImageRetryCount = 2;
             var fallbackImagePath = '/assets/img/attachmentFallback.svg';
@@ -145,7 +147,7 @@ window.AhaWikiAdjacentPagesGraph = {
                     if(document.exitFullscreen) document.exitFullscreen();
                     return;
                 }
-                if(el.requestFullscreen) el.requestFullscreen();
+                el.requestFullscreen();
             }
 
             function syncCanvasSize() {
@@ -192,20 +194,10 @@ window.AhaWikiAdjacentPagesGraph = {
                 return true;
             }
 
-            function worldToScreen(x, y) {
-                return { x: x * state.scale + state.panX, y: y * state.scale + state.panY };
-            }
-
-            function screenToWorld(x, y) {
-                return { x: (x - state.panX) / state.scale, y: (y - state.panY) / state.scale };
-            }
-
             function keepViewportCenteredAfterResize(oldWidth, oldHeight) {
                 if(!oldWidth || !oldHeight) return;
-                var centerWorld = screenToWorld(oldWidth / 2, oldHeight / 2);
                 var size = syncCanvasSize();
-                state.panX = (size.width / 2) - (centerWorld.x * state.scale);
-                state.panY = (size.height / 2) - (centerWorld.y * state.scale);
+                view.moveBy((size.width - oldWidth) / 2, (size.height - oldHeight) / 2);
             }
 
             function buildDepthMap(originId, maxDepth) {
@@ -270,7 +262,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 $('.avgDegreeD3Canvas.' + id).text(avgDegree.toFixed(2));
                 $('.depthCoverageD3Canvas.' + id).text(depthCoverage);
                 $('.queueStatusD3Canvas.' + id).text(state.queueFetch.length + ' / ' + state.queueGraph.length);
-                $('.zoomScaleD3Canvas.' + id).text(state.scale.toFixed(2) + 'x');
+                $('.zoomScaleD3Canvas.' + id).text(view.scale.toFixed(2) + 'x');
             }
 
             function ensureNodeImage(node) {
@@ -397,7 +389,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 bg.addColorStop(1, palette.bgEnd);
                 ctx.fillStyle = bg;
                 ctx.fillRect(0, 0, size.width, size.height);
-                glow.paint(ctx, state.nodes.filter(isNodeVisible), state.links, { toScreen: worldToScreen, scale: state.scale });
+                glow.paint(ctx, state.nodes.filter(isNodeVisible), state.links, { toScreen: view.toScreen, scale: view.scale });
 
                 var neighbors = state.hoverNodeId ? (state.adjacency.get(state.hoverNodeId) || new Set()) : new Set();
                 var hop2 = state.hoverNodeId ? buildDepthMap(state.hoverNodeId, 2) : new Map();
@@ -415,8 +407,8 @@ window.AhaWikiAdjacentPagesGraph = {
                     ctx.strokeStyle = highlighted ? palette.linkHighlight : (inHop2 ? palette.linkHop2 : palette.link);
                     ctx.globalAlpha = highlighted ? 0.95 : (inHop2 ? 0.55 : 0.25);
                     ctx.lineWidth = highlighted ? 2.2 : 1;
-                    var s = worldToScreen(sNode.x || 0, sNode.y || 0);
-                    var t = worldToScreen(tNode.x || 0, tNode.y || 0);
+                    var s = view.toScreen(sNode.x || 0, sNode.y || 0);
+                    var t = view.toScreen(tNode.x || 0, tNode.y || 0);
                     ctx.beginPath();
                     ctx.moveTo(s.x, s.y);
                     ctx.lineTo(t.x, t.y);
@@ -433,8 +425,8 @@ window.AhaWikiAdjacentPagesGraph = {
                     var depth = state.depthFromRoot.has(n.id) ? state.depthFromRoot.get(n.id) : 99;
                     var degree = state.nodeDegree.get(n.id) || 0;
                     var r = getNodeRadius(n, isHover);
-                    var rScreen = Math.max(2, r * state.scale);
-                    var p = worldToScreen(n.x || 0, n.y || 0);
+                    var rScreen = Math.max(2, r * view.scale);
+                    var p = view.toScreen(n.x || 0, n.y || 0);
                     var nodeAlpha = getNodeAlpha(degree, isRoot, isHover, isNeighbor);
 
                     ctx.beginPath();
@@ -641,8 +633,8 @@ window.AhaWikiAdjacentPagesGraph = {
                     var n = state.nodes[i];
                     if(!isNodeVisible(n)) continue;
                     var r = getNodeRadius(n, false);
-                    var p = worldToScreen(n.x || 0, n.y || 0);
-                    var rScreen = Math.max(2, r * state.scale);
+                    var p = view.toScreen(n.x || 0, n.y || 0);
+                    var rScreen = Math.max(2, r * view.scale);
                     var dx = p.x - screenX;
                     var dy = p.y - screenY;
                     if(dx * dx + dy * dy <= (rScreen + 3) * (rScreen + 3)) return n;
@@ -654,20 +646,16 @@ window.AhaWikiAdjacentPagesGraph = {
                 $(canvasSelector).off('.d3canvas' + id);
                 $(document).off('.d3canvasDoc' + id);
                 $(canvasSelector).on('mousemove.d3canvas' + id, function(e) {
-                    var rect = canvas.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    var n = nodeAt(x, y);
+                    var at = view.at(e);
+                    var n = nodeAt(at.x, at.y);
                     state.hoverNodeId = n ? n.id : null;
                     draw();
                 });
                 $(document).on('mousemove.d3canvasDoc' + id, function(e) {
                     if(!state.dragNode && !state.isPanning) return;
-                    var rect = canvas.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    var world = screenToWorld(x, y);
+                    var at = view.at(e);
                     if(state.dragNode) {
+                        var world = view.toWorld(at.x, at.y);
                         state.dragNode.fx = world.x;
                         state.dragNode.fy = world.y;
                         state.simulation.alphaTarget(0.3).restart();
@@ -675,39 +663,18 @@ window.AhaWikiAdjacentPagesGraph = {
                         return;
                     }
                     if(state.isPanning) {
-                        state.panX += (x - state.lastMouseX);
-                        state.panY += (y - state.lastMouseY);
-                        state.lastMouseX = x;
-                        state.lastMouseY = y;
-                        draw();
+                        var last = state.lastMouse;
+                        state.lastMouse = at;
+                        view.moveBy(at.x - last.x, at.y - last.y);
                     }
-                });
-                $(canvasSelector).on('wheel.d3canvas' + id, function(e) {
-                    var oe = e.originalEvent;
-                    if(!oe.ctrlKey && !oe.metaKey) {
-                        return;
-                    }
-                    e.preventDefault();
-                    var rect = canvas.getBoundingClientRect();
-                    var x = oe.clientX - rect.left;
-                    var y = oe.clientY - rect.top;
-                    var worldBefore = screenToWorld(x, y);
-                    var zoomFactor = oe.deltaY < 0 ? 1.1 : 0.9;
-                    state.scale = Math.max(minScale, Math.min(maxScale, state.scale * zoomFactor));
-                    state.panX = x - worldBefore.x * state.scale;
-                    state.panY = y - worldBefore.y * state.scale;
-                    draw();
                 });
                 $(canvasSelector).on('mousedown.d3canvas' + id, function(e) {
-                    var rect = canvas.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    var world = screenToWorld(x, y);
-                    var n = nodeAt(x, y);
+                    var at = view.at(e);
+                    var world = view.toWorld(at.x, at.y);
+                    var n = nodeAt(at.x, at.y);
                     state.mouseDownAt = new Date().getTime();
                     state.mouseDownNodeId = n ? n.id : null;
-                    state.lastMouseX = x;
-                    state.lastMouseY = y;
+                    state.lastMouse = at;
                     if(n) {
                         state.dragNode = n;
                         n.fx = world.x;
@@ -718,17 +685,13 @@ window.AhaWikiAdjacentPagesGraph = {
                     }
                 });
                 $(canvasSelector).on('mouseup.d3canvas' + id, function(e) {
-                    var rect = canvas.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    finishPointerInteraction(x, y);
+                    var at = view.at(e);
+                    finishPointerInteraction(at.x, at.y);
                 });
                 $(document).on('mouseup.d3canvasDoc' + id, function(e) {
                     if(!state.dragNode && !state.isPanning && !state.mouseDownNodeId) return;
-                    var rect = canvas.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    finishPointerInteraction(x, y);
+                    var at = view.at(e);
+                    finishPointerInteraction(at.x, at.y);
                 });
                 $(canvasSelector).on('mouseleave.d3canvas' + id, function() {
                     state.hoverNodeId = null;
@@ -737,7 +700,7 @@ window.AhaWikiAdjacentPagesGraph = {
             }
 
             function finishPointerInteraction(x, y) {
-                    var world = screenToWorld(x, y);
+                    var world = view.toWorld(x, y);
                     var n = nodeAt(x, y);
                     var diff = new Date().getTime() - state.mouseDownAt;
                     if(n && state.mouseDownNodeId === n.id && diff < 300) {
@@ -776,9 +739,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 state.nodeDegree = new Map();
                 state.depthFromRoot = new Map();
                 state.hoverNodeId = null;
-                state.panX = 0;
-                state.panY = 0;
-                state.scale = initialScale;
+                view.scale = initialScale;
 
                 var wikiContextName = $('.aspectRatioWrapper.' + id + ' input[name=wikiContextName]').val();
                 state.rootNodeName = wikiContextName;
@@ -786,8 +747,8 @@ window.AhaWikiAdjacentPagesGraph = {
                 var root = ensureNode(wikiContextName);
                 root.fx = size.width / 2;
                 root.fy = size.height / 2;
-                state.panX = size.width * (1 - state.scale) / 2;
-                state.panY = size.height * (1 - state.scale) / 2;
+                view.panX = size.width * (1 - view.scale) / 2;
+                view.panY = size.height * (1 - view.scale) / 2;
                 state.queueFetch = [wikiContextName];
 
                 createSimulation();
@@ -795,8 +756,6 @@ window.AhaWikiAdjacentPagesGraph = {
                 restart();
                 start();
             }
-
-            var controls = window.AhaWikiD3CanvasControls;
 
             controls.bindActionControl('.controlStartD3Canvas.' + id, function() {
                 start();
@@ -879,7 +838,9 @@ window.AhaWikiAdjacentPagesGraph = {
                 restart: restart,
             };
 
-            updateFullscreenButton();
+            // An iPhone's browser makes nothing but a video fullscreen. There the button did nothing.
+            if($wrapper.get(0).requestFullscreen) updateFullscreenButton();
+            else $('.toggleFullscreenD3Canvas.' + id).remove();
             // The graph sits at the foot of the page, and its layout took 30 seconds of a phone's main
             // thread on a page nobody had scrolled through. It starts when it is about to be seen.
             controls.drawInSight($wrapper.get(0), {

@@ -65,6 +65,8 @@
                     @if(showResetButton) {
                     <a href="#" class="controlResetViewD3Canvas @(id)"><i class="fas fa-minimize"></i> <span data-hud-label="Reset"></span></a>
                     }
+                    <a href="#" class="controlZoomOutD3Canvas @(id)" title="Zoom out" aria-label="Zoom out"><i class="fas fa-magnifying-glass-minus"></i></a>
+                    <a href="#" class="controlZoomInD3Canvas @(id)" title="Zoom in" aria-label="Zoom in"><i class="fas fa-magnifying-glass-plus"></i></a>
                 </div>
                 <div class="row legend">
                     <span class="dot root"></span><span data-hud-label="Root"></span>
@@ -83,7 +85,7 @@
                 <div class="row metric"><span data-hud-label="Queue(fetch/graph)"></span><span class="queueStatusD3Canvas @id">0 / 0</span></div>
                 }
                 <div class="row metric"><span data-hud-label="Zoom(scale)"></span><span class="zoomScaleD3Canvas @id">1.00x</span></div>
-                <div class="row compact" data-hud-label="Ctrl/⌘ + Scroll: Zoom"></div>
+                <div class="row compact" data-hud-label="Zoom: Ctrl/⌘ + Scroll, or two fingers"></div>
                 </div>
             </div>
         </div>
