@@ -160,6 +160,19 @@
 	// METRICS panel and its right-hand nodes lay over the contents at 1280px. It starts below
 	// the float instead. Narrowing the box to sit beside the float would change its ratio, and
 	// the ratio is what the box is for.
+	//
+	// A board and a deck are the same and have been below the float since 2026-12-18. A board is
+	// lists side by side, scrolled sideways, and a slide is drawn at the width it is given; under
+	// the contents a board's third list was behind them, and the board took the clicks meant for
+	// every contents link at its height (js.js lets a block's first element take them). Narrowed
+	// to stand beside the float, a board would show fewer of its lists and a slide be a smaller
+	// slide. It is the wrapper that clears, so that the block's Edit button goes down with it.
+	// test/manual/contents-float/ presses the links.
+	.InterpreterRenderMetaWrapper {
+		&.Kanban, &.Slide {
+			clear: both;
+		}
+	}
 	.aspectRatioWrapper {
 		clear: both;
 		position: relative;

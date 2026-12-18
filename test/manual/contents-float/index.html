@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Blocks under the floating contents harness</title>
+<!-- The stylesheets _baseSkeleton.scala.html loads for a page, in its order. -->
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/interpreter.css">
+<link rel="stylesheet" href="../../../app/assets/kanban.css">
+<script src="../lib/floating-box.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<nav class="topNavbar"><div class="wrap"><a class="homeLink" href="#">Harness <small>AhaWiki</small></a></div></nav>
+<pre id="result">running…</pre>
+<!-- The wrappers view.scala.html puts around a page. Each block below is written as js.js leaves
+     one: the wrapper and its content pass pointer events through, and the block's first element
+     takes them (js.js, «The wrapper and its content are as wide as the page»). The harness does
+     not load that script, so the three styles are in the markup.
+
+     Each block has contents of its own floating before it, and a clear between the two halves:
+     a block that has gone below the contents would take the one after it down too, and that
+     one's own rule would never be asked. The links are written by the script below. -->
+<div role="main" class="wikiContent">
+<div class="limitWidth">
+<div>
+
+<div><div class="toc" id="boardContents"><div class="tocBody"><div><p><a href="#board">Harness</a></p><ul></ul></div></div></div></div>
+<p>A page begins with a few words, and they stand beside its contents.</p>
+<h2>A board</h2>
+<!-- What #!Kanban is once AhaWiki.Kanban.js has drawn it: lists side by side, as wide as the page. -->
+<div class="InterpreterRenderMetaWrapper Kanban" id="boardWrapper" style="position: relative; pointer-events: none;"><div class="InterpreterRenderContent" style="pointer-events: none;"><div class="Interpreter InterpreterKanban kanban-read-only" id="board" style="pointer-events: auto;">
+<div class="kanban-board-ready">
+<div class="kanban-list"><h3>ToDo</h3><div class="kanban-card">Write the page</div><div class="kanban-card">Read it again</div></div>
+<div class="kanban-list"><h3>Doing</h3><div class="kanban-card">Draw the board</div></div>
+<div class="kanban-list"><h3>Done</h3><div class="kanban-card">Find the fault</div></div>
+</div>
+</div></div></div>
+<div style="clear: both"></div>
+
+<div><div class="toc" id="deckContents"><div class="tocBody"><div><p><a href="#deck">Harness</a></p><ul></ul></div></div></div></div>
+<p>Another page's first words, beside another contents box.</p>
+<h2>A deck</h2>
+<!-- What #!Slide writes. Without AhaWiki.Slide.js its slides are stacked, each as wide as the page. -->
+<div class="InterpreterRenderMetaWrapper Slide" id="deckWrapper" style="position: relative; pointer-events: none;"><div class="InterpreterRenderContent" style="pointer-events: none;"><div class="slideDeck" tabindex="0" data-total="2" id="deck" style="pointer-events: auto;">
+<section class="slide current" data-index="0"><div class="slideNumber">1 / 2</div><div class="slideContent"><div><h2>A slide</h2><p>Its words.</p></div></div></section>
+<section class="slide" data-index="1"><div class="slideNumber">2 / 2</div><div class="slideContent"><div><h2>Another</h2><p>More words.</p></div></div></section>
+</div></div></div>
+<div style="clear: both"></div>
+
+</div>
+</div>
+</div>
+
+<script>
+const out = [];
+let checks = 0, bad = 0;
+function say(s) { out.push(s); document.getElementById('result').textContent = out.join('\n'); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name);
+    if (!ok && detail) say('    ' + detail);
+}
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const px = (n) => Math.round(n * 10) / 10 + 'px';
+
+// Contents long enough to reach well past the words and the heading a block comes after.
+for (const id of ['boardContents', 'deckContents']) {
+    for (let i = 1; i <= 14; i++) document.querySelector(`#${id} ul`).insertAdjacentHTML('beforeend', `<li><a href="#${id}">Section ${i}</a></li>`);
+}
+
+(async () => {
+    await frame();
+    await new Promise(r => setTimeout(r, 300));
+
+    // A board and a deck are as wide as the page, and what they draw does not flow round a float.
+    // Until 2026-12-18 they began where the page's text had got to, which is beside the contents,
+    // and so lay under them: a board's third list behind the contents, and every link of the
+    // contents at the board's height taking no click. Now they begin below, as a graph has since
+    // 2026-11-15.
+    for (const [name, contentsId, wrapperId, blockId] of [['board', 'boardContents', 'boardWrapper', 'board'], ['deck', 'deckContents', 'deckWrapper', 'deck']]) {
+        const contents = document.getElementById(contentsId);
+        check(getComputedStyle(contents).float === 'right', `${name}: its contents float at the right, as on a page`,
+            `float is ${getComputedStyle(contents).float}`);
+        // All three read now: a failure above writes two lines at the top of the page and moves
+        // everything under them.
+        const box = contents.getBoundingClientRect();
+        const wrapper = document.getElementById(wrapperId).getBoundingClientRect();
+        const block = document.getElementById(blockId).getBoundingClientRect();
+        const page = document.querySelector('.limitWidth > div').getBoundingClientRect();
+        check(wrapper.top >= box.bottom - 1, `${name}: it begins below the contents`,
+            `block top ${px(wrapper.top)}, contents bottom ${px(box.bottom)}`);
+        // Below, not beside: narrowed to stand beside the contents a board would show fewer of
+        // its lists and a slide would be a smaller slide.
+        check(block.right >= page.right - 1, `${name}: it is as wide as the page`,
+            `block right ${px(block.right)}, page right ${px(page.right)}`);
+        const under = window.linksUnderSomething(contents);
+        check(under.length === 0, `${name}: every link of its contents is on top, to be pressed`,
+            `${under.length} of ${contents.querySelectorAll('a').length} are not: ${under.slice(0, 2).join('; ')}`);
+    }
+
+    window.scrollTo(0, 0);
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+})();
+</script>
+</body>
+</html>

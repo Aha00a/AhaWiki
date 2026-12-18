@@ -16,6 +16,7 @@
 <script src="../../../public/js/AhaWiki.DomUtil.js"></script>
 <script src="../../../public/js/AhaWiki.Tablesorter.js"></script>
 <script src="../../../public/js/AhaWiki.StickyHeadings.js"></script>
+<script src="../lib/floating-box.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
 </style>
@@ -145,14 +146,7 @@ $('.tablesorter').each(function () { window.AhaWiki.StickyHeadings.place(this); 
             check(rect.right <= box.left + 1, `${id}: its box stops where the contents begin`,
                 `box right ${px(rect.right)}, contents left ${px(box.left)}`);
         }
-        const covered = [];
-        for (const link of contents.querySelectorAll('a')) {
-            // In view first: nothing is at a point below the window.
-            link.scrollIntoView({ block: 'center' });
-            const at = link.getBoundingClientRect();
-            const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
-            if (hit !== link) covered.push(`${link.textContent} is under ${hit ? hit.tagName.toLowerCase() + '#' + hit.id + '.' + hit.className : 'nothing'}`);
-        }
+        const covered = window.linksUnderSomething(contents);
         check(covered.length === 0, 'contents: every link is on top, to be pressed',
             `${covered.length} of ${contents.querySelectorAll('a').length} are not: ${covered.slice(0, 2).join('; ')}`);
     }

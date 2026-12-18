@@ -291,6 +291,10 @@
     box-shadow: none;
   }
 }
+.AhaWiki .InterpreterRenderMetaWrapper.Kanban,
+.AhaWiki .InterpreterRenderMetaWrapper.Slide {
+  clear: both;
+}
 .AhaWiki .aspectRatioWrapper {
   clear: both;
   position: relative;
