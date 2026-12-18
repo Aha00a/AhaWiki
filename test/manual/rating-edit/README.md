@@ -19,6 +19,17 @@ setting a rating from where it is shown is for:
    words for a value that is not a rating.
  * **The table** keeps its rows where they are while ratings are set, and sorts by the new ones afterwards.
  * **The page's own rating** reloads the page; one set from a list does not.
+ * **On a phone**, in a box as wide as a 320px phone leaves a page's text: a film's name is on two
+   lines at the most, its rating is in view beside it before the table is scrolled, the rest is a
+   scroll sideways away in the table's own box -- and a pressed rating's field is in view with its
+   − and its +, the box having scrolled to it.
+
+The phone came on 2026-12-19. A table is laid out as narrow as its words allow before its box
+scrolls, and a name's words are short: the name column was as wide as its heading, 89px, with a
+film's name on three and four lines. It has a floor of 8em now (`wiki.less`). With the stylesheet
+of `0a271a9e` in place of this checkout's the page says `FAIL — 1 of 38`, the names on 4 and 3
+lines; with that commit's `AhaWiki.Rating.js` and this stylesheet, 1 of 38 again, the field's +
+past the box's edge.
 
 The server is answered here by a few lines that stand in for `Wiki.rating`: `Locked` may not be
 edited, `Busy` is in conflict twice, everything else is rated as the server would. What the server

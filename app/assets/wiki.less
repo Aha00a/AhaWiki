@@ -659,6 +659,18 @@
 			.queryCount, &.empty {
 				margin-left: var(--wiki-indent-body, 30px);
 			}
+
+			// The first column is the page's name. A table is laid out as narrow as its words allow
+			// before its box scrolls sideways, and a name's words are short, so on a phone the name
+			// column was as wide as its heading -- "Name", 89px -- and a film's name stood on three
+			// and four lines beside a rating column as wide as the word ratingValue. The name has
+			// a floor. 8em puts 126 of 137 Korean films' names on one line and the rest on two, and
+			// on a 360px phone still leaves the rating whole beside the name before anything is
+			// scrolled; 10em had four on two lines and the rating cut. A table that has the room is
+			// wider than this already. test/manual/rating-edit/ measures it.
+			th:first-child, td:first-child {
+				min-width: 8em;
+			}
 			.queryCount {
 				margin-top: 4px;
 				font-size: 0.85em;

@@ -224,6 +224,11 @@
         button.after(field);
         input.focus();
         input.select();
+        // The − and the + with it. Focus brings the input into view and no more, and in a table
+        // that scrolls sideways on a phone the + was left past the box's edge: the field is wider
+        // than the number it stands for, and the name beside it has a width it may not go under
+        // (wiki.less). `nearest` moves nothing that is in view already.
+        field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
 
     document.addEventListener('click', function (event) {

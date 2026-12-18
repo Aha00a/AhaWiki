@@ -64,6 +64,15 @@ window.fetch = function (url, options) {
 </tbody></table><div class="queryCount">5 page(s)</div></div>
 
 <div class="InterpreterSchema"><dl vocab="https://schema.org/" typeof="Rating"><h5 class="schemaClassTitle">Rating</h5><div class="schemaFields"><div class="schemaFieldRow"><dt class="schemaFieldKey">Rating Value</dt><dd class="schemaFieldValue" property="ratingValue"><button id="own" type="button" class="ratingEdit" title="Set the rating" data-page="This Page" data-rating="6.0">6.0</button></dd></div></div></dl></div>
+
+<!-- The table of a rated class's pages (DefaultPageLogic.ListColumns) as the narrowest phone has
+     it, one 320px wide: the page's text is 266px wide there, and js.js has put the table in the
+     box that scrolls sideways. The names are films' as a wiki writes them. -->
+<div style="width: 266px"><div class="InterpreterQuery"><div class="wikiTableSimpleScroll" id="phoneBox"><table id="phoneList" class="wikiTableSimple tablesorter"><thead><tr><th>Name</th><th>ratingValue</th><th>datePublished</th><th>director</th></tr></thead><tbody>
+<tr><td><strong><a href="#long">범죄와의 전쟁: 나쁜놈들 전성시대</a></strong></td><td><button type="button" class="ratingEdit" title="Set the rating" data-page="Long" data-rating="9.0">9.0</button></td><td><a href="#d1">2012-02-02</a></td><td>윤종빈</td></tr>
+<tr><td><strong><a href="#latin">Oldboy (Movie 2003)</a></strong></td><td><button type="button" class="ratingEdit" title="Set the rating" data-page="Latin" data-rating="9.0">9.0</button></td><td><a href="#d2">2003-11-21</a>, <a href="#d3">2013-11-21</a>, <a href="#d4">2023-08-16</a></td><td>박찬욱</td></tr>
+<tr><td><strong><a href="#short">기생충</a></strong></td><td><button type="button" class="ratingEdit" title="Set the rating" data-page="Short" data-rating="" aria-label="Set the rating of Short"></button></td><td><a href="#d5">2019-05-30</a></td><td>봉준호</td></tr>
+</tbody></table></div><div class="queryCount">3 page(s)</div></div></div>
 </div>
 <pre id="result">running…</pre>
 <script>
@@ -197,7 +206,7 @@ window.fetch = function (url, options) {
     last = window.requests[window.requests.length - 1];
     check(last.page === 'Film' && last.value === '9.0' && film.textContent === '9.0', 'what the presses left in the field is saved like what is typed (' + last.value + ')');
     check(!field() && document.querySelectorAll('button.ratingStep, .ratingField').length === 0, 'a closed field takes its − and + with it');
-    check(names() === 'Rated,Film,Busy,Locked,Plain' && document.querySelectorAll('button.ratingEdit').length === 5, 'and the rows and their ratings are as they were');
+    check(names() === 'Rated,Film,Busy,Locked,Plain' && list.querySelectorAll('button.ratingEdit').length === 4 && document.getElementById('own').matches('button.ratingEdit'), 'and the rows and their ratings are as they were');
     // As the checks below found them, before the presses.
     film.click();
     type('8');
@@ -219,6 +228,32 @@ window.fetch = function (url, options) {
     await settle();
     check(own.textContent === '6.5' && reloads === 1, "a rating of the page being read reloads it (" + reloads + ')');
     check(window.requests.filter(function (r) { return r.page === 'Rated' || r.page === 'Film'; }).length > 0 && reloads === 1, 'a rating of another page, set from a list, does not');
+
+    // On a phone. A table is laid out as narrow as its words allow before its box scrolls, and a
+    // name's words are short: until 2026-12-19 the name column was as wide as its heading, "Name",
+    // and a film's name stood on three and four lines beside a rating column as wide as the word
+    // ratingValue. The name has a floor now.
+    var phoneList = document.getElementById('phoneList');
+    var phoneBox = document.getElementById('phoneBox');
+    await new Promise(function (resolve) { $(phoneList).one('filterInit', resolve).tablesorter({ widgets: ['filter'] }); });
+    var phoneRows = phoneList.tBodies[0].rows;
+    var linesOf = function (row) { return phoneRows[row].cells[0].querySelector('a').getClientRects().length; };
+    var lines = [0, 1, 2].map(linesOf);
+    check(lines[0] <= 2 && lines[1] <= 2 && lines[2] === 1, "on a 320px phone a film's name is on two lines at the most (" + lines.join(', ') + ' lines, the name column ' + Math.round(phoneRows[0].cells[0].getBoundingClientRect().width) + 'px)');
+    // The two are what the table is for, so the rating is to be read without scrolling.
+    var edge = function () { return phoneBox.getBoundingClientRect().right; };
+    var number = document.createRange();
+    number.selectNodeContents(button('Long'));
+    check(number.getBoundingClientRect().right <= edge(), "and its rating is in view beside it, before the table is scrolled (the number ends at " + Math.round(number.getBoundingClientRect().right) + 'px, the box at ' + Math.round(edge()) + 'px)');
+    check(phoneBox.scrollWidth > phoneBox.clientWidth && getComputedStyle(phoneBox).overflowX === 'auto', "the dates and the makers are a scroll sideways away, in the table's own box (" + phoneBox.scrollWidth + 'px in ' + phoneBox.clientWidth + 'px)');
+    // The field is wider than the number it stands for, and with the name's floor its + lies past
+    // the box's edge on a narrow phone. Focus brings the field's input into view and no more.
+    button('Long').click();
+    await settle();
+    var opened = document.querySelector('.ratingField');
+    check(!!opened && opened.getBoundingClientRect().right <= edge() + 1 && opened.getBoundingClientRect().left >= phoneBox.getBoundingClientRect().left - 1, 'pressed, the field is in view with its − and its +: the box scrolls to it (' + (opened ? Math.round(opened.getBoundingClientRect().left) + '..' + Math.round(opened.getBoundingClientRect().right) : 'no field') + ' in ' + Math.round(phoneBox.getBoundingClientRect().left) + '..' + Math.round(edge()) + ')');
+    press('Escape');
+    await settle();
 
     var failed = out.filter(function (line) { return line.indexOf('FAIL') === 0; }).length;
     out.push(failed ? 'FAIL — ' + failed + ' of ' + out.length : 'PASS — ' + out.length + ' checks');
