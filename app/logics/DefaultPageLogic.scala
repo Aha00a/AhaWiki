@@ -255,6 +255,10 @@ object DefaultPageLogic {
   // As many names as a preview lists. It shows some four hundred letters (Api.pagePreview).
   private val namesInSummary = 40
 
+  // As much of a description as is kept, so that the count after it is among those letters too.
+  // One term in twenty has more to say than that.
+  private val commentInSummary = 300
+
   /**
    * What a link's preview says of a page made up from a `schema:` name, in a line or two. A term
    * says what schema.org says of it. Every name counts the pages behind it and names what its page
@@ -299,7 +303,8 @@ object DefaultPageLogic {
             else models.tables.CalculatedSchemaOrg.selectWhereProp(schema)
           )
           val comment = regexTermInComment.replaceAllIn(Interpreters.toText(schemaCommentBlock(schemaType)), m => Regex.quoteReplacement(m.group(1)))
-          (comment +: Seq(pageCount(rows)).filter(_ => rows.nonEmpty)).mkString(" ")
+          val kept = if (comment.length <= commentInSummary) comment else comment.take(commentInSummary).trim + "..."
+          (kept +: Seq(pageCount(rows)).filter(_ => rows.nonEmpty)).mkString(" ")
         }
 
       case _ => None

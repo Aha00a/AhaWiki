@@ -51,7 +51,8 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
         SQL("INSERT INTO PageMeta (site, name, revision, dateUpdated) VALUES (74, {name}, 1, NOW())").on("name" -> name).execute()
       }
       // A page's class is a row with no property.
-      Seq(("Parasite", "Movie"), ("Mother", "Movie"), ("Hidden", "Movie"), ("Notes", "Article")).foreach { case (page, cls) =>
+      // Notes is two things at once, an Article and a Poem. It is still one page.
+      Seq(("Parasite", "Movie"), ("Mother", "Movie"), ("Hidden", "Movie"), ("Notes", "Article"), ("Notes", "Poem")).foreach { case (page, cls) =>
         SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (74, {page}, {cls}, '', {value})")
           .on("page" -> page, "cls" -> cls, "value" -> s"schema:$cls").execute()
       }
@@ -104,8 +105,10 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
       said("schema:Book") mustBe "A book."
     }
 
-    "say the same of a class this wiki defines itself" in {
-      said("schema:Poem") must startWith ("A poem.")
+    // Its description is longer than a preview. It is cut short, and the count still follows it.
+    "say the same of a class this wiki defines itself, and count its pages after a long description too" in {
+      said("schema:Poem") must (startWith ("A poem. schema.org already has ShortStory") and endWith ("... 1 page(s)."))
+      said("schema:Poem").length must be < 400
     }
   }
 
@@ -156,7 +159,7 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
 
   "The preview of schema:Schema" should {
     "count the pages that say what they are, and the classes they are" in {
-      said("schema:Schema") mustBe "3 page(s). Movie (2), Article (1)"
+      said("schema:Schema") mustBe "3 page(s). Movie (2), Article (1), Poem (1)"
     }
   }
 
