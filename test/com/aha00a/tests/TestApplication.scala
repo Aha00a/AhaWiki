@@ -20,6 +20,9 @@ object TestApplication {
   class TestSyncCacheApi extends SyncCacheApi {
     private val values = TrieMap.empty[String, Any]
 
+    /** The keys something is kept under, for a spec that pins what a key is made of. */
+    def keys: Set[String] = values.keySet.toSet
+
     override def set(key: String, value: Any, expiration: Duration): Unit =
       values.put(key, value)
 

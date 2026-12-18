@@ -198,6 +198,12 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
    * site, the reader, the site's permission rows -- a change to them is a new key at once -- and a
    * generation that a save of `.footer` replaces (FooterGeneration), since what each reader was
    * given cannot be found again to be removed one by one.
+   *
+   * And the process that drew it, since 2026-12-19. The cache outlives the process, and the
+   * engine's footer says when the server started (`[[Uptime]]`): for up to an hour after a
+   * restart every page said the server had started when the one before it had. A process draws
+   * its own footers. The standby that answers during a deploy keeps a set of its own for those
+   * minutes, which is a few drawings.
    */
   object Footer extends CacheEntityWithContextSite[String] {
     override val durationExpire: FiniteDuration = if (environment.mode == Dev) 1 minute else 1 hour
@@ -205,7 +211,8 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
     override def key()(implicit contextSite: ContextSite): String = contextSite.withConnection { connection =>
       val reader = contextSite.requestWrapper.getUser.map(_.seq.toString).getOrElse("anonymous")
       val permissions = AhaWikiCacheMemoryPermission.get()(connection, contextSite.site).hashCode
-      s"${getClass.getSimpleName}:${contextSite.site}:${FooterGeneration.get()}:$reader:$permissions"
+      val process = logics.wikis.macros.MacroUptime.startedAt.toEpochMilli
+      s"${getClass.getSimpleName}:${contextSite.site}:${FooterGeneration.get()}:$reader:$permissions:$process"
     }
 
     override def invalidate()(implicit contextSite: ContextSite): Unit = FooterGeneration.invalidate()

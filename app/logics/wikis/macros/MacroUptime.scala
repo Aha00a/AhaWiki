@@ -9,11 +9,14 @@ import java.time.{Instant, ZoneOffset}
 object MacroUptime extends TraitMacro {
   private val outputFormatter: DateTimeFormatter = DateTimeFormatter.ISO_INSTANT
 
-  private lazy val jvmStartedAtUtc: Instant = {
-    Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean.getStartTime)
-  }
+  /**
+   * When this process started. What the macro writes -- and a part of the key the footer is kept
+   * under (AhaWikiCache.Footer), since a footer that says when the server started was drawn by one
+   * process and is wrong in the next.
+   */
+  lazy val startedAt: Instant = Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean.getStartTime)
 
   override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String = {
-    outputFormatter.format(jvmStartedAtUtc.atOffset(ZoneOffset.UTC))
+    outputFormatter.format(startedAt.atOffset(ZoneOffset.UTC))
   }
 }

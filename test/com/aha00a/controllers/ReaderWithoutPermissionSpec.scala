@@ -48,10 +48,12 @@ class ReaderWithoutPermissionSpec extends PlaySpec with GuiceOneAppPerSuite with
   private val engineFrontPage = "이 위키의 첫 화면입니다"
   private val engineFooter = "Powered by"
 
+  private val cache = new TestApplication.TestSyncCacheApi
+
   override def fakeApplication(): Application = {
     GuiceApplicationBuilder()
       .configure(TestApplication.baseConfiguration(dbName))
-      .overrides(bind[SyncCacheApi].toInstance(new TestApplication.TestSyncCacheApi))
+      .overrides(bind[SyncCacheApi].toInstance(cache))
       .build()
   }
 
@@ -274,6 +276,20 @@ class ReaderWithoutPermissionSpec extends PlaySpec with GuiceOneAppPerSuite with
         }
         AhaWikiCacheMemoryPermission.invalidate(52)
       }
+    }
+  }
+
+  // The cache outlives the process, and the engine's footer says when the server started. Until
+  // 2026-12-19 a restarted server gave out, for up to an hour, the footers the one before it had
+  // drawn, with that one's start in them.
+  "a footer" should {
+    "be kept under a key that names the process that drew it" in {
+      status(route(app, at(mixedHost)(GET, "/w/PublicPage")).get) mustBe OK
+      val started = logics.wikis.macros.MacroUptime.startedAt.toEpochMilli.toString
+      val footers = cache.keys.filter(_.startsWith("Footer$:"))
+      footers must not be empty
+      // One of the key's parts: the cache keeps a second entry beside each, with a word after it.
+      footers.filterNot(_.split(":").contains(started)) mustBe empty
     }
   }
 
