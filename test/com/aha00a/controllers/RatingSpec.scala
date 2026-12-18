@@ -95,6 +95,8 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', '', 'schema:Movie')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Notes', 'Article', '', 'schema:Article')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Notes', 'Article', 'countryOfOrigin', 'KR')",
+        // A name with a nickname in it, as film credits write one.
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'character', 'Benjamin \"Ben\" Whittaker')",
       ).foreach(sql => SQL(sql).execute())
     }
     put("Film", film)
@@ -324,6 +326,17 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       page.select("h2").size() mustBe 0
       page.select(".WikiColumns li:has(a[href=/w/schema:Movie:countryOfOrigin:KR])").text mustBe "KR (2)"
       page.select(".WikiColumns a[href=/w/Film]").size() mustBe 0
+    }
+
+    // The quoted form of a link, which these pages write, ends at a quote. The first day such a
+    // value was text with nowhere to go, and a wiki of films had 57 in `character` alone.
+    "link a value that holds a quote, to the page that lists its pages" in {
+      val items = drawn("/w/schema:Movie:character").select(".WikiColumns li")
+      items.eachText().toArray.toSeq mustBe Seq("Benjamin \"Ben\" Whittaker (1)")
+      items.select("a").attr("href") mustBe "/w/schema:Movie:character:Benjamin \"Ben\" Whittaker"
+
+      val listed = rows(anonymous(GET, "/w/schema:Movie:character:Benjamin%20%22Ben%22%20Whittaker"))
+      listed.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Film")
     }
   }
 

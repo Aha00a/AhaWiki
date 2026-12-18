@@ -169,13 +169,21 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(everyClass("JTBC", Seq(row("A", "JTBC"))).linesIterator.next() === """= ["schema:publisher" Publisher] ["JTBC" JTBC]""")
     }
 
-    "has a value as text when no page wrote it, or when a link's markup cannot hold it" in {
-      assert(content(Some("Nobody")).linesIterator.next() === """= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] Nobody""")
-      Seq("a\"b", "a]b", "[a").foreach { value =>
-        val title = content(Some(value), Seq(row("B", value))).linesIterator.next()
-        assert(!title.contains("[\"" + value), value)
-        assert(title.startsWith("""= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] """), value)
+    "has a value as text when no page wrote it, or when no form of a link can hold it" in {
+      val names = """= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] """
+      assert(content(Some("Nobody")).linesIterator.next() === names + "Nobody")
+      Seq("a]b" -> "a)b", "[a" -> "(a", "a\"b|c" -> "a\"b|c").foreach { case (value, written) =>
+        assert(content(Some(value), Seq(row("B", value))).linesIterator.next() === names + written, value)
       }
+    }
+
+    // A name with a nickname in it: a wiki of films has dozens. The quoted form of a link cannot
+    // hold a quote, and the one with a bar can.
+    "links a value that holds a quote, in the form of a link that can" in {
+      val value = "Benjamin \"Ben\" Whittaker"
+      val title = content(Some(value), Seq(row("B", value))).linesIterator.next()
+
+      assert(title.endsWith(""" [Benjamin "Ben" Whittaker|Benjamin "Ben" Whittaker]"""))
     }
 
     "is not said again under it" in {
@@ -223,6 +231,13 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
         assert(page.contains(""" 1. ["A"]"""), value)
         assert(page.contains(""" 1. ["M"]"""), value)
       }
+    }
+
+    "links a class's heading for a value that holds a quote, too" in {
+      val value = "Benjamin \"Ben\" Whittaker"
+
+      assert(everyClass(value, Seq(row("A", value))).contains(
+        """== [schema:TVSeries:publisher:Benjamin "Ben" Whittaker|TV Series]"""))
     }
 
     "with no match offers the values under the same name" in {
@@ -273,13 +288,19 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(content(None, Seq(row("B", "JTBC"), row("B", "JTBC"), row("C", "JTBC"))).contains("JTBC] (2)"))
     }
 
-    // A value is whatever a page wrote. One a link's markup cannot hold would cut the link short.
-    "writes as text a value that a link's markup cannot hold" in {
-      Seq("a\"b", "a]b", "[a").foreach { value =>
-        val page = content(None, Seq(row("B", value)))
+    // A value is whatever a page wrote, and the quoted form of a link, which these pages write,
+    // is cut short by a quote. The form with a bar holds one; an address goes in the quoted form,
+    // which the other reads as an address itself.
+    "links a value in the form of a link that can hold it" in {
+      assert(content(None, Seq(row("B", "Benjamin \"Ben\" Whittaker"))).contains(
+        """ 1. [schema:TVSeries:publisher:Benjamin "Ben" Whittaker|Benjamin "Ben" Whittaker] (1)"""))
+      assert(content(None, Seq(row("B", "https://example.com/a|b"))).contains(
+        """ 1. ["schema:TVSeries:publisher:https://example.com/a|b" https://example.com/a|b] (1)"""))
+    }
 
-        assert(!page.contains("[\"schema:TVSeries:publisher:" + value), value)
-        assert(page.contains(" (1)"), value)
+    "writes as text a value that no form of a link can hold" in {
+      Seq("a]b" -> "a)b", "[a" -> "(a", "a\"b|c" -> "a\"b|c", "\"x\" https://example.com" -> "\"x\" https://example.com").foreach { case (value, written) =>
+        assert(content(None, Seq(row("B", value))).contains(s" 1. $written (1)"), value)
       }
       assert(!content(None, Seq(row("B", "[[Html(<b>x</b>)]]"))).contains("[[Html"))
     }

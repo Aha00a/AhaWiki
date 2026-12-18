@@ -398,8 +398,22 @@ object DefaultPageLogic {
 
   private def pageColumns(pages: Seq[String]): String = columns(pages.map(page => s"""["$page"]"""))
 
-  /** Whether a link's markup can hold `value`, as a page's name and as its label: no quote, no square bracket. */
-  private def fitsALink(value: String): Boolean = !value.exists("\"[]".contains(_))
+  /**
+   * A link to `page` that reads `label`, in a form of the markup that can hold the two, or None
+   * when neither can. A value is whatever a page wrote, and it goes into both.
+   *
+   * The quoted form is the one these pages have always written, and holds anything without a quote
+   * or a square bracket -- an address too. The form with a bar holds a quote, and so a name with a
+   * nickname in it, `Benjamin "Ben" Whittaker`, of which a wiki of films has dozens; it holds no
+   * bar, and no `://`, which that form reads as an address (InterpreterWiki.regexLink). What is
+   * left -- a square bracket, or a quote together with a bar or an address -- no form holds.
+   */
+  private def linkTo(page: String, label: String): Option[String] = {
+    val both = page + label
+    if (!both.exists("\"[]".contains(_))) Some(s"""["$page" $label]""")
+    else if (!both.exists("[]|".contains(_)) && !both.contains("://")) Some(s"[$page|$label]")
+    else None
+  }
 
   /**
    * A property's values, sorted, each a link to the page that lists its pages -- `listedOn` names
@@ -416,11 +430,11 @@ object DefaultPageLogic {
    * whose title links the value's page. The order is the values', as the headings' was, and not the
    * counts': most properties are dates and names, where one page has each value.
    *
-   * A value is whatever a page wrote. One that a link's markup cannot hold is written as text.
+   * A value that no form of a link can hold (linkTo) is written as text.
    */
   private def valueCounts(rows: Seq[models.tables.CalculatedSchemaOrg], listedOn: String => String): String =
     columns(rows.groupBy(_.value).toSeq.sortBy(_._1).map { case (value, of) =>
-      val name = if (fitsALink(value)) s"""["${listedOn(value)}" $value]""" else logics.wikis.WikiSnippet.asLiteralText(value)
+      val name = linkTo(listedOn(value), value).getOrElse(logics.wikis.WikiSnippet.asLiteralText(value))
       s"$name (${pagesOf(of)})"
     })
 
@@ -475,7 +489,8 @@ object DefaultPageLogic {
         val pages = facet.cls match {
           case Some(cls) => listOf(cls, matching)
           case None => matching.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, of) =>
-            s"""== ["schema:$cls:${facet.prop}:$v" ${EnglishCaseConverter.pascalCase2TitleCase(cls)}]
+            val named = EnglishCaseConverter.pascalCase2TitleCase(cls)
+            s"""== ${linkTo(s"schema:$cls:${facet.prop}:$v", named).getOrElse(named)}
                |${listOf(cls, of)}
                |""".stripMargin
           }.mkString("\n")
@@ -483,8 +498,7 @@ object DefaultPageLogic {
         // A link only to a value some page wrote, and only when a link's markup can hold it. Any
         // other is from the address alone, and is text.
         val valueName =
-          if (matching.nonEmpty && fitsALink(v)) s"""["$v" $v]"""
-          else logics.wikis.WikiSnippet.asLiteralText(v)
+          Some(v).filter(_ => matching.nonEmpty).flatMap(linkTo(_, v)).getOrElse(logics.wikis.WikiSnippet.asLiteralText(v))
         // With a class, the other values of this class's property. Without one that is the
         // property's own page, which the title links.
         val allValues = facet.cls.map(_ => s"""["${facet.propertyName}" All values]\n\n""").getOrElse("")
