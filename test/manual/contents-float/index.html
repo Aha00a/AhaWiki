@@ -10,6 +10,9 @@
 <link rel="stylesheet" href="../../../app/assets/wiki.css">
 <link rel="stylesheet" href="../../../app/assets/interpreter.css">
 <link rel="stylesheet" href="../../../app/assets/kanban.css">
+<!-- js.js puts a block's Edit button on it, and says where. -->
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/js/js.js"></script>
 <script src="../lib/floating-box.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
@@ -53,6 +56,13 @@
 </div></div></div>
 <div style="clear: both"></div>
 
+<!-- A block of words, as #!Markdown writes the description on a schema term's page: paragraphs,
+     each a box as wide as the page that runs on under the contents while its words stop short of
+     them. The wrapper says where its Edit goes to, so js.js gives it a button. -->
+<div><div class="toc" id="wordsContents"><div class="tocBody"><div><p><a href="#words">Harness</a></p><ul></ul></div></div></div></div>
+<div class="InterpreterRenderMetaWrapper Markdown" id="wordsWrapper" style="position: relative;" data-edit-link="#edit" data-edit-title="Edit (r0, L2-L4)"><div class="InterpreterRenderContent"><p id="words">The country of origin of something, including products as well as creative works such as movie and TV content.</p><p>In the case of TV and movie, this would be the country of the principle offices of the production company or individual responsible for the movie. For other kinds of <a href="#second" id="secondLink">CreativeWork</a> it is difficult to say.</p></div></div>
+<div style="clear: both"></div>
+
 </div>
 </div>
 </div>
@@ -71,7 +81,7 @@ const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimatio
 const px = (n) => Math.round(n * 10) / 10 + 'px';
 
 // Contents long enough to reach well past the words and the heading a block comes after.
-for (const id of ['boardContents', 'deckContents']) {
+for (const id of ['boardContents', 'deckContents', 'wordsContents']) {
     for (let i = 1; i <= 14; i++) document.querySelector(`#${id} ul`).insertAdjacentHTML('beforeend', `<li><a href="#${id}">Section ${i}</a></li>`);
 }
 
@@ -102,6 +112,50 @@ for (const id of ['boardContents', 'deckContents']) {
             `block right ${px(block.right)}, page right ${px(page.right)}`);
         const under = window.linksUnderSomething(contents);
         check(under.length === 0, `${name}: every link of its contents is on top, to be pressed`,
+            `${under.length} of ${contents.querySelectorAll('a').length} are not: ${under.slice(0, 2).join('; ')}`);
+    }
+
+    // A block of several paragraphs. js.js makes a block's wrapper and its content pass pointer
+    // events through, so that their empty part takes no click meant for what floats beside them,
+    // and until 2026-12-19 gave them back to the block's first element alone: a link in a second
+    // paragraph could not be pressed, nor its words selected. Every term's page has such a block,
+    // schema.org's description of it, and the day the terms it names became links, most of those
+    // links were dead.
+    {
+        const link = document.getElementById('secondLink');
+        link.scrollIntoView({ block: 'center' });
+        const at = link.getClientRects()[0];
+        const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+        check(hit === link, 'words: a link in the second paragraph is on top, to be pressed',
+            `pointer-events ${getComputedStyle(link).pointerEvents}; at it is ${hit ? hit.tagName.toLowerCase() + '#' + hit.id + '.' + hit.className : 'nothing'}`);
+        // With every paragraph taking pointer events, one that runs on under the contents takes
+        // the clicks meant for the entries at its height. Each stops where the contents begin.
+        const box = document.getElementById('wordsContents').getBoundingClientRect();
+        const paragraphs = Array.from(document.querySelectorAll('#wordsWrapper .InterpreterRenderContent > p'));
+        const widest = Math.max(...paragraphs.map(p => p.getBoundingClientRect().right));
+        check(paragraphs.length === 2 && widest <= box.left + 1, 'words: each paragraph stops where the contents begin',
+            `a paragraph's right ${px(widest)}, contents left ${px(box.left)}`);
+    }
+
+    // A block's Edit button is put in the top right corner of what it edits, and a paragraph's
+    // box has its corner under the contents: until 2026-12-19 the button lay on the contents,
+    // over the end of an entry.
+    {
+        const contents = document.getElementById('wordsContents');
+        const wrapper = document.getElementById('wordsWrapper');
+        const button = wrapper.querySelector('a.InterpreterRenderEditLink');
+        check(!!button, 'words: the block has an Edit button, put there by js.js');
+        if (button) {
+            const box = contents.getBoundingClientRect(), at = button.getBoundingClientRect(), words = wrapper.getBoundingClientRect();
+            const apart = at.right <= box.left || at.left >= box.right || at.bottom <= box.top || at.top >= box.bottom;
+            check(apart, 'words: the Edit button is off the contents',
+                `button ${px(at.left)}..${px(at.right)} x ${px(at.top)}..${px(at.bottom)}, contents ${px(box.left)}..${px(box.right)} x ${px(box.top)}..${px(box.bottom)}`);
+            const first = document.getElementById('words').getBoundingClientRect();
+            check(at.left >= words.left && at.top >= first.top - 1 && at.top <= first.top + 12, 'words: and still at the top of what it edits',
+                `button top ${px(at.top)}, first paragraph top ${px(first.top)}`);
+        }
+        const under = window.linksUnderSomething(contents);
+        check(under.length === 0, 'words: every link of its contents is on top, to be pressed',
             `${under.length} of ${contents.querySelectorAll('a').length} are not: ${under.slice(0, 2).join('; ')}`);
     }
 

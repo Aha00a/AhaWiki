@@ -295,6 +295,12 @@
 .AhaWiki .InterpreterRenderMetaWrapper.Slide {
   clear: both;
 }
+.AhaWiki .InterpreterRenderMetaWrapper.Markdown > .InterpreterRenderContent > p,
+.AhaWiki .InterpreterRenderMetaWrapper.Markdown > .InterpreterRenderContent > ul,
+.AhaWiki .InterpreterRenderMetaWrapper.Markdown > .InterpreterRenderContent > ol,
+.AhaWiki .InterpreterRenderMetaWrapper.Markdown > .InterpreterRenderContent > blockquote {
+  display: flow-root;
+}
 .AhaWiki .aspectRatioWrapper {
   clear: both;
   position: relative;

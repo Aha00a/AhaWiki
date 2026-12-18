@@ -172,6 +172,22 @@
 		&.Kanban, &.Slide {
 			clear: both;
 		}
+		// A #!Markdown block is paragraphs and lists, each a box as wide as the page, and beside
+		// the contents they ran on under them: with every one of them taking pointer events
+		// (js.js, 2026-12-19) they would take the clicks meant for the entries at their height,
+		// as the first paragraph already did. Each stands beside what floats instead, as a
+		// table's box and a query's block do. Every schema term's page begins with such a
+		// block, schema.org's description of the term, right beside its contents.
+		//
+		// Each of them and not the block: a block that is a formatting context keeps its
+		// paragraphs' outer margins inside it, and on a term's page what follows the description
+		// moved 26px down. Only what Markdown writes for text -- a table or a box of the author's
+		// own HTML has a display of its own to keep.
+		&.Markdown > .InterpreterRenderContent {
+			> p, > ul, > ol, > blockquote {
+				display: flow-root;
+			}
+		}
 	}
 	.aspectRatioWrapper {
 		clear: both;

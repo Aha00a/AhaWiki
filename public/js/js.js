@@ -140,7 +140,15 @@ document.addEventListener('DOMContentLoaded', function () {
         content.style.pointerEvents = 'none';
 
         var contentAnchorTarget = content.firstElementChild || content;
+        // Every element of the block takes them back, not the first alone. Until 2026-12-19 it was
+        // the first: in a block of several -- the paragraphs of a #!Markdown block, which is what
+        // schema.org's description of a term is on that term's page -- no link after the first
+        // paragraph could be pressed and none of its words selected. It showed the day the terms a
+        // description names became links, and most of them were in a second paragraph.
         contentAnchorTarget.style.pointerEvents = 'auto';
+        Array.prototype.forEach.call(content.children, function (child) {
+            child.style.pointerEvents = 'auto';
+        });
 
         var href = wrapper.getAttribute('data-edit-link');
         var title = wrapper.getAttribute('data-edit-title');
