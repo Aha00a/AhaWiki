@@ -667,10 +667,11 @@ controllerComponents: ControllerComponents,
    * Sets the rating a page holds, or takes it out when `ratingValue` is empty: the request behind
    * the button `PageRating.control` draws in a #!Query list and in the page's own Rating block.
    *
-   * What it does to the text is `PageRating.rate`. The save is `saveBound`'s, over the revision
-   * read here, so it is a save from the editor in everything but where the text came from: the
-   * same permission, reCAPTCHA, notification and history, and a 409 when the page was saved in
-   * between, which the client answers by asking again. It is a minor edit.
+   * What it does to the text is `PageRating.rate`, and who may ask is `PageRating.mayRate`: one of
+   * the site's admins, who may edit the page. The save is `saveBound`'s, over the revision read
+   * here, so past that question it is a save from the editor in everything but where the text
+   * came from: the same permission, reCAPTCHA, notification and history, and a 409 when the page
+   * was saved in between, which the client answers by asking again. It is a minor edit.
    *
    * A rating that is the one the page has saves nothing and answers as a success. The answer is
    * the rating the page now holds, as it is written.
@@ -688,8 +689,8 @@ controllerComponents: ControllerComponents,
           implicit val site: Site = SiteLogic.get(request.host)
           implicit val contextWikiPage: ContextWikiPage = ContextWikiPage(name).holding(connection)
           implicit val provider: RequestWrapper = contextWikiPage.requestWrapper
-          // A page that is not there answers as one the caller may not edit: which it is, is not theirs to learn.
-          Page.selectLastRevision(name).filter(_ => WikiPermission().isWritable(name, pageExists = true)) match {
+          // A page that is not there answers as one the caller may not rate: which it is, is not theirs to learn.
+          Page.selectLastRevision(name).filter(_ => PageRating.mayRate(name)) match {
             case None => Left(Forbidden("Permission denied."))
             case Some(page) => PageRating.rate(page.content, input).left.map(reason => BadRequest(reason)).map(rated => (page, rated))
           }

@@ -28,8 +28,12 @@ import scala.concurrent.Future
  * A rating set from where it is shown: `POST /actions/rating`, and the button that sends it.
  *
  * What `PageRating.rate` does to a text is PageRatingSpec's. Here is who may ask, what a request
- * leaves in the page's history, and who is shown something to press: the one who may edit the page
- * it would change, which in a list is a question about each row's page, not about the list's.
+ * leaves in the page's history, and who is shown something to press: one of the site's admins who
+ * may edit the page it would change, which in a list is a question about each row's page, not
+ * about the list's.
+ *
+ * The admins, since 2026-12-18: the rating is the site's, and for the first day whoever might edit
+ * a page could set it, on a wiki that lets every account edit.
  */
 class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
 
@@ -60,16 +64,25 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       Seq(
         s"INSERT INTO Site (seq, name, abbr, mainDomain) VALUES (81, 'RatingWiki', 'RatingWiki', '$host')",
         s"INSERT INTO SiteDomain (site, domain) VALUES (81, '$host')",
-        // Everyone reads. One account edits every page, another edits one of them.
+        // Everyone reads. One account edits every page, two others edit one of them.
         "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (81, '', 'All', '', 'All', 1)",
         "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (81, '', 'All', 'owner@example.com', 'Exact', 4)",
         "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (81, 'Rated', 'Exact', 'guest@example.com', 'Exact', 4)",
+        "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (81, 'Rated', 'Exact', 'steward@example.com', 'Exact', 4)",
         "INSERT INTO `User` (seq, nickname) VALUES (1, 'admin')",
         "INSERT INTO UserEmail (`user`, email, isPrimary) VALUES (1, 'admin@example.com', TRUE)",
         "INSERT INTO `User` (seq, nickname) VALUES (82, 'owner')",
         "INSERT INTO UserEmail (`user`, email, isPrimary) VALUES (82, 'owner@example.com', TRUE)",
         "INSERT INTO `User` (seq, nickname) VALUES (83, 'guest')",
         "INSERT INTO UserEmail (`user`, email, isPrimary) VALUES (83, 'guest@example.com', TRUE)",
+        "INSERT INTO `User` (seq, nickname) VALUES (84, 'steward')",
+        "INSERT INTO UserEmail (`user`, email, isPrimary) VALUES (84, 'steward@example.com', TRUE)",
+        "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (81, 'Rated', 'Exact', 'admin@example.com', 'Exact', 4)",
+        // The site's admins are the owner and the steward. The guest edits the page the steward
+        // edits, and is not one. The first account is the instance's administrator, and is in no
+        // site's list.
+        "INSERT INTO SiteAdmin (site, `user`) VALUES (81, 82)",
+        "INSERT INTO SiteAdmin (site, `user`) VALUES (81, 84)",
         // What a save's calculation leaves for #!Query to read, written by hand: the actors are not running.
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'name', 'Film')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', 'name', 'Rated')",
@@ -111,7 +124,7 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
   private def anonymous(method: String, url: String): FakeRequest[AnyContentAsEmpty.type] = FakeRequest(method, url).withHeaders(HOST -> host)
 
   private def as(nickname: String)(method: String, url: String): FakeRequest[AnyContentAsEmpty.type] = {
-    val seq = Map("owner" -> 82, "guest" -> 83)(nickname)
+    val seq = Map("admin" -> 1, "owner" -> 82, "guest" -> 83, "steward" -> 84)(nickname)
     anonymous(method, url).withSession(SessionLogic.sessionKeySeq -> seq.toString, SessionLogic.sessionKeyNickname -> nickname)
   }
 
@@ -170,14 +183,24 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       put("Film", film)
       status(rate(anonymous(POST, "/actions/rating"), "Film", "9")) mustBe FORBIDDEN
       status(rate(as("guest")(POST, "/actions/rating"), "Film", "9")) mustBe FORBIDDEN
+      status(rate(as("steward")(POST, "/actions/rating"), "Film", "9")) mustBe FORBIDDEN
       status(rate(as("owner")(POST, "/actions/rating"), "NoSuchPage", "9")) mustBe FORBIDDEN
       latest("Film").revision mustBe 1
     }
 
-    "let an account rate the one page it may edit" in {
+    "let an admin rate the one page it may edit" in {
       put("Rated", rated)
-      status(rate(as("guest")(POST, "/actions/rating"), "Rated", "8")) mustBe OK
+      status(rate(as("steward")(POST, "/actions/rating"), "Rated", "8")) mustBe OK
       latest("Rated").content must include("ratingValue\t8.0")
+    }
+
+    // The rating is the site's. An account that may edit the page may still write the line in the
+    // editor, as it may any other line; it is not asked for the site's rating here.
+    "refuse an account that may edit the page and is not one of the site's admins" in {
+      put("Rated", rated)
+      status(rate(as("guest")(POST, "/actions/rating"), "Rated", "8")) mustBe FORBIDDEN
+      latest("Rated").revision mustBe 1
+      latest("Rated").content mustBe rated
     }
 
     "answer a request without its form as the caller's mistake" in {
@@ -201,8 +224,21 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       found.select("[data-page=Film]").text mustBe ""
     }
 
-    "be that for the one page only, for an account that may edit one" in {
-      buttons(as("guest")(GET, "/w/List")).eachAttr("data-page") must contain theSameElementsAs Seq("Rated")
+    "be that for the one page only, for an admin that may edit one" in {
+      buttons(as("steward")(GET, "/w/List")).eachAttr("data-page") must contain theSameElementsAs Seq("Rated")
+    }
+
+    // The owner of a wiki is often this one: the instance's administrator, whom no site lists.
+    "be that for the instance's administrator, who is in no site's list of admins" in {
+      buttons(as("admin")(GET, "/w/List")).eachAttr("data-page") must contain theSameElementsAs Seq("Rated")
+      put("Rated", rated)
+      status(rate(as("admin")(POST, "/actions/rating"), "Rated", "8.5")) mustBe OK
+      latest("Rated").content must include("ratingValue\t8.5")
+    }
+
+    "be a number for an account that may edit the page and is not an admin" in {
+      buttons(as("guest")(GET, "/w/List")).size mustBe 0
+      Jsoup.parse(contentAsString(route(app, as("guest")(GET, "/w/List")).get)).select(".InterpreterQuery tbody td").eachText must contain("9.0")
     }
 
     "be a number and nothing more for a reader who may not" in {
@@ -232,9 +268,10 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       table.select("button.ratingEdit").size() mustBe 0
     }
 
-    "have each rating to press, for whoever may edit that row's page" in {
+    "have each rating to press, for an admin who may edit that row's page" in {
       rows(as("owner")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated", "Film")
-      rows(as("guest")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated")
+      rows(as("steward")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated")
+      rows(as("guest")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").size() mustBe 0
     }
   }
 
@@ -256,9 +293,10 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       page.select(".WikiColumns a[href=/w/Film]").size() mustBe 0
     }
 
-    "have each rating to press, for whoever may edit that row's page" in {
+    "have each rating to press, for an admin who may edit that row's page" in {
       rows(as("owner")(GET, "/w/schema:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated", "Film")
-      rows(as("guest")(GET, "/w/schema:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated")
+      rows(as("steward")(GET, "/w/schema:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated")
+      rows(as("guest")(GET, "/w/schema:countryOfOrigin:KR")).select("button.ratingEdit").size() mustBe 0
     }
   }
 
@@ -287,10 +325,17 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       Jsoup.parse(contentAsString(route(app, request).get)).select("dl[typeof=Rating] [property=ratingValue]")
     }
 
-    "be something to press for a reader who may edit the page" in {
+    "be something to press for an admin who may edit the page" in {
       val value = block(as("owner")(GET, "/w/Rated"))
       value.select("button.ratingEdit").attr("data-page") mustBe "Rated"
       value.select("button.ratingEdit").attr("data-rating") mustBe "9.0"
+      block(as("steward")(GET, "/w/Rated")).select("button.ratingEdit").size mustBe 1
+    }
+
+    "be the number for an account that may edit the page and is not an admin" in {
+      val value = block(as("guest")(GET, "/w/Rated"))
+      value.text mustBe "9.0"
+      value.select("button").size mustBe 0
     }
 
     // Until 2026-12-18 it was a link to a page called 9.0, which nobody had written.

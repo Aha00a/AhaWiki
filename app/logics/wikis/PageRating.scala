@@ -56,14 +56,32 @@ object PageRating {
   private val Written = """^\d{1,3}(?:\.\d)?$""".r
 
   /**
-   * Whether the reader may set `page`'s rating from where it is shown: a page that is there, that
-   * they may edit, drawn for reading. Not in a preview -- the editor is open on the text then, and
+   * Whether the reader may set `page`'s rating: one of the site's admins, who may edit the page.
+   * It is what `Wiki.rating` asks before it saves, and what decides who is shown the button.
+   *
+   * The admins, because the block is the site's own rating (above) and is published as the site's
+   * Review: an account that may edit a page is not thereby the one whose rating it is. For the
+   * first day, 2026-12-18, whoever might edit the page could set it, and a wiki that lets every
+   * account edit let every account rate.
+   *
+   * Such an account may still write the line in the editor, as it may any other line of the page;
+   * the history says who did. Locking the line there too was not done. Neither was a rating for
+   * each account -- an author on the block, and a list that shows one's own or the mean: that is
+   * for when a second person wants to rate.
+   */
+  def mayRate(page: String)(implicit wikiContext: ContextWikiPage, connection: Connection): Boolean =
+    logics.AdminLogic.isSiteAdminWhileDrawing(wikiContext.site.seq, wikiContext.requestWrapper) &&
+      wikiContext.wikiPermission.isWritable(page, pageExists = true)
+
+  /**
+   * Whether the reader is shown `page`'s rating as something to press: a page that is there, that
+   * they may rate, drawn for reading. Not in a preview -- the editor is open on the text then, and
    * a rating saved under it would make its own save a conflict.
    */
   def canRate(page: String)(implicit wikiContext: ContextWikiPage, connection: Connection): Boolean =
     wikiContext.renderingMode == RenderingMode.Normal &&
       wikiContext.setPageName.contains(page) &&
-      wikiContext.wikiPermission.isWritable(page, pageExists = true)
+      mayRate(page)
 
   /**
    * The rating as something to press. AhaWiki.Rating.js opens a field on it and posts what is typed
