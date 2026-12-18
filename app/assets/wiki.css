@@ -839,6 +839,61 @@
 .AhaWiki .wikiContent div.InterpreterQuery.empty {
   color: var(--color-muted);
 }
+.AhaWiki .wikiContent button.ratingEdit {
+  margin: 0;
+  padding: 0;
+  min-width: 2.4em;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline dotted var(--color-muted);
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.AhaWiki .wikiContent button.ratingEdit:empty::before {
+  content: "+";
+  color: var(--color-muted);
+}
+.AhaWiki .wikiContent button.ratingEdit:hover,
+.AhaWiki .wikiContent button.ratingEdit:focus-visible {
+  background: var(--color-link-hover-bg);
+}
+.AhaWiki .wikiContent button.ratingEdit:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.AhaWiki .wikiContent td > button.ratingEdit {
+  display: block;
+  width: 100%;
+}
+.AhaWiki .wikiContent button.ratingEdit[hidden] {
+  display: none;
+}
+.AhaWiki .wikiContent input.ratingInput {
+  box-sizing: border-box;
+  width: 3.6em;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-input-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: 4px;
+}
+.AhaWiki .wikiContent input.ratingInput[aria-busy=true] {
+  opacity: 0.6;
+}
+.AhaWiki .wikiContent input.ratingInput[aria-invalid=true] {
+  border-color: var(--color-flash-error-border);
+}
+.AhaWiki .wikiContent .ratingError {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8em;
+  color: var(--color-flash-error-text);
+}
 .AhaWiki .wikiContent div.Macro.OnThisDay {
   margin: 12px 0;
 }
@@ -1662,6 +1717,61 @@
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery.empty {
   color: var(--color-muted);
+}
+.AhaWiki .paperContent .page .pageContent button.ratingEdit {
+  margin: 0;
+  padding: 0;
+  min-width: 2.4em;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline dotted var(--color-muted);
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.AhaWiki .paperContent .page .pageContent button.ratingEdit:empty::before {
+  content: "+";
+  color: var(--color-muted);
+}
+.AhaWiki .paperContent .page .pageContent button.ratingEdit:hover,
+.AhaWiki .paperContent .page .pageContent button.ratingEdit:focus-visible {
+  background: var(--color-link-hover-bg);
+}
+.AhaWiki .paperContent .page .pageContent button.ratingEdit:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.AhaWiki .paperContent .page .pageContent td > button.ratingEdit {
+  display: block;
+  width: 100%;
+}
+.AhaWiki .paperContent .page .pageContent button.ratingEdit[hidden] {
+  display: none;
+}
+.AhaWiki .paperContent .page .pageContent input.ratingInput {
+  box-sizing: border-box;
+  width: 3.6em;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-input-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: 4px;
+}
+.AhaWiki .paperContent .page .pageContent input.ratingInput[aria-busy=true] {
+  opacity: 0.6;
+}
+.AhaWiki .paperContent .page .pageContent input.ratingInput[aria-invalid=true] {
+  border-color: var(--color-flash-error-border);
+}
+.AhaWiki .paperContent .page .pageContent .ratingError {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8em;
+  color: var(--color-flash-error-text);
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay {
   margin: 12px 0;

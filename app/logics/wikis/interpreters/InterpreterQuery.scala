@@ -1,6 +1,7 @@
 package logics.wikis.interpreters
 
 import com.aha00a.commons.Implicits._
+import logics.wikis.PageRating
 import logics.wikis.QueryEngine
 import logics.wikis.QueryEngine.Row
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
@@ -47,22 +48,28 @@ object InterpreterQuery extends TraitInterpreter {
     // thing about a page they may not read, and a preview renders a query for anyone.
     // Both inputs are filtered: with a class named the engine's candidates are `inClass`, and
     // without one they are the keys of `facts`.
-    val result = wikiContext.withConnection { implicit connection =>
+    val (result, rateable) = wikiContext.withConnection { implicit connection =>
       implicit val site: Site = wikiContext.site
       val inClass = if (spec.classes.isEmpty) None else Some(CalculatedSchemaOrg.selectPagesOfClasses(spec.classes).filter(wikiContext.pageCanSee))
       val facts = CalculatedSchemaOrg.selectFacts(spec.props, spec.classes)
         .filter { case (page, _, _) => wikiContext.pageCanSee(page) }
         .groupBy(_._1)
         .map { case (page, rows) => page -> rows.groupBy(_._2).map { case (prop, vs) => prop -> vs.map(_._3).sorted } }
-      QueryEngine.run(spec, facts, inClass, wikiContext.localDateNow)
+      val result = QueryEngine.run(spec, facts, inClass, wikiContext.localDateNow)
+      // The pages whose rating the reader may set from the list. Asked only when the list shows a
+      // rating, and of the rows it shows: the answer is about each page, not about this one.
+      val rateable =
+        if (spec.show.contains(PageRating.RatingValue)) result.rows.map(_.page).filter(page => PageRating.canRate(page)).toSet
+        else Set.empty[String]
+      (result, rateable)
     }
 
     if (result.rows.isEmpty) {
       """<div class="InterpreterQuery empty">No pages match.</div>"""
     } else {
       val body = spec.view match {
-        case "list" => renderList(spec, result.rows)
-        case _ => renderTable(spec, result.rows)
+        case "list" => renderList(spec, result.rows, rateable)
+        case _ => renderTable(spec, result.rows, rateable)
       }
       // Only `limit` makes the rows fewer than the total now.
       val more = if (result.total > result.rows.size) s" (showing ${result.rows.size})" else ""
@@ -77,10 +84,14 @@ object InterpreterQuery extends TraitInterpreter {
   private def value(v: String)(implicit wikiContext: ContextWikiPage): String =
     if (QueryEngine.isPlainNumber(v) && !wikiContext.setPageNameByPermission.contains(v)) v.escapeHtml() else link(v)
 
-  private def cell(row: Row, prop: String)(implicit wikiContext: ContextWikiPage): String =
-    QueryEngine.displayValues(row.values.getOrElse(prop, Seq.empty)).map(value).mkString(", ")
+  /** A rating on a page the reader may edit is set from here, if it is one rating or none yet (PageRating.control). */
+  private def cell(row: Row, prop: String, rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
+    val values = QueryEngine.displayValues(row.values.getOrElse(prop, Seq.empty))
+    if (prop == PageRating.RatingValue && values.size <= 1 && rateable(row.page)) PageRating.control(row.page, values.headOption)
+    else values.map(value).mkString(", ")
+  }
 
-  private def renderTable(spec: QueryEngine.Spec, rows: Seq[Row])(implicit wikiContext: ContextWikiPage): String = {
+  private def renderTable(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
     val head = ("Name" +: spec.show).map(h => s"<th>${h.escapeHtml()}</th>").mkString
     val columns = 1 + spec.show.size
     val sb = new StringBuilder
@@ -95,13 +106,13 @@ object InterpreterQuery extends TraitInterpreter {
         }
       }
       sb.append("<tr><td><strong>").append(link(row.page)).append("</strong></td>")
-      spec.show.foreach(prop => sb.append("<td>").append(cell(row, prop)).append("</td>"))
+      spec.show.foreach(prop => sb.append("<td>").append(cell(row, prop, rateable)).append("</td>"))
       sb.append("</tr>")
     }
     sb.append("</tbody></table>").result()
   }
 
-  private def renderList(spec: QueryEngine.Spec, rows: Seq[Row])(implicit wikiContext: ContextWikiPage): String = {
+  private def renderList(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
     val sb = new StringBuilder
     var previousGroup: Option[Option[String]] = None
     var open = false
@@ -117,7 +128,7 @@ object InterpreterQuery extends TraitInterpreter {
       }
       if (!open) { sb.append("<ul>"); open = true }
       val extra = spec.show.flatMap { prop =>
-        val values = cell(row, prop)
+        val values = cell(row, prop, rateable)
         if (values.isEmpty) None else Some(s"""<span class="queryProp">${prop.escapeHtml()}</span> $values""")
       }
       sb.append("<li>").append(link(row.page))

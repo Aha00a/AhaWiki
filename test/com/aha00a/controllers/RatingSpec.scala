@@ -1,0 +1,237 @@
+package com.aha00a.controllers
+
+import anorm.SQL
+import com.aha00a.tests.TestApplication
+import com.aha00a.tests.TestSchema
+import logics.SessionLogic
+import models.WikiActors
+import models.tables.Page
+import models.tables.Site
+import org.apache.pekko.actor.ActorSystem
+import org.jsoup.Jsoup
+import org.scalatest.BeforeAndAfterAll
+import org.scalatestplus.play.PlaySpec
+import org.scalatestplus.play.guice.GuiceOneAppPerSuite
+import play.api.Application
+import play.api.cache.SyncCacheApi
+import play.api.db.Database
+import play.api.inject.bind
+import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.mvc.AnyContentAsEmpty
+import play.api.mvc.Result
+import play.api.test.FakeRequest
+import play.api.test.Helpers._
+
+import scala.concurrent.Future
+
+/**
+ * A rating set from where it is shown: `POST /actions/rating`, and the button that sends it.
+ *
+ * What `PageRating.rate` does to a text is PageRatingSpec's. Here is who may ask, what a request
+ * leaves in the page's history, and who is shown something to press: the one who may edit the page
+ * it would change, which in a list is a question about each row's page, not about the list's.
+ */
+class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
+
+  private val dbName = TestApplication.randomDbName("rating")
+  private val actorSystem = ActorSystem(s"$dbName-actors")
+  private val host = "rating.test"
+  private implicit val site: Site = Site(81, "RatingWiki", "RatingWiki", host)
+
+  override def fakeApplication(): Application =
+    GuiceApplicationBuilder()
+      .configure(TestApplication.baseConfiguration(dbName))
+      .overrides(
+        bind[SyncCacheApi].toInstance(new TestApplication.TestSyncCacheApi),
+        bind[WikiActors].toInstance(WikiActors(actorSystem.deadLetters, actorSystem.deadLetters)),
+      )
+      .build()
+
+  private def db: Database = app.injector.instanceOf[Database]
+
+  private val film = "= Film\n[[[#!Schema Movie\nname\tFilm\n]]]\nSeen once.\n"
+  private val rated = "= Rated\n[[[#!Schema Movie\nname\tRated\n]]]\n[[[#!Schema Rating\nratingValue\t9.0\n]]]\nSeen twice.\n"
+  private val list = "= List\n[[[#!Query Movie\nshow\tratingValue\n]]]\n"
+
+  override def beforeAll(): Unit = {
+    super.beforeAll()
+    db.withConnection { implicit connection =>
+      TestSchema.createAll()
+      Seq(
+        s"INSERT INTO Site (seq, name, abbr, mainDomain) VALUES (81, 'RatingWiki', 'RatingWiki', '$host')",
+        s"INSERT INTO SiteDomain (site, domain) VALUES (81, '$host')",
+        // Everyone reads. One account edits every page, another edits one of them.
+        "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (81, '', 'All', '', 'All', 1)",
+        "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (81, '', 'All', 'owner@example.com', 'Exact', 4)",
+        "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (81, 'Rated', 'Exact', 'guest@example.com', 'Exact', 4)",
+        "INSERT INTO `User` (seq, nickname) VALUES (1, 'admin')",
+        "INSERT INTO UserEmail (`user`, email, isPrimary) VALUES (1, 'admin@example.com', TRUE)",
+        "INSERT INTO `User` (seq, nickname) VALUES (82, 'owner')",
+        "INSERT INTO UserEmail (`user`, email, isPrimary) VALUES (82, 'owner@example.com', TRUE)",
+        "INSERT INTO `User` (seq, nickname) VALUES (83, 'guest')",
+        "INSERT INTO UserEmail (`user`, email, isPrimary) VALUES (83, 'guest@example.com', TRUE)",
+        // What a save's calculation leaves for #!Query to read, written by hand: the actors are not running.
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'name', 'Film')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', 'name', 'Rated')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Rating', 'ratingValue', '9.0')",
+      ).foreach(sql => SQL(sql).execute())
+    }
+    put("Film", film)
+    put("Rated", rated)
+    put("Notes", "= Notes\njust words\n")
+    put("List", list)
+    TestApplication.resetMemoryCaches()
+  }
+
+  override def afterAll(): Unit = {
+    TestApplication.resetMemoryCaches()
+    actorSystem.terminate()
+    super.afterAll()
+  }
+
+  /** A page at revision 1, straight into the tables. */
+  private def put(name: String, content: String): Unit = db.withConnection { implicit connection =>
+    SQL("DELETE FROM PageMeta WHERE site = 81 AND name = {name}").on("name" -> name).execute()
+    SQL("DELETE FROM Page WHERE site = 81 AND name = {name}").on("name" -> name).execute()
+    SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (81, {name}, 1, NOW(), 1, '127.0.0.1', '', {content})")
+      .on("name" -> name, "content" -> content).execute()
+    SQL("INSERT INTO PageMeta (site, name, revision) VALUES (81, {name}, 1)").on("name" -> name).execute()
+  }
+
+  private def latest(name: String): Page = db.withConnection { implicit connection => Page.selectLastRevision(name).get }
+
+  private def anonymous(method: String, url: String): FakeRequest[AnyContentAsEmpty.type] = FakeRequest(method, url).withHeaders(HOST -> host)
+
+  private def as(nickname: String)(method: String, url: String): FakeRequest[AnyContentAsEmpty.type] = {
+    val seq = Map("owner" -> 82, "guest" -> 83)(nickname)
+    anonymous(method, url).withSession(SessionLogic.sessionKeySeq -> seq.toString, SessionLogic.sessionKeyNickname -> nickname)
+  }
+
+  private def rate(request: FakeRequest[AnyContentAsEmpty.type], name: String, value: String): Future[Result] =
+    route(app, request.withFormUrlEncodedBody("name" -> name, "ratingValue" -> value)).get
+
+  private def ratingOf(result: Future[Result]): Option[String] = (contentAsJson(result) \ "ratingValue").asOpt[String]
+
+  "POST /actions/rating" should {
+    "give a page its rating, as one more revision of the page" in {
+      put("Film", film)
+      val result = rate(as("owner")(POST, "/actions/rating"), "Film", "9")
+      status(result) mustBe OK
+      ratingOf(result) mustBe Some("9.0")
+      val page = latest("Film")
+      page.revision mustBe 2
+      page.content mustBe "= Film\n[[[#!Schema Movie\nname\tFilm\n]]]\n[[[#!Schema Rating\nratingValue\t9.0\n]]]\nSeen once.\n"
+      page.comment mustBe "Rating 9.0"
+    }
+
+    "save nothing when the rating is the one the page has" in {
+      put("Rated", rated)
+      val result = rate(as("owner")(POST, "/actions/rating"), "Rated", "9")
+      status(result) mustBe OK
+      ratingOf(result) mustBe Some("9.0")
+      latest("Rated").revision mustBe 1
+    }
+
+    "change it, and take it out for an empty one" in {
+      put("Rated", rated)
+      ratingOf(rate(as("owner")(POST, "/actions/rating"), "Rated", "7.5")) mustBe Some("7.5")
+      latest("Rated").content must include("ratingValue\t7.5")
+      val removed = rate(as("owner")(POST, "/actions/rating"), "Rated", "")
+      status(removed) mustBe OK
+      ratingOf(removed) mustBe None
+      val page = latest("Rated")
+      page.revision mustBe 3
+      page.content must not include "Rating"
+      page.comment mustBe "Rating removed"
+    }
+
+    "say why a value is not a rating, and leave the page" in {
+      put("Film", film)
+      val result = rate(as("owner")(POST, "/actions/rating"), "Film", "eleven")
+      status(result) mustBe BAD_REQUEST
+      contentAsString(result) must include("eleven")
+      status(rate(as("owner")(POST, "/actions/rating"), "Film", "11")) mustBe BAD_REQUEST
+      status(rate(as("owner")(POST, "/actions/rating"), "Notes", "9")) mustBe BAD_REQUEST
+      latest("Film").revision mustBe 1
+      latest("Notes").revision mustBe 1
+    }
+
+    // The same answer for a page that is not there as for one the caller may not edit: which of
+    // the two it is, is not theirs to learn.
+    "refuse whoever may not edit the page" in {
+      put("Film", film)
+      status(rate(anonymous(POST, "/actions/rating"), "Film", "9")) mustBe FORBIDDEN
+      status(rate(as("guest")(POST, "/actions/rating"), "Film", "9")) mustBe FORBIDDEN
+      status(rate(as("owner")(POST, "/actions/rating"), "NoSuchPage", "9")) mustBe FORBIDDEN
+      latest("Film").revision mustBe 1
+    }
+
+    "let an account rate the one page it may edit" in {
+      put("Rated", rated)
+      status(rate(as("guest")(POST, "/actions/rating"), "Rated", "8")) mustBe OK
+      latest("Rated").content must include("ratingValue\t8.0")
+    }
+
+    "answer a request without its form as the caller's mistake" in {
+      status(route(app, as("owner")(POST, "/actions/rating").withFormUrlEncodedBody("ratingValue" -> "9")).get) mustBe BAD_REQUEST
+    }
+  }
+
+  "a rating in a #!Query list" should {
+    def buttons(request: FakeRequest[AnyContentAsEmpty.type]) = {
+      put("Rated", rated)
+      Jsoup.parse(contentAsString(route(app, request).get)).select(".InterpreterQuery button.ratingEdit")
+    }
+
+    "be something to press for each page the reader may edit" in {
+      val found = buttons(as("owner")(GET, "/w/List"))
+      found.eachAttr("data-page") must contain theSameElementsAs Seq("Film", "Rated")
+      found.select("[data-page=Rated]").attr("data-rating") mustBe "9.0"
+      found.select("[data-page=Rated]").text mustBe "9.0"
+      // An empty button, so the column still sorts an unrated page as one with no value.
+      found.select("[data-page=Film]").attr("data-rating") mustBe ""
+      found.select("[data-page=Film]").text mustBe ""
+    }
+
+    "be that for the one page only, for an account that may edit one" in {
+      buttons(as("guest")(GET, "/w/List")).eachAttr("data-page") must contain theSameElementsAs Seq("Rated")
+    }
+
+    "be a number and nothing more for a reader who may not" in {
+      buttons(anonymous(GET, "/w/List")).size mustBe 0
+      put("Rated", rated)
+      val cells = Jsoup.parse(contentAsString(route(app, anonymous(GET, "/w/List")).get)).select(".InterpreterQuery tbody td")
+      cells.eachText must contain("9.0")
+      cells.select("a[href=/w/9.0]").size mustBe 0
+    }
+  }
+
+  "a page's own Rating block" should {
+    def block(request: FakeRequest[AnyContentAsEmpty.type]) = {
+      put("Rated", rated)
+      Jsoup.parse(contentAsString(route(app, request).get)).select("dl[typeof=Rating] [property=ratingValue]")
+    }
+
+    "be something to press for a reader who may edit the page" in {
+      val value = block(as("owner")(GET, "/w/Rated"))
+      value.select("button.ratingEdit").attr("data-page") mustBe "Rated"
+      value.select("button.ratingEdit").attr("data-rating") mustBe "9.0"
+    }
+
+    // Until 2026-12-18 it was a link to a page called 9.0, which nobody had written.
+    "be the number for one who may not, and a link to nothing" in {
+      val value = block(anonymous(GET, "/w/Rated"))
+      value.text mustBe "9.0"
+      value.select("button").size mustBe 0
+      value.select("a").size mustBe 0
+    }
+
+    "be only shown in a preview, where the editor has the text" in {
+      val result = route(app, as("owner")(POST, "/preview").withFormUrlEncodedBody("name" -> "Rated", "text" -> rated)).get
+      status(result) mustBe OK
+      val document = Jsoup.parse(contentAsString(result))
+      document.select("dl[typeof=Rating] [property=ratingValue]").text mustBe "9.0"
+      document.select("button.ratingEdit").size mustBe 0
+    }
+  }
+}

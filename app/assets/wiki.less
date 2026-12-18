@@ -660,6 +660,71 @@
 			}
 		}
 
+		// A rating that is set where it is shown (PageRating.control, AhaWiki.Rating.js): in a #!Query
+		// list and in a page's own Rating block, for a reader who may edit the page. The button is
+		// drawn as the number it holds, with a dotted line under the number to say it can be pressed.
+		// With no rating yet it is empty and the + is drawn here: a mark in its text would be what the
+		// column sorts and filters by.
+		button.ratingEdit {
+			margin: 0;
+			padding: 0;
+			min-width: 2.4em;
+			font: inherit;
+			color: inherit;
+			text-align: left;
+			text-decoration: underline dotted var(--color-muted);
+			text-underline-offset: 3px;
+			background: none;
+			border: 0;
+			border-radius: 4px;
+			cursor: pointer;
+
+			&:empty::before {
+				content: "+";
+				color: var(--color-muted);
+			}
+			&:hover, &:focus-visible {
+				background: var(--color-link-hover-bg);
+			}
+			&:focus-visible {
+				outline: 2px solid var(--color-focus-ring);
+				outline-offset: 1px;
+			}
+		}
+		// In a table the whole cell is what is pressed: a + alone is too small for a finger.
+		td > button.ratingEdit {
+			display: block;
+			width: 100%;
+		}
+		// While its field is open the button is `hidden`, and the rule above would show it all the same:
+		// the browser's own rule for the attribute is the weakest there is.
+		button.ratingEdit[hidden] {
+			display: none;
+		}
+		input.ratingInput {
+			box-sizing: border-box;
+			width: 3.6em;
+			padding: 0 4px;
+			font: inherit;
+			color: var(--color-text);
+			background: var(--color-input-bg);
+			border: 1px solid var(--color-input-border);
+			border-radius: 4px;
+
+			&[aria-busy=true] {
+				opacity: 0.6;
+			}
+			&[aria-invalid=true] {
+				border-color: var(--color-flash-error-border);
+			}
+		}
+		.ratingError {
+			display: block;
+			margin-top: 2px;
+			font-size: 0.8em;
+			color: var(--color-flash-error-text);
+		}
+
 		// [[OnThisDay]]: a card of rows, date | property | page. Not floated like the boxes above — it
 		// is the content of a day page, not a margin note. A date written without a year has an
 		// empty .date, which gets a dash so the column still reads as a column.

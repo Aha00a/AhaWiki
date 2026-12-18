@@ -241,6 +241,8 @@ object InterpreterSchema extends TraitInterpreter {
     val pageUrl: Option[String] = baseUrl.map(base => s"$base/w/${logics.wikis.PageNameUrl.encode(wikiContext.name)}")
 
     val seqPropertyUsed: Seq[String] = parseResult.seqSeqField.flatMap(_.headOption)
+    // Asked only of a Rating block: every other block of every page would ask for nothing.
+    lazy val canRate: Boolean = wikiContext.withConnection { implicit connection => logics.wikis.PageRating.canRate(wikiContext.name) }
 
     val dl =
       <dl vocab="https://schema.org/" typeof={parseResult.typeofValue}>
@@ -291,6 +293,12 @@ object InterpreterSchema extends TraitInterpreter {
                           <dd class="schemaFieldValue schemaFieldImage" property={key}><img src={normalizeUrlValue(v, baseUrl)} alt={s"${wikiContext.name} $key"}></img></dd>
                         case v if urlKeys.contains(key) =>
                           <dd class="schemaFieldValue" property={key}>{XML.loadString(AhaMarkLink(normalizeUrlValue(v, baseUrl)).toHtmlString(pageNameSet))}</dd>
+                        // A page's own rating: a number, and for a reader who may edit the page something to press.
+                        // Until 2026-12-18 it went to the last case and was a link to a page called 9.0.
+                        case v if key == logics.wikis.PageRating.RatingValue && logics.wikis.PageRating.isRating(parseResult) =>
+                          <dd class="schemaFieldValue" property={key}>{
+                            if (canRate) scala.xml.Unparsed(logics.wikis.PageRating.control(wikiContext.name, Some(v))) else scala.xml.Text(v)
+                          }</dd>
                         case v if isDateKey(key) =>
                           <dd class="schemaFieldValue" property={key}>
                             {XML.loadString(AhaMarkLink(v).toHtmlString(pageNameSet))}

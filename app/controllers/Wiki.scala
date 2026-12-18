@@ -13,6 +13,7 @@ import com.github.difflib.DiffUtils
 import com.github.difflib.UnifiedDiffUtils
 import logics._
 import logics.wikis.PageLogic
+import logics.wikis.PageRating
 import logics.wikis.PageTemplate
 import logics.wikis.RawHtml
 import logics.wikis.WikiPermission
@@ -40,6 +41,7 @@ import play.api.data.Form
 import play.api.data.Forms._
 import play.api.db.Database
 import play.api.libs.json.JsValue
+import play.api.libs.json.Json
 import play.api.libs.ws.WSClient
 import play.api.mvc._
 
@@ -661,6 +663,52 @@ controllerComponents: ControllerComponents,
     else lines.take(seeAlsoGeneratedLineIndex)
   }
 
+  /**
+   * Sets the rating a page holds, or takes it out when `ratingValue` is empty: the request behind
+   * the button `PageRating.control` draws in a #!Query list and in the page's own Rating block.
+   *
+   * What it does to the text is `PageRating.rate`. The save is `saveBound`'s, over the revision
+   * read here, so it is a save from the editor in everything but where the text came from: the
+   * same permission, reCAPTCHA, notification and history, and a 409 when the page was saved in
+   * between, which the client answers by asking again. It is a minor edit.
+   *
+   * A rating that is the one the page has saves nothing and answers as a success. The answer is
+   * the rating the page now holds, as it is written.
+   */
+  def rating(): Action[AnyContent] = Action.async { implicit request =>
+    Form(tuple(
+      "name" -> text,
+      "ratingValue" -> text,
+      "recaptcha" -> default(text, ""),
+      "saveSenderId" -> optional(text),
+    )).bindFromRequest().fold(
+      withErrors => Future.successful(badForm(withErrors)),
+      { case (name, input, recaptcha, saveSenderId) =>
+        val read: Either[Result, (Page, PageRating.Rated)] = database.withConnection { implicit connection =>
+          implicit val site: Site = SiteLogic.get(request.host)
+          implicit val contextWikiPage: ContextWikiPage = ContextWikiPage(name).holding(connection)
+          implicit val provider: RequestWrapper = contextWikiPage.requestWrapper
+          // A page that is not there answers as one the caller may not edit: which it is, is not theirs to learn.
+          Page.selectLastRevision(name).filter(_ => WikiPermission().isWritable(name, pageExists = true)) match {
+            case None => Left(Forbidden("Permission denied."))
+            case Some(page) => PageRating.rate(page.content, input).left.map(reason => BadRequest(reason)).map(rated => (page, rated))
+          }
+        }
+        read match {
+          case Left(refusal) => Future.successful(refusal)
+          case Right((page, rated)) =>
+            val answer = Ok(Json.obj("ratingValue" -> rated.ratingValue))
+            if (rated.text == page.content) {
+              Future.successful(answer)
+            } else {
+              val comment = rated.ratingValue.map(value => s"Rating $value").getOrElse("Rating removed")
+              saveBound(name, (page.revision.toInt, rated.text, comment, Some(true), recaptcha, None, None, saveSenderId, None))
+                .map(saved => if (saved.header.status == OK) answer else saved)
+            }
+        }
+      },
+    )
+  }
 
   def delete(): Action[AnyContent] = Action { implicit request => withForm(Form("name" -> text)) { name =>
     AfterCommit.withTransaction(database) { implicit after => implicit connection =>

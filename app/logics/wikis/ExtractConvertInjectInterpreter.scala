@@ -97,6 +97,14 @@ class ExtractConvertInjectInterpreter() extends ExtractConvertInject {
   /** The blocks `extract` took out, in page order, each with its #! line. */
   def blocks: Seq[String] = arrayBuffer.map { case (_, body) => withInterpreter(body) }.toSeq
 
+  /**
+   * The same blocks, each with the lines of the text it opens and closes on, counted from 1. For
+   * code that changes one block of a page's text without drawing the page (PageRating).
+   */
+  def blocksWithLines: Seq[(String, Int, Int)] = arrayBuffer.toSeq.flatMap { case (key, body) =>
+    chunkMap.get(key).map(chunk => (withInterpreter(body), chunk.lineStart, chunk.lineEnd))
+  }
+
   override def convert(s: String)(implicit wikiContext: ContextWikiPage): String = Interpreters.toHtmlString(withInterpreter(s))
 
   override def inject(s: String)(implicit wikiContext: ContextWikiPage): String = {

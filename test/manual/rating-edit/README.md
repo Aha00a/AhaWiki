@@ -1,0 +1,42 @@
+# Rating edit harness
+
+Presses the ratings of a `#!Query` list and of a page's own Rating block with the real
+`AhaWiki.Rating.js`, `wiki.css` and tablesorter, without a server or a login, and checks what
+setting a rating from where it is shown is for:
+
+ * **How it stands**: drawn as the number it holds; with no rating an empty button whose `+` is the
+   stylesheet's, so the column still sorts it as a page with no value; in a table the whole cell is
+   what is pressed; a page the reader may not edit has its number and nothing to press.
+ * **Enter** sends what was typed, for that row's page, with the tokens a save carries; the button
+   then shows the rating as the server wrote it (`9` becomes `9.0`), and the next row's field opens.
+   Shift+Enter goes back a row. A rating left as it is sends nothing.
+ * **Leaving the field** saves; **Escape** leaves the rating as it was; **an emptied field** takes it out.
+ * **A 409** — the page saved by someone else in between — is answered by asking again.
+ * **A refusal** leaves the field open with what was typed and the reason under it: the server's own
+   words for a value that is not a rating.
+ * **The table** keeps its rows where they are while ratings are set, and sorts by the new ones afterwards.
+ * **The page's own rating** reloads the page; one set from a list does not.
+
+The server is answered here by a few lines that stand in for `Wiki.rating`: `Locked` may not be
+edited, `Busy` is in conflict twice, everything else is rated as the server would. What the server
+really does is `RatingSpec`'s and `PageRatingSpec`'s.
+
+The markup is what `InterpreterQuery` and `InterpreterSchema` write for a reader who may edit,
+copied in. `RatingSpec` pins what they write; nothing checks that this copy matches it, so change
+both together.
+
+It exists because the first stylesheet showed the button and its field together: in a table the
+button is `display: block` to fill its cell, and that outranks the browser's own rule for `hidden`.
+
+The result is printed on the page as `PASS`/`FAIL` lines. `?theme=dark` draws it in the dark theme.
+
+## Running it
+
+`npm run harnesses -- rating-edit` opens it in headless Chrome and says whether it passed. To look
+at it, serve the repository root (the Browser pane refuses `file://`):
+
+```bash
+python -m http.server 9998
+```
+
+and open `http://localhost:9998/test/manual/rating-edit/`.

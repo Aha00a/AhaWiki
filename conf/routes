@@ -26,6 +26,7 @@ GET           /ws/w/*nameEncoded                     controllers.WikiRealtime.wa
 POST          /actions/delete                        controllers.Wiki.delete()
 POST          /actions/deleteLastRevision            controllers.Wiki.deleteLastRevision()
 POST          /actions/rename                        controllers.Wiki.rename()
+POST          /actions/rating                        controllers.Wiki.rating()
 POST          /actions/syncGoogleSpreadsheet         controllers.WikiSpreadsheet.syncGoogleSpreadsheet()
 POST          /preview                               controllers.Wiki.preview()
 

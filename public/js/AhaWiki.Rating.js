@@ -1,0 +1,204 @@
+// A page's rating, set from where it is shown.
+//
+// The server draws a rating as <button class="ratingEdit" data-page data-rating> for a reader who
+// may edit the page it belongs to (PageRating.control): in a #!Query list that shows `ratingValue`,
+// one per row, and in a page's own Rating block. Pressing one puts a field in its place.
+//
+//   Enter        saves, and in a list opens the next row's field (Shift+Enter the one before), so
+//                a column of unrated pages is filled by typing a number and Enter, again and again
+//   leaving it   saves
+//   Escape       leaves it as it was
+//   empty        takes the rating out
+//
+// What is typed is not judged here. POST /actions/rating (Wiki.rating) says whether it is a rating
+// and how it is written -- `9` comes back as `9.0` -- and its words are shown when it is not one.
+// The save is an ordinary revision of that page, so it is undone from the page's history.
+//
+// The server answers 409 when the page was saved between its reading the text and its writing it.
+// It reads the page again on each request, so the answer to that is to ask again.
+(function () {
+    if (typeof window.AhaWiki === 'undefined') {
+        window.AhaWiki = {};
+    }
+
+    var Selector = 'button.ratingEdit';
+    var Attempts = 3;
+
+    // Fetched here in its own few lines, as the account page does: one write at a time, on a key.
+    // AhaWiki.Kanban.js says why its own is shared between its calls and with nobody else.
+    var csrfToken = function () {
+        return fetch('/api/csrf', { credentials: 'same-origin' })
+            .then(function (response) { return response.json().catch(function () { return {}; }); })
+            .then(function (token) { return token && token.value ? token.value : ''; });
+    };
+
+    var refusal = function (status, text) {
+        if (status === 400 && text) { return text; }
+        if (status === 403) { return 'Not saved: you may not edit this page, or you are no longer logged in.'; }
+        if (status === 409) { return 'Not saved: the page was being changed. Try again.'; }
+        return 'Not saved. (status=' + status + ')';
+    };
+
+    // Resolves to the rating the page now holds, '' for none.
+    var save = function (page, value, attempt) {
+        return Promise.all([csrfToken(), window.AhaWiki.ReCaptcha.token('save')]).then(function (tokens) {
+            var params = new URLSearchParams();
+            params.set('name', page);
+            params.set('ratingValue', value);
+            params.set('recaptcha', tokens[1] || '');
+            params.set('saveSenderId', window.AhaWiki.SenderId.get());
+            return fetch('/actions/rating', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Csrf-Token': tokens[0], 'X-CSRF-Token': tokens[0], 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: params.toString()
+            });
+        }).then(function (response) {
+            if (response.status === 409 && attempt + 1 < Attempts) {
+                return save(page, value, attempt + 1);
+            }
+            if (!response.ok) {
+                return response.text().then(function (text) { throw new Error(refusal(response.status, text)); });
+            }
+            return response.json().then(function (answer) { return answer && answer.ratingValue ? String(answer.ratingValue) : ''; });
+        });
+    };
+
+    // The page being read, as AhaWiki.PageView.js is told it. '' where no page is.
+    var thisPage = function () {
+        var script = document.querySelector('script[data-page-name]');
+        return script ? (script.getAttribute('data-page-name') || '') : '';
+    };
+
+    var show = function (button, rating) {
+        button.setAttribute('data-rating', rating);
+        button.textContent = rating;
+        // A sorted table keeps what its cells said when it was set up. Told of the one cell, it sorts
+        // and filters by the new rating from the next click on, and leaves the rows where they are:
+        // a row that jumped away on Enter would take the next field with it.
+        var cell = button.closest('td');
+        var table = button.closest('table');
+        if (cell && table && table.config && window.jQuery) {
+            window.jQuery(table).trigger('updateCell', [cell, false]);
+        }
+    };
+
+    // The other ratings of the same list that are on the screen, in the order they stand in.
+    var neighbour = function (button, step) {
+        var list = button.closest('table, ul');
+        if (!list) { return null; }
+        var all = Array.prototype.filter.call(list.querySelectorAll(Selector), function (other) {
+            return other === button || other.offsetParent !== null;
+        });
+        return all[all.indexOf(button) + step] || null;
+    };
+
+    var open = function (button) {
+        if (button.hidden) { return; }
+        var page = button.getAttribute('data-page') || '';
+        var before = button.getAttribute('data-rating') || '';
+
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'ratingInput';
+        input.inputMode = 'decimal';
+        input.autocomplete = 'off';
+        input.maxLength = 5;
+        input.value = before;
+        input.setAttribute('aria-label', 'Rating of ' + page);
+
+        var message = null;
+        var done = false;
+        var saving = false;
+
+        var say = function (text) {
+            if (message) { message.remove(); message = null; }
+            input.removeAttribute('aria-invalid');
+            if (text) {
+                message = document.createElement('span');
+                message.className = 'ratingError';
+                message.setAttribute('role', 'alert');
+                message.textContent = text;
+                input.after(message);
+                input.setAttribute('aria-invalid', 'true');
+            }
+        };
+
+        var close = function () {
+            done = true;
+            say('');
+            input.remove();
+            button.hidden = false;
+        };
+
+        // `then` is told whether the field closed. It did not if the server refused: the field stays
+        // with what was typed and the server's words under it.
+        var commit = function (then) {
+            if (done || saving) { return; }
+            var value = input.value.trim();
+            if (value === before) {
+                close();
+                then(true);
+                return;
+            }
+            saving = true;
+            input.readOnly = true;
+            input.setAttribute('aria-busy', 'true');
+            say('');
+            save(page, value, 0).then(function (rating) {
+                close();
+                show(button, rating);
+                if (page === thisPage()) {
+                    // The page's own text has changed under its section links, which name the
+                    // revision and the lines they were drawn from.
+                    window.AhaWiki.Rating.reload();
+                    return;
+                }
+                then(true);
+            }, function (error) {
+                saving = false;
+                input.readOnly = false;
+                input.removeAttribute('aria-busy');
+                say(error && error.message ? error.message : 'Not saved: the server could not be reached.');
+                then(false);
+            });
+        };
+
+        input.addEventListener('keydown', function (event) {
+            if (event.isComposing) { return; }
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                var next = neighbour(button, event.shiftKey ? -1 : 1);
+                commit(function (closed) {
+                    if (!closed) { input.focus(); return; }
+                    if (next) { open(next); } else { button.focus(); }
+                });
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                if (saving) { return; }
+                close();
+                button.focus();
+            }
+        });
+        input.addEventListener('input', function () { say(''); });
+        input.addEventListener('blur', function () { commit(function () {}); });
+
+        button.hidden = true;
+        button.after(input);
+        input.focus();
+        input.select();
+    };
+
+    document.addEventListener('click', function (event) {
+        var button = event.target && event.target.closest ? event.target.closest(Selector) : null;
+        if (button) {
+            event.preventDefault();
+            open(button);
+        }
+    });
+
+    window.AhaWiki.Rating = {
+        // Its own name so that a harness, which has no page to load again, can stand in for it.
+        reload: function () { window.location.reload(); }
+    };
+})();
