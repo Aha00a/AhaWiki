@@ -44,18 +44,28 @@ object PageLogic {
     if (text.length <= DescriptionMaxLength) text else text.take(DescriptionMaxLength).trim + "..."
   }
 
-  def extractDescription(content: String)(implicit wikiContext: ContextWikiPage): Option[String] = {
-    val pageContent = PageContent(content)
-    if (pageContent.redirect.nonEmpty) {
-      None
-    } else {
-      val contentWithoutSchemaBlocks = regexSchemaBlock.replaceAllIn(content, "")
-      val text = decodePercentEncodedText(Interpreters.toText(contentWithoutSchemaBlocks))
-        .replaceAll("""\s+""", " ")
-        .trim
-      text.toOption.map(truncateDescription)
-    }
-  }
+  private def textOf(content: String)(implicit wikiContext: ContextWikiPage): String =
+    decodePercentEncodedText(Interpreters.toText(content)).replaceAll("""\s+""", " ").trim
+
+  /**
+   * What a page says, as against what it is: its text without its #!Schema blocks. An infobox is
+   * drawn over a page's text and reads «Movie Name Parasite Director …», and a few words about the
+   * page should not begin there. Empty for a page that is nothing but such blocks.
+   */
+  def bodyText(content: String)(implicit wikiContext: ContextWikiPage): String =
+    textOf(regexSchemaBlock.replaceAllIn(content, ""))
+
+  def extractDescription(content: String)(implicit wikiContext: ContextWikiPage): Option[String] =
+    if (PageContent(content).redirect.nonEmpty) None else bodyText(content).toOption.map(truncateDescription)
+
+  /**
+   * The text a link's preview shows the start of: what the page says, and for a page that says
+   * nothing, what its infobox does -- which is all such a page has. Until 2026-12-18 it was the
+   * page's whole text, so a film's preview began with its infobox while its description, cut from
+   * the same page, began with its first sentence.
+   */
+  def previewText(content: String)(implicit wikiContext: ContextWikiPage): String =
+    bodyText(content).toOption.getOrElse(textOf(content))
 
 
   private val regexMacroImage = """(?is)\[\[Image\((.*?)\)]]""".r

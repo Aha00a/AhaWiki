@@ -21,7 +21,10 @@ import java.nio.charset.StandardCharsets
   * is made up from its name (logics.DefaultPageLogic), and until 2026-12-18 the preview knew only
   * saved pages and answered 404 for every one of them -- half the links of a film's page. The rows
   * are the ones a page's calculation writes (CalculatedSchemaOrg), written here by hand. A site of
-  * its own, because the memory caches are shared by every spec in the JVM and keyed by site. */
+  * its own, because the memory caches are shared by every spec in the JVM and keyed by site.
+  *
+  * And what it says of a saved page that has a #!Schema block: the page's own words, not its
+  * infobox's. */
 class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
 
   private val host = "schema-preview.test"
@@ -48,6 +51,16 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
       Seq("Parasite", "Mother", "Hidden", "Notes", "Saved").foreach { name =>
         SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (74, {name}, 1, NOW(), 74, '127.0.0.1', '', {content})")
           .on("name" -> name, "content" -> s"The text of $name.").execute()
+        SQL("INSERT INTO PageMeta (site, name, revision, dateUpdated) VALUES (74, {name}, 1, NOW())").on("name" -> name).execute()
+      }
+      // Pages with an infobox, which is drawn over a page's text and is read first.
+      Seq(
+        "Film" -> "[[[#!Schema Movie\nname\tFilm\ndirector\tSomebody\n]]]\n= Film\nA family moves into a house. See https://example.com/a%20b for more.\n",
+        "OnlyABox" -> "[[[#!Schema Person\nname\tKIM Aha\njobTitle\tWriter\n]]]\n",
+        "TwoBoxes" -> "Before the boxes.\n[[[#!Schema Movie\nname\tTwoBoxes\n]]]\nBetween them.\n[[[#!Schema Rating\nratingValue\t9\n]]]\nAfter them.\n",
+      ).foreach { case (name, content) =>
+        SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (74, {name}, 1, NOW(), 74, '127.0.0.1', '', {content})")
+          .on("name" -> name, "content" -> content).execute()
         SQL("INSERT INTO PageMeta (site, name, revision, dateUpdated) VALUES (74, {name}, 1, NOW())").on("name" -> name).execute()
       }
       // A page's class is a row with no property.
@@ -177,11 +190,25 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     }
   }
 
-  "The preview" should {
-    "still be a saved page's own text" in {
+  "The preview of a saved page" should {
+    "be the page's own text" in {
       said("Saved") mustBe "The text of Saved."
       (preview("Saved") \ "revision").as[Long] mustBe 1
     }
+
+    // Until 2026-12-18 it began with the infobox, which is drawn first: «Movie Name Film Director
+    // Somebody», and the page's own words after it, if there was room left.
+    "begin with what the page says, not with what its infobox lists" in {
+      said("Film") mustBe "Film A family moves into a house. See https://example.com/a b for more."
+      said("TwoBoxes") mustBe "Before the boxes. Between them. After them."
+    }
+
+    "be the infobox when the page says nothing else" in {
+      said("OnlyABox") must (include ("KIM Aha") and include ("Writer"))
+    }
+  }
+
+  "The preview" should {
 
     "have nothing to say of a term the vocabulary does not have, or of a name that is no page" in {
       status(ask("schema:NoSuchTerm")) mustBe NOT_FOUND

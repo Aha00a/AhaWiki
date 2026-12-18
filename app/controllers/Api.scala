@@ -406,7 +406,7 @@ class Api @Inject()(
 
         case Some(page) =>
           val pageContent = PageContent(page.content)
-          val renderedText = Try(Interpreters.toText(page.content)).getOrElse(pageContent.content)
+          val renderedText = Try(PageLogic.previewText(page.content)).getOrElse(pageContent.content)
           val description = pageContent.redirect
             .map(target => s"Redirect: $target")
             .getOrElse(compactPreviewText(renderedText))
