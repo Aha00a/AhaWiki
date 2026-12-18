@@ -244,21 +244,27 @@ object DefaultPageLogic {
   private val regexTermInComment: Regex = """\[\[([^\[\]]+)]](?!\()""".r
 
   /**
-   * A description with the terms it names linked, each to its own page, in the Markdown the
-   * description is written in. 352 of the vocabulary's descriptions name one, and until 2026-12-19
-   * a term's page drew the brackets as they are written.
+   * A description with the terms it names linked, each to its own page. 352 of the vocabulary's
+   * descriptions name one, and until 2026-12-19 a term's page drew the brackets as they are
+   * written.
    *
    * A term is linked when its page exists (isDefined), which is asked of the vocabulary. One with
    * no page is left as its word: one of those named, `relatedMediaReview`, is not in the
    * vocabulary.
    *
-   * A Markdown link, not the wiki's own: the block is Markdown, which draws the wiki's markup as
-   * text. So these links have no icon before them, as a schema link elsewhere has.
+   * The link is HTML. The block is Markdown, which draws the wiki's own link markup as text; and a
+   * Markdown link, which this wrote for its first hour, is drawn as text too wherever the
+   * description is itself HTML -- FinancialIncentive's is three `<p>`s, and read «the
+   * [name](/w/schema:name) of the incentive». An anchor is drawn in both, and is nothing new
+   * there: 52 descriptions hold HTML as schema.org wrote them, 64 anchors among it.
+   *
+   * It is a plain anchor, so it has no icon before it as a schema link elsewhere has. The wiki's
+   * own link would have one, and needs a page being drawn to be made (AhaMarkLink).
    */
   def withTermsLinked(comment: String): String =
     regexTermInComment.replaceAllIn(comment, m => Regex.quoteReplacement {
       val term = m.group(1)
-      if (isDefined(s"schema:$term")) s"[$term](/w/schema:$term)" else term
+      if (isDefined(s"schema:$term")) s"""<a href="/w/schema:$term">$term</a>""" else term
     })
 
   /** What schema.org says of a term, which it writes in Markdown, as the block that draws it. */

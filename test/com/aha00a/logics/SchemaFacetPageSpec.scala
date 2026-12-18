@@ -313,9 +313,13 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
   // schema.org names another term in a description as [[term]]: 352 of the vocabulary's descriptions
   // do. Until 2026-12-19 the page of a term drew the brackets as they are written.
   "what schema.org says of a term" - {
-    "links a term it names to that term's page, in the Markdown it is written in" in {
+    // An anchor, which is drawn the same in Markdown and in the HTML some descriptions are. A
+    // Markdown link was text inside a <p>: «the [name](/w/schema:name) of the incentive».
+    "links a term it names to that term's page" in {
       assert(DefaultPageLogic.withTermsLinked("For other kinds of [[CreativeWork]], [[contentLocation]] may be more applicable.") ===
-        "For other kinds of [CreativeWork](/w/schema:CreativeWork), [contentLocation](/w/schema:contentLocation) may be more applicable.")
+        """For other kinds of <a href="/w/schema:CreativeWork">CreativeWork</a>, <a href="/w/schema:contentLocation">contentLocation</a> may be more applicable.""")
+      assert(DefaultPageLogic.withTermsLinked("<p>contains the [[name]] of the incentive</p>") ===
+        """<p>contains the <a href="/w/schema:name">name</a> of the incentive</p>""")
     }
 
     // One of the terms it names is not in the vocabulary.
@@ -330,12 +334,12 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       val written = "An [[Article]] whose content is primarily [[satirical]](https://en.wikipedia.org/wiki/Satire) in nature"
 
       assert(DefaultPageLogic.withTermsLinked(written) ===
-        "An [Article](/w/schema:Article) whose content is primarily [[satirical]](https://en.wikipedia.org/wiki/Satire) in nature")
+        """An <a href="/w/schema:Article">Article</a> whose content is primarily [[satirical]](https://en.wikipedia.org/wiki/Satire) in nature""")
     }
 
     "links exactly the terms whose page exists" in {
       Seq("Monday", "Text", "DayOfWeek", "relatedMediaReview").foreach { term =>
-        val linked = DefaultPageLogic.withTermsLinked(s"[[$term]]") === s"[$term](/w/schema:$term)"
+        val linked = DefaultPageLogic.withTermsLinked(s"[[$term]]") === s"""<a href="/w/schema:$term">$term</a>"""
         assert(linked === DefaultPageLogic.isDefined(s"schema:$term"), term)
       }
     }
