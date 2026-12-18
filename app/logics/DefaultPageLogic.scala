@@ -337,7 +337,7 @@ object DefaultPageLogic {
        |${schemaSourceLine(schemaType)}
        |${schemaClassPropertiesSection(schema, models.tables.CalculatedSchemaOrg.selectPropertiesWhereCls(schema).filter(s => wikiContext.setPageNameByPermission.contains(s.page)))}
        |== Pages
-       |${pageColumns(listSchemaOrgWithPermission.map(_.page))}
+       |${ratedList(schema).getOrElse(pageColumns(listSchemaOrgWithPermission.map(_.page)))}
        |""".stripMargin
   }
 
@@ -362,27 +362,30 @@ object DefaultPageLogic {
   }
 
   /**
-   * The pages of `cls` whose `prop` is `value`, as the #!Query that lists them with ListColumns,
-   * the highest rating first. None when the class has no such columns, or when the value cannot
-   * stand in a query's text: one that holds the end of a block, or the word a query reads as today's
-   * date. The value is one a page declared -- the caller has found it among the rows -- so it holds
-   * no tab and no line break, which is all else a line of a query could trip on.
+   * The pages of `cls` -- all of them, or those whose property is the value given in `having` --
+   * as the #!Query that lists them with ListColumns, the highest rating first. None when the class
+   * has no such columns, or when the value cannot stand in a query's text: one that holds the end
+   * of a block, or the word a query reads as today's date. The value is one a page declared -- the
+   * caller has found it among the rows -- so it holds no tab and no line break, which is all else
+   * a line of a query could trip on.
    *
    * It is a query in the page's text, not a table drawn here, so that Edit on such a page shows
    * what draws it and a site can save its own in its place. The property the page is about is left
    * out of the columns: every row would say the same in it. A query's `=` does not tell capitals
    * from small letters, so a page that wrote `kr` is listed with `KR`.
    */
-  private def ratedList(cls: String, prop: String, value: String): Option[String] =
+  private def ratedList(cls: String, having: Option[(String, String)] = None): Option[String] =
     ListColumns.get(cls)
-      .filterNot(_ => value.contains("]]]") || value.contains("[[[") || value == "today")
+      .filterNot(_ => having.exists { case (_, value) => value.contains("]]]") || value.contains("[[[") || value == "today" })
       .map { columns =>
-        s"""[[[#!Query $cls
-           |where\t$prop\t=\t$value
-           |show\t${columns.filterNot(_ == prop).mkString("\t")}
-           |sort\t${logics.wikis.PageRating.RatingValue}\tdesc
-           |limit\t${logics.wikis.QueryEngine.MaxLimit}
-           |]]]""".stripMargin
+        (Seq(s"[[[#!Query $cls")
+          ++ having.map { case (prop, value) => s"where\t$prop\t=\t$value" }
+          ++ Seq(
+            s"show\t${columns.filterNot(having.map(_._1).contains).mkString("\t")}",
+            s"sort\t${logics.wikis.PageRating.RatingValue}\tdesc",
+            s"limit\t${logics.wikis.QueryEngine.MaxLimit}",
+            "]]]",
+          )).mkString("\n")
       }
 
   private def pageColumns(pages: Seq[String]): String =
@@ -441,7 +444,7 @@ object DefaultPageLogic {
         val matching = rows.filter(_.value == v)
         val valuesInUse = rows.map(_.value).distinct.sorted
         val pages =
-          if (facet.cls.isDefined) facet.cls.flatMap(cls => ratedList(cls, facet.prop, v)).getOrElse(pageColumns(matching.map(_.page).distinct.sorted))
+          if (facet.cls.isDefined) facet.cls.flatMap(cls => ratedList(cls, Some((facet.prop, v)))).getOrElse(pageColumns(matching.map(_.page).distinct.sorted))
           else matching.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, of) =>
             s"""== ["schema:$cls:${facet.prop}:$v" ${EnglishCaseConverter.pascalCase2TitleCase(cls)}]
                |${pageColumns(of.map(_.page).distinct.sorted)}

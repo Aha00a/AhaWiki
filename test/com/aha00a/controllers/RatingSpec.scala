@@ -77,6 +77,10 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'countryOfOrigin', 'KR')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', 'countryOfOrigin', 'KR')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', 'datePublished', '2019-05-30')",
+        // What a page is, is a row with no property. Notes is an article, which nobody rates.
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', '', 'schema:Movie')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', '', 'schema:Movie')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Notes', 'Article', '', 'schema:Article')",
       ).foreach(sql => SQL(sql).execute())
     }
     put("Film", film)
@@ -212,13 +216,13 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
   // Nobody saves such a page: it is made up from its name (DefaultPageLogic), and until 2026-12-18
   // it was three columns of names, so a list of one country's films with their ratings had to be
   // written by hand, as a page of its own, for each country.
-  "the schema page of a class's pages that share a value" should {
-    def rows(request: FakeRequest[AnyContentAsEmpty.type]) = {
-      val result = route(app, request).get
-      status(result) mustBe OK
-      Jsoup.parse(contentAsString(result)).select(".InterpreterQuery table")
-    }
+  private def rows(request: FakeRequest[AnyContentAsEmpty.type]) = {
+    val result = route(app, request).get
+    status(result) mustBe OK
+    Jsoup.parse(contentAsString(result)).select(".InterpreterQuery table")
+  }
 
+  "the schema page of a class's pages that share a value" should {
     "be a table of them, the rated ones first, with when and by whom" in {
       put("Rated", rated)
       val table = rows(anonymous(GET, "/w/schema:Movie:countryOfOrigin:KR"))
@@ -230,6 +234,25 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
     "have each rating to press, for whoever may edit that row's page" in {
       rows(as("owner")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated", "Film")
       rows(as("guest")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated")
+    }
+  }
+
+  // `schema:Movie`: every film. The same table, for the same classes.
+  "the schema page of a class" should {
+    "be a table of its pages, the rated ones first, when the class is one this wiki rates" in {
+      put("Rated", rated)
+      val table = rows(anonymous(GET, "/w/schema:Movie"))
+      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "ratingValue", "datePublished", "director")
+      table.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Rated 9.0 2019-05-30", "Film")
+      rows(as("owner")(GET, "/w/schema:Movie")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated", "Film")
+    }
+
+    "list its pages by name when it is not" in {
+      val result = route(app, anonymous(GET, "/w/schema:Article")).get
+      status(result) mustBe OK
+      val page = Jsoup.parse(contentAsString(result))
+      page.select(".InterpreterQuery").size() mustBe 0
+      page.select("a[href=/w/Notes]").size() must be > 0
     }
   }
 

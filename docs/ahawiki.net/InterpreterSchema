@@ -274,7 +274,7 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
 [[[#!Table tsv 1
 주소	보여 주는 것	링크되는 곳
 `schema:Schema`	쓰이는 클래스 전체	각 클래스
-`schema:TVSeries`	그 클래스의 페이지, 쓰인 속성 목록	`schema:TVSeries:publisher`
+`schema:TVSeries`	그 클래스의 페이지, 쓰인 속성 목록. 평점을 매기는 클래스면 페이지는 평점 표(아래)	`schema:TVSeries:publisher`
 `schema:publisher`	그 속성을 쓴 페이지, 클래스·값별	`schema:TVSeries:publisher`
 `schema:TVSeries:publisher`	한 클래스 안에서 값별	값의 위키 페이지
 `schema:publisher:JTBC`	클래스에 상관없이 그 값을 가진 페이지	`schema:TVSeries:publisher:JTBC`
@@ -293,7 +293,7 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
 
 === 평점 표로 나오는 목록
 
-`schema:Movie:countryOfOrigin:JP` 처럼 한 클래스에서 한 값을 가진 페이지를 모은 목록은, 평점을 매기는 클래스면 이름만 늘어놓지 않고 표로 나옵니다(2026-12-18). 칸은 평점, 나온 날, 만든 사람이고 평점 높은 것부터입니다. 평점 칸은 그 자리에서 고칩니다(위 «편집기 없이 평점 지정»).
+`schema:Movie` 처럼 한 클래스의 페이지 전체나, `schema:Movie:countryOfOrigin:JP` 처럼 그 가운데 한 값을 가진 페이지를 모은 목록은, 평점을 매기는 클래스면 이름만 늘어놓지 않고 표로 나옵니다(2026-12-18). 칸은 평점, 나온 날, 만든 사람이고 평점 높은 것부터입니다. 평점 칸은 그 자리에서 고칩니다(위 «편집기 없이 평점 지정»).
 
 [[[#!Table tsv 1
 클래스	이름 뒤의 칸
@@ -314,7 +314,8 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
 '''왜 엔진이 그리나.''' 그 전에는 나라마다 페이지를 손으로 만들었습니다. aha00a.com 에 한국영화·한국드라마가 그렇게 있었고, 같은 날 일본영화·일본드라마를 똑같이 만들다가, 이름만 다른 같은 질의를 페이지마다 적고 있다는 것을 알았습니다. 어느 칸을 보일지는 위키마다 정하게 하지 않고 엔진에 적었습니다(`DefaultPageLogic.ListColumns`). 클래스 색과 같은 방식입니다. 다섯 클래스는 그때 평점이 적혀 있던 클래스입니다.
 
  * 예능을 뺀 드라마 목록처럼 조건이 더 있는 목록은 여전히 페이지를 만들어 `#!Query` 로 적습니다.
- * 클래스 페이지(`schema:Movie`)와 클래스를 가리지 않는 값 페이지(`schema:countryOfOrigin:JP`)는 그대로 이름 목록입니다.
+ * 클래스를 가리지 않는 값 페이지(`schema:countryOfOrigin:JP`)는 그대로 클래스별 이름 목록입니다. 클래스마다 칸이 달라 표 하나로 그릴 수 없고, 클래스 제목을 누르면 그 클래스의 표로 갑니다.
+ * 클래스 페이지는 처음에 이름 목록으로 두었다가 같은 날 표로 바꿨습니다. 그 클래스 전체를 평점순으로 보는 곳이 따로 없었습니다.
 
 === 링크에 마우스를 올리면
 
