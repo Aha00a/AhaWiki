@@ -237,10 +237,30 @@ object DefaultPageLogic {
   // to Markdown, and nothing else to the wiki.
   private val regexCodeInComment: Regex = """```([^`\n]+)```""".r
 
+  // schema.org names another term in a description as [[term]].
+  private val regexTermInComment: Regex = """\[\[([^\[\]]+)]]""".r
+
+  /**
+   * A description with the terms it names linked, each to its own page, in the Markdown the
+   * description is written in. 352 of the vocabulary's descriptions name one, and until 2026-12-19
+   * a term's page drew the brackets as they are written.
+   *
+   * A term is linked when its page exists (isDefined), which is asked of the vocabulary. One with
+   * no page is left as its word: two of those named are not in the vocabulary at all.
+   *
+   * A Markdown link, not the wiki's own: the block is Markdown, which draws the wiki's markup as
+   * text. So these links have no icon before them, as a schema link elsewhere has.
+   */
+  def withTermsLinked(comment: String): String =
+    regexTermInComment.replaceAllIn(comment, m => Regex.quoteReplacement {
+      val term = m.group(1)
+      if (isDefined(s"schema:$term")) s"[$term](/w/schema:$term)" else term
+    })
+
   /** What schema.org says of a term, which it writes in Markdown, as the block that draws it. */
   private def schemaCommentBlock(schemaType: CalculatedSchemaOrg.SchemaType): String = {
     val comment = regexCodeInComment.replaceAllIn(schemaType.comment.replaceAll("\\\\n", "\n"), m => Regex.quoteReplacement("`" + m.group(1) + "`"))
-    "[[[#!Markdown\n" + comment + "\n]]]"
+    "[[[#!Markdown\n" + withTermsLinked(comment) + "\n]]]"
   }
 
   /** How many pages the rows are of. A page is counted once, however many rows it has. */
@@ -250,9 +270,6 @@ object DefaultPageLogic {
 
   private val noPagesWithProperty = "No page has this property."
   private val noPagesWithValue = "No page has this value."
-
-  // schema.org names another term in a description as [[term]].
-  private val regexTermInComment: Regex = """\[\[([^\[\]]+)]]""".r
 
   // As many names as a preview lists. It shows some four hundred letters (Api.pagePreview).
   private val namesInSummary = 40
@@ -304,7 +321,8 @@ object DefaultPageLogic {
             if (schema(0).isUpper) models.tables.CalculatedSchemaOrg.selectWhereCls(schema)
             else models.tables.CalculatedSchemaOrg.selectWhereProp(schema)
           )
-          val comment = regexTermInComment.replaceAllIn(Interpreters.toText(schemaCommentBlock(schemaType)), m => Regex.quoteReplacement(m.group(1)))
+          // The terms it names are links in the block by now, and a link's text is its words.
+          val comment = Interpreters.toText(schemaCommentBlock(schemaType))
           val kept = if (comment.length <= commentInSummary) comment else comment.take(commentInSummary).trim + "..."
           (kept +: Seq(pageCount(rows)).filter(_ => rows.nonEmpty)).mkString(" ")
         }

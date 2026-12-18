@@ -347,6 +347,14 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       page.select(".WikiColumns a[href=/w/Film]").size() mustBe 0
     }
 
+    // schema.org's own words for the property name two other terms, each in [[ ]].
+    "link the terms its description names, and draw no bracket" in {
+      val page = drawn("/w/schema:countryOfOrigin")
+      page.select("a[href=/w/schema:CreativeWork]").eachText().toArray.toSeq mustBe Seq("CreativeWork")
+      page.select("a[href=/w/schema:contentLocation]").eachText().toArray.toSeq mustBe Seq("contentLocation")
+      page.select("div[role=main], .wikiContent").text must not include "[["
+    }
+
     "list one class's values the same way" in {
       val page = drawn("/w/schema:Movie:countryOfOrigin")
       page.select("h2").size() mustBe 0

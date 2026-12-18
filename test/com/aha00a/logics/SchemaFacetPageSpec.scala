@@ -310,6 +310,28 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
     }
   }
 
+  // schema.org names another term in a description as [[term]]: 352 of the vocabulary's descriptions
+  // do. Until 2026-12-19 the page of a term drew the brackets as they are written.
+  "what schema.org says of a term" - {
+    "links a term it names to that term's page, in the Markdown it is written in" in {
+      assert(DefaultPageLogic.withTermsLinked("For other kinds of [[CreativeWork]], [[contentLocation]] may be more applicable.") ===
+        "For other kinds of [CreativeWork](/w/schema:CreativeWork), [contentLocation](/w/schema:contentLocation) may be more applicable.")
+    }
+
+    // Two of the terms it names are not in the vocabulary at all.
+    "leaves as its word a term that has no page" in {
+      assert(!DefaultPageLogic.isDefined("schema:satirical"))
+      assert(DefaultPageLogic.withTermsLinked("an explicitly [[satirical]] article") === "an explicitly satirical article")
+    }
+
+    "links exactly the terms whose page exists" in {
+      Seq("Monday", "Text", "DayOfWeek", "relatedMediaReview").foreach { term =>
+        val linked = DefaultPageLogic.withTermsLinked(s"[[$term]]") === s"[$term](/w/schema:$term)"
+        assert(linked === DefaultPageLogic.isDefined(s"schema:$term"), term)
+      }
+    }
+  }
+
   "the page of a property in every class" - {
     val mixed = Seq(row("A", "JTBC"), row("B", "JTBC"), row("C", "KBS"), CalculatedSchemaOrg("M", "Movie", "publisher", "JTBC"))
 
