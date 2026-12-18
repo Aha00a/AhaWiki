@@ -14,13 +14,15 @@
     <div class="aspectRatioContent">
         <canvas id="graphD3Canvas-@id" class="graph graphD3Canvas @(id)" style="@canvasStyle"></canvas>
         @* The words are in data-hud-label, drawn by adjacent.less: they are the same on every page, and in
-           the text they outweighed the article on a short one. *@
+           the text they outweighed the article on a short one. A button's word is in aria-label as well:
+           a word the stylesheet does not draw is not read out, and on a narrow graph, where the buttons
+           are icons alone, a screen reader had nothing to say for them (until 2026-12-19). *@
         @* The two top panels open from a button and start closed: open, they covered a fifth of the
            graph at 1105px and two fifths at 800px. The two bottom ones are one bar. The wiki page
            MacroAdjacentPages, «그래프 위의 단추», has the why. *@
         <div class="adjacentPagesHud @id">
             <div class="hudPanel topLeft @id">
-                <button type="button" class="hudToggle" aria-expanded="false" aria-controls="hudControl-@id"><i class="fas fa-sliders"></i><span data-hud-label="Control"></span></button>
+                <button type="button" class="hudToggle" aria-expanded="false" aria-controls="hudControl-@id" aria-label="Control"><i class="fas fa-sliders"></i><span data-hud-label="Control"></span></button>
                 <div class="hudBody" id="hudControl-@id" hidden>
                 <div class="row">
                     <label><span data-hud-label="Focus depth"></span> <input type="range" min="1" max="32" step="1" value="32" class="focusDepthD3Canvas @id"/></label>
@@ -54,16 +56,16 @@
             </div>
             <div class="hudPanel bottomBar @id">
                 <div class="row compact hudActions">
-                    <a href="#" class="controlStartD3Canvas @(id) @if(startActive){active}"><i class="fas fa-play"></i> <span data-hud-label="Start"></span></a>
-                    <a href="#" class="controlStopD3Canvas @(id)"><i class="fas fa-stop"></i> <span data-hud-label="Stop"></span></a>
+                    <a href="#" class="controlStartD3Canvas @(id) @if(startActive){active}" aria-label="Start"><i class="fas fa-play"></i> <span data-hud-label="Start"></span></a>
+                    <a href="#" class="controlStopD3Canvas @(id)" aria-label="Stop"><i class="fas fa-stop"></i> <span data-hud-label="Stop"></span></a>
                     @if(showMoreButton) {
-                    <a href="#" class="moreD3Canvas @(id)"><i class="fas fa-plus"></i> <span data-hud-label="More"></span></a>
+                    <a href="#" class="moreD3Canvas @(id)" aria-label="More"><i class="fas fa-plus"></i> <span data-hud-label="More"></span></a>
                     }
                     @if(showFullscreenButton) {
-                    <a href="#" class="toggleFullscreenD3Canvas @(id)"><i class="fas fa-expand"></i> <span data-hud-label="Fullscreen"></span></a>
+                    <a href="#" class="toggleFullscreenD3Canvas @(id)" aria-label="Fullscreen"><i class="fas fa-expand"></i> <span data-hud-label="Fullscreen"></span></a>
                     }
                     @if(showResetButton) {
-                    <a href="#" class="controlResetViewD3Canvas @(id)"><i class="fas fa-minimize"></i> <span data-hud-label="Reset"></span></a>
+                    <a href="#" class="controlResetViewD3Canvas @(id)" aria-label="Reset"><i class="fas fa-minimize"></i> <span data-hud-label="Reset"></span></a>
                     }
                     <a href="#" class="controlZoomOutD3Canvas @(id)" title="Zoom out" aria-label="Zoom out"><i class="fas fa-magnifying-glass-minus"></i></a>
                     <a href="#" class="controlZoomInD3Canvas @(id)" title="Zoom in" aria-label="Zoom in"><i class="fas fa-magnifying-glass-plus"></i></a>
@@ -75,7 +77,7 @@
                 </div>
             </div>
             <div class="hudPanel topRight @id">
-                <button type="button" class="hudToggle" aria-expanded="false" aria-controls="hudMetrics-@id"><i class="fas fa-circle-info"></i><span data-hud-label="Metrics"></span></button>
+                <button type="button" class="hudToggle" aria-expanded="false" aria-controls="hudMetrics-@id" aria-label="Metrics"><i class="fas fa-circle-info"></i><span data-hud-label="Metrics"></span></button>
                 <div class="hudBody" id="hudMetrics-@id" hidden>
                 <div class="row metric"><span data-hud-label="Nodes(visible/total)"></span><span class="nodeCountSummaryD3Canvas @id">0/0</span></div>
                 <div class="row metric"><span data-hud-label="Links(visible/total)"></span><span class="linkCountSummaryD3Canvas @id">0/0</span></div>

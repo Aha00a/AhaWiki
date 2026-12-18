@@ -241,6 +241,16 @@ document.write('<script src="' + quoted(fileOf('controls', 'public/js/AhaWiki.D3
             check(icons.length > 0 && icons.every(icon => box(icon).width > 0), 'every button has its icon');
             const words = [...hud.querySelectorAll('.hudToggle [data-hud-label], .hudActions [data-hud-label]')];
             check(narrow ? !words.some(drawn) : words.every(drawn), narrow ? 'its buttons are icons alone' : 'its buttons have their words');
+            // The word is drawn by the stylesheet, and one that is not drawn is not read out: until
+            // 2026-12-19 a narrow graph's buttons, icons alone, had no name for a screen reader.
+            // The word is in aria-label too.
+            const buttons = [...hud.querySelectorAll('.hudToggle, .hudActions a')];
+            const unnamed = buttons.filter(button => {
+                const word = button.querySelector('[data-hud-label]');
+                const name = button.getAttribute('aria-label');
+                return !name || (word && word.getAttribute('data-hud-label') !== name);
+            });
+            check(buttons.length > 0 && unnamed.length === 0, 'every button has a name to be read out, the word it shows' + (unnamed.length ? ' (' + unnamed.map(b => b.className.split(' ')[0]).join(', ') + ' have none)' : ''));
 
             // 3. The bar: one line, every button in it, and the legend beside them when it fits.
             //    When it does not, it is on a second line, which the bar does not show.

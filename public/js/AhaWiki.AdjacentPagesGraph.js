@@ -138,6 +138,8 @@ window.AhaWikiAdjacentPagesGraph = {
                 $btn.toggleClass('active', active);
                 // The word in data-hud-label, as the template has it, so a phone can show the icon alone.
                 $btn.html('<i class="fas fa-' + icon + '"></i> <span data-hud-label="' + text + '"></span>');
+                // And where it is read out when the icon stands alone, as the template has it.
+                $btn.attr('aria-label', text);
             }
 
             function toggleFullscreen() {
