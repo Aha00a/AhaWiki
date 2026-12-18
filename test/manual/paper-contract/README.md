@@ -25,6 +25,19 @@ account.
 
 The result is printed under the page as `PASS`/`FAIL` lines, and the last line counts them.
 
+## The font
+
+What a title does is decided by how wide its widest word is, and that is the font's. The page's
+font is asked for with `font-display: optional` (wiki page `Dev Less`): a browser that starts
+cold has it in time on some runs and draws the page in its own font on the others, where
+«SHAREHOLDERS'» is wider than 57mm. So each title is checked for what its widest word, as
+measured on that run, asks of it, and not for the case it was written to be. And where that word
+is not between 50mm and 57mm, the page writes it with as many letters as make it so in that
+run's font -- «SHAREHOLDER», say -- so that all three cases are seen on every run. Should no
+title be of one of the three kinds all the same, a `NOTE` line says which case was not seen, and
+the last line counts it. From 2026-12-17, when `optional` came, to 2026-12-18 the page failed on
+the runs without the font instead, four in six on the machine it was found on.
+
 ## The markup
 
 The first page is what the server answered for the text below, with the `data-edit-link` and

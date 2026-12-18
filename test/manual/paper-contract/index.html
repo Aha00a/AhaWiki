@@ -120,6 +120,7 @@ document.write('<link rel="stylesheet" href="../../../app/assets/interpreter.css
 // no word cut in two or cut off, and a header whose three places do not waste the row.
 function check() {
     const out = [];
+    const notes = [];
     const say = (ok, text) => out.push((ok ? 'PASS' : 'FAIL') + ' ' + text);
     const near = (a, b) => Math.abs(a - b) <= 1;
     const box = el => el.getBoundingClientRect();
@@ -195,13 +196,58 @@ function check() {
     const cutOff = titles.filter(el => el.scrollWidth > el.clientWidth);
     say(cutOff.length === 0, 'no title has a word cut off'
         + (cutOff.length ? ': ' + cutOff.map(el => name(el) + ' loses ' + (el.scrollWidth - el.clientWidth) + 'px').join(', ') : ''));
-    say(near(widthOf(shortTitle), 50 * mm), 'a title of short words is 50mm wide (' + (widthOf(shortTitle) / mm).toFixed(1) + 'mm)');
-    const titleBroken = brokenWords(title);
-    say(titleBroken.length === 0 && widthOf(title) > 50 * mm + 1 && widthOf(title) <= 57 * mm + 1,
-        'a title word between 50mm and 57mm stays on one line, and the title is as wide as it (' + (widthOf(title) / mm).toFixed(1) + 'mm)'
-        + (titleBroken.length ? ': broken, «' + titleBroken.join('» «') + '»' : ''));
-    say(brokenWords(longTitle).length > 0 && near(widthOf(longTitle), 57 * mm),
-        'a title word wider than 57mm is broken, in a title 57mm wide (' + (widthOf(longTitle) / mm).toFixed(1) + 'mm)');
+    // What a title has to do follows from its widest word, as wide as that is in the font the page
+    // got. That is the stylesheet's font when it came in time, and the reader's own when it did
+    // not: it is asked for with font-display: optional (wiki page Dev Less), and a browser that
+    // starts cold gets it in time on some runs and not on others. «SHAREHOLDERS'» is under 57mm
+    // in the one and over it in the other. Until 2026-12-18 the three titles were checked by the
+    // case each was written for, and from the day `optional` came, the 17th, this page said FAIL
+    // on the runs where that word was the wider one.
+    const widestWord = el => {
+        const probe = el.appendChild(document.createElement('span'));
+        probe.style.cssText = 'position: absolute; visibility: hidden; white-space: nowrap;';
+        const words = el.textContent.split(/\s+/).filter(Boolean);
+        const widths = words.map(word => { probe.textContent = word; return box(probe).width; });
+        probe.remove();
+        const width = Math.max(...widths);
+        return { word: words[widths.indexOf(width)], width };
+    };
+    // The first title is here for its word between 50mm and 57mm. Where «SHAREHOLDERS'» is not
+    // one, it is written with as many letters as make it one in this run's font, so that the case
+    // is seen on every run. (Its bar at the top of the page keeps the word as it was.)
+    const inBetween = width => width > 50.5 * mm && width <= 56.5 * mm;
+    if (!inBetween(widestWord(title).width)) {
+        const was = widestWord(title).word;
+        const node = [...title.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.nodeValue.includes(was));
+        const letters = 'SHAREHOLDERSHAREHOLDERSHAREHOLDERS';
+        let written = was;
+        const rewrite = word => { node.nodeValue = node.nodeValue.replace(written, word); written = word; };
+        for (let n = 8; node && n <= letters.length; n++) {
+            rewrite(letters.slice(0, n));
+            if (inBetween(widestWord(title).width)) break;
+        }
+        if (node && !inBetween(widestWord(title).width)) rewrite(was);
+    }
+    const cases = { short: [], grows: [], breaks: [] };
+    for (const el of titles) {
+        const widest = widestWord(el), wide = widthOf(el), cut = brokenWords(el);
+        const said = ' («' + widest.word + '» is ' + (widest.width / mm).toFixed(1) + 'mm, the title ' + (wide / mm).toFixed(1) + 'mm)'
+            + (cut.length ? ': broken, «' + cut.join('» «') + '»' : '');
+        if (widest.width <= 50 * mm) {
+            cases.short.push(el);
+            say(cut.length === 0 && near(wide, 50 * mm), 'a title of short words is 50mm wide' + said);
+        } else if (widest.width <= 57 * mm) {
+            cases.grows.push(el);
+            say(cut.length === 0 && wide > 50 * mm + 1 && wide <= 57 * mm + 1, 'a title word between 50mm and 57mm stays on one line, and the title is as wide as it' + said);
+        } else {
+            cases.breaks.push(el);
+            say(cut.length > 0 && near(wide, 57 * mm), 'a title word wider than 57mm is broken, in a title 57mm wide' + said);
+        }
+    }
+    // The three titles were written to be one of each. In another font they may not be.
+    for (const [which, text] of [['short', 'of short words only'], ['grows', 'whose widest word is between 50mm and 57mm'], ['breaks', 'with a word wider than 57mm']]) {
+        if (cases[which].length === 0) notes.push('NOTE in the font this run got, no title here is one ' + text + ': that case was not seen');
+    }
     const intoBody = titles.filter(el => box(el).right > leftOf(el) + 60 * mm);
     say(intoBody.length === 0, 'no title reaches the body'
         + (intoBody.length ? ': ' + intoBody.map(el => name(el) + ' by ' + Math.round(box(el).right - leftOf(el) - 60 * mm) + 'px').join(', ') : ''));
@@ -231,9 +277,9 @@ function check() {
     say(rooms.every(room => room >= 0), 'the content of each page ends above its footer (' + rooms.join('px, ') + 'px to spare)');
 
     const failed = out.filter(line => line.startsWith('FAIL')).length;
-    out.push(failed ? 'FAIL — ' + failed + ' of ' + out.length : 'PASS — ' + out.length + ' checks');
-    document.getElementById('result').textContent = out.join('\n');
-    console.log(out.join('\n'));
+    const last = (failed ? 'FAIL — ' + failed + ' of ' + out.length : 'PASS — ' + out.length + ' checks') + (notes.length ? ', and ' + notes.length + ' not seen' : '');
+    document.getElementById('result').textContent = out.concat(notes, last).join('\n');
+    console.log(out.concat(notes, last).join('\n'));
 }
 // After the fonts: a word's width, and so where a line breaks, is the font's.
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(check);
