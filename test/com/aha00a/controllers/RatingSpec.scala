@@ -74,6 +74,9 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'name', 'Film')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', 'name', 'Rated')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Rating', 'ratingValue', '9.0')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'countryOfOrigin', 'KR')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', 'countryOfOrigin', 'KR')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', 'datePublished', '2019-05-30')",
       ).foreach(sql => SQL(sql).execute())
     }
     put("Film", film)
@@ -203,6 +206,30 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       val cells = Jsoup.parse(contentAsString(route(app, anonymous(GET, "/w/List")).get)).select(".InterpreterQuery tbody td")
       cells.eachText must contain("9.0")
       cells.select("a[href=/w/9.0]").size mustBe 0
+    }
+  }
+
+  // Nobody saves such a page: it is made up from its name (DefaultPageLogic), and until 2026-12-18
+  // it was three columns of names, so a list of one country's films with their ratings had to be
+  // written by hand, as a page of its own, for each country.
+  "the schema page of a class's pages that share a value" should {
+    def rows(request: FakeRequest[AnyContentAsEmpty.type]) = {
+      val result = route(app, request).get
+      status(result) mustBe OK
+      Jsoup.parse(contentAsString(result)).select(".InterpreterQuery table")
+    }
+
+    "be a table of them, the rated ones first, with when and by whom" in {
+      put("Rated", rated)
+      val table = rows(anonymous(GET, "/w/schema:Movie:countryOfOrigin:KR"))
+      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "ratingValue", "datePublished", "director")
+      table.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Rated 9.0 2019-05-30", "Film")
+      table.select("button.ratingEdit").size() mustBe 0
+    }
+
+    "have each rating to press, for whoever may edit that row's page" in {
+      rows(as("owner")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated", "Film")
+      rows(as("guest")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated")
     }
   }
 

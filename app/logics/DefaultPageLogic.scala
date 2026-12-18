@@ -341,6 +341,50 @@ object DefaultPageLogic {
        |""".stripMargin
   }
 
+  /**
+   * What a list of a class's pages shows beside their names, for the classes this wiki rates: the
+   * rating, then when the work came out and who made it, in the properties that class has for
+   * them. A list of films is then what a reader would have written a #!Query for -- and did, a page
+   * for each country, until 2026-12-18. A class that is not here is listed by name.
+   *
+   * Written here and not set by each site, as a class's colour is (PageColor.ClassColours). The
+   * five are the classes that had a rating when this was written.
+   */
+  val ListColumns: Map[String, Seq[String]] = {
+    import logics.wikis.PageRating.RatingValue
+    Map(
+      "Movie" -> Seq(RatingValue, "datePublished", "director"),
+      "TVSeries" -> Seq(RatingValue, "startDate", "author"),
+      "Book" -> Seq(RatingValue, "datePublished", "author"),
+      "BookSeries" -> Seq(RatingValue, "startDate", "author"),
+      "ComicSeries" -> Seq(RatingValue, "startDate", "author"),
+    )
+  }
+
+  /**
+   * The pages of `cls` whose `prop` is `value`, as the #!Query that lists them with ListColumns,
+   * the highest rating first. None when the class has no such columns, or when the value cannot
+   * stand in a query's text: one that holds the end of a block, or the word a query reads as today's
+   * date. The value is one a page declared -- the caller has found it among the rows -- so it holds
+   * no tab and no line break, which is all else a line of a query could trip on.
+   *
+   * It is a query in the page's text, not a table drawn here, so that Edit on such a page shows
+   * what draws it and a site can save its own in its place. The property the page is about is left
+   * out of the columns: every row would say the same in it. A query's `=` does not tell capitals
+   * from small letters, so a page that wrote `kr` is listed with `KR`.
+   */
+  private def ratedList(cls: String, prop: String, value: String): Option[String] =
+    ListColumns.get(cls)
+      .filterNot(_ => value.contains("]]]") || value.contains("[[[") || value == "today")
+      .map { columns =>
+        s"""[[[#!Query $cls
+           |where\t$prop\t=\t$value
+           |show\t${columns.filterNot(_ == prop).mkString("\t")}
+           |sort\t${logics.wikis.PageRating.RatingValue}\tdesc
+           |limit\t${logics.wikis.QueryEngine.MaxLimit}
+           |]]]""".stripMargin
+      }
+
   private def pageColumns(pages: Seq[String]): String =
     s"""<Columns count="3" gap="16" minWidth="220">
        |${pages.map(page => s""" 1. ["$page"]""").mkString("\n")}
@@ -397,7 +441,7 @@ object DefaultPageLogic {
         val matching = rows.filter(_.value == v)
         val valuesInUse = rows.map(_.value).distinct.sorted
         val pages =
-          if (facet.cls.isDefined) pageColumns(matching.map(_.page).distinct.sorted)
+          if (facet.cls.isDefined) facet.cls.flatMap(cls => ratedList(cls, facet.prop, v)).getOrElse(pageColumns(matching.map(_.page).distinct.sorted))
           else matching.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, of) =>
             s"""== ["schema:$cls:${facet.prop}:$v" ${EnglishCaseConverter.pascalCase2TitleCase(cls)}]
                |${pageColumns(of.map(_.page).distinct.sorted)}

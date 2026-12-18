@@ -68,19 +68,65 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
     }
   }
 
+  // A class nobody rates: its pages are listed by name. (A restaurant is rated by its guests, not by this wiki.)
+  private def cuisine(page: String, value: String): CalculatedSchemaOrg = CalculatedSchemaOrg(page, "Restaurant", "servesCuisine", value)
+  private val restaurants = Seq(cuisine("A", "Thai"), cuisine("B", "Korean"), cuisine("C", "Korean"))
+  private def named(value: String, of: Seq[CalculatedSchemaOrg] = restaurants): String =
+    DefaultPageLogic.schemaFacetPageContent(SchemaFacet(Some("Restaurant"), "servesCuisine", Some(value)), of)
+
   "a value's page" - {
     "lists the pages holding that value and no others" in {
-      val page = content(Some("JTBC"))
+      val page = named("Korean")
 
       assert(page.contains(""" 1. ["B"]"""))
       assert(page.contains(""" 1. ["C"]"""))
       assert(!page.contains(""" 1. ["A"]"""))
+      assert(!page.contains("#!Query"))
     }
 
     "lists a page once when two rows hold the same value" in {
-      val page = content(Some("JTBC"), Seq(row("B", "JTBC"), row("B", "JTBC")))
+      val page = named("Korean", Seq(cuisine("B", "Korean"), cuisine("B", "Korean")))
 
       assert(page.split("""\["B"\]""", -1).length === 2)
+    }
+
+    // Films, series and books are what this wiki rates. Their pages are a table that says so, drawn
+    // by the query a reader would have written for it, and not three columns of names.
+    "of a class that is rated is a table: its rating first and highest first, then when and by whom" in {
+      val page = content(Some("JTBC"))
+
+      assert(page.contains("[[[#!Query TVSeries\nwhere\tpublisher\t=\tJTBC\nshow\tratingValue\tstartDate\tauthor\nsort\tratingValue\tdesc\nlimit\t500\n]]]"))
+      assert(!page.contains(""" 1. ["B"]"""))
+      assert(page.contains("""["schema:TVSeries:publisher" All values]"""))
+    }
+
+    "has a table for each of the rated classes, with the date and the maker that class has" in {
+      def shown(cls: String) = DefaultPageLogic.schemaFacetPageContent(SchemaFacet(Some(cls), "inLanguage", Some("ko")), Seq(CalculatedSchemaOrg("A", cls, "inLanguage", "ko")))
+        .linesIterator.find(_.startsWith("show\t")).map(_.split("\t").toSeq.tail)
+
+      assert(shown("Movie") === Some(Seq("ratingValue", "datePublished", "director")))
+      assert(shown("TVSeries") === Some(Seq("ratingValue", "startDate", "author")))
+      assert(shown("Book") === Some(Seq("ratingValue", "datePublished", "author")))
+      assert(shown("BookSeries") === Some(Seq("ratingValue", "startDate", "author")))
+      assert(shown("ComicSeries") === Some(Seq("ratingValue", "startDate", "author")))
+      assert(shown("Article") === None)
+    }
+
+    "leaves out the column every row would say the same in" in {
+      val page = DefaultPageLogic.schemaFacetPageContent(SchemaFacet(Some("Movie"), "director", Some("BONG Joon-ho")), Seq(CalculatedSchemaOrg("A", "Movie", "director", "BONG Joon-ho")))
+
+      assert(page.contains("where\tdirector\t=\tBONG Joon-ho\nshow\tratingValue\tdatePublished\nsort"))
+    }
+
+    // The value is in a block's text there. One that would end the block, or that a query reads
+    // as something else, is not put there: its pages are listed by name, as before.
+    "lists by name a value that a query's text cannot hold" in {
+      Seq("a]]]b", "[[[a", "today").foreach { value =>
+        val page = content(Some(value), Seq(row("B", value)))
+
+        assert(!page.contains("#!Query"), value)
+        assert(page.contains(""" 1. ["B"]"""), value)
+      }
     }
 
     "links back to every value" in {

@@ -278,7 +278,7 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
 `schema:publisher`	그 속성을 쓴 페이지, 클래스·값별	`schema:TVSeries:publisher`
 `schema:TVSeries:publisher`	한 클래스 안에서 값별	값의 위키 페이지
 `schema:publisher:JTBC`	클래스에 상관없이 그 값을 가진 페이지	`schema:TVSeries:publisher:JTBC`
-`schema:TVSeries:publisher:JTBC`	한 클래스 안에서 그 값을 가진 페이지	값의 위키 페이지
+`schema:TVSeries:publisher:JTBC`	한 클래스 안에서 그 값을 가진 페이지. 평점을 매기는 클래스면 평점 표(아래)	값의 위키 페이지
 ]]]
 
 첫 항의 대소문자로 구분합니다. 어휘의 클래스는 대문자로, 속성은 소문자로 시작합니다. 속성 뒤는 전부 값이라 값에 `:` 이 들어가도 됩니다. 그래서 `schema:publisher:TVSeries` 는 값이 `TVSeries` 인 페이지를 찾습니다.
@@ -290,6 +290,31 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
  * 클래스나 속성이 어휘에 없으면 없는 페이지입니다. 어휘에 없는 라벨은 클래스 페이지의 속성 목록에서도 빠집니다.
  * `schema:TVSeries:JTBC` 처럼 클래스와 값만 적는 형태는 만들지 않았습니다. 어느 속성의 값인지 알 수 없습니다. 필요하면 `schema:publisher:JTBC` 로 찾습니다.
  * 생성된 페이지는 다른 `schema:` 페이지와 날짜 페이지처럼 상태는 200 이고 검색엔진 색인에서는 빠집니다. 이유는 [Dev Page] 에 있습니다.
+
+=== 평점 표로 나오는 목록
+
+`schema:Movie:countryOfOrigin:JP` 처럼 한 클래스에서 한 값을 가진 페이지를 모은 목록은, 평점을 매기는 클래스면 이름만 늘어놓지 않고 표로 나옵니다(2026-12-18). 칸은 평점, 나온 날, 만든 사람이고 평점 높은 것부터입니다. 평점 칸은 그 자리에서 고칩니다(위 «편집기 없이 평점 지정»).
+
+[[[#!Table tsv 1
+클래스	이름 뒤의 칸
+`Movie`	`ratingValue`, `datePublished`, `director`
+`TVSeries`	`ratingValue`, `startDate`, `author`
+`Book`	`ratingValue`, `datePublished`, `author`
+`BookSeries`, `ComicSeries`	`ratingValue`, `startDate`, `author`
+]]]
+
+ * 다른 클래스는 전처럼 이름만 세 단으로 나옵니다.
+ * 그 페이지가 다루는 속성의 칸은 뺍니다. `schema:Movie:director:봉준호` 에는 감독 칸이 없습니다. 줄마다 같은 값이라서입니다.
+ * 평점 없는 페이지는 맨 뒤에 `+` 로 나옵니다. «7점 이상» 만 보려면 표 위의 걸러내기 칸에 `>=7` 을 넣습니다.
+ * 500쪽까지 나옵니다([InterpreterQuery] 의 상한).
+ * 표는 그 페이지의 글에 적힌 `#!Query` 가 그립니다. 그 페이지에서 Edit 를 누르면 그 질의가 보이고, 고쳐서 저장하면 그 위키에서는 저장한 것이 나옵니다.
+ * 질의의 `=` 는 대소문자를 가리지 않으므로, `kr` 이라고 적은 페이지도 `KR` 의 표에 나옵니다. 이름만 나오는 목록은 적은 그대로 찾습니다.
+ * 값에 블록을 끝내는 글자(`]` 셋)가 들었거나 값이 `today` 이면 표로 그리지 않고 이름으로 나옵니다. 질의의 글 안에 넣을 수 없는 값입니다.
+
+'''왜 엔진이 그리나.''' 그 전에는 나라마다 페이지를 손으로 만들었습니다. aha00a.com 에 한국영화·한국드라마가 그렇게 있었고, 같은 날 일본영화·일본드라마를 똑같이 만들다가, 이름만 다른 같은 질의를 페이지마다 적고 있다는 것을 알았습니다. 어느 칸을 보일지는 위키마다 정하게 하지 않고 엔진에 적었습니다(`DefaultPageLogic.ListColumns`). 클래스 색과 같은 방식입니다. 다섯 클래스는 그때 평점이 적혀 있던 클래스입니다.
+
+ * 예능을 뺀 드라마 목록처럼 조건이 더 있는 목록은 여전히 페이지를 만들어 `#!Query` 로 적습니다.
+ * 클래스 페이지(`schema:Movie`)와 클래스를 가리지 않는 값 페이지(`schema:countryOfOrigin:JP`)는 그대로 이름 목록입니다.
 
 === 링크에 마우스를 올리면
 
@@ -322,4 +347,4 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
 
 === 구현
 
-`DefaultPageLogic.parseSchemaFacet` 이 이름을 `SchemaFacet` 으로 읽고, `schemaFacetPageContent` 가 내용을 짓습니다. 읽을 행은 `CalculatedSchemaOrg.selectWhereProp` 을 클래스와 권한으로 거른 것이고, 클래스 페이지의 속성 목록은 `selectPropertiesWhereCls` 로 읽습니다. `selectPropCountWhereCls` 는 권한으로 거를 수 없어 쓰지 않았습니다. 미리보기의 글은 `DefaultPageLogic.schemaSummary` 가 같은 행으로 짓고, `SchemaPreviewSpec` 이 검사합니다. 검사는 `SchemaFacetPageSpec` 입니다.
+`DefaultPageLogic.parseSchemaFacet` 이 이름을 `SchemaFacet` 으로 읽고, `schemaFacetPageContent` 가 내용을 짓습니다. 읽을 행은 `CalculatedSchemaOrg.selectWhereProp` 을 클래스와 권한으로 거른 것이고, 클래스 페이지의 속성 목록은 `selectPropertiesWhereCls` 로 읽습니다. `selectPropCountWhereCls` 는 권한으로 거를 수 없어 쓰지 않았습니다. 평점 표의 질의는 같은 곳에서 `ListColumns` 로 짓고, 그려진 표는 `RatingSpec` 이 검사합니다. 미리보기의 글은 `DefaultPageLogic.schemaSummary` 가 같은 행으로 짓고, `SchemaPreviewSpec` 이 검사합니다. 검사는 `SchemaFacetPageSpec` 입니다.
