@@ -38,12 +38,18 @@ export async function servedText(href) {
 export function replaceStylesheets(replacements, withAbsoluteUrls) {
   for (const { href, css } of replacements) {
     const link = [...document.querySelectorAll('link[rel~="stylesheet"]')].find((l) => l.href === href);
-    if (!link) return { error: `the link to ${href} is gone` };
-    const style = document.createElement('style');
-    if (link.media) style.media = link.media;
+    // Or the stylesheet this put in its place before: the site's own text goes back in the same
+    // way, to see whether the page then measures as it did.
+    const put = [...document.querySelectorAll('style[data-in-place-of]')].find((s) => s.dataset.inPlaceOf === href);
+    if (!link && !put) return { error: `the link to ${href} is gone` };
+    const style = put || document.createElement('style');
     style.textContent = withAbsoluteUrls(css, href);
-    link.after(style);
-    link.remove();
+    if (link) {
+      if (link.media) style.media = link.media;
+      style.dataset.inPlaceOf = href;
+      link.after(style);
+      link.remove();
+    }
     // A page whose Content-Security-Policy forbids inline styles would drop the text and be
     // measured with no stylesheet at all, which moves everything and means nothing.
     if (!style.sheet || !style.sheet.cssRules.length) return { error: `the page did not take a stylesheet in place of ${href}` };
@@ -218,9 +224,16 @@ const moreBroken = (r) => (r.after.wordsOnTwoLines ?? 0) - (r.before.wordsOnTwoL
 /**
  * The run in numbers. A row is `{ path, before, after }` when the page was measured and
  * `{ path, error }` when it was not.
+ *
+ * A row with `unsteady` -- what was different when the page was measured once more with the
+ * site's own stylesheets back in place -- is in none of the numbers. Such a page changes by
+ * itself, or under whatever else the computer is doing, and what it did between the two drawings
+ * says nothing about the stylesheet: on 2026-12-18 a run beside two other browser jobs called 98
+ * of 137 pages moved, by some 8px each, and alone the same pages had not moved.
  */
 export function summarise(rows) {
-  const measured = rows.filter((r) => r.before && r.after).map((r) => ({ ...r, ...verdict(r) }));
+  const isUnsteady = (r) => r.before && r.after && r.unsteady?.length > 0;
+  const measured = rows.filter((r) => r.before && r.after && !isUnsteady(r)).map((r) => ({ ...r, ...verdict(r) }));
   const total = (key, side) => measured.reduce((n, r) => n + (r[side][key] ?? 0), 0);
   const both = (key) => [total(key, 'before'), total(key, 'after')];
   const pagesWhere = (test) => ['before', 'after'].map((side) => measured.filter((r) => test(r[side])).length);
@@ -231,6 +244,7 @@ export function summarise(rows) {
   return {
     pages: rows.length,
     notMeasured: rows.filter((r) => !(r.before && r.after)),
+    unsteady: rows.filter(isUnsteady),
     worse: measured.filter((r) => r.worse.length),
     moved: measured.filter((r) => !r.worse.length && r.moved.length).length,
     same: measured.filter((r) => !r.worse.length && !r.moved.length).length,
@@ -251,11 +265,13 @@ export function summarise(rows) {
 }
 
 /**
- * 0 when no page is worse, 1 when one is or one could not be measured, 2 when no page was
- * measured at all -- which is a run that says nothing, not a clean one.
+ * 0 when no page is worse, 1 when one is or one could not be measured -- an unsteady page could
+ * not -- and 2 when no page was measured at all, which is a run that says nothing, not a clean one.
  */
-export const exitStatus = (summary) =>
-  (summary.notMeasured.length === summary.pages ? 2 : summary.worse.length || summary.notMeasured.length ? 1 : 0);
+export const exitStatus = (summary) => {
+  const unknown = summary.notMeasured.length + summary.unsteady.length;
+  return unknown === summary.pages ? 2 : summary.worse.length || unknown ? 1 : 0;
+};
 
 /** The summary as the lines the script prints last. `top` is how many pages each list names. */
 export function reportLines(s, top = 5) {
@@ -266,7 +282,7 @@ export function reportLines(s, top = 5) {
   ];
   const heights = (r) => `${r.before.height}px -> ${r.after.height}px${percent(r.before.height, r.after.height)}`;
   return [
-    `${s.pages} pages: ${s.worse.length} worse, ${s.moved} moved, ${s.same} the same${s.notMeasured.length ? `, ${s.notMeasured.length} not measured` : ''}`,
+    `${s.pages} pages: ${s.worse.length} worse, ${s.moved} moved, ${s.same} the same${s.unsteady.length ? `, ${s.unsteady.length} unsteady` : ''}${s.notMeasured.length ? `, ${s.notMeasured.length} not measured` : ''}`,
     '',
     'what sticks out -- more of any of these makes a page worse',
     `  pages wider than their window: ${arrow(s.widerThanWindow)}`,
@@ -282,6 +298,11 @@ export function reportLines(s, top = 5) {
     ...list(s.taller, heights),
     ...list(s.shorter, heights),
     ...(s.worse.length ? ['', 'worse', ...s.worse.flatMap((r) => [`  ${readable(r.path)}`, ...r.worse.map((x) => `      ${x}`)])] : []),
+    ...(s.unsteady.length ? [
+      '',
+      "unsteady -- with the site's own stylesheets back in place they did not measure as before, so they say nothing about the change; run it again with nothing else running",
+      ...s.unsteady.flatMap((r) => [`  ${readable(r.path)}`, ...r.unsteady.map((x) => `      ${x}`)]),
+    ] : []),
     ...(s.notMeasured.length ? ['', 'not measured', ...s.notMeasured.map((r) => `  ${readable(r.path)}: ${r.error}`)] : []),
   ];
 }

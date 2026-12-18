@@ -12,6 +12,12 @@
 // than a fifth -- 1 when one is or one could not be measured, 2 when it could not run, which
 // includes having nothing to compare.
 //
+// A page that moved is measured a third time with the site's own stylesheets put back. One that
+// then does not measure as it did at first was not moved by the stylesheet, and is reported as
+// unsteady: it could not be measured. On 2026-12-18 a run beside two other browser jobs called 98
+// of 137 pages moved, by some 8px each; alone the same pages had not moved, and the four that
+// had were lost among them.
+//
 // Why it exists: a rule every page inherits cannot be judged on a harness, because a harness holds
 // the text someone thought of. On 2026-11-26 `overflow-wrap: anywhere` went into the mixin that
 // every wiki page's text takes, and every check under test/manual passed. This, a scratch file
@@ -84,10 +90,13 @@ await browser.send('Emulation.setDeviceMetricsOverride', { width: size.width, he
 // Whether the checkout's file differs from the text the site serves at an address. Asked of the
 // page, so it is the text the page itself was drawn with, and once for each address.
 const differing = new Map();
+// The text the site serves at each address, kept to be put back.
+const servedAt = new Map();
 async function differs({ name, href }) {
   if (!differing.has(href)) {
     const served = await browser.evaluate(inPage(servedText, href));
     if (typeof served !== 'string') throw new Error(`could not read ${href}: ${served.error}`);
+    servedAt.set(href, served);
     differing.set(href, !sameText(served, local.get(name)));
   }
   return differing.get(href);
@@ -127,13 +136,27 @@ async function compare(path, index) {
   if (after.error) return after;
 
   const { worse, moved } = verdict({ before, after });
+  // A page that moved is measured a third time, with the site's own stylesheets back in place.
+  // If it does not measure as it did at first, it is not the stylesheet that moved it: the page
+  // changes by itself, or was not done when it was first measured -- which is what a computer
+  // busy with something else makes of most pages.
+  let unsteady = [];
+  if (worse.length || moved.length) {
+    const back = await browser.evaluate(inPage(replaceStylesheets, replacements.map(({ href }) => ({ href, css: servedAt.get(href) })), withAbsoluteUrls));
+    if (back.error) return back;
+    await browser.evaluate(inPage(whenStill));
+    const again = await browser.evaluate(inPage(measurePage));
+    if (again.error) return again;
+    const differently = verdict({ before, after: again });
+    unsteady = [...differently.worse, ...differently.moved];
+  }
   if (pictureBefore && (worse.length || moved.length)) {
     const pictureAfter = await picture(after.height);
     const stem = join(shots, `${String(index + 1).padStart(4, '0')}-${readable(path).replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 80)}`);
     writeFileSync(`${stem}.before.png`, pictureBefore);
     if (pictureAfter) writeFileSync(`${stem}.after.png`, pictureAfter);
   }
-  return { before, after, replaced: replacements.map((r) => r.name), unsettled: heldBefore !== true || heldAfter !== true };
+  return { before, after, replaced: replacements.map((r) => r.name), unsettled: heldBefore !== true || heldAfter !== true, unsteady };
 }
 
 const rows = [];
@@ -157,9 +180,11 @@ for (const [index, path] of paths.entries()) {
   }
   rows.push(row);
   const { worse, moved } = row.before ? verdict(row) : { worse: [], moved: [] };
-  const state = row.error ? 'FAILED' : worse.length ? 'WORSE ' : moved.length ? 'moved ' : 'same  ';
+  const unsure = row.unsteady?.length > 0;
+  const state = row.error ? 'FAILED' : unsure ? 'UNSURE' : worse.length ? 'WORSE ' : moved.length ? 'moved ' : 'same  ';
   const lines = [
     ...(row.error ? [row.error] : []),
+    ...(unsure ? ["with the site's own stylesheets back in place it did not measure as before:", ...row.unsteady.map((x) => `  ${x}`), 'so what follows says nothing about the change:'] : []),
     ...worse.map((x) => `worse: ${x}`),
     ...moved,
     ...(row.unsettled ? ['its height was still changing when it was measured'] : []),

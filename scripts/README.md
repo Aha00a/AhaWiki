@@ -260,7 +260,7 @@ compiled. `--assets=<dir>` takes the stylesheets from another directory: with
 `git show <commit>:app/assets/wiki.css` written to `<dir>/wiki.css`, the run shows what going
 back to that commit's stylesheet would move.
 
-Each page comes out as one of four:
+Each page comes out as one of five:
 
  * `same` — both drawings measure alike.
  * `moved` — something changed and nothing got worse: the page's height, how many words are
@@ -270,11 +270,17 @@ Each page comes out as one of four:
    fifth. Sticking out is any of: the page wider than its window, more elements past the right
    edge of the wiki content, more tables wider than the box they are in, a page of a Paper
    document newly or further past its footer.
+ * `UNSURE` — it moved, and measured a third time, with the site's own stylesheets back in
+   place, it did not measure as it had at first. So it was not the stylesheet that moved it: the
+   page changes by itself, or was not done when it was first measured, which is what a computer
+   busy with something else makes of most pages. It is counted as unsteady, in none of the
+   totals, and the run is not clean. Run it again with nothing else running — a run beside two
+   other browser jobs once called 98 of 137 pages moved, and alone the same pages had not.
  * `FAILED` — it could not be measured. A page that does not answer 200 is one of these, so a
    run the wiki has banned does not come out as a site where nothing moved.
 
-Exit status 0 when no page is worse, 1 when one is or one could not be measured, 2 when it
-could not run. The summary at the end gives the totals and names the pages that grew or shrank
+Exit status 0 when no page is worse, 1 when one is, or one could not be measured or was
+unsteady, 2 when it could not run. The summary at the end gives the totals and names the pages that grew or shrank
 most. Read that list even when the status is 0, and look at its first pages — put their paths
 in a file and run again with `--shots`, which saves each changed page as two pictures, before
 and after (of a very long page, the top).

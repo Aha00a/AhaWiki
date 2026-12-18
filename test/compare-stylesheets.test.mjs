@@ -189,6 +189,36 @@ test('the report names the worse page as a person reads it, and why', () => {
   assert.equal(readable('/w/100%'), '/w/100%', 'a path that is not an encoding is left as it is');
 });
 
+// A page that measures differently with the site's own stylesheets put back did not move because
+// of the stylesheet. On 2026-12-18 a run beside two other browser jobs called 98 of 137 pages moved,
+// each by some 8px; the same pages alone had not moved at all, and four that had were lost among
+// them.
+const unsteady = { ...pair({}, { height: 1008, tableWidth: 815 }), path: '/w/Busy', unsteady: ['height 1000px -> 1008px (+0.8%)'] };
+
+test('a page that does not measure the same twice is neither moved nor worse, and is counted', () => {
+  const s = summarise([same, moved, unsteady]);
+  assert.deepEqual([s.worse.length, s.moved, s.same, s.unsteady.length], [0, 1, 1, 1]);
+  // Its numbers are in none of the sums: what it would add is the thing that is not known.
+  assert.deepEqual(s.height, [2000, 2046]);
+  assert.deepEqual(s.taller.map((r) => r.path), ['/w/Moved']);
+  const steady = { ...unsteady, unsteady: [] };
+  assert.deepEqual([summarise([steady]).moved, summarise([steady]).unsteady.length], [1, 0], 'put back and the same as before, it moved');
+});
+
+test('a run with an unsteady page is not a clean one', () => {
+  assert.equal(exitStatus(summarise([same, unsteady])), 1);
+  assert.equal(exitStatus(summarise([unsteady])), 2, 'and one with nothing else measured nothing');
+});
+
+test('the report says which pages were unsteady, and that they say nothing', () => {
+  const lines = reportLines(summarise([same, moved, unsteady]));
+  assert.equal(lines[0], '3 pages: 0 worse, 1 moved, 1 the same, 1 unsteady');
+  const at = lines.findIndex((line) => line.startsWith('unsteady'));
+  assert.ok(at > 0 && /say nothing/.test(lines[at]), lines[at]);
+  assert.deepEqual(lines.slice(at + 1, at + 3), ['  /w/Busy', '      height 1000px -> 1008px (+0.8%)']);
+  assert.ok(!reportLines(summarise([same, moved])).some((line) => line.includes('unsteady')), 'no word of it when there is none');
+});
+
 test('the report has a line for Paper pages only when a page had some', () => {
   const paper = (lines) => lines.filter((line) => line.includes('Paper pages'));
   assert.deepEqual(paper(reportLines(summarise([same]))), []);
