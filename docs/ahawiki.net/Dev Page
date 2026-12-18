@@ -30,6 +30,7 @@
  * `image`: 대표 이미지
  * `description`: 본문에서 뽑은 요약(evolution 66). redirect 페이지는 NULL
   * 뽑는 글은 `TraitInterpreter.toText` 이고, 제목이 일곱 개 이상인 페이지 위에 그려지는 목차는 뺀다. '''2026-11-21 전에는 목차가 들어갔다''' — 그런 페이지의 설명·검색 결과 미리보기·공유 카드가 제목들을 줄줄이 늘어놓으며 시작했고, 유사 문서용 단어 빈도에서는 제목 낱말이 두 번 셌다. 목차는 접기 단추(`button.tocToggle`)를 가진 `div.toc` 로 찾는다 — 글쓴이가 `#!var class toc` 로 페이지 전체를 감싼 `div.toc` 는 목차가 아니다. 검사는 `InterpreterBlockUnit`.
+  * `Copyable` 은 값을 글로 넣고 `Secret` 은 통째로 뺀다(2026-12-18). 둘은 값을 입력칸에 담아 그리고, 입력칸의 값은 글이 아니다. 글인 것은 복사 단추가 잠깐 보이는 안내 «Copied!!» 뿐이라, 그 전에는 설명과 미리보기에 값 대신 그 글자가 들어갔다. 이미 저장된 설명은 그 페이지가 다시 계산될 때 바뀐다.
  * `size`: 최신 revision의 content length
 
 '''파생 열을 더하면 그 열을 채우는 재계산까지가 한 변경이다.''' 열은 다음 계산이 지나갈 때만 채워지고, 계산은 저장·보기 열 번에 한 번·`PageMeta` 행이 '''없는''' 페이지의 스케줄러 세 길뿐이라, 편집도 조회도 드문 페이지는 영영 빈 채로 남는다. `description` 이 그랬다 — 2026-06-26 에 열을 더하고 채우지 않아, 넉 달 뒤 4,659행 중 764행이 비어 있었고 그 빈 행이 «뽑을 글이 없는 페이지» 로 오해됐다(아래 «렌더 CPU» 의 `toText`). 채우는 길은 관리 화면의 Calculate(`POST /api/Admin/Site/:seq/Calculate?pageName=…`)를 빈 행마다 부르는 것이고, 2026-10-31 에 소유자 관리 사이트 셋(aha00a.com·Oddconcepts·Cellivery)의 빈 448행을 그렇게 다시 계산했다 — 액터가 한 번에 하나씩 처리해 몇 분 걸렸다. aha00a.com 은 글이 있는 126행이 전부 채워졌고, 남은 145행은 리다이렉트 143 과 글이 없는 둘(`.header` 는 블록뿐, `.cssContract` 는 `#!html` 의 `<style>` 뿐)이라 비어 있는 것이 맞다. Oddconcepts 는 136 → 7, Cellivery 는 42 → 13 으로 줄었다. 다른 사이트의 빈 행은 타인 위키라 두었다.
@@ -166,6 +167,31 @@
  * `<meta name="robots">` 는 따로 두지 않았다. `X-Robots-Tag` 헤더가 같은 뜻이고 이미 나간다.
 
 이 이름은 URL 이 담고 있던 무엇이든이다. `schema:TVSeries:publisher:JTBC` 의 값 자리도 그렇다([InterpreterSchema] '''schema: 페이지 이름'''). 그래서 `schemaFacetPageContent` 도 URL 의 값을 제목에 `asLiteralText` 를 거쳐서만 쓰고, 값 링크는 URL 이 아니라 페이지가 선언한 행으로 짓는다. `WikiSnippet.notFound` 는 그 이름으로 위키 마크업(제목과 검색 링크)을 짓기 때문에, 이름을 글자 그대로로 다룬다 — `asLiteralText` 가 `[` 를 `(` 로 바꿔서 링크·매크로(`[[Html(...)]]`)·블록(`[[[#!Html ...]]]`)이 만들어지지 않게 한다. 제목의 `<` 는 렌더러가 이스케이프하고, 제목에서 나오는 anchor 는 `id`·`class` 속성에 속성값으로 이스케이프해 들어간다([InterpreterWiki]). 2026-09-15 전에는 이름이 마크업으로 렌더돼서, `[[Html(<b>x</b>)]]` 나 `</script><b>x</b>` 를 URL 에 넣으면 없는 페이지 화면에서 살아 있는 HTML 이 됐다 — 링크 하나로 아무나 터뜨리는 반사형 XSS 였다.
+
+== 링크 미리보기
+
+위키 안의 링크에 마우스를 올리면 그 페이지의 이름·글 앞부분·대표 이미지·색을 담은 카드가 뜬다. 화면은 `AhaWiki.PageView.js` 가 그리고, 내용은 `GET /api/pagePreview/*nameEncoded`(`Api.pagePreview`)가 답한다. 밖으로 나가는 링크는 같은 카드를 `/api/crawler` 로 채운다.
+
+[[[#!Table tsv 1
+링크가 가리키는 것	카드에 나오는 것
+저장된 페이지	본문에서 뽑은 글(`TraitInterpreter.toText`)의 앞부분, 대표 이미지, 페이지 색
+redirect 페이지	«Redirect: 대상»
+`schema:` 페이지	그 이름이 무엇인지 한두 줄(`DefaultPageLogic.schemaSummary`). 이름마다 무엇이 나오는지는 [InterpreterSchema] «링크에 마우스를 올리면»
+날짜·달·해 페이지, `conf/Page/` 의 기본 페이지	없다(404)
+없는 페이지	묻지 않는다(링크에 `missing` 이 붙어 있다)
+읽을 수 없는 이름	없다(403)
+]]]
+
+'''`schema:` 페이지에는 2026-12-18 전까지 미리보기가 없었다.''' `pagePreview` 가 저장된 리비전만 알아서 404 로 답했고, 화면은 빈 카드를 띄웠다가 지웠다. aha00a.com 의 영화 페이지 하나(«기생충»)에서 세니, 미리보기를 묻는 링크 54개 가운데 30개가 그랬다 — `schema:` 25, 바닥글의 기본 페이지 3, 연도 2. 정보 상자가 속성마다 `schema:` 링크를 걸기 때문이다.
+
+ * '''페이지를 통째로 그려 앞부분을 쓰지 않았다.''' 저장된 페이지는 그렇게 하지만, `schema:director` 는 값 이름 수백 개로 시작한다(«Director Movie Adam McKay Adam Wingard …»). 그래서 이름마다 할 말을 따로 지었다. 용어는 schema.org 의 설명과 쪽수, 나머지는 쪽수와 그 페이지가 늘어놓는 것(값, 페이지, 클래스).
+ * '''날짜·달·해 페이지와 기본 페이지에는 지금도 미리보기가 없다.''' 달력과 `TitleIndex`·`PageList` 같은 목록은 몇 마디로 줄일 글이 없고, 링크 위를 지나가는 마우스 때문에 목록 전체를 그릴 일도 아니다.
+ * '''그래서 카드는 답이 온 뒤에 그린다.''' 답은 운영에서 0.04~0.13초에 온다. 0.3초가 넘을 때만 도는 원을 먼저 보인다. 전에는 원이 늘 먼저 떠서 카드를 두 번 그렸고, 미리보기가 없는 링크에서는 빈 카드가 깜빡였다. 404 로 답한 이름은 그 화면에서 다시 묻지 않는다.
+ * 읽는 사람이 볼 수 있는 페이지만 세고 적는다(`setPageNameByPermission`). 값은 페이지가 `#!Schema` 에 적은 그대로라, 마크업으로 읽지 않고 글자로 보낸다.
+
+같이 고친 것 하나. schema.org 는 설명 속의 코드를 백틱 셋으로 감싸는데, 백틱 둘은 이 위키의 Copyable 이다. 그래서 `schema:embedUrl`·`schema:latitude` 같은 페이지에서 코드가 백틱이 붙은 입력칸으로 그려졌다. 그리기 전에 백틱 하나로 바꾼다(`DefaultPageLogic`). 어휘의 용어 3,027개에서 미리보기 글을 한 번씩 뽑아 보고 찾았다(임시 스펙으로 돌렸고 커밋하지 않았다). 위 «PageMeta» 의 «Copied!!» 도 그때 나왔다.
+
+확인은 `SchemaPreviewSpec`(답)과 `test/manual/link-preview/`(카드. 브라우저, 서버 없음)가 한다.
 
 == 옛 리비전 화면
 

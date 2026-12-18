@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Link preview harness</title>
+<!-- What a page loads that AhaWiki.PageView.js uses, in the page's order. The card's own rules are
+     in adjacent.css. -->
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/adjacent.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"></script>
+<script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
+<script src="../../../public/js/AhaWiki.DomUtil.js"></script>
+<script src="../../../public/js/AhaWiki.Color.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    .wikiContent a { margin-right: 16px; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<h1>Link preview harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<div role="main" class="wikiContent">
+<p>
+    <a id="quick" href="/w/schema:Movie" class="schema schema-link schema-movie">Movie</a>
+    <a id="none" href="/w/2019">2019</a>
+    <a id="slow" href="/w/Slow">Slow</a>
+    <a id="left" href="/w/Left%20Early">Left Early</a>
+    <a id="coloured" href="/w/Coloured">Coloured</a>
+    <a id="missing" href="/w/No%20Such%20Page" class="missing" rel="nofollow">No Such Page</a>
+    <a id="outside" href="https://example.com/" target="_blank" rel="noopener">example.com</a>
+</p>
+</div>
+<pre id="result">running…</pre>
+
+<script>
+// What the server would answer, and after how long. A name that is not here has no preview: 404.
+const answers = {
+    '/api/pagePreview/schema%3AMovie': { after: 40, data: { success: true, title: 'schema:Movie', image: '', color: '', description: 'A movie. 274 page(s).', revision: 0 } },
+    '/api/pagePreview/Slow': { after: 900, data: { success: true, title: 'Slow', image: '', color: '', description: 'The text of a page that is slow to answer.', revision: 3 } },
+    '/api/pagePreview/Left%20Early': { after: 500, data: { success: true, title: 'Left Early', image: '', color: '', description: 'Asked for, and not waited for.', revision: 1 } },
+    '/api/pagePreview/Coloured': { after: 40, data: { success: true, title: 'Coloured', image: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%228%22 height=%228%22/%3E', color: '#e60012', description: 'A page with a picture and a colour of its own.', revision: 2 } },
+    '/api/crawler': { after: 700, data: { title: 'Example Domain', image: '', description: 'A page somewhere else.' } },
+};
+const asked = [];
+$.ajax = function (options) {
+    asked.push(options.url);
+    const answer = answers[options.url];
+    setTimeout(() => {
+        if (answer) options.success(answer.data);
+        else options.error({ status: 404 }, 'error', 'Not Found');
+    }, answer ? answer.after : 40);
+};
+const timesAsked = (url) => asked.filter((u) => u === url).length;
+
+// Every card that was ever on the page, and whether it was seen with the spinning circle in it.
+// A card that came and went between two looks is still in here.
+const cards = [];
+new MutationObserver((changes) => {
+    for (const change of changes) for (const node of change.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        if (node.matches('.crawlerPreview')) cards.push({ key: node.getAttribute('data-preview-key'), at: performance.now(), circle: !!node.querySelector('.circle') });
+        const card = node.closest('.crawlerPreview');
+        const seen = card && cards.filter((c) => c.key === card.getAttribute('data-preview-key')).pop();
+        if (seen && (node.matches('.circle') || node.querySelector('.circle'))) seen.circle = true;
+    }
+}).observe(document.body, { childList: true, subtree: true });
+const cardsOf = (key) => cards.filter((c) => c.key === key);
+const shown = () => document.querySelector('.crawlerPreview');
+
+// ?script= loads another copy of the script -- the one from before a change, to see the checks fail.
+// It is told the page is an old revision, which is how it leaves its socket alone.
+const file = new URLSearchParams(location.search).get('script') || '../../../public/js/AhaWiki.PageView.js';
+document.write(`<script src="${encodeURI(file)}" data-page-name="Harness" data-old-revision="true"><\/script>`);
+</script>
+<script>
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const out = [];
+let checks = 0, bad = 0;
+// Shown all at once, at the end: a page that goes quiet after a PASS reads as done (scripts/harnesses.mjs).
+function say(s) { out.push(s); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' (' + detail + ')' : ''));
+}
+// The pointer comes onto a link, and leaves it. jQuery hears both as these two events.
+const link = (id) => document.getElementById(id);
+const enter = (id) => { link(id).dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })); return performance.now(); };
+const leave = (id) => link(id).dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+
+$(async () => {
+    await sleep(50);                         // after the script's own $(function…)
+
+    // A pointer that only passes over a link asks for nothing.
+    enter('quick'); await sleep(80); leave('quick'); await sleep(300);
+    check(asked.length === 0 && cards.length === 0, 'a pointer that passes over a link asks for nothing', asked.length + ' asked, ' + cards.length + ' cards');
+
+    // An answer that comes at once is drawn as it is: the card is never an empty one first.
+    enter('quick'); await sleep(450);
+    const quick = shown();
+    check(!!quick && quick.querySelector('h5').textContent === 'schema:Movie' && quick.querySelector('p').textContent === 'A movie. 274 page(s).',
+        'a link to a schema page shows what the page is', quick ? quick.textContent.trim().replace(/\s+/g, ' ') : 'no card');
+    check(cardsOf('internal:schema:Movie').length === 1 && !cardsOf('internal:schema:Movie')[0].circle, 'and the card came with its text, not as a spinning circle first',
+        cardsOf('internal:schema:Movie').map((c) => c.circle ? 'a circle' : 'text').join(', ') || 'no card');
+    check(!!quick && !!quick.querySelector('.noPreviewImage') && !quick.querySelector('img'), 'a page without a picture has none in its card');
+    leave('quick'); await sleep(50);
+    check(!shown(), 'the card goes when the pointer does');
+
+    // A page that has no preview -- a calendar, a list -- shows nothing, at no moment.
+    enter('none'); await sleep(600);
+    check(cardsOf('internal:2019').length === 0, 'a link whose page has no preview shows no card, not even for a moment', cardsOf('internal:2019').length + ' cards came and went');
+    leave('none'); await sleep(50);
+    enter('none'); await sleep(450); leave('none'); await sleep(50);
+    check(timesAsked('/api/pagePreview/2019') === 1 && cardsOf('internal:2019').length === 0, 'and is not asked about again', timesAsked('/api/pagePreview/2019') + ' times');
+
+    // A slow answer: the circle, once it has been a while, and then the text in the same card.
+    const from = enter('slow');
+    await sleep(350);
+    const early = cardsOf('internal:Slow').length;
+    await sleep(350);
+    const waiting = shown();
+    check(early === 0 && !!waiting && !!waiting.querySelector('.circle'), 'a slow answer is waited for with the spinning circle, after a moment without it',
+        early + ' cards at 350 ms, ' + (waiting ? 'one' : 'none') + ' at 700 ms');
+    await sleep(500);
+    const late = shown();
+    check(!!late && late === waiting && !late.querySelector('.circle') && late.querySelector('p').textContent.startsWith('The text of a page'), 'and its text takes the circle\'s place',
+        late ? late.textContent.trim().replace(/\s+/g, ' ').slice(0, 50) : 'no card');
+    leave('slow'); await sleep(50);
+
+    // The pointer leaves before the answer. Nothing is drawn for it later, and it is kept.
+    enter('left'); await sleep(300); leave('left'); await sleep(600);
+    check(cardsOf('internal:Left Early').length === 0 && !shown(), 'an answer that comes after the pointer has left draws nothing', cardsOf('internal:Left Early').length + ' cards');
+    enter('left'); await sleep(260);
+    check(!!shown() && timesAsked('/api/pagePreview/Left%20Early') === 1, 'and is there at once when the pointer comes back, without being asked for again', timesAsked('/api/pagePreview/Left%20Early') + ' times asked');
+    leave('left'); await sleep(50);
+
+    // The rest of a card, as before.
+    enter('coloured'); await sleep(450);
+    const coloured = shown();
+    check(!!coloured && !!coloured.querySelector('img.preview') && !!coloured.querySelector('[data-page-color="#e60012"]'), 'a page with a picture and a colour has both in its card');
+    leave('coloured'); await sleep(50);
+
+    enter('missing'); await sleep(450);
+    check(!shown() && !asked.some((url) => url.includes('No%20Such')), 'a link to a page that does not exist asks for nothing');
+    leave('missing'); await sleep(50);
+
+    enter('outside'); await sleep(1100);
+    const outside = shown();
+    check(!!outside && outside.querySelector('h5').textContent === 'Example Domain' && cardsOf('external:https://example.com/').some((c) => c.circle), 'a link out of the wiki is waited for and drawn the same way',
+        outside ? outside.textContent.trim().replace(/\s+/g, ' ') : 'no card');
+    leave('outside'); await sleep(50);
+    check(!shown(), 'and no card is left on the page');
+
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+    document.getElementById('result').textContent = out.join('\n');
+});
+</script>
+</body>
+</html>

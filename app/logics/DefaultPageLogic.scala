@@ -223,7 +223,7 @@ object DefaultPageLogic {
     val mapSchemaOrg = listSchemaOrgWithPermission.groupBy(_.cls)
 
     s"""= Schema
-       |${listSchemaOrgWithPermission.size} page(s).
+       |${pageCount(listSchemaOrgWithPermission)}
        |${CalculatedSchemaOrg.renderExistingPages(mapSchemaOrg.view.mapValues(s => s.map(_.page)).toMap)}
        |""".stripMargin
   }
@@ -231,6 +231,80 @@ object DefaultPageLogic {
   private def schemaPageContent(schema: String, schemaType: CalculatedSchemaOrg.SchemaType)(implicit wikiContext: ContextWikiPage, connection: Connection): String =
     if(schema(0).isUpper) schemaClassPageContent(schema, schemaType)
     else schemaPropertyPageContent(schema, schemaType)
+
+  // schema.org writes code in a line between three backticks. Two of them are this wiki's Copyable,
+  // so ```src``` was drawn as a field holding «`src» and a backtick after it. One means the same
+  // to Markdown, and nothing else to the wiki.
+  private val regexCodeInComment: Regex = """```([^`\n]+)```""".r
+
+  /** What schema.org says of a term, which it writes in Markdown, as the block that draws it. */
+  private def schemaCommentBlock(schemaType: CalculatedSchemaOrg.SchemaType): String = {
+    val comment = regexCodeInComment.replaceAllIn(schemaType.comment.replaceAll("\\\\n", "\n"), m => Regex.quoteReplacement("`" + m.group(1) + "`"))
+    "[[[#!Markdown\n" + comment + "\n]]]"
+  }
+
+  /** How many pages the rows are of. A page is counted once, however many rows it has. */
+  private def pageCount(rows: Seq[models.tables.CalculatedSchemaOrg]): String = s"${rows.map(_.page).distinct.size} page(s)."
+
+  private val noPagesWithProperty = "No page has this property."
+  private val noPagesWithValue = "No page has this value."
+
+  // schema.org names another term in a description as [[term]].
+  private val regexTermInComment: Regex = """\[\[([^\[\]]+)]]""".r
+
+  // As many names as a preview lists. It shows some four hundred letters (Api.pagePreview).
+  private val namesInSummary = 40
+
+  /**
+   * What a link's preview says of a page made up from a `schema:` name, in a line or two. A term
+   * says what schema.org says of it. Every name counts the pages behind it and names what its page
+   * lists: the values of a property in a class, the pages of a value, the classes of schema:Schema.
+   * Only what the reader may see is counted or named, as on the page itself.
+   *
+   * It is text and not markup: a value is whatever a page wrote in its #!Schema block, and is shown
+   * as it was written.
+   *
+   * None for any other name, the other made-up pages included. A calendar, and the lists the engine
+   * ships (TitleIndex, PageList), have no few words that say what is in them, and their whole page
+   * is not drawn for a pointer passing over a link. Until 2026-12-18 a schema page had no preview
+   * either: half the links of a film's page asked for one and were told there was no such page.
+   */
+  def schemaSummary(title: String)(implicit wikiContext: ContextWikiPage, connection: Connection): Option[String] = {
+    import logics.wikis.interpreters.Interpreters
+    implicit val site: models.tables.Site = wikiContext.site
+    def visible(rows: Seq[models.tables.CalculatedSchemaOrg]) = rows.filter(s => wikiContext.setPageNameByPermission.contains(s.page))
+    def named(rows: Seq[models.tables.CalculatedSchemaOrg], names: Seq[String]): String =
+      (pageCount(rows) +: Seq(names.take(namesInSummary).mkString(", ")).filter(_.nonEmpty)).mkString(" ")
+
+    title match {
+      case "schema:Schema" =>
+        val rows = visible(models.tables.CalculatedSchemaOrg.selectWhereProp(""))
+        val classes = rows.groupBy(_.cls).toSeq.map { case (cls, of) => (cls, of.map(_.page).distinct.size) }.sortBy { case (cls, pages) => (-pages, cls) }
+        Some(named(rows, classes.map { case (cls, pages) => s"${EnglishCaseConverter.pascalCase2TitleCase(cls)} ($pages)" }))
+
+      case _ if parseSchemaFacet(title).isDefined =>
+        val facet = parseSchemaFacet(title).get
+        val rows = schemaRowsOf(facet)
+        val matching = facet.value.fold(rows)(v => rows.filter(_.value == v))
+        Some(
+          if (rows.isEmpty) noPagesWithProperty
+          else if (matching.isEmpty) noPagesWithValue
+          else named(matching, (if (facet.value.isDefined) matching.map(_.page) else matching.map(_.value)).distinct.sorted)
+        )
+
+      case regexSchemaColon(schema) =>
+        CalculatedSchemaOrg.mapAll.get(schema).map { schemaType =>
+          val rows = visible(
+            if (schema(0).isUpper) models.tables.CalculatedSchemaOrg.selectWhereCls(schema)
+            else models.tables.CalculatedSchemaOrg.selectWhereProp(schema)
+          )
+          val comment = regexTermInComment.replaceAllIn(Interpreters.toText(schemaCommentBlock(schemaType)), m => Regex.quoteReplacement(m.group(1)))
+          (comment +: Seq(pageCount(rows)).filter(_ => rows.nonEmpty)).mkString(" ")
+        }
+
+      case _ => None
+    }
+  }
 
   /**
    * The line under a term's description saying where it is defined.
@@ -254,9 +328,7 @@ object DefaultPageLogic {
     val listSchemaOrgWithPermission = listSchemaOrg.filter(s => wikiContext.setPageNameByPermission.contains(s.page))
 
     s"""= ${EnglishCaseConverter.pascalCase2TitleCase(schemaType.id)}
-       |[[[#!Markdown
-       |${schemaType.comment.replaceAll("\\\\n", "\n")}
-       |]]]
+       |${schemaCommentBlock(schemaType)}
        |${schemaSourceLine(schemaType)}
        |${schemaClassPropertiesSection(schema, models.tables.CalculatedSchemaOrg.selectPropertiesWhereCls(schema).filter(s => wikiContext.setPageNameByPermission.contains(s.page)))}
        |== Pages
@@ -307,14 +379,13 @@ object DefaultPageLogic {
     val title = (clsTitle.toSeq :+ propTitle).mkString(": ")
     val clsLink = facet.cls.map(c => s"""["schema:$c" ${EnglishCaseConverter.pascalCase2TitleCase(c)}]""")
     val breadcrumb = (clsLink.toSeq :+ s"""["schema:${facet.prop}" $propTitle]""").mkString(" / ")
-    val noPages = "No page has this property."
 
     facet.value match {
       case None =>
         s"""= $title
            |$breadcrumb
            |
-           |${if (rows.isEmpty) noPages else valueSections("==", rows)}
+           |${if (rows.isEmpty) noPagesWithProperty else valueSections("==", rows)}
            |""".stripMargin
 
       case Some(v) =>
@@ -333,9 +404,9 @@ object DefaultPageLogic {
                |
                |$pages""".stripMargin
           else if (valuesInUse.isEmpty)
-            noPages
+            noPagesWithProperty
           else
-            s"""No page has this value. Values in use:
+            s"""$noPagesWithValue Values in use:
                |${valuesInUse.map(u => s""" * ["${facet.withValue(u)}" $u]""").mkString("\n")}""".stripMargin
 
         s"""= $title: ${logics.wikis.WikiSnippet.asLiteralText(v)}
@@ -352,9 +423,7 @@ object DefaultPageLogic {
     val listSchemaOrgWithPermission = listSchemaOrg.filter(s => wikiContext.setPageNameByPermission.contains(s.page))
 
     s"""= ${EnglishCaseConverter.camelCase2TitleCase(schemaType.id)}
-       |[[[#!Markdown
-       |${schemaType.comment.replaceAll("\\\\n", "\n")}
-       |]]]
+       |${schemaCommentBlock(schemaType)}
        |${schemaSourceLine(schemaType)}
        |${listSchemaOrgWithPermission.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, rows) =>
       s"""== ["schema:$cls:$schema" ${EnglishCaseConverter.pascalCase2TitleCase(cls)}]

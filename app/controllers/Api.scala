@@ -17,6 +17,7 @@ import logics.AhaWikiCacheMemoryApiLinks
 import logics.AhaWikiCacheMemoryPermission
 import logics.AhaWikiCacheMemoryApiLinks.Snapshot
 import logics.ApplicationConf
+import logics.DefaultPageLogic
 import logics.SearchSnippet
 import logics.SessionLogic
 import logics.SiteLogic
@@ -394,9 +395,14 @@ class Api @Inject()(
       // reader could not read was denied and a missing name was missing.
       if (!WikiPermission().isReadable(name)) JsonError(Forbidden, "Permission denied") else Page.selectLastRevision(name) match {
         case None =>
-          // The shared error envelope since 2026-11-21. It was {"success": false, "message"}, the
-          // last of the old shapes; its one caller reads no error body (Dev ApiResponse).
-          JsonError(NotFound, "Page not found")
+          // Nobody saved it. A schema: page is made up from its name and has a line to say
+          // (DefaultPageLogic.schemaSummary); the other made-up pages, and a name that is no page,
+          // have none. The shared error envelope since 2026-11-21: it was {"success": false,
+          // "message"}, the last of the old shapes; its one caller reads no error body (Dev ApiResponse).
+          DefaultPageLogic.schemaSummary(name) match {
+            case Some(summary) => preview(name, image = "", color = "", description = compactPreviewText(summary), revision = 0)
+            case None => JsonError(NotFound, "Page not found")
+          }
 
         case Some(page) =>
           val pageContent = PageContent(page.content)
@@ -407,17 +413,20 @@ class Api @Inject()(
           val image = models.tables.PageMeta.select(name).flatMap(_.image).map(image => pageImageUrl(image)).getOrElse("")
           val color = models.tables.CalculatedSchemaOrg.selectPageColorMap(Seq(name)).getOrElse(name, "")
 
-          Ok(Json.obj(
-            "success" -> Json.fromBoolean(true),
-            "title" -> Json.fromString(name),
-            "image" -> Json.fromString(image),
-            "color" -> Json.fromString(color),
-            "description" -> Json.fromString(description),
-            "revision" -> Json.fromLong(page.revision),
-          ))
+          preview(name, image, color, description, page.revision)
       }
     }
   }
+
+  private def preview(name: String, image: String, color: String, description: String, revision: Long): Result =
+    Ok(Json.obj(
+      "success" -> Json.fromBoolean(true),
+      "title" -> Json.fromString(name),
+      "image" -> Json.fromString(image),
+      "color" -> Json.fromString(color),
+      "description" -> Json.fromString(description),
+      "revision" -> Json.fromLong(revision),
+    ))
 
 
   private case class AdjacentLinkPayload(src: String, dst: String, alias: String, imageUrl: String, srcImageUrl: String, dstImageUrl: String, srcColor: String, dstColor: String)

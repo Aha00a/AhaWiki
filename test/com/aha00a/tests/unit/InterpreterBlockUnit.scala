@@ -54,6 +54,16 @@ object InterpreterBlockUnit {
       assertEquals(wrapped.startsWith("First sentence of the page."), true)
     }; testTextLeavesOutTheContents()
 
+    // A Copyable's value is in the page's text. It is drawn in a field, and a field's value is not
+    // text, so until 2026-12-18 the text had the note of its copy button there instead. Nothing of
+    // a Secret is text, in either way of writing one.
+    def testTextOfCopyableAndSecret(): Unit = {
+      assertEquals(Interpreters.toText("Run ``npm test`` first, then [[Copyable(sbt test)]]."), "Run npm test first, then sbt test.")
+      val withSecrets = Interpreters.toText("The key is s``hunter2`` or [[Secret(swordfish)]], and the host ``db.example``.")
+      assertEquals(Seq("hunter2", "swordfish", "Copied").filter(withSecrets.contains), Seq())
+      assertEquals(withSecrets.contains("the host db.example."), true)
+    }; testTextOfCopyableAndSecret()
+
     // A section's Edit link, followed to the edit screen, opens that section and nothing else --
     // on a #!Paper page, where `#!Paper` and `#!var` are directive lines. Until 2026-11-21 those
     // lines were counted by the link and again by the edit screen: `== A` opened `== B`, and the

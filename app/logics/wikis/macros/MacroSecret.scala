@@ -14,7 +14,8 @@ import scala.util.matching.Regex
  *
  * What it hides and what it does not:
  *   - The page as drawn, and the text taken from it (a page's description, its link preview): the
- *     value is an input's value, which is not text.
+ *     value is an input's value, which is not text. A Copyable's value is made text there, and a
+ *     Secret is taken out before that (TraitInterpreter.toText).
  *   - Search results, on the page and through the API: they quote the page's source, so the value
  *     is replaced there by `redact` before any line or snippet is cut out -- read as rendering reads
  *     it, and with the #!var line a value comes from when a Secret takes it from a variable.

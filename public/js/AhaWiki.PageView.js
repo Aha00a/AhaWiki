@@ -255,10 +255,17 @@
 
         (function () {
             var previewCache = {};
+            // The links that were asked about and have no preview: a calendar, a list of every page.
+            var noPreview = {};
             var fallbackImageUrl = "/public/img/attachmentFallback.svg";
             var previewMargin = 12;
             var previewGap = 8;
             var hoverDelay = 200;
+            // A card is drawn when its answer has come, which for a page of this wiki is within a
+            // tenth of a second. Only an answer slower than this is waited for with the spinning
+            // circle. Until 2026-12-18 the circle came first, every time: each card was drawn twice,
+            // and a link with no preview flashed an empty one and took it away.
+            var circleDelay = 300;
 
             function positionPreview($link, div) {
                 var linkOffset = $link.offset();
@@ -350,7 +357,10 @@
                 positionPreview($link, div);
             }
 
+            // The pointer has left the link, or the link has no preview.
             function removePreview($link) {
+                clearTimeout($link.data('previewCircleTimer'));
+                $link.removeData('previewCircleTimer').removeData('previewWanted');
                 var div = $link.data('activePreviewDiv');
                 if (div) {
                     div.remove();
@@ -359,23 +369,40 @@
             }
 
             function showPreview($link, key, ajaxOptions) {
-                var div = createPreview($link, key);
-                if (previewCache[key]) {
-                    renderPreview($link, div, previewCache[key]);
+                if (noPreview[key]) {
                     return;
                 }
+                if (previewCache[key]) {
+                    renderPreview($link, createPreview($link, key), previewCache[key]);
+                    return;
+                }
+
+                // What the link is waiting for. An answer for anything else came too late.
+                $link.data('previewWanted', key);
+                $link.data('previewCircleTimer', setTimeout(function() {
+                    createPreview($link, key);
+                }, circleDelay));
 
                 $.ajax($.extend({}, ajaxOptions, {
                     success: function(data) {
                         previewCache[key] = data;
-                        var currentDiv = $link.data('activePreviewDiv');
-                        if (currentDiv) {
-                            renderPreview($link, currentDiv, data);
+                        if ($link.data('previewWanted') !== key) {
+                            return;
                         }
+                        clearTimeout($link.data('previewCircleTimer'));
+                        renderPreview($link, $link.data('activePreviewDiv') || createPreview($link, key), data);
                     },
                     error: function(jqXHR, textStatus, errorThrown) {
-                        console.log(jqXHR, textStatus, errorThrown);
-                        removePreview($link);
+                        // 404 is the answer for a page that has nothing to show. Anything else may
+                        // be a passing fault, and is asked about again the next time.
+                        if (jqXHR && jqXHR.status === 404) {
+                            noPreview[key] = true;
+                        } else {
+                            console.log(jqXHR, textStatus, errorThrown);
+                        }
+                        if ($link.data('previewWanted') === key) {
+                            removePreview($link);
+                        }
                     }
                 }));
             }

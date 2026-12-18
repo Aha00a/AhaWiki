@@ -8,6 +8,8 @@ trait TraitInterpreter {
   import models.tables.CalculatedLink
   import models.tables.CalculatedSchemaOrg
   import org.jsoup.Jsoup
+  import org.jsoup.nodes.TextNode
+  import scala.jdk.CollectionConverters._
 
   val name: String = getClass.getSimpleName.replaceAll("^Interpreter", "").replaceAll("""\$$""", "")
 
@@ -39,6 +41,12 @@ trait TraitInterpreter {
     // author's own `#!var class toc` wraps the whole page in a plain `div.toc`.
     document.select("div.toc:has(> button.tocToggle)").remove()
     // document.select(".schema dt").remove()
+    // What a Copyable shows is its field's value, which is not text; its one piece of text is the
+    // note its button shows for a second. Until 2026-12-18 a description or a link preview read
+    // «Copied!!» where the value was. A Secret is drawn with the same field (MacroSecret), and
+    // nothing of it is text: it goes first, so that what is left is every Copyable.
+    document.select("span.MacroSecret").remove()
+    document.select("span.MacroCopyable").asScala.foreach(copyable => copyable.replaceWith(new TextNode(copyable.select("input").attr("value"))))
     document.text()
   }
 }
