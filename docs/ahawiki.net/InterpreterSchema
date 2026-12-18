@@ -283,6 +283,9 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
 
 첫 항의 대소문자로 구분합니다. 어휘의 클래스는 대문자로, 속성은 소문자로 시작합니다. 속성 뒤는 전부 값이라 값에 `:` 이 들어가도 됩니다. 그래서 `schema:publisher:TVSeries` 는 값이 `TVSeries` 인 페이지를 찾습니다.
 
+ * '''제목은 그 이름들이고, 각각 링크입니다.''' `schema:TVSeries:publisher:JTBC` 의 제목은 «TV Series Publisher JTBC» 이고, 차례로 `schema:TVSeries`, `schema:publisher`, `JTBC` 페이지로 갑니다. 2026-12-18 전에는 «TV Series: Publisher: JTBC» 라는 글자였고, 그 아래 줄에 클래스와 속성의 링크가 따로 있었습니다.
+  * 값은 그 값을 적은 페이지가 있을 때만 링크입니다. 주소에만 있는 값과, 따옴표나 대괄호가 든 값은 글자로 나옵니다.
+  * 클래스가 있는 값 페이지에는 제목 아래에 «All values» 가 남아 있습니다. 그 클래스에서 그 속성의 다른 값을 보는 `schema:TVSeries:publisher` 로 가고, 제목의 속성 링크(모든 클래스)와는 다른 곳입니다.
  * 값은 '''적은 그대로''' 찾습니다. `countryOfOrigin` 에 `KR` 로 적은 페이지는 `schema:TVSeries:countryOfOrigin:대한민국` 으로 찾지 않습니다. 별칭을 잇는 표를 두면 그 표를 관리하는 일이 생기기 때문입니다.
  * 찾는 값이 없으면 빈 화면 대신 실제로 쓰인 값 목록을 보여 줍니다. 페이지가 있는지는 어휘만 보고 정하므로(링크마다 DB 를 물을 수 없습니다) 쓰이지 않은 값의 주소도 열립니다. 그래서 링크 색으로는 오타를 알 수 없습니다.
  * 클래스는 정확히 일치하는 것만 찾습니다. `schema:CreativeWork:publisher` 에 `TVSeries` 페이지는 나오지 않습니다.

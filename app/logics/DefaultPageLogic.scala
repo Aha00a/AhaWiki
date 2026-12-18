@@ -426,16 +426,16 @@ object DefaultPageLogic {
    * value is built from `rows`, which is to say from what a page declared.
    */
   def schemaFacetPageContent(facet: SchemaFacet, rows: Seq[models.tables.CalculatedSchemaOrg]): String = {
-    val clsTitle = facet.cls.map(EnglishCaseConverter.pascalCase2TitleCase)
-    val propTitle = EnglishCaseConverter.camelCase2TitleCase(facet.prop)
-    val title = (clsTitle.toSeq :+ propTitle).mkString(": ")
+    // The title is the page's names, each a link to its own page: the class's, the property's, and
+    // the page the value names. Until 2026-12-18 it was the three in plain words with colons
+    // between, and a line under it that linked the first two.
     val clsLink = facet.cls.map(c => s"""["schema:$c" ${EnglishCaseConverter.pascalCase2TitleCase(c)}]""")
-    val breadcrumb = (clsLink.toSeq :+ s"""["schema:${facet.prop}" $propTitle]""").mkString(" / ")
+    val names = clsLink.toSeq :+ s"""["schema:${facet.prop}" ${EnglishCaseConverter.camelCase2TitleCase(facet.prop)}]"""
+    def title(more: String*): String = "= " + (names ++ more).mkString(" ")
 
     facet.value match {
       case None =>
-        s"""= $title
-           |$breadcrumb
+        s"""${title()}
            |
            |${if (rows.isEmpty) noPagesWithProperty else valueSections("==", rows)}
            |""".stripMargin
@@ -450,19 +450,24 @@ object DefaultPageLogic {
                |${pageColumns(of.map(_.page).distinct.sorted)}
                |""".stripMargin
           }.mkString("\n")
+        // A link only to a value some page wrote, and only when a link's markup can hold it. Any
+        // other is from the address alone, and is text.
+        val valueName =
+          if (matching.nonEmpty && !v.exists("\"[]".contains(_))) s"""["$v" $v]"""
+          else logics.wikis.WikiSnippet.asLiteralText(v)
+        // With a class, the other values of this class's property. Without one that is the
+        // property's own page, which the title links.
+        val allValues = facet.cls.map(_ => s"""["${facet.propertyName}" All values]\n\n""").getOrElse("")
         val body =
           if (matching.nonEmpty)
-            s"""["$v" $v] · ["${facet.propertyName}" All values]
-               |
-               |$pages""".stripMargin
+            allValues + pages
           else if (valuesInUse.isEmpty)
             noPagesWithProperty
           else
             s"""$noPagesWithValue Values in use:
                |${valuesInUse.map(u => s""" * ["${facet.withValue(u)}" $u]""").mkString("\n")}""".stripMargin
 
-        s"""= $title: ${logics.wikis.WikiSnippet.asLiteralText(v)}
-           |$breadcrumb
+        s"""${title(valueName)}
            |
            |$body
            |""".stripMargin

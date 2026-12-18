@@ -149,7 +149,41 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       val page = content(Some("[[Html(<b>x</b>)]]"))
 
       assert(!page.contains("[[Html"))
-      assert(page.linesIterator.next() === "= TV Series: Publisher: ((Html(<b>x</b>)))")
+      assert(page.linesIterator.next() === """= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] ((Html(<b>x</b>)))""")
+    }
+  }
+
+  // Until 2026-12-18 the title was «TV Series: Publisher: JTBC» in plain words, and a line under it
+  // linked the first two again.
+  "a page's title" - {
+    "is its names, each a link to its own page: the class, the property, the value" in {
+      assert(content(Some("JTBC")).linesIterator.next() === """= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] ["JTBC" JTBC]""")
+    }
+
+    "is the class and the property on the page of a property in a class" in {
+      assert(content(None).linesIterator.next() === """= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher]""")
+    }
+
+    "is the property and the value on the page of a value in every class" in {
+      assert(everyClass("JTBC", Seq(row("A", "JTBC"))).linesIterator.next() === """= ["schema:publisher" Publisher] ["JTBC" JTBC]""")
+    }
+
+    "has a value as text when no page wrote it, or when a link's markup cannot hold it" in {
+      assert(content(Some("Nobody")).linesIterator.next() === """= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] Nobody""")
+      Seq("a\"b", "a]b", "[a").foreach { value =>
+        val title = content(Some(value), Seq(row("B", value))).linesIterator.next()
+        assert(!title.contains("[\"" + value), value)
+        assert(title.startsWith("""= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] """), value)
+      }
+    }
+
+    "is not said again under it" in {
+      Seq(content(Some("JTBC")), content(None), everyClass("JTBC", Seq(row("A", "JTBC")))).foreach { page =>
+        assert(!page.contains(" / "))
+        assert(page.split("""\["schema:publisher" Publisher\]""", -1).length === 2)
+      }
+      // The property's link in the title is where «All values» of every class would lead.
+      assert(!everyClass("JTBC", Seq(row("A", "JTBC"))).contains("All values"))
     }
   }
 
