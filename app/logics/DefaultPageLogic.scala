@@ -443,13 +443,21 @@ object DefaultPageLogic {
       case Some(v) =>
         val matching = rows.filter(_.value == v)
         val valuesInUse = rows.map(_.value).distinct.sorted
-        val pages =
-          if (facet.cls.isDefined) facet.cls.flatMap(cls => ratedList(cls, Some((facet.prop, v)))).getOrElse(pageColumns(matching.map(_.page).distinct.sorted))
-          else matching.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, of) =>
+        // A class's pages with the value: the table of their ratings, or their names.
+        def listOf(cls: String, of: Seq[models.tables.CalculatedSchemaOrg]): String =
+          ratedList(cls, Some((facet.prop, v))).getOrElse(pageColumns(of.map(_.page).distinct.sorted))
+        // Without a class, a heading for each class that has the value, and under it what that
+        // class's own page lists. Until 2026-12-18 that was names for every class, and the table
+        // was on the page the heading leads to. One table for all of them it cannot be: the
+        // columns are each class's own (ListColumns).
+        val pages = facet.cls match {
+          case Some(cls) => listOf(cls, matching)
+          case None => matching.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, of) =>
             s"""== ["schema:$cls:${facet.prop}:$v" ${EnglishCaseConverter.pascalCase2TitleCase(cls)}]
-               |${pageColumns(of.map(_.page).distinct.sorted)}
+               |${listOf(cls, of)}
                |""".stripMargin
           }.mkString("\n")
+        }
         // A link only to a value some page wrote, and only when a link's markup can hold it. Any
         // other is from the address alone, and is text.
         val valueName =

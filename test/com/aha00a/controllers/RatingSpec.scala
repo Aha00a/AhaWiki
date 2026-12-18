@@ -81,6 +81,7 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', '', 'schema:Movie')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', '', 'schema:Movie')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Notes', 'Article', '', 'schema:Article')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Notes', 'Article', 'countryOfOrigin', 'KR')",
       ).foreach(sql => SQL(sql).execute())
     }
     put("Film", film)
@@ -234,6 +235,30 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
     "have each rating to press, for whoever may edit that row's page" in {
       rows(as("owner")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated", "Film")
       rows(as("guest")(GET, "/w/schema:Movie:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated")
+    }
+  }
+
+  // `schema:countryOfOrigin:KR`: whatever is from there, a heading for each class. Until 2026-12-18
+  // each was names, and the table was a click away on the class's own page.
+  "the schema page of every class's pages that share a value" should {
+    "have under a rated class's heading the table that class's own page has, and names under any other" in {
+      put("Rated", rated)
+      val result = route(app, anonymous(GET, "/w/schema:countryOfOrigin:KR")).get
+      status(result) mustBe OK
+      val page = Jsoup.parse(contentAsString(result))
+
+      page.select("h2").eachText().toArray.toSeq.map(_.toString.replaceFirst("""^[\d. ]+""", "")) mustBe Seq("Article", "Movie")
+      val table = page.select(".InterpreterQuery table")
+      table.size() mustBe 1
+      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "ratingValue", "datePublished", "director")
+      table.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Rated 9.0 2019-05-30", "Film")
+      page.select(".WikiColumns a[href=/w/Notes]").size() mustBe 1
+      page.select(".WikiColumns a[href=/w/Film]").size() mustBe 0
+    }
+
+    "have each rating to press, for whoever may edit that row's page" in {
+      rows(as("owner")(GET, "/w/schema:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated", "Film")
+      rows(as("guest")(GET, "/w/schema:countryOfOrigin:KR")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated")
     }
   }
 

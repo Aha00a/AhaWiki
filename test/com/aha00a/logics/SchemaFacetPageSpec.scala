@@ -198,6 +198,32 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(!page.contains(""" 1. ["B"]"""))
     }
 
+    // Until 2026-12-18 every class here was three columns of names, and a reader went on to each
+    // class's own page for its table.
+    "lists a rated class under its heading as that class's own page does, and any other by name" in {
+      val page = everyClass("JTBC", mixed :+ CalculatedSchemaOrg("N", "Article", "publisher", "JTBC"))
+      def table(cls: String, columns: String) = s"[[[#!Query $cls\nwhere\tpublisher\t=\tJTBC\nshow\t$columns\nsort\tratingValue\tdesc\nlimit\t500\n]]]"
+
+      assert(page.contains("== [\"schema:Movie:publisher:JTBC\" Movie]\n" + table("Movie", "ratingValue\tdatePublished\tdirector")))
+      assert(page.contains("== [\"schema:TVSeries:publisher:JTBC\" TV Series]\n" + table("TVSeries", "ratingValue\tstartDate\tauthor")))
+      assert(content(Some("JTBC")).contains(table("TVSeries", "ratingValue\tstartDate\tauthor")))
+      assert(!page.contains(""" 1. ["A"]"""))
+      assert(!page.contains(""" 1. ["M"]"""))
+
+      assert(page.contains("== [\"schema:Article:publisher:JTBC\" Article]\n<Columns"))
+      assert(page.contains(""" 1. ["N"]"""))
+    }
+
+    "lists by name, in every class, a value that a query's text cannot hold" in {
+      Seq("a]]]b", "[[[a", "today").foreach { value =>
+        val page = everyClass(value, Seq(row("A", value), CalculatedSchemaOrg("M", "Movie", "publisher", value)))
+
+        assert(!page.contains("#!Query"), value)
+        assert(page.contains(""" 1. ["A"]"""), value)
+        assert(page.contains(""" 1. ["M"]"""), value)
+      }
+    }
+
     "with no match offers the values under the same name" in {
       assert(everyClass("대한민국", mixed).contains("""["schema:publisher:KBS" KBS]"""))
     }
