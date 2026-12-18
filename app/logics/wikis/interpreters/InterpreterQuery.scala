@@ -84,11 +84,26 @@ object InterpreterQuery extends TraitInterpreter {
   private def value(v: String)(implicit wikiContext: ContextWikiPage): String =
     if (QueryEngine.isPlainNumber(v) && !wikiContext.setPageNameByPermission.contains(v)) v.escapeHtml() else link(v)
 
+  /** What a row shows for a property. */
+  private def shown(row: Row, prop: String): Seq[String] = QueryEngine.displayValues(row.values.getOrElse(prop, Seq.empty))
+
   /** A rating on a page the reader may edit is set from here, if it is one rating or none yet (PageRating.control). */
   private def cell(row: Row, prop: String, rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
-    val values = QueryEngine.displayValues(row.values.getOrElse(prop, Seq.empty))
+    val values = shown(row, prop)
     if (prop == PageRating.RatingValue && values.size <= 1 && rateable(row.page)) PageRating.control(row.page, values.headOption)
     else values.map(value).mkString(", ")
+  }
+
+  /**
+   * A table's cell. One that holds several values says so, for the stylesheet. A table is laid out
+   * as narrow as its words allow before it scrolls sideways, so on a phone a column is as wide as
+   * its longest word, and a cell of several names had one word of a name to a line: a row of seven
+   * writers was 429px high, most of it empty beside the page's name. The stylesheet gives such a
+   * cell a width on a phone (wiki.less), and only the server knows which cell it is.
+   */
+  private def td(row: Row, prop: String, rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
+    val several = if (shown(row, prop).size > 1) """ class="several"""" else ""
+    s"<td$several>${cell(row, prop, rateable)}</td>"
   }
 
   private def renderTable(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
@@ -106,7 +121,7 @@ object InterpreterQuery extends TraitInterpreter {
         }
       }
       sb.append("<tr><td><strong>").append(link(row.page)).append("</strong></td>")
-      spec.show.foreach(prop => sb.append("<td>").append(cell(row, prop, rateable)).append("</td>"))
+      spec.show.foreach(prop => sb.append(td(row, prop, rateable)))
       sb.append("</tr>")
     }
     sb.append("</tbody></table>").result()

@@ -95,6 +95,11 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', '', 'schema:Movie')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Notes', 'Article', '', 'schema:Article')",
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Notes', 'Article', 'countryOfOrigin', 'KR')",
+        // One film with two actors and one with one. No list the engine draws shows a film's
+        // actors, so these are in the one page that asks for them.
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'actor', 'An Actor')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'actor', 'Another Actor')",
+        "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Rated', 'Movie', 'actor', 'An Actor')",
         // A name with a nickname in it, as film credits write one.
         "INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Film', 'Movie', 'character', 'Benjamin \"Ben\" Whittaker')",
       ).foreach(sql => SQL(sql).execute())
@@ -249,6 +254,27 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       val cells = Jsoup.parse(contentAsString(route(app, anonymous(GET, "/w/List")).get)).select(".InterpreterQuery tbody td")
       cells.eachText must contain("9.0")
       cells.select("a[href=/w/9.0]").size mustBe 0
+    }
+  }
+
+  // Not a rating's matter either, but this site has the rows. A column is as narrow as its longest
+  // word on a phone, and a cell of several names had one word of a name to a line: the stylesheet
+  // gives such a cell a width, and has to be told which it is.
+  "a cell of a #!Query table" should {
+    "say that it holds several values when it does, and no other cell" in {
+      put("Cast", "= Cast\n[[[#!Query Movie\nshow\tactor\tratingValue\n]]]\n")
+      put("Rated", rated)
+      val result = route(app, as("owner")(GET, "/w/Cast")).get
+      status(result) mustBe OK
+      val table = Jsoup.parse(contentAsString(result)).select(".InterpreterQuery table")
+      def cells(page: String) = table.select(s"tbody tr:has(td:first-child a[href=/w/$page]) td")
+
+      cells("Film").get(1).text mustBe "An Actor, Another Actor"
+      cells("Film").get(1).hasClass("several") mustBe true
+      cells("Rated").get(1).text mustBe "An Actor"
+      cells("Rated").get(1).hasClass("several") mustBe false
+      // Not the name, and not the rating, which is a button here.
+      table.select("td.several").size() mustBe 1
     }
   }
 

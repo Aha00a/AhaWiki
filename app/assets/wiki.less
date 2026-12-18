@@ -671,6 +671,23 @@
 			th:first-child, td:first-child {
 				min-width: 8em;
 			}
+
+			// A cell that holds several values -- a film's directors, a series' writers -- in a
+			// column as narrow as its heading had one word of a name to a line: on a phone a row
+			// of seven writers was 429px high, most of it empty beside the page's name. Such a cell
+			// is 14em wide at the least there, which is a name to a line; aha00a.com's table of
+			// Japanese series went from 4,313px high to 2,417. InterpreterQuery marks the cell,
+			// since only the server knows which it is -- "the last column" is a maker's only in
+			// the tables the engine draws.
+			//
+			// On a phone only. With room the floor only moves the room about between the columns:
+			// on a desktop's table it took 19px off the name column and put one name onto a
+			// second line. The breakpoint is the one the page's floating boxes fold at.
+			@media (max-width: 768px) {
+				td.several {
+					min-width: 14em;
+				}
+			}
 			.queryCount {
 				margin-top: 4px;
 				font-size: 0.85em;

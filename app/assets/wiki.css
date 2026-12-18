@@ -829,6 +829,11 @@
 .AhaWiki .wikiContent div.InterpreterQuery td:first-child {
   min-width: 8em;
 }
+@media (max-width: 768px) {
+  .AhaWiki .wikiContent div.InterpreterQuery td.several {
+    min-width: 14em;
+  }
+}
 .AhaWiki .wikiContent div.InterpreterQuery .queryCount {
   margin-top: 4px;
   font-size: 0.85em;
@@ -1744,6 +1749,11 @@
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery th:first-child,
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery td:first-child {
   min-width: 8em;
+}
+@media (max-width: 768px) {
+  .AhaWiki .paperContent .page .pageContent div.InterpreterQuery td.several {
+    min-width: 14em;
+  }
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery .queryCount {
   margin-top: 4px;
