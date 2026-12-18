@@ -8,7 +8,10 @@ the navigation bar every page has, and measures where their headings end up as t
   their bottom edge, nothing drawn over the headings, and at the end of the table the bar on top;
 - a `#!Table` wider than the page: it scrolls sideways, has no scroll box up and down, and its
   first column stays at the left. Its headings do not stay at the top -- with a sideways scroll
-  box CSS cannot hold them to the page.
+  box CSS cannot hold them to the page;
+- three short tables beside the contents box that floats at the right -- a `#!Table`, what
+  `[[PageList]]` writes, and a `#!Query` with its count: each one's box ends where the contents
+  begin, and every link of the contents is the thing on top where it is drawn.
 
 Why it exists. From 2026-11-18 the box of a long table was held to 80% of the screen and scrolled
 inside the page, so that the headings had a box to stick to; on 2026-12-17 the owner asked for the
@@ -20,6 +23,15 @@ two header rows is painted by neither. The filter row now sticks 2px into the ro
 That strip is a matter of paint, which a page cannot read back. The check stands for it by
 position -- the filter row's top above the headings' bottom edge -- which is what the fix is.
 Looking is the other half: scroll to the middle of the first table and zoom in on the headings.
+
+The contents came a day later. A box that scrolls sideways stands beside a float; when the box of
+a fitting table gave that scroll up it reached on under the contents, was drawn over them, and
+took the clicks meant for their links -- with nothing to see, so it was the owner pressing a
+contents entry on a page of tables that found it. The box is `display: flow-root` now, which
+keeps it beside the float without a scroll. A `#!Query`'s block had always reached under the
+contents -- it never scrolled -- and is the element `js.js` lets take a block's clicks; it got the
+same rule the same day. The query here is written as `js.js` leaves one, with the pointer events
+set in the markup, since the harness does not load that script.
 
 The stacking check (the bar over the headings at a table's end) passes even with the box's
 `isolation: isolate` taken out, because the table's own `backdrop-filter` makes a stacking context
@@ -40,3 +52,6 @@ Before the change, with the stylesheets of `8912c675` (`git show 8912c675:app/as
 and `interpreter.css` the same) put in place of this checkout's, it says `FAIL — 9 of 13`: all
 three boxes scroll inside the page, and the headings stick to the top of their box, two thousand
 pixels above the screen. Put the files back with `git checkout` afterwards.
+
+For the contents, the stylesheets of `7ef5ebf4` the same way: `FAIL — 5 of 23`. All four boxes
+reach to the page's right edge, under the contents, and 33 of the 41 links are under one of them.

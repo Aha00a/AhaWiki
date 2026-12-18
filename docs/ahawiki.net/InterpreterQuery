@@ -95,6 +95,7 @@ where	keywords	=	History
 == 구현
  * `QueryEngine` — 순수 함수: 줄을 읽고(`parse`), 조건을 평가하고, 정렬·묶기·자르기를 합니다. 데이터베이스도 HTML 도 모릅니다. `QueryEngineSpec` 이 확인합니다.
  * `InterpreterQuery` — `CalculatedSchemaOrg` 에서 필요한 속성만(`selectFacts`) 읽어 엔진에 주고 그립니다. 한 번에 읽는 행은 2만으로 막아 두었습니다 — 거의 모든 페이지가 가진 속성으로 물으면 «앞의 행들» 로 줄어들 뿐 테이블을 통째로 읽지는 않습니다.
+ * 질의가 그리는 칸(`div.InterpreterQuery`)은 `display: flow-root` 입니다(2026-12-18). 보통 블록이면 오른쪽에 떠 있는 목차 밑까지 넓어져, 그 높이에 있는 목차 링크의 클릭을 받아 갑니다. 경위와 검사는 [InterpreterTable] 의 «머리글 고정» 에 표의 상자와 함께 적었습니다.
  * 같은 데이터 위에 [MacroOnThisDay] 가 먼저 있었습니다. 그것은 «이 날짜에 걸린 페이지» 한 가지를 고정해 둔 질의입니다.
 
 == 관련

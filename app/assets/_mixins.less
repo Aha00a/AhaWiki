@@ -76,8 +76,15 @@
 // would then be drawn under them. Today the table's backdrop-filter makes one too, so taking this
 // out changes nothing test/manual/table-sticky/ can see -- it is here so the bar does not depend
 // on how a table is decorated.
+//
+// And it stays a block formatting context, which the sideways scroll had made it: such a box
+// stands beside a float, where a plain block reaches on under it. From 2026-12-17 to 12-18 it did
+// not, and the box of a table beside the contents lay over them -- it is later in the page, and a
+// stacking context -- and took the clicks meant for their links. test/manual/table-sticky/ presses
+// them.
 .stickyHeadingsBox() {
 	&.fitsPage {
+		display: flow-root;
 		overflow-x: visible;
 		isolation: isolate;
 		--sticky-offset: var(--navbar-height, 0px);

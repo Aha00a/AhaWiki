@@ -815,6 +815,7 @@
 }
 .AhaWiki .wikiContent div.InterpreterQuery {
   margin: 12px 0;
+  display: flow-root;
 }
 .AhaWiki .wikiContent div.InterpreterQuery .queryCount,
 .AhaWiki .wikiContent div.InterpreterQuery.empty {
@@ -1726,6 +1727,7 @@
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery {
   margin: 12px 0;
+  display: flow-root;
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery .queryCount,
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery.empty {
@@ -3093,6 +3095,7 @@
   --wiki-indent-body: var(--wiki-contained-indent-body, 0px);
 }
 .AhaWiki .wikiTableSimpleScroll:has( > table.tablesorter:not([id^="mapTable"])).fitsPage {
+  display: flow-root;
   overflow-x: visible;
   isolation: isolate;
   --sticky-offset: var(--navbar-height, 0px);

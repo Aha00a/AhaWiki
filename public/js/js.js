@@ -131,7 +131,9 @@ document.addEventListener('DOMContentLoaded', function () {
         // -- a wide #!Table's (interpreter.less): Safari does not scroll a box with
         // pointer-events: none by touch, and on a phone the table could not be moved sideways
         // (2026-11-18). A scrolling box sits beside the floats rather than under them, so it has
-        // nothing to pass through.
+        // nothing to pass through. That has to stay so when the box stops scrolling because its
+        // table fits (`fitsPage`, _mixins.less): for a day it did not, and the box took the clicks
+        // of the contents it then lay over.
         if (window.getComputedStyle(wrapper).overflowX === 'visible') {
             wrapper.style.pointerEvents = 'none';
         }

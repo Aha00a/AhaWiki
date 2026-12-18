@@ -632,6 +632,13 @@
 		// property name in the list view.
 		div.InterpreterQuery {
 			margin: 12px 0;
+			// A formatting context of its own, so that it stands beside the contents and the boxes
+			// that float at the right. As a plain block it reached on under them, and it is the
+			// element js.js lets take a block's clicks: those meant for a contents link at its
+			// height were its. Nobody saw until 2026-12-18, when the pages the engine makes up for
+			// a class began with a query, right beside their contents. A table's own box has had
+			// to do the same since the day before (.stickyHeadingsBox() in _mixins.less).
+			display: flow-root;
 
 			// The body-indent list at the top of .commonAhaWiki() names tables and not these two, so
 			// they stood 30px to the left of the table and the text until 2026-12-17. It is the

@@ -31,6 +31,26 @@
 <div class="limitWidth">
 <div>
 
+<!-- The contents box [[TableOfContents]] writes floats at the right, and the page's first blocks
+     stand beside it. The links are written by the script below. -->
+<div><div class="toc" id="contents"><div class="tocBody"><div><p><a href="#fits">Harness</a></p><ul></ul></div></div></div></div>
+<h2>A table beside the contents</h2>
+<div class="InterpreterRenderMetaWrapper Table" id="besideBox"><div class="InterpreterRenderContent">
+<table id="beside" class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Name</p></div></th><th><div><p>Year</p></div></th></tr></thead><tbody></tbody></table>
+</div></div>
+<h2>A list beside the contents</h2>
+<div class="wikiTableSimpleScroll" id="besideListBox">
+<table id="besideList" class="wikiTableSimple tablesorter"><thead><tr><th>Page</th><th>Date</th></tr></thead><tbody></tbody></table>
+</div>
+<h2>A query beside the contents</h2>
+<!-- What #!Query writes, as js.js leaves it: the wrapper and its content pass pointer events
+     through and the block's first element takes them (js.js, «The wrapper and its content are as
+     wide as the page»). For a query that element is the whole block, its table and its count. -->
+<div class="InterpreterRenderMetaWrapper Query" style="position: relative; pointer-events: none;"><div class="InterpreterRenderContent" style="pointer-events: none;"><div class="InterpreterQuery" id="besideQuery" style="pointer-events: auto;"><div class="wikiTableSimpleScroll" id="besideQueryBox">
+<table id="besideQueryTable" class="wikiTableSimple tablesorter"><thead><tr><th>Name</th><th>ratingValue</th></tr></thead><tbody></tbody></table>
+</div><div class="queryCount">6 page(s)</div></div></div></div>
+<div style="clear: both"></div>
+
 <h2>A long table that fits the page</h2>
 <div class="InterpreterRenderMetaWrapper Table" id="fitsBox"><div class="InterpreterRenderContent">
 <table id="fits" class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Name</p></div></th><th class="numeric sorter-digit"><div><p>Coins</p></div></th><th><div><p>Note</p></div></th></tr></thead><tbody></tbody></table>
@@ -79,6 +99,11 @@ for (let i = 1; i <= 60; i++) {
 const list = document.querySelector('#list tbody');
 for (let i = 1; i <= 80; i++) list.insertAdjacentHTML('beforeend', `<tr><td>Page ${i}</td><td>2026-12-${String(i % 28 + 1).padStart(2, '0')}</td></tr>`);
 for (let i = 0; i < 40; i++) document.getElementById('tail').insertAdjacentHTML('beforeend', '<p>More of the page.</p>');
+// The contents are longer than the three short tables beside them are tall together.
+for (let i = 1; i <= 40; i++) document.querySelector('#contents ul').insertAdjacentHTML('beforeend', `<li><a href="#fits">Section ${i}</a></li>`);
+for (let i = 1; i <= 6; i++) document.querySelector('#besideQueryTable tbody').insertAdjacentHTML('beforeend', `<tr><td>Film ${i}</td><td>${i}.0</td></tr>`);
+for (let i = 1; i <= 6; i++) document.querySelector('#beside tbody').insertAdjacentHTML('beforeend', `<tr><td><div><p>Film ${i}</p></div></td><td><div><p>${2000 + i}</p></div></td></tr>`);
+for (let i = 1; i <= 6; i++) document.querySelector('#besideList tbody').insertAdjacentHTML('beforeend', `<tr><td>Page ${i}</td><td>2026-12-0${i}</td></tr>`);
 
 // What AhaWiki.PageView.js does for each sorted table.
 $('.tablesorter').tablesorter({ widgets: ['filter'] });
@@ -94,6 +119,42 @@ $('.tablesorter').each(function () { window.AhaWiki.StickyHeadings.place(this); 
         const box = document.getElementById(id);
         check(box.scrollHeight <= box.clientHeight + 1, `${id}: no scroll inside the page`,
             `the box is ${px(box.clientHeight)} high and scrolls through ${px(box.scrollHeight)}`);
+    }
+
+    // The contents float at the right with the page's first tables beside them, and every link in
+    // them is there to be pressed. From 2026-12-17 to 12-18 a table's box that had given up its
+    // sideways scroll reached on under the contents, was drawn over them, being later in the
+    // page, and took every click meant for a link at its height: nothing to see, and half the
+    // contents of a page of tables dead.
+    {
+        const contents = document.getElementById('contents');
+        check(getComputedStyle(contents).float === 'right', 'contents: they float at the right, as on a page',
+            `float is ${getComputedStyle(contents).float}`);
+        // The last is not a table's box but a query's whole block, which holds one: it never
+        // scrolled, and reached under the contents for as long as there have been queries. It
+        // showed on 2026-12-18, when the pages the engine makes up began with a query.
+        for (const id of ['besideBox', 'besideListBox', 'besideQueryBox', 'besideQuery']) {
+            const beside = document.getElementById(id);
+            // Both read now: a failure above writes two lines at the top of the page and moves
+            // everything under them, and a box read before it would be set against one read after.
+            const box = contents.getBoundingClientRect();
+            const rect = beside.getBoundingClientRect();
+            const fits = id === 'besideQuery' || beside.classList.contains('fitsPage');
+            check(fits && rect.top < box.bottom && rect.bottom > box.top, `${id}: a table that fits stands beside the contents`,
+                `fitsPage ${beside.classList.contains('fitsPage')}; box ${px(rect.top)}..${px(rect.bottom)}, contents ${px(box.top)}..${px(box.bottom)}`);
+            check(rect.right <= box.left + 1, `${id}: its box stops where the contents begin`,
+                `box right ${px(rect.right)}, contents left ${px(box.left)}`);
+        }
+        const covered = [];
+        for (const link of contents.querySelectorAll('a')) {
+            // In view first: nothing is at a point below the window.
+            link.scrollIntoView({ block: 'center' });
+            const at = link.getBoundingClientRect();
+            const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+            if (hit !== link) covered.push(`${link.textContent} is under ${hit ? hit.tagName.toLowerCase() + '#' + hit.id + '.' + hit.className : 'nothing'}`);
+        }
+        check(covered.length === 0, 'contents: every link is on top, to be pressed',
+            `${covered.length} of ${contents.querySelectorAll('a').length} are not: ${covered.slice(0, 2).join('; ')}`);
     }
 
     // Scrolled to the middle of a table that fits: its headings are at the top of the screen,

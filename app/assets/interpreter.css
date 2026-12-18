@@ -243,6 +243,7 @@
   margin-left: var(--wiki-indent-body, 30px);
 }
 .AhaWiki .InterpreterRenderMetaWrapper.Table.fitsPage {
+  display: flow-root;
   overflow-x: visible;
   isolation: isolate;
   --sticky-offset: var(--navbar-height, 0px);
