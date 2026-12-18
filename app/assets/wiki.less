@@ -718,6 +718,43 @@
 				border-color: var(--color-flash-error-border);
 			}
 		}
+		// The field between its − and its + (AhaWiki.Rating.js), on one line however narrow the cell.
+		.ratingField {
+			display: inline-flex;
+			align-items: stretch;
+			gap: 2px;
+			white-space: nowrap;
+			vertical-align: middle;
+		}
+		button.ratingStep {
+			box-sizing: border-box;
+			min-width: 1.8em;
+			margin: 0;
+			padding: 0 4px;
+			font: inherit;
+			color: var(--color-text);
+			background: var(--color-input-bg);
+			border: 1px solid var(--color-input-border);
+			border-radius: 4px;
+			cursor: pointer;
+			// Pressed twice quickly it is pressed twice, and the page is not zoomed.
+			touch-action: manipulation;
+
+			&:hover {
+				background: var(--color-link-hover-bg);
+			}
+		}
+		// Under a finger they are larger: 1.8em by a line is a mouse's size. The height is taken out
+		// of the room the cell already has around its text, so the row is as high as it was.
+		@media (pointer: coarse) {
+			.ratingField {
+				min-height: 2em;
+				margin: -0.25em 0;
+			}
+			button.ratingStep {
+				min-width: 2.4em;
+			}
+		}
 		.ratingError {
 			display: block;
 			margin-top: 2px;

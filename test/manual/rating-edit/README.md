@@ -11,6 +11,9 @@ setting a rating from where it is shown is for:
    then shows the rating as the server wrote it (`9` becomes `9.0`), and the next row's field opens.
    Shift+Enter goes back a row. A rating left as it is sends nothing.
  * **Leaving the field** saves; **Escape** leaves the rating as it was; **an emptied field** takes it out.
+ * **− and + at the field's sides** change what it holds by half a point, to the nearest step that
+   way, between 0 and 10, and from nothing give 7.0. A press keeps the field open with the cursor in
+   it, sends nothing, and takes a refusal's message away. They go when the field does.
  * **A 409** — the page saved by someone else in between — is answered by asking again.
  * **A refusal** leaves the field open with what was typed and the reason under it: the server's own
    words for a value that is not a rating.
@@ -27,6 +30,11 @@ both together.
 
 It exists because the first stylesheet showed the button and its field together: in a table the
 button is `display: block` to fill its cell, and that outranks the browser's own rule for `hidden`.
+
+A press is made by the page here, as a `mousedown` and a click. That a real tap leaves the cursor
+in the field -- leaving it would save and close it -- was seen with real ones, a finger's and a
+mouse's, sent through the DevTools protocol (`Input.dispatchTouchEvent`,
+`Input.dispatchMouseEvent`). Send them again after a change to how the buttons are pressed.
 
 The result is printed on the page as `PASS`/`FAIL` lines. `?theme=dark` draws it in the dark theme.
 

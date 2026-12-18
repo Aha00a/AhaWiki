@@ -9,6 +9,7 @@
 //   leaving it   saves
 //   Escape       leaves it as it was
 //   empty        takes the rating out
+//   − and +      at its sides, change what the field holds by half a point; it is saved as above
 //
 // What is typed is not judged here. POST /actions/rating (Wiki.rating) says whether it is a rating
 // and how it is written -- `9` comes back as `9.0` -- and its words are shown when it is not one.
@@ -23,6 +24,23 @@
 
     var Selector = 'button.ratingEdit';
     var Attempts = 3;
+
+    // What − and + do. Half a point, because that is the least by which the ratings written so far
+    // differ: with a whole point 7.5 could be left and not come back to. From nothing the first
+    // press gives Start, which is where most ratings are near. The ends are a rating's own (0, and
+    // PageRating's defaultBestRating); a page whose block says another best is told so by the
+    // server, as for a number typed.
+    var Step = 0.5;
+    var Start = 7;
+    var Lowest = 0;
+    var Highest = 10;
+    // The next step that way: from 7.5 it is 8.0 or 7.0, and from 7.3, which is on none, 7.5 or 7.0.
+    var stepped = function (text, direction) {
+        var held = parseFloat(text);
+        if (isNaN(held)) { return Start.toFixed(1); }
+        var steps = direction > 0 ? Math.floor(held / Step + 1e-9) + 1 : Math.ceil(held / Step - 1e-9) - 1;
+        return Math.min(Highest, Math.max(Lowest, steps * Step)).toFixed(1);
+    };
 
     // Fetched here in its own few lines, as the account page does: one write at a time, on a key.
     // AhaWiki.Kanban.js says why its own is shared between its calls and with nobody else.
@@ -111,6 +129,10 @@
         var done = false;
         var saving = false;
 
+        // The field between its − and its +, which stand in the rating's place together.
+        var field = document.createElement('span');
+        field.className = 'ratingField';
+
         var say = function (text) {
             if (message) { message.remove(); message = null; }
             input.removeAttribute('aria-invalid');
@@ -119,7 +141,7 @@
                 message.className = 'ratingError';
                 message.setAttribute('role', 'alert');
                 message.textContent = text;
-                input.after(message);
+                field.after(message);
                 input.setAttribute('aria-invalid', 'true');
             }
         };
@@ -127,9 +149,33 @@
         var close = function () {
             done = true;
             say('');
-            input.remove();
+            field.remove();
             button.hidden = false;
         };
+
+        // For a finger, and a mouse: a phone's keys are a long way from the list, and a rating is
+        // mostly a step from the one it had or the one above it. A press changes what the field
+        // holds and nothing else -- it is saved when the field is, on Enter or on leaving.
+        var stepper = function (direction, sign, label) {
+            var step = document.createElement('button');
+            step.type = 'button';
+            step.className = 'ratingStep';
+            step.textContent = sign;
+            step.setAttribute('aria-label', label + ' the rating of ' + page);
+            // Tab goes on from the field as it did, and a press does not take the cursor out of it:
+            // leaving the field saves and closes it.
+            step.tabIndex = -1;
+            step.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            step.addEventListener('click', function (event) {
+                event.preventDefault();
+                if (done || saving) { return; }
+                input.value = stepped(input.value, direction);
+                say('');
+                input.focus();
+            });
+            return step;
+        };
+        field.append(stepper(-1, '\u2212', 'Lower'), input, stepper(1, '+', 'Raise'));
 
         // `then` is told whether the field closed. It did not if the server refused: the field stays
         // with what was typed and the server's words under it.
@@ -184,7 +230,7 @@
         input.addEventListener('blur', function () { commit(function () {}); });
 
         button.hidden = true;
-        button.after(input);
+        button.after(field);
         input.focus();
         input.select();
     };

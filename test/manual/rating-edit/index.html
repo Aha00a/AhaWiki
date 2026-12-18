@@ -74,6 +74,12 @@ window.fetch = function (url, options) {
     var list = document.getElementById('list');
     var button = function (page) { return document.querySelector('button.ratingEdit[data-page="' + page + '"]'); };
     var field = function () { return document.querySelector('input.ratingInput'); };
+    // The rating whose field is open: the field stands in its place, between a − and a +.
+    var owner = function () { var box = field() && field().closest('.ratingField'); return box ? box.previousElementSibling : null; };
+    var minus = function () { return document.querySelectorAll('button.ratingStep')[0]; };
+    var plus = function () { return document.querySelectorAll('button.ratingStep')[1]; };
+    // A press as a pointer makes one: the button is told it is held down before it is told it was pressed.
+    var tap = function (el) { var held = el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); el.click(); return !held; };
     var shown = function (el) { return getComputedStyle(el).display !== 'none'; };
     var type = function (value) { var input = field(); input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); };
     var press = function (key, shift) { field().dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true, cancelable: true })); };
@@ -96,21 +102,21 @@ window.fetch = function (url, options) {
 
     // Enter saves and goes on to the next row.
     film.click();
-    check(field() && field().previousElementSibling === film && !shown(film) && document.activeElement === field(), 'pressing it puts a field in its place, with the cursor in it');
+    check(field() && owner() === film && !shown(film) && document.activeElement === field(), 'pressing it puts a field in its place, with the cursor in it');
     type('9');
     press('Enter');
     await settle();
     var first = window.requests[0] || {};
     check(window.requests.length === 1 && first.page === 'Film' && first.value === '9' && first.csrf === 'token' && first.sender === 'harness', 'Enter sends what was typed, for that page, with the token a save carries');
     check(film.textContent === '9.0' && film.getAttribute('data-rating') === '9.0' && shown(film), "the button then shows the rating as the server wrote it (9 -> " + film.textContent + ')');
-    check(field() && field().previousElementSibling === button('Busy') && document.activeElement === field(), "and the next row's field is open");
+    check(field() && owner() === button('Busy') && document.activeElement === field(), "and the next row's field is open");
 
     // A page saved by someone else in the meantime: asked again, without a word.
     type('7.5');
     press('Enter');
     await settle(120);
     check(window.requests.filter(function (r) { return r.page === 'Busy'; }).length === 3 && button('Busy').textContent === '7.5', 'a 409 is answered by asking again (' + window.requests.filter(function (r) { return r.page === 'Busy'; }).length + ' requests for one rating)');
-    check(field() && field().previousElementSibling === button('Locked') && field().value === '8.0', "a field opens on the rating the page has (" + (field() ? field().value : 'no field') + ')');
+    check(field() && owner() === button('Locked') && field().value === '8.0', "a field opens on the rating the page has (" + (field() ? field().value : 'no field') + ')');
 
     // Refused: the field stays, with why.
     type('8.5');
@@ -138,10 +144,10 @@ window.fetch = function (url, options) {
     sent = window.requests.length;
     press('Enter');
     await settle();
-    check(window.requests.length === sent && field() && field().previousElementSibling === film, 'Enter on a rating left as it is sends nothing, and still goes on');
+    check(window.requests.length === sent && field() && owner() === film, 'Enter on a rating left as it is sends nothing, and still goes on');
     press('Enter', true);
     await settle();
-    check(field() && field().previousElementSibling === rated, 'Shift+Enter goes back a row');
+    check(field() && owner() === rated, 'Shift+Enter goes back a row');
 
     type('');
     press('Enter');
@@ -155,6 +161,50 @@ window.fetch = function (url, options) {
     field().dispatchEvent(new FocusEvent('blur'));
     await settle();
     check(film.textContent === '8.0' && !field(), 'leaving the field saves, and opens no other');
+
+    // − and + at the field's sides, for a finger: a rating is mostly a step from another.
+    film.click();
+    var around = field() ? [minus(), field(), plus()].filter(Boolean).map(function (el) { return el.getBoundingClientRect(); }) : [];
+    check(around.length === 3 && around[0].right <= around[1].left && around[1].right <= around[2].left && Math.abs(around[0].top - around[2].top) <= 1 && around[0].bottom > around[1].top && around[0].width >= 24 && around[2].width >= 24,
+        'an open field has a − at its left and a + at its right, on its line, each wide enough to press (' + around.map(function (r) { return Math.round(r.width) + '×' + Math.round(r.height); }).join(', ') + ')');
+    sent = window.requests.length;
+    var kept = plus() ? tap(plus()) : false;
+    check(field() && field().value === '8.5' && kept && document.activeElement === field() && window.requests.length === sent, '+ raises it by half a point, and the field keeps the cursor and stays open (' + (field() ? field().value : 'no field') + ')');
+    if (plus()) { tap(plus()); tap(plus()); tap(plus()); tap(plus()); }
+    check(field() && field().value === '10.0', 'it stops at 10 (' + (field() ? field().value : 'no field') + ')');
+    if (minus()) { tap(minus()); }
+    check(field() && field().value === '9.5', '− lowers it by half a point (' + (field() ? field().value : 'no field') + ')');
+    type('7.3');
+    if (plus()) { tap(plus()); }
+    var up = field() ? field().value : '';
+    type('7.3');
+    if (minus()) { tap(minus()); }
+    check(up === '7.5' && field() && field().value === '7.0', 'from a rating between two steps it goes to the nearest one that way (7.3: ' + up + ' and ' + (field() ? field().value : '') + ')');
+    type('');
+    if (minus()) { tap(minus()); }
+    var fromNothing = field() ? field().value : '';
+    type('0.5');
+    if (minus()) { tap(minus()); tap(minus()); }
+    check(fromNothing === '7.0' && field() && field().value === '0.0', 'with nothing in the field the first press gives 7.0, and it stops at 0 (' + fromNothing + ', ' + (field() ? field().value : '') + ')');
+    type('11');
+    field().dispatchEvent(new FocusEvent('blur'));
+    await settle();
+    if (minus()) { tap(minus()); }
+    check(!document.querySelector('.ratingError') && field() && field().value === '10.0', 'a press takes a refusal\'s message away, as typing does (' + (field() ? field().value : 'no field') + ')');
+    if (minus()) { tap(minus()); tap(minus()); }
+    press('Enter');
+    await settle();
+    last = window.requests[window.requests.length - 1];
+    check(last.page === 'Film' && last.value === '9.0' && film.textContent === '9.0', 'what the presses left in the field is saved like what is typed (' + last.value + ')');
+    press('Escape');
+    check(!field() && document.querySelectorAll('button.ratingStep, .ratingField').length === 0, 'a closed field takes its − and + with it');
+    check(names() === 'Rated,Film,Busy,Locked,Plain' && document.querySelectorAll('button.ratingEdit').length === 5, 'and the rows and their ratings are as they were');
+    // As the checks below found them, before the presses.
+    film.click();
+    type('8');
+    press('Enter');
+    await settle();
+    press('Escape');
 
     // The table sorts by what it was told at set-up unless it is told again.
     check(names() === 'Rated,Film,Busy,Locked,Plain', 'the rows stay where they were while ratings are set (' + names() + ')');
