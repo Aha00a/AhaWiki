@@ -137,8 +137,9 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       val page = content(Some("대한민국"))
 
       assert(page.contains("No page has this value."))
-      assert(page.contains("""["schema:TVSeries:publisher:JTBC" JTBC]"""))
-      assert(page.contains("""["schema:TVSeries:publisher:KBS" KBS]"""))
+      // The same list the property's page has, counts and all.
+      assert(page.contains(""" 1. ["schema:TVSeries:publisher:JTBC" JTBC] (2)"""))
+      assert(page.contains(""" 1. ["schema:TVSeries:publisher:KBS" KBS] (1)"""))
     }
 
     "with no rows at all says so" in {
@@ -249,17 +250,64 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
     }
   }
 
+  // Until 2026-12-19 each value was a heading with the names of its pages under it. A property most
+  // pages have was then every page's name over again, under as many headings as it has values: on a
+  // wiki of films the page of `character` was 3.8MB under 4,660 headings and took three seconds.
   "the property's page" - {
-    "groups the pages by value, sorted" in {
+    "lists the values, sorted, each a link to the page of its pages and with how many those are" in {
       val page = content(None)
 
-      assert(page.indexOf("""== ["JTBC" JTBC]""") < page.indexOf("""== ["KBS" KBS]"""))
-      assert(page.contains(""" 1. ["A"]"""))
-      assert(page.contains(""" 1. ["B"]"""))
+      assert(page.contains(""" 1. ["schema:TVSeries:publisher:JTBC" JTBC] (2)"""))
+      assert(page.contains(""" 1. ["schema:TVSeries:publisher:KBS" KBS] (1)"""))
+      assert(page.indexOf("JTBC] (2)") < page.indexOf("KBS] (1)"))
+    }
+
+    "writes no page's name, and no heading for a value" in {
+      val page = content(None)
+
+      Seq("A", "B", "C").foreach(name => assert(!page.contains(s"""["$name"]"""), name))
+      assert(!page.linesIterator.exists(_.startsWith("==")))
+    }
+
+    "counts a page once, however many of its blocks hold the value" in {
+      assert(content(None, Seq(row("B", "JTBC"), row("B", "JTBC"), row("C", "JTBC"))).contains("JTBC] (2)"))
+    }
+
+    // A value is whatever a page wrote. One a link's markup cannot hold would cut the link short.
+    "writes as text a value that a link's markup cannot hold" in {
+      Seq("a\"b", "a]b", "[a").foreach { value =>
+        val page = content(None, Seq(row("B", value)))
+
+        assert(!page.contains("[\"schema:TVSeries:publisher:" + value), value)
+        assert(page.contains(" (1)"), value)
+      }
+      assert(!content(None, Seq(row("B", "[[Html(<b>x</b>)]]"))).contains("[[Html"))
     }
 
     "with no rows says so" in {
       assert(content(None, Seq()).contains("No page has this property."))
+    }
+  }
+
+  "the page of a property in every class" - {
+    val mixed = Seq(row("A", "JTBC"), row("B", "JTBC"), row("C", "KBS"), CalculatedSchemaOrg("M", "Movie", "publisher", "JTBC"))
+
+    "has a heading for each class, and under it that class's values with their counts" in {
+      val page = DefaultPageLogic.schemaPropertyValuesByClass("publisher", mixed)
+
+      assert(page.contains("== [\"schema:Movie:publisher\" Movie]\n"))
+      assert(page.contains("== [\"schema:TVSeries:publisher\" TV Series]\n"))
+      assert(page.indexOf("Movie]") < page.indexOf("TV Series]"))
+      assert(page.contains(""" 1. ["schema:Movie:publisher:JTBC" JTBC] (1)"""))
+      assert(page.contains(""" 1. ["schema:TVSeries:publisher:JTBC" JTBC] (2)"""))
+      assert(page.contains(""" 1. ["schema:TVSeries:publisher:KBS" KBS] (1)"""))
+    }
+
+    "writes no page's name, and no heading for a value" in {
+      val page = DefaultPageLogic.schemaPropertyValuesByClass("publisher", mixed)
+
+      Seq("A", "B", "C", "M").foreach(name => assert(!page.contains(s"""["$name"]"""), name))
+      assert(!page.contains("==="))
     }
   }
 }

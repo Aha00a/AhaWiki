@@ -244,7 +244,9 @@ object DefaultPageLogic {
   }
 
   /** How many pages the rows are of. A page is counted once, however many rows it has. */
-  private def pageCount(rows: Seq[models.tables.CalculatedSchemaOrg]): String = s"${rows.map(_.page).distinct.size} page(s)."
+  private def pagesOf(rows: Seq[models.tables.CalculatedSchemaOrg]): Int = rows.map(_.page).distinct.size
+
+  private def pageCount(rows: Seq[models.tables.CalculatedSchemaOrg]): String = s"${pagesOf(rows)} page(s)."
 
   private val noPagesWithProperty = "No page has this property."
   private val noPagesWithValue = "No page has this value."
@@ -388,18 +390,39 @@ object DefaultPageLogic {
           )).mkString("\n")
       }
 
-  private def pageColumns(pages: Seq[String]): String =
+  /** A numbered list in three columns: what a list of pages, or of values, is drawn as. */
+  private def columns(items: Seq[String]): String =
     s"""<Columns count="3" gap="16" minWidth="220">
-       |${pages.map(page => s""" 1. ["$page"]""").mkString("\n")}
+       |${items.map(item => s" 1. $item").mkString("\n")}
        |</Columns>""".stripMargin
 
-  /** One heading per value, with the pages holding it. `heading` is the level, `==` or `===`. */
-  private def valueSections(heading: String, rows: Seq[models.tables.CalculatedSchemaOrg]): String =
-    rows.groupBy(_.value).toSeq.sortBy(_._1).map { case (value, pages) =>
-      s"""$heading ["$value" $value]
-         |${pageColumns(pages.map(_.page))}
-         |""".stripMargin
-    }.mkString("\n")
+  private def pageColumns(pages: Seq[String]): String = columns(pages.map(page => s"""["$page"]"""))
+
+  /** Whether a link's markup can hold `value`, as a page's name and as its label: no quote, no square bracket. */
+  private def fitsALink(value: String): Boolean = !value.exists("\"[]".contains(_))
+
+  /**
+   * A property's values, sorted, each a link to the page that lists its pages -- `listedOn` names
+   * that page -- and after it how many pages those are.
+   *
+   * Until 2026-12-19 each value was a heading with its pages' names under it, so the page of a
+   * property was every page that has it, named again under as many headings as it has values, each
+   * heading with its own Edit link and its own line in the contents. On aha00a.com the page of
+   * `character` was 3.8MB under 4,660 headings and took three seconds; `name` was 1MB, since a
+   * name is a value only its own page has. The names are a click away, on the page each value
+   * links to, which lists them -- as a table of ratings where the class is rated.
+   *
+   * The link was to the value's own page (`KR`) and is now to the list (`schema:countryOfOrigin:KR`),
+   * whose title links the value's page. The order is the values', as the headings' was, and not the
+   * counts': most properties are dates and names, where one page has each value.
+   *
+   * A value is whatever a page wrote. One that a link's markup cannot hold is written as text.
+   */
+  private def valueCounts(rows: Seq[models.tables.CalculatedSchemaOrg], listedOn: String => String): String =
+    columns(rows.groupBy(_.value).toSeq.sortBy(_._1).map { case (value, of) =>
+      val name = if (fitsALink(value)) s"""["${listedOn(value)}" $value]""" else logics.wikis.WikiSnippet.asLiteralText(value)
+      s"$name (${pagesOf(of)})"
+    })
 
   /**
    * The properties a class's pages use, each linking to that class's page of it. Labels the
@@ -407,7 +430,7 @@ object DefaultPageLogic {
    */
   def schemaClassPropertiesSection(cls: String, rows: Seq[models.tables.CalculatedSchemaOrg]): String = {
     val lines = rows.filter(row => isSchemaProperty(row.prop)).groupBy(_.prop).toSeq.sortBy(_._1).map { case (prop, of) =>
-      s""" * ["schema:$cls:$prop" ${EnglishCaseConverter.camelCase2TitleCase(prop)}] (${of.map(_.page).distinct.size})"""
+      s""" * ["schema:$cls:$prop" ${EnglishCaseConverter.camelCase2TitleCase(prop)}] (${pagesOf(of)})"""
     }
     if (lines.isEmpty) "" else ("== Properties" +: lines).mkString("\n")
   }
@@ -437,12 +460,11 @@ object DefaultPageLogic {
       case None =>
         s"""${title()}
            |
-           |${if (rows.isEmpty) noPagesWithProperty else valueSections("==", rows)}
+           |${if (rows.isEmpty) noPagesWithProperty else valueCounts(rows, facet.withValue)}
            |""".stripMargin
 
       case Some(v) =>
         val matching = rows.filter(_.value == v)
-        val valuesInUse = rows.map(_.value).distinct.sorted
         // A class's pages with the value: the table of their ratings, or their names.
         def listOf(cls: String, of: Seq[models.tables.CalculatedSchemaOrg]): String =
           ratedList(cls, Some((facet.prop, v))).getOrElse(pageColumns(of.map(_.page).distinct.sorted))
@@ -461,7 +483,7 @@ object DefaultPageLogic {
         // A link only to a value some page wrote, and only when a link's markup can hold it. Any
         // other is from the address alone, and is text.
         val valueName =
-          if (matching.nonEmpty && !v.exists("\"[]".contains(_))) s"""["$v" $v]"""
+          if (matching.nonEmpty && fitsALink(v)) s"""["$v" $v]"""
           else logics.wikis.WikiSnippet.asLiteralText(v)
         // With a class, the other values of this class's property. Without one that is the
         // property's own page, which the title links.
@@ -469,11 +491,11 @@ object DefaultPageLogic {
         val body =
           if (matching.nonEmpty)
             allValues + pages
-          else if (valuesInUse.isEmpty)
+          else if (rows.isEmpty)
             noPagesWithProperty
           else
             s"""$noPagesWithValue Values in use:
-               |${valuesInUse.map(u => s""" * ["${facet.withValue(u)}" $u]""").mkString("\n")}""".stripMargin
+               |${valueCounts(rows, facet.withValue)}""".stripMargin
 
         s"""${title(valueName)}
            |
@@ -490,11 +512,19 @@ object DefaultPageLogic {
     s"""= ${EnglishCaseConverter.camelCase2TitleCase(schemaType.id)}
        |${schemaCommentBlock(schemaType)}
        |${schemaSourceLine(schemaType)}
-       |${listSchemaOrgWithPermission.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, rows) =>
-      s"""== ["schema:$cls:$schema" ${EnglishCaseConverter.pascalCase2TitleCase(cls)}]
-         |${valueSections("===", rows)}
-         |""".stripMargin
-    }.mkString("\n")}
+       |${schemaPropertyValuesByClass(schema, listSchemaOrgWithPermission)}
        |""".stripMargin
   }
+
+  /**
+   * What the page of a property in every class lists: a heading for each class that has it, and
+   * under it that class's values. `rows` are the property's rows, already filtered to what the
+   * reader may see.
+   */
+  def schemaPropertyValuesByClass(prop: String, rows: Seq[models.tables.CalculatedSchemaOrg]): String =
+    rows.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, of) =>
+      s"""== ["schema:$cls:$prop" ${EnglishCaseConverter.pascalCase2TitleCase(cls)}]
+         |${valueCounts(of, SchemaFacet(Some(cls), prop, None).withValue)}
+         |""".stripMargin
+    }.mkString("\n")
 }

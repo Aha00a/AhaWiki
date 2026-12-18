@@ -300,6 +300,33 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
     }
   }
 
+  // `schema:countryOfOrigin` and `schema:Movie:countryOfOrigin`: the values in use. Not a rating's
+  // matter, but these are the pages that lead to the tables above, and this site has the rows.
+  // Until 2026-12-19 each value was a heading over its pages' names.
+  "the schema page of a property" should {
+    def drawn(url: String) = {
+      val result = route(app, anonymous(GET, url)).get
+      status(result) mustBe OK
+      Jsoup.parse(contentAsString(result))
+    }
+
+    "list each class's values with how many pages hold them, and name no page" in {
+      val page = drawn("/w/schema:countryOfOrigin")
+      page.select("h2").eachText().toArray.toSeq.map(_.toString.replaceFirst("""^[\d. ]+""", "")) mustBe Seq("Article", "Movie")
+      page.select("h3").size() mustBe 0
+      page.select(".WikiColumns li:has(a[href=/w/schema:Movie:countryOfOrigin:KR])").text mustBe "KR (2)"
+      page.select(".WikiColumns li:has(a[href=/w/schema:Article:countryOfOrigin:KR])").text mustBe "KR (1)"
+      page.select(".WikiColumns a[href=/w/Film]").size() mustBe 0
+    }
+
+    "list one class's values the same way" in {
+      val page = drawn("/w/schema:Movie:countryOfOrigin")
+      page.select("h2").size() mustBe 0
+      page.select(".WikiColumns li:has(a[href=/w/schema:Movie:countryOfOrigin:KR])").text mustBe "KR (2)"
+      page.select(".WikiColumns a[href=/w/Film]").size() mustBe 0
+    }
+  }
+
   // `schema:Movie`: every film. The same table, for the same classes.
   "the schema page of a class" should {
     "be a table of its pages, the rated ones first, when the class is one this wiki rates" in {
