@@ -100,7 +100,7 @@ window.fetch = function (url, options) {
     check(film.getBoundingClientRect().width >= inner - 1 && film.getBoundingClientRect().height >= 18, 'in a table the whole cell is pressed, not the + alone (' + Math.round(film.getBoundingClientRect().width) + ' of ' + Math.round(inner) + 'px, ' + Math.round(film.getBoundingClientRect().height) + 'px high)');
     check(list.querySelectorAll('button.ratingEdit').length === 4 && list.rows[6].cells[1].textContent === '7.0', 'a page the reader may not edit has its number and nothing to press');
 
-    // Enter saves and goes on to the next row.
+    // Enter saves, and that is all it does: no other row's field opens.
     film.click();
     check(field() && owner() === film && !shown(film) && document.activeElement === field(), 'pressing it puts a field in its place, with the cursor in it');
     type('9');
@@ -109,13 +109,15 @@ window.fetch = function (url, options) {
     var first = window.requests[0] || {};
     check(window.requests.length === 1 && first.page === 'Film' && first.value === '9' && first.csrf === 'token' && first.sender === 'harness', 'Enter sends what was typed, for that page, with the token a save carries');
     check(film.textContent === '9.0' && film.getAttribute('data-rating') === '9.0' && shown(film), "the button then shows the rating as the server wrote it (9 -> " + film.textContent + ')');
-    check(field() && owner() === button('Busy') && document.activeElement === field(), "and the next row's field is open");
+    check(!field() && document.activeElement === film, 'and the field is closed with the cursor on the rating: the next row is not opened');
 
     // A page saved by someone else in the meantime: asked again, without a word.
+    button('Busy').click();
     type('7.5');
     press('Enter');
     await settle(120);
     check(window.requests.filter(function (r) { return r.page === 'Busy'; }).length === 3 && button('Busy').textContent === '7.5', 'a 409 is answered by asking again (' + window.requests.filter(function (r) { return r.page === 'Busy'; }).length + ' requests for one rating)');
+    button('Locked').click();
     check(field() && owner() === button('Locked') && field().value === '8.0', "a field opens on the rating the page has (" + (field() ? field().value : 'no field') + ')');
 
     // Refused: the field stays, with why.
@@ -144,17 +146,15 @@ window.fetch = function (url, options) {
     sent = window.requests.length;
     press('Enter');
     await settle();
-    check(window.requests.length === sent && field() && owner() === film, 'Enter on a rating left as it is sends nothing, and still goes on');
-    press('Enter', true);
-    await settle();
-    check(field() && owner() === rated, 'Shift+Enter goes back a row');
+    check(window.requests.length === sent && !field() && document.activeElement === rated, 'Enter on a rating left as it is sends nothing, and closes the field');
 
+    rated.click();
     type('');
-    press('Enter');
+    press('Enter', true);
     await settle();
     var last = window.requests[window.requests.length - 1];
     check(last.page === 'Rated' && last.value === '' && rated.textContent === '' && rated.getAttribute('data-rating') === '', 'an emptied field takes the rating out, and the button is the + again');
-    press('Escape');
+    check(!field(), 'with Shift held too, Enter saves and opens no other row');
 
     film.click();
     type('8');
@@ -196,7 +196,6 @@ window.fetch = function (url, options) {
     await settle();
     last = window.requests[window.requests.length - 1];
     check(last.page === 'Film' && last.value === '9.0' && film.textContent === '9.0', 'what the presses left in the field is saved like what is typed (' + last.value + ')');
-    press('Escape');
     check(!field() && document.querySelectorAll('button.ratingStep, .ratingField').length === 0, 'a closed field takes its − and + with it');
     check(names() === 'Rated,Film,Busy,Locked,Plain' && document.querySelectorAll('button.ratingEdit').length === 5, 'and the rows and their ratings are as they were');
     // As the checks below found them, before the presses.
@@ -204,7 +203,6 @@ window.fetch = function (url, options) {
     type('8');
     press('Enter');
     await settle();
-    press('Escape');
 
     // The table sorts by what it was told at set-up unless it is told again.
     check(names() === 'Rated,Film,Busy,Locked,Plain', 'the rows stay where they were while ratings are set (' + names() + ')');

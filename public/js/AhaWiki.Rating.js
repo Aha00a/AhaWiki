@@ -4,8 +4,7 @@
 // may edit the page it belongs to (PageRating.control): in a #!Query list that shows `ratingValue`,
 // one per row, and in a page's own Rating block. Pressing one puts a field in its place.
 //
-//   Enter        saves, and in a list opens the next row's field (Shift+Enter the one before), so
-//                a column of unrated pages is filled by typing a number and Enter, again and again
+//   Enter        saves
 //   leaving it   saves
 //   Escape       leaves it as it was
 //   empty        takes the rating out
@@ -93,22 +92,12 @@
         button.textContent = rating;
         // A sorted table keeps what its cells said when it was set up. Told of the one cell, it sorts
         // and filters by the new rating from the next click on, and leaves the rows where they are:
-        // a row that jumped away on Enter would take the next field with it.
+        // a row that jumped away as its rating was set would be lost to whoever set it.
         var cell = button.closest('td');
         var table = button.closest('table');
         if (cell && table && table.config && window.jQuery) {
             window.jQuery(table).trigger('updateCell', [cell, false]);
         }
-    };
-
-    // The other ratings of the same list that are on the screen, in the order they stand in.
-    var neighbour = function (button, step) {
-        var list = button.closest('table, ul');
-        if (!list) { return null; }
-        var all = Array.prototype.filter.call(list.querySelectorAll(Selector), function (other) {
-            return other === button || other.offsetParent !== null;
-        });
-        return all[all.indexOf(button) + step] || null;
     };
 
     var open = function (button) {
@@ -214,10 +203,12 @@
             if (event.isComposing) { return; }
             if (event.key === 'Enter') {
                 event.preventDefault();
-                var next = neighbour(button, event.shiftKey ? -1 : 1);
+                // The cursor goes back to the rating, and no further. For its first day Enter also
+                // opened the next row's field (and Shift+Enter the one before), to fill a column of
+                // unrated pages by a number and Enter, again and again. The owner had no use for
+                // it, and a rating set alone left a field open on a row nobody had asked about.
                 commit(function (closed) {
-                    if (!closed) { input.focus(); return; }
-                    if (next) { open(next); } else { button.focus(); }
+                    if (closed) { button.focus(); } else { input.focus(); }
                 });
             } else if (event.key === 'Escape') {
                 event.preventDefault();

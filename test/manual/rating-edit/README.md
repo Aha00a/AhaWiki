@@ -8,8 +8,8 @@ setting a rating from where it is shown is for:
    stylesheet's, so the column still sorts it as a page with no value; in a table the whole cell is
    what is pressed; a page the reader may not edit has its number and nothing to press.
  * **Enter** sends what was typed, for that row's page, with the tokens a save carries; the button
-   then shows the rating as the server wrote it (`9` becomes `9.0`), and the next row's field opens.
-   Shift+Enter goes back a row. A rating left as it is sends nothing.
+   then shows the rating as the server wrote it (`9` becomes `9.0`) and has the cursor. No other
+   row's field opens, with Shift held or without. A rating left as it is sends nothing.
  * **Leaving the field** saves; **Escape** leaves the rating as it was; **an emptied field** takes it out.
  * **− and + at the field's sides** change what it holds by half a point, to the nearest step that
    way, between 0 and 10, and from nothing give 7.0. A press keeps the field open with the cursor in
