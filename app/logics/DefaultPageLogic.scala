@@ -237,8 +237,11 @@ object DefaultPageLogic {
   // to Markdown, and nothing else to the wiki.
   private val regexCodeInComment: Regex = """```([^`\n]+)```""".r
 
-  // schema.org names another term in a description as [[term]].
-  private val regexTermInComment: Regex = """\[\[([^\[\]]+)]]""".r
+  // schema.org names another term in a description as [[term]]. Not when a ( follows: that is a
+  // Markdown link whose words are in brackets, `[[satirical]](https://...)`, of which the
+  // vocabulary has one. For an hour on a canary it was taken for a term, and its address was
+  // left on the page as text.
+  private val regexTermInComment: Regex = """\[\[([^\[\]]+)]](?!\()""".r
 
   /**
    * A description with the terms it names linked, each to its own page, in the Markdown the
@@ -246,7 +249,8 @@ object DefaultPageLogic {
    * a term's page drew the brackets as they are written.
    *
    * A term is linked when its page exists (isDefined), which is asked of the vocabulary. One with
-   * no page is left as its word: two of those named are not in the vocabulary at all.
+   * no page is left as its word: one of those named, `relatedMediaReview`, is not in the
+   * vocabulary.
    *
    * A Markdown link, not the wiki's own: the block is Markdown, which draws the wiki's markup as
    * text. So these links have no icon before them, as a schema link elsewhere has.

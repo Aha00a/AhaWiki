@@ -318,10 +318,19 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
         "For other kinds of [CreativeWork](/w/schema:CreativeWork), [contentLocation](/w/schema:contentLocation) may be more applicable.")
     }
 
-    // Two of the terms it names are not in the vocabulary at all.
+    // One of the terms it names is not in the vocabulary.
     "leaves as its word a term that has no page" in {
-      assert(!DefaultPageLogic.isDefined("schema:satirical"))
-      assert(DefaultPageLogic.withTermsLinked("an explicitly [[satirical]] article") === "an explicitly satirical article")
+      assert(!DefaultPageLogic.isDefined("schema:relatedMediaReview"))
+      assert(DefaultPageLogic.withTermsLinked("see [[relatedMediaReview]] for it") === "see relatedMediaReview for it")
+    }
+
+    // The description of SatiricalArticle. The brackets are the words of a Markdown link there,
+    // not a term's, and taking them for one left the address on the page as text.
+    "leaves a Markdown link whose words are in brackets as it is written" in {
+      val written = "An [[Article]] whose content is primarily [[satirical]](https://en.wikipedia.org/wiki/Satire) in nature"
+
+      assert(DefaultPageLogic.withTermsLinked(written) ===
+        "An [Article](/w/schema:Article) whose content is primarily [[satirical]](https://en.wikipedia.org/wiki/Satire) in nature")
     }
 
     "links exactly the terms whose page exists" in {
