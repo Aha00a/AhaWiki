@@ -9,7 +9,7 @@ It checks, at each width:
 
 - every field's text is 16px or more -- a sorted table's filter box, RecentChanges' limit, a
   Copyable's field. iOS Safari zooms the page in when a smaller one is pressed;
-- the fold button js.js puts on a heading, and the contents box's button, take a press 11px above
+- the fold button AhaWiki.Fold.js puts on a heading, and the contents box's button, take a press 11px above
   and below their middle -- 24px, though they look as before -- and the heading's number beside
   the fold button can still be pressed. Asked by `pressedAt` of `test/manual/lib/floating-box.js`,
   which `scripts/click-sweep.mjs --phone --measure` asks every page of a site by;

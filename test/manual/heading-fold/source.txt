@@ -1,0 +1,13 @@
+== Open
+Open body.
+=== Open child
+Open child body.
+==> Folded
+Folded body.
+ * folded item
+=== Inside folded
+Inside body.
+===> Folded inside folded
+Deep body.
+== Last
+Last body.

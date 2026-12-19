@@ -31,8 +31,9 @@ const tables = [
         path: '../app/logics/FrameText.scala',
         askers: [
             ['../public/js/js.js', /frameText\('([^']+)'\)/g, ''],
-            ['../public/js/js.js', /frameText\(isCollapsed \? '([^']+)'/g, ''],
-            ['../public/js/js.js', /: '(js\.[a-z]+)'\)\)/g, ''],
+            ['../public/js/AhaWiki.Fold.js', /frameText\('([^']+)'\)/g, ''],
+            ['../public/js/AhaWiki.Fold.js', /frameText\(isCollapsed \? '([^']+)'/g, ''],
+            ['../public/js/AhaWiki.Fold.js', /: '(js\.[a-z]+)'\)\)/g, ''],
             ['../public/js/AhaWiki.PageView.js', /frameText\('([^']+)'\)/g, ''],
             ['../app/views/_base.scala.html', /@f\("([^"]+)"\)/g, ''],
             ['../app/views/_base.scala.html', /@kbdHotKey\("([A-Z])"\)/g, 'hotkey.'],

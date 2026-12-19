@@ -58,6 +58,14 @@ function editText(key) {
             }
         }
 
+        // The preview's folds (AhaWiki.Fold.js): `==>` drawn folded, and a button on every heading,
+        // as on the page. The preview is drawn again on every edit, so what the reader folded or
+        // opened in it is kept here between drawings, and the cursor's section is opened when the
+        // preview follows the cursor (scrollPreviewToCurrentLine). Until 2026-12-20 the preview had
+        // no folds at all: js.js sets them up when a page loads, and the preview comes after.
+        const previewFoldMemory = {};
+        let previewFolds = null;
+
         function preview() {
             if (window.AhaWikiCodeMirrorEditor)
                 window.AhaWikiCodeMirrorEditor.save();
@@ -79,6 +87,7 @@ function editText(key) {
             }, function (data, textStatus, jqXHR) {
                 var $previewPane = $('.previewPane');
                 $previewPane.html(data);
+                if (window.AhaWiki && window.AhaWiki.Fold) previewFolds = window.AhaWiki.Fold.init($previewPane[0], { memory: previewFoldMemory });
                 window.AhaWiki.Mermaid.renderAll();
                 if (window.AhaWiki && window.AhaWiki.Gantt) window.AhaWiki.Gantt.initAll($previewPane[0]);
                 if (window.AhaWiki && window.AhaWiki.Kanban) window.AhaWiki.Kanban.initAll($previewPane[0]);
@@ -2287,25 +2296,25 @@ function editText(key) {
                 return Math.max(min, Math.min(value, max));
             }
 
-            function getPartialEditLineOffset() {
-                const lineStartVal = $('input[name=lineStart]').val();
-                const lineStart = lineStartVal ? parseInt(lineStartVal, 10) : NaN;
-                return (Number.isFinite(lineStart) && lineStart > 1) ? lineStart - 1 : 0;
-            }
-
+            // The cursor's line in what the editor holds, counted from 1, as the preview counts the
+            // lines of the text it was sent: in a partial edit that is the section alone, and
+            // Wiki.preview draws it as it is, whatever lineStart says. From 2026-05-31 (cea02106)
+            // to 2026-12-20 the section's first line was added here, so a partial edit's preview
+            // followed a line below the cursor, or its last line -- found when the preview got its
+            // folds, which open where it follows: the cursor on a `==>` section's heading would
+            // have opened the section.
             function getCurrentEditorLine() {
-                const offset = getPartialEditLineOffset();
                 const cm = getEditor();
                 if (cm) {
                     const cursor = cm.getCursor();
-                    return (cursor ? cursor.line : 0) + 1 + offset;
+                    return (cursor ? cursor.line : 0) + 1;
                 }
                 const textarea = $textarea.get(0);
                 if (!textarea)
-                    return 1 + offset;
+                    return 1;
                 const position = textarea.selectionStart || 0;
                 const textUntilCursor = textarea.value.slice(0, position);
-                return textUntilCursor.split('\n').length + offset;
+                return textUntilCursor.split('\n').length;
             }
 
             function scrollPreviewToCurrentLine() {
@@ -2343,6 +2352,16 @@ function editText(key) {
                 const target = (containing || nearest || {}).node;
                 if (!target)
                     return;
+
+                // What is being written is shown: the folds over it are opened. On a heading's own
+                // line its section is left as it is, so `==>` is seen folded as it is written; a
+                // heading's block spans its whole section, so the line is what says it.
+                if (previewFolds) {
+                    const onHeadingLine = target.classList.contains('InterpreterRenderMetaWrapper')
+                        && parseInt(target.getAttribute('data-line-start') || '0', 10) === line
+                        && !!target.querySelector(':scope > .InterpreterRenderContent > :is(h2, h3, h4, h5, h6)');
+                    previewFolds.reveal(target, { keepOwnFold: onHeadingLine });
+                }
 
                 const targetRect = target.getBoundingClientRect();
                 const paneRect = previewPane.getBoundingClientRect();

@@ -97,7 +97,9 @@ function frameText(key) {
 
 document.addEventListener('DOMContentLoaded', function () {
     var wrappers = document.querySelectorAll('.InterpreterRenderMetaWrapper');
-    var foldControllers = [];
+    // Each block's placing of its buttons, for a fold to call when it opens or closes the block's
+    // section (AhaWiki.Fold.js, below).
+    var placeButtonsOf = new Map();
     // Everything floating in the page body: the table of contents, a #!Schema box, a date box.
     // Read from the computed style rather than from a list of selectors, which wiki.less already
     // holds and a second copy here would drift from -- the first version listed only the TOC and
@@ -155,7 +157,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var href = wrapper.getAttribute('data-edit-link');
         var title = wrapper.getAttribute('data-edit-title');
-        var heading = content.querySelector('h2, h3, h4, h5, h6');
         // The heading a section's Edit button goes into, when the block is a heading: the button
         // follows its title on a phone instead of lying over the title's end (wiki.less). Only
         // a heading that is the block itself -- a #!Schema box's class title is a heading inside
@@ -170,11 +171,8 @@ document.addEventListener('DOMContentLoaded', function () {
         })[0] || null;
         // Inside a slide deck these absolutely-positioned top-right overlays (Edit, Copy) sit on
         // top of the slide content -- and cover it entirely in the small overview thumbnails -- so
-        // a presentation skips them. The page is still edited from the normal view. So does the
-        // fold toggle below (2026-11-18): it put a faint button before every `==` title on a slide,
-        // and folding a slide's only section would leave it empty. For that one it is the heading
-        // that must not be in a deck, not only the wrapper: the wrapper of a [[[#!Slide]]] block
-        // holds the deck, and its heading lookup reached the deck's first `==` title.
+        // a presentation skips them. The page is still edited from the normal view. A heading's
+        // fold button is left out of a deck too (AhaWiki.Fold.js).
         var insideSlideDeck = wrapper.closest && wrapper.closest('.slideDeck');
         var editLink = null;
         var copyButton = null;
@@ -230,154 +228,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
                 wrapper.appendChild(copyButton);
             }
-        }
-
-        var foldToggle = null;
-        if (heading && !wrapper.closest('.paperContent') && !heading.closest('.slideDeck')) {
-            foldToggle = wrapper.querySelector('.InterpreterRenderFoldToggle');
-            if (!foldToggle) {
-                foldToggle = document.createElement('button');
-                foldToggle.type = 'button';
-                foldToggle.className = 'InterpreterRenderFoldToggle';
-                foldToggle.setAttribute('aria-label', frameText('js.fold'));
-                // Its look is the stylesheet's, as the Edit button's above is.
-                heading.insertBefore(foldToggle, heading.firstChild);
-            }
-
-            var schemaContainer = heading.closest('.InterpreterSchema');
-            var isSchemaHeading = !!(schemaContainer && heading.classList.contains('schemaClassTitle'));
-            var schemaHeadingRoot = null;
-            var schemaFoldTargets = [];
-            if (isSchemaHeading) {
-                schemaHeadingRoot = heading;
-                while (schemaHeadingRoot.parentElement && schemaHeadingRoot.parentElement !== schemaContainer) {
-                    schemaHeadingRoot = schemaHeadingRoot.parentElement;
-                }
-
-                var schemaNode = heading.nextElementSibling;
-                while (schemaNode) {
-                    schemaFoldTargets.push(schemaNode);
-                    schemaNode = schemaNode.nextElementSibling;
-                }
-
-                Array.prototype.forEach.call(schemaContainer.children, function (child) {
-                    if (child !== schemaHeadingRoot) {
-                        schemaFoldTargets.push(child);
-                    }
-                });
-            }
-            var section = wrapper.parentElement;
-            var headingLevel = parseInt(heading.tagName.replace('H', ''), 10);
-            var getSectionHeadingLevel = function (sectionElement) {
-                var sectionHeading = sectionElement.querySelector(':scope > .InterpreterRenderMetaWrapper .InterpreterRenderContent h2, :scope > .InterpreterRenderMetaWrapper .InterpreterRenderContent h3, :scope > .InterpreterRenderMetaWrapper .InterpreterRenderContent h4, :scope > .InterpreterRenderMetaWrapper .InterpreterRenderContent h5, :scope > .InterpreterRenderMetaWrapper .InterpreterRenderContent h6');
-                if (!sectionHeading) {
-                    return null;
-                }
-                return parseInt(sectionHeading.tagName.replace('H', ''), 10);
-            };
-            var getChildSections = function () {
-                var childSections = [];
-                var sibling = section.nextElementSibling;
-                while (sibling) {
-                    var siblingHeadingLevel = getSectionHeadingLevel(sibling);
-                    if (siblingHeadingLevel !== null && siblingHeadingLevel <= headingLevel) {
-                        break;
-                    }
-                    childSections.push(sibling);
-                    sibling = sibling.nextElementSibling;
-                }
-                return childSections;
-            };
-            var updateFoldState = function (isCollapsed) {
-                if (isSchemaHeading) {
-                    schemaContainer.classList.toggle('sectionCollapsed', isCollapsed);
-                    schemaFoldTargets.forEach(function (target) {
-                        target.style.display = isCollapsed ? 'none' : '';
-                    });
-                } else {
-                    section.classList.toggle('sectionCollapsed', isCollapsed);
-                    Array.prototype.forEach.call(section.children, function (child) {
-                        if (child !== wrapper) {
-                            child.style.display = isCollapsed ? 'none' : '';
-                        }
-                    });
-                    var childSections = getChildSections();
-                    if (isCollapsed) {
-                        childSections.forEach(function (childSection) {
-                            childSection.style.display = 'none';
-                        });
-                    } else if (section.style.display !== 'none') {
-                        var blockedLevel = null;
-                        childSections.forEach(function (childSection) {
-                            var childHeadingLevel = getSectionHeadingLevel(childSection);
-                            if (childHeadingLevel !== null && blockedLevel !== null && childHeadingLevel <= blockedLevel) {
-                                blockedLevel = null;
-                            }
-
-                            if (blockedLevel !== null) {
-                                childSection.style.display = 'none';
-                                return;
-                            }
-
-                            childSection.style.display = '';
-                            if (childHeadingLevel !== null && childSection.classList.contains('sectionCollapsed')) {
-                                blockedLevel = childHeadingLevel;
-                            }
-                        });
-                    }
-                }
-                heading.style.opacity = isCollapsed ? '0.5' : '';
-                foldToggle.innerHTML = isCollapsed ? '<i class="fas fa-chevron-right fa-fw"></i>' : '<i class="fas fa-chevron-down fa-fw"></i>';
-                foldToggle.setAttribute('aria-label', frameText(isCollapsed ? 'js.unfold' : 'js.fold'));
-                foldToggle.setAttribute('aria-expanded', (!isCollapsed).toString());
-            };
-            var isInitiallyCollapsed = isSchemaHeading
-                ? schemaContainer.classList.contains('sectionCollapsed')
-                : section.classList.contains('sectionCollapsed');
-            updateFoldState(isInitiallyCollapsed);
-
-            heading.style.cursor = 'pointer';
-            heading.setAttribute('role', 'button');
-            heading.setAttribute('tabindex', '0');
-            heading.setAttribute('aria-expanded', (!isInitiallyCollapsed).toString());
-
-            var setSectionFold = function (isCollapsed) {
-                updateFoldState(isCollapsed);
-                heading.setAttribute('aria-expanded', (!isCollapsed).toString());
-                schedulePositionEditLink();
-            };
-
-            var toggleSectionFold = function () {
-                var nextCollapsed = isSchemaHeading
-                    ? !schemaContainer.classList.contains('sectionCollapsed')
-                    : !section.classList.contains('sectionCollapsed');
-                setSectionFold(nextCollapsed);
-            };
-
-            heading.addEventListener('click', function (event) {
-                if (event.target.closest('a, button')) {
-                    return;
-                }
-                toggleSectionFold();
-            });
-
-            heading.addEventListener('keydown', function (event) {
-                // Not a key pressed on a link or button in the heading -- its title's links, its
-                // number, the Edit button: Enter there follows the link. Until 2026-11-23 it
-                // folded the section instead, as the click handler above already knew not to.
-                if (event.target.closest('a, button')) {
-                    return;
-                }
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    toggleSectionFold();
-                }
-            });
-
-            foldToggle.onclick = function (event) {
-                event.stopPropagation();
-                toggleSectionFold();
-            };
         }
 
         // The observer is told of the element the buttons go by when that element changes.
@@ -480,16 +330,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         setTimeout(schedulePositionEditLink, 100);
 
-        if (heading && foldToggle) {
-            foldControllers.push({
-                heading: heading,
-                section: section,
-                level: headingLevel,
-                isSchemaHeading: isSchemaHeading,
-                foldRoot: isSchemaHeading ? schemaContainer : section,
-                setCollapsed: setSectionFold
-            });
-        }
+        placeButtonsOf.set(wrapper, schedulePositionEditLink);
     });
 
     var getHashTarget = function () {
@@ -517,107 +358,29 @@ document.addEventListener('DOMContentLoaded', function () {
         return target || null;
     };
 
-    var getControllerForElement = function (element) {
-        var match = null;
-        foldControllers.forEach(function (controller) {
-            if (!controller.isSchemaHeading && controller.section === element) {
-                match = controller;
-                return;
+    // Every heading that folds, `==>` written folded: AhaWiki.Fold.js, which the editor's preview
+    // is set up with too.
+    var folds = window.AhaWiki.Fold.init(document, {
+        onToggle: function (wrapper) {
+            var placeButtons = placeButtonsOf.get(wrapper);
+            if (placeButtons) {
+                placeButtons();
             }
-
-            if (controller.heading === element || (controller.foldRoot && controller.foldRoot.contains(element))) {
-                match = controller;
-            }
-        });
-        return match;
-    };
-
-    var getClosestHeadingSection = function (element) {
-        var node = element;
-        while (node && node !== document.body) {
-            if (node.classList && Array.prototype.some.call(node.classList, function (className) {
-                return className.indexOf('HeadingWrapper') === 0;
-            })) {
-                return node;
-            }
-            node = node.parentElement;
         }
-        return null;
-    };
+    });
 
-    var getControllerForHashTarget = function (target) {
-        var directController = getControllerForElement(target);
-        if (directController) {
-            return directController;
-        }
-
-        var section = getClosestHeadingSection(target);
-        return section ? getControllerForElement(section) : null;
-    };
-
+    // A section the address names is opened, with those around it, however it was written.
     var expandFoldedHashTarget = function () {
         var target = getHashTarget();
-        if (!target) {
+        if (!target || !folds.reveal(target)) {
             return;
         }
-
-        var targetController = getControllerForHashTarget(target);
-        var controllersToExpand = [];
-        var ancestorControllers = {};
-        var ancestorLevels = [];
-
-        foldControllers.forEach(function (controller) {
-            if (controller === targetController) {
-                ancestorLevels.sort(function (a, b) {
-                    return a - b;
-                });
-                ancestorLevels.forEach(function (level) {
-                    controllersToExpand.push(ancestorControllers[level]);
-                });
-                controllersToExpand.push(controller);
-                return;
-            }
-
-            if (!targetController || controller.isSchemaHeading || targetController.isSchemaHeading) {
-                if (controller.foldRoot && controller.foldRoot.contains(target)) {
-                    controllersToExpand.push(controller);
-                }
-                return;
-            }
-
-            // Heading sections are siblings, so keep the current document-outline
-            // ancestors while walking toward the hash target section.
-            if (controller.level >= targetController.level) {
-                return;
-            }
-
-            Object.keys(ancestorControllers).forEach(function (level) {
-                if (parseInt(level, 10) >= controller.level) {
-                    delete ancestorControllers[level];
-                    ancestorLevels = ancestorLevels.filter(function (storedLevel) {
-                        return storedLevel !== parseInt(level, 10);
-                    });
-                }
-            });
-
-            ancestorControllers[controller.level] = controller;
-            if (ancestorLevels.indexOf(controller.level) === -1) {
-                ancestorLevels.push(controller.level);
-            }
-        });
-
-        controllersToExpand.forEach(function (controller) {
-            controller.setCollapsed(false);
-        });
-
-        if (controllersToExpand.length) {
-            if (window.requestAnimationFrame) {
-                window.requestAnimationFrame(function () {
-                    target.scrollIntoView();
-                });
-            } else {
+        if (window.requestAnimationFrame) {
+            window.requestAnimationFrame(function () {
                 target.scrollIntoView();
-            }
+            });
+        } else {
+            target.scrollIntoView();
         }
     };
 

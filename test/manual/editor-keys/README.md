@@ -57,7 +57,8 @@ for f in AhaWiki.Editor.js AhaWiki.CodeMirror.AhaMark.js; do
 done
 ```
 
-Point those two script tags at `./_old/…`, reload, and it should say:
+Point those two entries of `../lib/edit-page.js`, the list of the editor's scripts, at
+`/test/manual/editor-keys/_old/…`, reload, and it should say:
 
 ```
 --- Enter | popup visible "JIH0"
@@ -76,10 +77,10 @@ FAIL — 3 of 5
 
 The table check has its own old version: `Wiki/edit.page.js` from the parent of the commit that
 added `Wiki/edit.tableOptions.js` (`git log --diff-filter=A --format=%h -- public/js/Wiki/edit.tableOptions.js`).
-Point the `edit.page.js` tag at that copy and it offers `tsv`, `csv` and the whole first lines
+Point the `edit.page.js` entry of `../lib/edit-page.js` at that copy and it offers `tsv`, `csv` and the whole first lines
 after `tsv 1 `, and ends `FAIL — 1 of 5`.
 
-Then `git checkout` the harness and delete `_old`. If it prints `PASS` against those scripts,
+Then `git checkout` `../lib/edit-page.js` and delete `_old`. If it prints `PASS` against those scripts,
 the harness is lying and the result means nothing.
 
 **Use `e7d28758`, not `461313f7^`.** The fix is two commits — `f688ca83` stops Tab indenting

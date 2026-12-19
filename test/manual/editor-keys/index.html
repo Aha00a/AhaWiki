@@ -34,21 +34,8 @@ window.AhaWikiEditConfig = {
 <p>Read <code>README.md</code> next to this file.</p>
 <pre id="result">running…</pre>
 
-<script src="/public/vendor/jquery/jquery.min.js"></script>
-<script src="/public/vendor/jquery-validation/jquery.validate.min.js"></script>
-<script src="/public/vendor/jquery-form/jquery.form.min.js"></script>
-<script src="/public/vendor/codemirror/codemirror.min.js"></script>
-
-<!-- The code under test, straight off disk. Serve this from the repository root. -->
-<script src="/public/js/jquery.hotkeys.js"></script>
-<script src="/public/js/jquery.paste_image_reader.js"></script>
-<script src="/public/js/AhaWiki.Editor.js"></script>
-<script src="/public/js/AhaWiki.CodeMirror.AhaMark.js"></script>
-<script src="/public/js/AhaWiki.WikipediaToSchema.js"></script>
-<script src="/public/js/Wiki/edit.tableOptions.js"></script>
-<script src="/public/js/AhaWiki.DomUtil.js"></script>
-<script src="/public/js/AhaWiki.SenderId.js"></script>
-<script src="/public/js/Wiki/edit.page.js"></script>
+<!-- The code under test, straight off disk. -->
+<script src="../lib/edit-page.js"></script>
 
 <script>
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));

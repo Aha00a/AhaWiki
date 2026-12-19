@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<title>heading fold harness</title>
+<!-- The stylesheets _baseSkeleton.scala.html loads for a page, in its order, and the editor's. -->
+<link rel="stylesheet" href="/public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="/app/assets/less.css">
+<link rel="stylesheet" href="/app/assets/wiki.css">
+<link rel="stylesheet" href="/app/assets/interpreter.css">
+<link rel="stylesheet" href="/app/assets/edit.css">
+<link rel="stylesheet" href="/public/vendor/codemirror/codemirror.css">
+<style>
+    /* Side by side, as the edit screen has them; the preview's height is edit.page.js's. */
+    .harnessHalves { display: flex; gap: 24px; align-items: flex-start; }
+    .harnessHalves > * { flex: 1; min-width: 0; }
+    .harnessHalves .CodeMirror { height: 300px; }
+</style>
+<script>
+// edit.page.js reads this. The candidate lists are empty; nothing here needs them.
+window.AhaWikiEditConfig = {
+    pageName: 'HeadingFold',
+    api: {
+        macroNames: '../editor-keys/empty.json',
+        interpreterNames: '../editor-keys/empty.json',
+        schemaClassNames: '../editor-keys/empty.json',
+        schemaPropertyNames: '../editor-keys/empty.json',
+        pageNames: '../editor-keys/empty.json'
+    }
+};
+// The fold button's words, which _base.scala.html writes from logics.FrameText. Words of the
+// harness's own, so a check can tell which one the button has.
+window.AhaWikiFrameText = { 'js.fold': 'FOLD', 'js.unfold': 'UNFOLD', 'js.edit': 'Edit', 'js.copy': 'Copy' };
+</script>
+</head>
+<body class="AhaWiki no-mathjax">
+<h1>Heading fold harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+
+<div class="harnessHalves">
+    <div>
+        <p><b>The page</b> (js.js)</p>
+        <div id="page"></div>
+    </div>
+    <div>
+        <p><b>The editor and its preview</b> (Wiki/edit.page.js)</p>
+        <!-- What edit.page.js measures on load. Empty is fine; missing throws. -->
+        <div class="flash"></div>
+        <div class="left"><div class="toolbar"></div>
+            <form id="form">
+                <textarea name="text" id="text"></textarea>
+                <input type="text" name="comment"/>
+            </form>
+        </div>
+        <div class="right"><div class="toolbar"></div><div class="previewPane" data-wiki-writable="false"></div></div>
+    </div>
+</div>
+
+<script>
+// The text, and what POST /preview answers for it (HeadingFoldPreviewSpec fails when the two part),
+// read before the scripts below: js.js sets up the folds there are when the page has loaded. The
+// page half is the same markup; the server writes a page as it writes a preview, less the line
+// numbers, which nothing on a page reads.
+function read(path) {
+    const request = new XMLHttpRequest();
+    request.open('GET', path, false);
+    request.send();
+    return request.responseText;
+}
+const SOURCE = read('source.txt');
+const PREVIEW = read('preview.html');
+document.getElementById('page').innerHTML = PREVIEW.replace('wikiContent preview', 'wikiContent');
+document.getElementById('text').value = SOURCE;
+</script>
+
+<!-- The code under test, straight off disk, in the order a page loads it. -->
+<script src="/public/js/AhaWiki.Mermaid.js" data-library="/public/vendor/mermaid/mermaid.min.js"></script>
+<script src="/public/js/AhaWiki.Fold.js"></script>
+<script src="/public/js/js.js"></script>
+<script src="../lib/edit-page.js"></script>
+
+<script>
+// The server, for the editor: POST /preview answers the preview above, or what a check makes of it
+// to stand for the text written another way; the page has no attachments.
+let previewOf = (html) => html;
+let previews = 0;
+const post = $.post;
+$.post = function (url, data, success) {
+    if (url !== '/preview') return post.apply(this, arguments);
+    setTimeout(() => { success(previewOf(PREVIEW), 'success', {}); previews++; }, 30);
+};
+const get = $.get;
+$.get = function (url) {
+    if (url !== '/api/pageAttachments') return get.apply(this, arguments);
+    return $.Deferred().resolve({ attachments: [] }).promise();
+};
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const out = [];
+let bad = 0;
+let checks = 0;
+function say(s) { out.push(s); document.getElementById('result').textContent = out.join('\n'); console.log(s); }
+function check(name, ok, detail) { checks++; if (!ok) bad++; say((ok ? 'OK   ' : 'FAIL ') + name + (ok || !detail ? '' : '\n     ' + detail)); }
+
+const page = document.getElementById('page');
+const pane = () => document.querySelector('.previewPane');
+const editor = () => window.AhaWikiCodeMirrorEditor;
+const BODIES = ['Open body.', 'Open child body.', 'Folded body.', 'folded item', 'Inside body.', 'Deep body.', 'Last body.'];
+
+// Which of the sections' texts can be seen, as one line to compare and to print.
+function seen(root) {
+    return BODIES.filter((text) => [...root.querySelectorAll('p, li')].some((e) => e.textContent.trim() === text && e.getClientRects().length > 0)).join(' | ');
+}
+const seenOpen = (...hidden) => BODIES.filter((text) => !hidden.includes(text)).join(' | ');
+const heading = (root, id) => root.querySelector('[id="' + id + '"]');
+function arrow(root, id) {
+    const icon = heading(root, id).querySelector('.InterpreterRenderFoldToggle i');
+    return !icon ? 'none' : icon.classList.contains('fa-chevron-right') ? 'right' : icon.classList.contains('fa-chevron-down') ? 'down' : '?';
+}
+// The section headings there are, which a fold button and an Edit button each go on.
+const headings = (root) => root.querySelectorAll('.InterpreterRenderContent > :is(h2, h3, h4, h5, h6)').length;
+const toggle = (root, id) => heading(root, id).querySelector('.InterpreterRenderFoldToggle');
+
+// The cursor on a line, counted from 1 as the preview counts them. The preview follows it at once.
+async function cursorTo(line) {
+    editor().focus();
+    editor().setCursor({ line: line - 1, ch: 0 });
+    await sleep(350);
+}
+// An edit away from the cursor, and the preview it brings, drawn from scratch.
+async function redraw(transform) {
+    previewOf = transform || ((html) => html);
+    const before = previews;
+    editor().replaceRange('.', { line: editor().lineCount() - 1, ch: 0 });
+    for (let i = 0; i < 40 && previews === before; i++) await sleep(50);
+    await sleep(350);
+    return previews > before;
+}
+
+(async () => {
+    const FOLDED_AT_FIRST = ['Folded body.', 'folded item', 'Inside body.', 'Deep body.'];
+    // js.js sets the page up when it has loaded.
+    await new Promise((resolve) => document.readyState === 'complete' ? resolve() : window.addEventListener('load', resolve));
+
+    // The page, as js.js leaves it when the page has loaded.
+    check('page: a section written ==> is folded, with what is under it', seen(page) === seenOpen(...FOLDED_AT_FIRST), seen(page));
+    check('page: every heading has a fold button', headings(page) === 6 && page.querySelectorAll('.InterpreterRenderFoldToggle').length === 6,
+        headings(page) + ' headings, ' + page.querySelectorAll('.InterpreterRenderFoldToggle').length + ' buttons');
+    check('page: the folded heading points right, an open one down', arrow(page, 'Folded') === 'right' && arrow(page, 'Open') === 'down',
+        arrow(page, 'Folded') + ' / ' + arrow(page, 'Open'));
+    check('page: the folded heading\'s button says it unfolds', toggle(page, 'Folded').getAttribute('aria-label') === 'UNFOLD');
+    check('page: every section has its Edit button', page.querySelectorAll('.InterpreterRenderEditLink').length === 6);
+    heading(page, 'Folded').click();
+    check('page: pressing the heading opens it, and a ===> under it stays folded',
+        seen(page) === seenOpen('Deep body.'), seen(page));
+    toggle(page, 'Folded').click();
+    location.hash = '#Folded-inside-folded';
+    await sleep(200);
+    check('page: an address naming a section inside folded ones opens them all',
+        seen(page) === seenOpen(), seen(page));
+    history.replaceState(null, '', location.pathname + location.search);
+
+    // The editor: its preview of the same text.
+    // For the preview to be drawn, not for its buttons: a preview without them is what is checked
+    // for. Less than npm run harnesses waits on a page that has gone quiet.
+    for (let i = 0; i < 40 && previews === 0; i++) await sleep(50);
+    await sleep(150);
+    check('preview: every heading has a fold button', headings(pane()) === 6 && pane().querySelectorAll('.InterpreterRenderFoldToggle').length === 6,
+        headings(pane()) + ' headings, ' + pane().querySelectorAll('.InterpreterRenderFoldToggle').length + ' buttons');
+    check('preview: a section written ==> is folded, as on the page', seen(pane()) === seenOpen(...FOLDED_AT_FIRST), seen(pane()));
+    check('preview: the folded heading points right, an open one down', arrow(pane(), 'Folded') === 'right' && arrow(pane(), 'Open') === 'down',
+        arrow(pane(), 'Folded') + ' / ' + arrow(pane(), 'Open'));
+    check('preview: no Edit or Copy button, which would leave the edit', pane().querySelectorAll('.InterpreterRenderEditLink, .InterpreterRenderCopyButton').length === 0);
+
+    await cursorTo(6);
+    check('preview: the cursor in a folded section\'s text opens it, and not the ===> below',
+        seen(pane()) === seenOpen('Deep body.'), seen(pane()));
+    await cursorTo(10);
+    check('preview: the cursor on a ===> heading\'s line leaves it folded', seen(pane()) === seenOpen('Deep body.'), seen(pane()));
+    await cursorTo(11);
+    check('preview: the cursor in its text opens it', seen(pane()) === seenOpen(), seen(pane()));
+
+    await cursorTo(1);
+    check('preview: drawn again after an edit', await redraw());
+    check('preview: what the cursor opened stays open when it is drawn again', seen(pane()) === seenOpen(), seen(pane()));
+    check('preview: the buttons are there again', pane().querySelectorAll('.InterpreterRenderFoldToggle').length === 6);
+
+    toggle(pane(), 'Open').click();
+    check('preview: its button folds a section', seen(pane()) === seenOpen('Open body.', 'Open child body.'), seen(pane()));
+    await redraw();
+    check('preview: what the reader folded stays folded when it is drawn again',
+        seen(pane()) === seenOpen('Open body.', 'Open child body.'), seen(pane()));
+
+    // Folded was opened by the cursor. Written ==, then ==> again, it is drawn as written.
+    await redraw((html) => html.replace('HeadingWrapperFolded sectionCollapsed', 'HeadingWrapperFolded'));
+    check('preview: a heading written == is open', seen(pane()).includes('Folded body.'), seen(pane()));
+    await redraw();
+    check('preview: written ==> again it is folded, whatever the reader did before',
+        !seen(pane()).includes('Folded body.') && arrow(pane(), 'Folded') === 'right', seen(pane()));
+    await cursorTo(5);
+    check('preview: the cursor on its heading\'s line leaves it folded', !seen(pane()).includes('Folded body.'), seen(pane()));
+    await cursorTo(6);
+    check('preview: and in its text opens it', seen(pane()).includes('Folded body.'), seen(pane()));
+
+    // A partial edit: the form says where the section starts in the page, and the preview is of the
+    // section alone, its lines counted from 1. The preview follows the cursor's line as the editor
+    // counts it. Until 2026-12-20 lineStart was added to it, and line 2 was followed to line 6.
+    const lineStart = document.getElementById('form').appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: 'lineStart', value: '5' }));
+    await cursorTo(2);
+    // What the preview follows is marked, and stays marked: line 2 has not been followed before.
+    check('preview: in a partial edit it follows the line the cursor is on, not one lineStart below it',
+        pane().querySelector('[data-line-start="2"]').classList.contains('previewSyncBlink'),
+        'marked: ' + [...pane().querySelectorAll('.previewSyncBlink')].map((e) => e.getAttribute('data-line-start')).join(', '));
+    lineStart.remove();
+
+    say(bad === 0 ? 'PASS — ' + checks + ' checks' : 'FAIL — ' + bad + ' of ' + checks);
+    document.title = 'done';
+})();
+</script>
+</body>
+</html>
