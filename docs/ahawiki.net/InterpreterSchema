@@ -46,6 +46,8 @@ name	AhaWiki
 codeRepository	github.com/Aha00a/AhaWiki
 ]]]
 
+값이 다른 페이지의 이름이면, 그 페이지 아래에 클래스와 속성별로 «어느 페이지의 무슨 속성» 이 이 페이지를 가리키는지 목록이 붙습니다. 클래스와 속성은 그 `schema:` 페이지로 가는 링크인데, schema.org 에 없는 것(위키가 지어 쓴 속성, 예를 들어 aha00a.com 의 프로그래밍 언어들이 쓰는 `designer`)은 갈 페이지가 없어 링크 없이 낱말로 적습니다 — 상자에서도 그렇게 보입니다. 2026-12-19 까지는 이것도 링크였고 404 로 갔습니다(`schema:` 페이지를 모두 훑다 찾음).
+
 == 날짜
 
 `date`로 시작하거나 `Date`로 끝나는 property는 날짜 링크와 함께 기간 정보를 표시합니다. `startDate`/`endDate`, `birthDate`/`deathDate` 처럼 짝으로 묶이는 행은 두 날짜를 한 줄에 보여 주고 기간은 표시하지 않습니다.

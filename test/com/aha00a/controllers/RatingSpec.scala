@@ -431,4 +431,27 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       document.select("button.ratingEdit").size mustBe 0
     }
   }
+
+  "a page's list of the pages that point at it" should {
+    // Under a page, a section names, by class and property, the pages whose schema values are this
+    // page. A property schema.org has links to its schema: page; one it lacks -- a wiki's own, as
+    // aha00a.com's programming languages have designer -- has no such page, and until 2026-12-19
+    // was a link to a 404 all the same. It is a word now, as the #!Schema box shows it.
+    "link a schema.org property, and name a wiki's own without a link" in {
+      // Rows of their own, on a class nothing above lists: brand is schema.org's, designer is not.
+      db.withConnection { implicit connection =>
+        SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Gadget', 'Product', 'brand', 'A Maker')").execute()
+        SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Gadget', 'Product', 'designer', 'A Maker')").execute()
+      }
+      put("Gadget", "= Gadget\nmade by A Maker\n")
+      put("A Maker", "= A Maker\nwho makes things\n")
+      TestApplication.resetMemoryCaches()
+      val result = route(app, anonymous(GET, "/w/A%20Maker")).get
+      status(result) mustBe OK
+      val html = contentAsString(result)
+      html must include("href=\"/w/schema:brand\"")
+      html must not include "href=\"/w/schema:designer\""
+      Jsoup.parse(html).text() must include("designer of Gadget")
+    }
+  }
 }
