@@ -34,8 +34,8 @@ took the clicks meant for their links -- with nothing to see, so it was the owne
 contents entry on a page of tables that found it. The box is `display: flow-root` now, which
 keeps it beside the float without a scroll. A `#!Query`'s block had always reached under the
 contents -- it never scrolled -- and is the element `js.js` lets take a block's clicks; it got the
-same rule the same day. The query here is written as `js.js` leaves one, with the pointer events
-set in the markup, since the harness does not load that script.
+same rule the same day. The query here is written as the server writes one; until 2026-12-19 it
+also carried the pointer-event styles `js.js` then set on a block, which the harness does not load.
 
 The stacking check (the bar over the headings at a table's end) passes even with the box's
 `isolation: isolate` taken out, because the table's own `backdrop-filter` makes a stacking context

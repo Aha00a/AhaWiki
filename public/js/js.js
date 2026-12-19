@@ -125,32 +125,16 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // The wrapper and its content are as wide as the page, and their empty part would take
-        // the clicks meant for what floats beside it (the contents, a #!Schema box): so they pass
-        // pointer events through, and only the drawn block takes them. Not a wrapper that scrolls
-        // -- a wide #!Table's (interpreter.less): Safari does not scroll a box with
-        // pointer-events: none by touch, and on a phone the table could not be moved sideways
-        // (2026-11-18). A scrolling box sits beside the floats rather than under them, so it has
-        // nothing to pass through. That has to stay so when the box stops scrolling because its
-        // table fits (`fitsPage`, _mixins.less): for a day it did not, and the box took the clicks
-        // of the contents it then lay over.
-        if (window.getComputedStyle(wrapper).overflowX === 'visible') {
-            wrapper.style.pointerEvents = 'none';
-        }
-
-        // Every element of the block takes them back, not the first alone. Until 2026-12-19 it was
-        // the first: in a block of several -- the paragraphs of a #!Markdown block, which is what
-        // schema.org's description of a term is on that term's page -- no link after the first
-        // paragraph could be pressed and none of its words selected. It showed the day the terms a
-        // description names became links, and most of them were in a second paragraph.
-        // A block that holds words and no element takes them itself.
-        var takePointerEvents = function () {
-            content.style.pointerEvents = content.children.length ? 'none' : 'auto';
-            Array.prototype.forEach.call(content.children, function (child) {
-                child.style.pointerEvents = 'auto';
-            });
-        };
-        takePointerEvents();
+        // A block's wrapper is as wide as the page, and from 2026-11 until 2026-12-19 this set
+        // `pointer-events: none` on it and on its content and gave them back to the elements
+        // inside, so that its empty part would not take the clicks meant for what floats beside it
+        // (the contents, a #!Schema box). It is gone: the boxes that float are drawn over the
+        // blocks (wiki.less, `.wikiContent`), whatever lies under them. And it went wrong three
+        // ways in its last month -- a scrolling wrapper had to be left out, since Safari does not
+        // scroll one with pointer-events: none by touch; only the first element was given them
+        // back, so no link in a block's second paragraph could be pressed; and only the elements
+        // there at load, so nothing in an embedded post the post's script redrew. Wiki page
+        // Dev Page, «블록과 떠 있는 상자 — 누가 클릭을 받나».
 
         // What the block draws first, as it is now: its buttons go by that element's top right
         // corner. Asked each time they are placed, because what was first when the page loaded
@@ -158,10 +142,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // font, which is drawn nowhere. The script of an embedded post takes the post's
         // <blockquote> out and puts a <div> in its place. Either measures as an empty box at the
         // window's corner, and until 2026-12-19 the Edit button of both was put at the top left of
-        // the window, under the bar (scripts/click-sweep.mjs found them the first time it ran) --
-        // and nothing in the embedded post could be pressed: the element that had been given
-        // pointer events was gone, and the one in its place had none. So the block's elements are
-        // gone through again whenever they change (the observer below).
+        // the window, under the bar (scripts/click-sweep.mjs found them the first time it ran). So
+        // the buttons are placed again whenever the block's elements change (the observer below).
         var firstDrawn = function () {
             for (var i = 0; i < content.children.length; i++) {
                 if (content.children[i].getClientRects().length) {
@@ -486,10 +468,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (window.MutationObserver) {
             // The block's own elements, when a script adds, removes or replaces one.
-            new MutationObserver(function () {
-                takePointerEvents();
-                schedulePositionEditLink();
-            }).observe(content, { childList: true });
+            new MutationObserver(schedulePositionEditLink).observe(content, { childList: true });
             document.querySelectorAll('.wikiContent .toc').forEach(function (toc) {
                 var mutationObserver = new MutationObserver(schedulePositionEditLink);
                 mutationObserver.observe(toc, {

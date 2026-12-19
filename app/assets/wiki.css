@@ -3215,7 +3215,6 @@
   text-decoration: none;
   opacity: 0.4;
   transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-  pointer-events: auto;
 }
 .AhaWiki .InterpreterRenderMetaWrapper a.InterpreterRenderEditLink:hover,
 .AhaWiki .InterpreterRenderMetaWrapper .InterpreterRenderCopyButton:hover,

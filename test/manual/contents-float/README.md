@@ -53,8 +53,9 @@ until 2026-12-19 nothing in the tweet could be pressed and the button went to th
 of the window, under the bar: an element no longer in the page measures as an empty box there.
 The two checks: a link in what the script put in can be pressed, and the button is on it.
 
-The board and the deck are written as `js.js` leaves them, with the three pointer-event styles in
-the markup, from before the harness loaded that script; it sets the same. Each has contents of its own -- once the first block is
+The board and the deck carried, until 2026-12-19, the three pointer-event styles `js.js` then set
+on a block, written into the markup from before the harness loaded that script. `js.js` sets none
+now, and the markup has none. Each has contents of its own -- once the first block is
 below its contents, a second one after it would be below them whatever its own rule said.
 
 `test/manual/lib/floating-box.js` is the question itself, which link is under something, shared
