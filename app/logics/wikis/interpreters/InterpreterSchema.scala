@@ -71,7 +71,9 @@ object InterpreterSchema extends TraitInterpreter {
   ).toMap
   private val imageKeys = Set("image", "logo")
   private val urlKeys = Set("url", "codeRepository", "sameAs")
-  private val locationKeys = Set("address", "geo", "location", "foundingLocation", "birthPlace")
+  // locationCreated starts with Location rather than ending with it, so until 2026-12-20 it was a
+  // plain link: a work's places had a map where it was set and none where it was shot.
+  private val locationKeys = Set("address", "geo", "location", "foundingLocation", "birthPlace", "locationCreated")
   private val attachmentMacroRegex: Regex = """^\[\[Attachment\((.*)\)]]$""".r
 
   /** `same`: the pair holds the same values, drawn once with both properties (mapSame). */
@@ -133,6 +135,9 @@ object InterpreterSchema extends TraitInterpreter {
   // Not private: MacroOnThisDay asks the same question of the properties it finds in the database,
   // and the answer has to be the one this renderer gives.
   def isDateKey(key: String): Boolean = key.startsWith("date") || key.endsWith("Date")
+  // One question for drawing a place and for storing it: a property drawn as a map is split into
+  // its Korean address's steps when stored. Until 2026-12-20 only locationKeys were split, and
+  // contentLocation -- drawn as a place, by its name -- was stored as written.
   private def isLocationKey(key: String): Boolean = locationKeys.contains(key) || key.endsWith("Location")
   private def attachmentMacroArgument(v: String): Option[String] = v.trim match {
     case attachmentMacroRegex(argument) => Some(argument)
@@ -462,7 +467,7 @@ object InterpreterSchema extends TraitInterpreter {
         case _ => false
       }
       .flatMap {
-        case key +: tail if locationKeys.contains(key) =>
+        case key +: tail if isLocationKey(key) =>
           tail.flatMap(toAddressCandidates).map(v => key -> v)
         case key +: tail =>
           tail.flatMap(DateTimeUtil.expand_ymd_to_ymd_ym).map(v => key -> v)

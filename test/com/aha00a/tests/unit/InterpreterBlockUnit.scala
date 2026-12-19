@@ -609,6 +609,15 @@ object InterpreterBlockUnit {
         val placeValues = places.select("dd[property=contentLocation]").toArray.toSeq.map(_.asInstanceOf[org.jsoup.nodes.Element])
         assertEquals(placeValues.map(_.select("iframe").size), Seq(0, 0, 1, 1))
         assertEquals(placeValues.take(2).map(_.select("a").attr("href")), Seq("/w/KR", "/w/US-NY"))
+        // Where it was shot is a place too, drawn the same way.
+        val shot = rows("#!Schema Movie\nlocationCreated\tNew York City\tUS-NY").select("dd[property=locationCreated]").toArray.toSeq.map(_.asInstanceOf[org.jsoup.nodes.Element])
+        assertEquals(shot.map(_.select("iframe").size), Seq(1, 0))
+        // And each place property is stored as address does: a Korean value as each of its steps,
+        // any other as written. Until 2026-12-20 only address and its kind were split.
+        assertEquals(
+          InterpreterSchema.toSeqSchemaOrg("#!Schema Movie\ncontentLocation\t충주 활옥동굴\nlocationCreated\t충주 활옥동굴\tNew York City").map(r => r.prop -> r.value),
+          Seq("" -> "schema:Movie", "contentLocation" -> "충주", "contentLocation" -> "충주 활옥동굴", "locationCreated" -> "충주", "locationCreated" -> "충주 활옥동굴", "locationCreated" -> "New York City")
+        )
       }
 
       // A value that is the page's own name is drawn bold rather than as a link to the page it is
