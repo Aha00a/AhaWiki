@@ -46,6 +46,13 @@ breaks two things, which the last two checks are for: the bar at the top is z-in
 article has to be a stacking context of its own or the contents pass over the bar; and a Schema
 box lifted over its own block's Edit button hides it, so the button is lifted as well.
 
+The last block is one whose first element a script replaces once the page has loaded -- what the
+script of an embedded tweet does to the tweet's `<blockquote>`. `js.js` gave pointer events back
+to the elements a block had at load and placed the block's Edit button by the first of them, so
+until 2026-12-19 nothing in the tweet could be pressed and the button went to the top left corner
+of the window, under the bar: an element no longer in the page measures as an empty box there.
+The two checks: a link in what the script put in can be pressed, and the button is on it.
+
 The board and the deck are written as `js.js` leaves them, with the three pointer-event styles in
 the markup, from before the harness loaded that script; it sets the same. Each has contents of its own -- once the first block is
 below its contents, a second one after it would be below them whatever its own rule said.

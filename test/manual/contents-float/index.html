@@ -75,6 +75,12 @@
 <p>The page's words stand beside the box.</p>
 <div style="clear: both"></div>
 
+<!-- A block whose first element a script replaces once the page has loaded, as the script of an
+     embedded post does: it takes the <blockquote> out and puts a <div> in its place. The script
+     itself is the block's second element, and is drawn nowhere. -->
+<div class="InterpreterRenderMetaWrapper Html" id="embedWrapper" style="position: relative;" data-edit-link="#edit" data-edit-title="Edit (r0, L13-L15)"><div class="InterpreterRenderContent"><blockquote id="quote">A post, as its site hands it out to be embedded.</blockquote><script type="text/plain">where the site's script is</script></div></div>
+<div style="clear: both"></div>
+
 </div>
 </div>
 </div>
@@ -205,6 +211,28 @@ for (const id of ['boardContents', 'deckContents', 'wordsContents', 'htmlContent
         const link = box.querySelector('a');
         const at = link.getClientRects()[0];
         check(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2) === link, 'schema: a link in the box can be pressed');
+    }
+
+    // A block whose elements change after the page has loaded. js.js gave pointer events back to
+    // the elements a block had then, and placed the block's buttons by the first of those. The
+    // script of an embedded post takes its <blockquote> out and puts a <div> in its place: until
+    // 2026-12-19 nothing in such a post could be pressed, and the block's Edit button went to the
+    // top left corner of the window, under the bar -- an element that is no longer in the page
+    // measures as an empty box there. scripts/click-sweep.mjs found the button.
+    {
+        const wrapper = document.getElementById('embedWrapper');
+        document.getElementById('quote').outerHTML = '<div id="embed" style="min-height: 80px; border: 1px dashed #999;">The post, drawn: <a href="#post" id="embedLink">a link in it</a>.</div>';
+        await frame();
+        const link = document.getElementById('embedLink');
+        const over = window.whatIsOver(link);
+        check(over === null, 'embed: a link in what a script put in the block can be pressed',
+            `pointer-events ${getComputedStyle(link).pointerEvents}; over it is ${window.namedForAReport(over)}`);
+        await new Promise(r => setTimeout(r, 200));
+        await frame();
+        const button = wrapper.querySelector('a.InterpreterRenderEditLink');
+        const at = button.getBoundingClientRect(), block = document.getElementById('embed').getBoundingClientRect();
+        check(at.top >= block.top - 1 && at.top <= block.top + 12 && at.left >= block.left, 'embed: the Edit button is at the top of what the script put there',
+            `button ${px(at.left)}, ${px(at.top)}; the post ${px(block.left)}..${px(block.right)}, ${px(block.top)}`);
     }
 
     // The bar at the top stays over everything in the article, lifted or not. The first contents

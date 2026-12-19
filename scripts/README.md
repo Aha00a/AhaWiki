@@ -357,6 +357,11 @@ Run it before deploying a change to what lies over what in a page: `position`, `
  * Not asked: a thing that is not drawn, and one scrolled out of a box that scrolls sideways --
    the far columns of a wide table. Not seen at all: a page that needs a login, what a page
    draws only after a click, and a phone, where the boxes do not float.
+ * A page is asked a second and a half after it has loaded (`SWEEP_SETTLE_MS`). What a third
+   party's script does to it later is not seen: an embedded tweet is drawn when its site's
+   script gets round to it, and the same page was reported in one run and passed in the next.
+   For pages that hold such a thing, give them the time -- `SWEEP_SETTLE_MS=6000` found the six
+   of 2026-12-19, every time.
  * The same fault is usually on many pages, so the report ends with each told once: what lies
    over what, how many times, and on which pages. An element is named there without its id and
    without the classes that are its own alone, or two pages' faults would not add up.
@@ -366,6 +371,12 @@ with the stylesheets of the day before the faults were mended, it reported 62 of
 of their contents boxes, each with the board, deck, table or paragraph lying over it; with the
 mended stylesheets, none. And its first run over ahawiki.net found one thing nobody had seen:
 the Edit button of a `keynote` deck, drawn at the top left corner of the page, under the bar.
+`js.js` placed a block's button by the block's first element as the page loaded, and that deck's
+is the `<link>` to its font, which is drawn nowhere. The same day a sample of aha00a.com found the
+button of an embedded tweet there too, for another reason and with more to it: the tweet's script
+replaces the element the button went by, and the one it puts in had never been given pointer
+events back, so nothing in the tweet could be pressed either. Both mended that day (wiki page
+`Dev Editor`, «블록 단추와 휴대폰»).
 
 ## Running every browser harness
 

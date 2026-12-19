@@ -137,18 +137,39 @@ document.addEventListener('DOMContentLoaded', function () {
         if (window.getComputedStyle(wrapper).overflowX === 'visible') {
             wrapper.style.pointerEvents = 'none';
         }
-        content.style.pointerEvents = 'none';
 
-        var contentAnchorTarget = content.firstElementChild || content;
         // Every element of the block takes them back, not the first alone. Until 2026-12-19 it was
         // the first: in a block of several -- the paragraphs of a #!Markdown block, which is what
         // schema.org's description of a term is on that term's page -- no link after the first
         // paragraph could be pressed and none of its words selected. It showed the day the terms a
         // description names became links, and most of them were in a second paragraph.
-        contentAnchorTarget.style.pointerEvents = 'auto';
-        Array.prototype.forEach.call(content.children, function (child) {
-            child.style.pointerEvents = 'auto';
-        });
+        // A block that holds words and no element takes them itself.
+        var takePointerEvents = function () {
+            content.style.pointerEvents = content.children.length ? 'none' : 'auto';
+            Array.prototype.forEach.call(content.children, function (child) {
+                child.style.pointerEvents = 'auto';
+            });
+        };
+        takePointerEvents();
+
+        // What the block draws first, as it is now: its buttons go by that element's top right
+        // corner. Asked each time they are placed, because what was first when the page loaded
+        // may be neither drawn nor there. A `#!Slide keynote` block begins with the <link> to its
+        // font, which is drawn nowhere. The script of an embedded post takes the post's
+        // <blockquote> out and puts a <div> in its place. Either measures as an empty box at the
+        // window's corner, and until 2026-12-19 the Edit button of both was put at the top left of
+        // the window, under the bar (scripts/click-sweep.mjs found them the first time it ran) --
+        // and nothing in the embedded post could be pressed: the element that had been given
+        // pointer events was gone, and the one in its place had none. So the block's elements are
+        // gone through again whenever they change (the observer below).
+        var firstDrawn = function () {
+            for (var i = 0; i < content.children.length; i++) {
+                if (content.children[i].getClientRects().length) {
+                    return content.children[i];
+                }
+            }
+            return content;
+        };
 
         var href = wrapper.getAttribute('data-edit-link');
         var title = wrapper.getAttribute('data-edit-title');
@@ -371,9 +392,20 @@ document.addEventListener('DOMContentLoaded', function () {
             };
         }
 
+        // The observer is told of the element the buttons go by when that element changes.
+        var resizeObserver = null;
+        var observedAnchor = null;
         var positionEditLink = function () {
             if (!editLink) {
                 return;
+            }
+            var contentAnchorTarget = firstDrawn();
+            if (resizeObserver && contentAnchorTarget !== observedAnchor) {
+                if (observedAnchor) {
+                    resizeObserver.unobserve(observedAnchor);
+                }
+                resizeObserver.observe(contentAnchorTarget);
+                observedAnchor = contentAnchorTarget;
             }
             var targetRect = contentAnchorTarget.getBoundingClientRect();
             var wrapperRect = wrapper.getBoundingClientRect();
@@ -436,12 +468,16 @@ document.addEventListener('DOMContentLoaded', function () {
         window.addEventListener('scroll', schedulePositionEditLink, { passive: true });
 
         if (window.ResizeObserver) {
-            var resizeObserver = new ResizeObserver(schedulePositionEditLink);
+            resizeObserver = new ResizeObserver(schedulePositionEditLink);
             resizeObserver.observe(wrapper);
-            resizeObserver.observe(contentAnchorTarget);
         }
 
         if (window.MutationObserver) {
+            // The block's own elements, when a script adds, removes or replaces one.
+            new MutationObserver(function () {
+                takePointerEvents();
+                schedulePositionEditLink();
+            }).observe(content, { childList: true });
             document.querySelectorAll('.wikiContent .toc').forEach(function (toc) {
                 var mutationObserver = new MutationObserver(schedulePositionEditLink);
                 mutationObserver.observe(toc, {

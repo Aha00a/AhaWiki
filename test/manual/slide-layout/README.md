@@ -25,6 +25,12 @@ inside the slide, a pixel more not, no word broken, the thumbnail at the stage's
 font arriving later has the titles sized again (the page draws one in serif, then lets a font
 arrive).
 
+And for both decks, that the Edit button `js.js` gives the deck's block is at the deck's top right
+corner. The `keynote` deck's block begins with the `<link>` to its font, which is drawn nowhere,
+and `js.js` placed the button by the block's first element: it went to the top left corner of the
+page, under the bar, until 2026-12-19. `scripts/click-sweep.mjs` found it; this is where it is
+kept from coming back.
+
 The markup is what `SlideUnit` pins on the server side; change one and change the other.
 
 Serve the repository root and open the page:

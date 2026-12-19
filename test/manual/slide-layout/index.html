@@ -276,6 +276,20 @@ window.addEventListener('load', async function () {
         check('js.js put no fold button in the deck', deck.querySelectorAll('.InterpreterRenderFoldToggle').length === 0);
     }
 
+    // The Edit button of a deck's own block is at the deck's top right corner. js.js places it by
+    // what the block draws first, and a `keynote` block begins with the <link> to its font, which
+    // is drawn nowhere: until 2026-12-19 its button was put at the top left corner of the page,
+    // under the bar (scripts/click-sweep.mjs found it the first time it ran).
+    await new Promise((r) => setTimeout(r, 300)); // js.js places the buttons a moment after load
+    for (const [name, d] of [['the deck', deck], ['the keynote deck', keynote]]) {
+        const wrapper = d.closest('.InterpreterRenderMetaWrapper');
+        const button = wrapper.querySelector(':scope > a.InterpreterRenderEditLink');
+        const [b, w] = button ? [rect(button), rect(wrapper)] : [null, null];
+        check(`${name}'s Edit button is at the deck's top right corner`,
+            !!button && b.top >= w.top && b.top < w.top + 30 && b.right <= w.right && b.right > w.right - 30,
+            button ? `button ${Math.round(b.left)},${Math.round(b.top)}; block ${Math.round(w.left)}-${Math.round(w.right)},${Math.round(w.top)}` : 'no button');
+    }
+
     // cards: one row of equal cards; flow puts an arrow between them; stats draws the figures large.
     for (const [i, name] of [[1, 'flow'], [2, 'stats']]) {
         const s = show(i);
