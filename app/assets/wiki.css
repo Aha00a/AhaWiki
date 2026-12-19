@@ -1173,18 +1173,6 @@
 .AhaWiki .revisionInfo a i.fas {
   margin-right: 5px;
 }
-@media (max-width: 767px) {
-  .AhaWiki .revisionInfo {
-    float: none;
-    clear: both;
-    margin: 10px 0 12px;
-    padding: 10px 12px;
-    text-align: left;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: 8px;
-    background-color: var(--color-surface-alt);
-  }
-}
 @media print {
   .AhaWiki .revisionInfo {
     display: none;
@@ -1192,6 +1180,34 @@
 }
 .AhaWiki .revisionInfo .revision {
   font-weight: bold;
+}
+@media (max-width: 767px) {
+  .AhaWiki .revisionInfo {
+    float: none;
+    clear: both;
+    margin: 6px 0 10px;
+    padding: 6px 0;
+    line-height: 20px;
+    text-align: left;
+  }
+  .AhaWiki .revisionInfo .first,
+  .AhaWiki .revisionInfo .revisionInfoLabel {
+    display: none;
+  }
+  .AhaWiki .revisionInfo .last,
+  .AhaWiki .revisionInfo .revision {
+    display: inline;
+  }
+  .AhaWiki .revisionInfo .revision {
+    font-weight: normal;
+  }
+  .AhaWiki .revisionInfo .revision::before {
+    content: " · ";
+  }
+  .AhaWiki .revisionInfo:has( + #mainContent + div > div.toc:is(.collapsed, :not(.tocReady))) {
+    float: left;
+    max-width: calc(100% - var(--tocButtonRoom, 7em));
+  }
 }
 @media screen {
   .AhaWiki .Paper {
@@ -3515,6 +3531,57 @@
   .AhaWiki .wikiContent div.toc:not(.tocReady) .tocBody {
     max-height: 26px;
     opacity: 0.6;
+  }
+}
+.AhaWiki .wikiContent div.toc .tocToggleList,
+.AhaWiki .wikiContent div.toc .tocToggleLabel {
+  display: none;
+}
+@media (max-width: 767px) {
+  .AhaWiki .wikiContent div.toc.collapsed,
+  .AhaWiki .wikiContent div.toc:not(.tocReady) {
+    float: right;
+    clear: none;
+    margin: 6px 0 10px 8px;
+    padding: 0;
+    border-radius: 16px;
+  }
+  .AhaWiki .wikiContent div.toc.collapsed .tocBody,
+  .AhaWiki .wikiContent div.toc:not(.tocReady) .tocBody {
+    display: none;
+  }
+  .AhaWiki .wikiContent div.toc.collapsed button.tocToggle,
+  .AhaWiki .wikiContent div.toc:not(.tocReady) button.tocToggle {
+    float: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-height: 30px;
+    margin: 0;
+    padding: 0 12px;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--color-muted-strong);
+  }
+  .AhaWiki .wikiContent div.toc.collapsed .tocToggleChevron,
+  .AhaWiki .wikiContent div.toc:not(.tocReady) .tocToggleChevron {
+    display: none;
+  }
+  .AhaWiki .wikiContent div.toc.collapsed .tocToggleList,
+  .AhaWiki .wikiContent div.toc:not(.tocReady) .tocToggleList {
+    display: inline-block;
+  }
+  .AhaWiki .wikiContent div.toc.collapsed .tocToggleLabel,
+  .AhaWiki .wikiContent div.toc:not(.tocReady) .tocToggleLabel {
+    display: inline;
+  }
+}
+@media (max-width: 767px) {
+  .AhaWiki .wikiContent div:has(> div.toc)::after {
+    content: "";
+    display: block;
+    clear: both;
   }
 }
 .AhaWiki .Macro.BlockMacro {

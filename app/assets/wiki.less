@@ -1091,17 +1091,6 @@
 			color: var(--color-muted-strong);
 		}
 
-		@media @widthTablet {
-			float: none;
-			clear: both;
-			margin: 10px 0 12px;
-			padding: 10px 12px;
-			text-align: left;
-			border: 1px solid var(--color-border-subtle);
-			border-radius: 8px;
-			background-color: var(--color-surface-alt);
-		}
-
 		@media print {
 			display: none;
 		}
@@ -1109,6 +1098,49 @@
 
 		.revision {
 			font-weight: bold;
+		}
+
+		// A phone: one line above the title -- who changed the page last, when, and the revision --
+		// and, when the page has contents, their button at the right end of the same row (div.toc,
+		// below). Until 2026-12-19 it was a box of three lines, then a box of folded contents, and
+		// the title began 228px down a 360px phone. The owner chose this of three drawn, and to
+		// leave out the words «last modified by» as well, which made it one line; who made the page
+		// is in its history. test/manual/phone-layout/ measures the row.
+		@media @widthTablet {
+			float: none;
+			clear: both;
+			margin: 6px 0 10px;
+			padding: 6px 0;
+			line-height: 20px;
+			text-align: left;
+
+			.first, .revisionInfoLabel {
+				display: none;
+			}
+			.last, .revision {
+				display: inline;
+			}
+			.revision {
+				font-weight: normal;
+				// The space before it too: the template has one between the two, and a space
+				// next to another collapses into it, but one fewer in the markup would join them.
+				&::before {
+					content: " · ";
+				}
+			}
+
+			// With contents after it (Wiki/view.scala.html puts #mainContent between): floated left,
+			// so that their button, floated right, stands in its row. Floats do not overlap; the
+			// room left at the right is the button's, so that a line too long for both wraps beside
+			// the button instead of pushing it under the line. How wide the button is depends on
+			// the word in it, the reader's language: AhaWiki.PageView.js measures it into
+			// --tocButtonRoom. 7em until then, which is «목차»'s and a little over. Only while they
+			// are the button (folded, or not yet seen to by the script): open, they are a box under
+			// the line, and the line has the page's width.
+			&:has(+ #mainContent + div > div.toc:is(.collapsed, :not(.tocReady))) {
+				float: left;
+				max-width: calc(100% - var(--tocButtonRoom, 7em));
+			}
 		}
 	}
 
@@ -1596,6 +1628,63 @@
 					max-height: 26px;
 					opacity: 0.6;
 				}
+			}
+
+			// The list icon and the word AhaWiki.PageView.js puts in the button are a phone's, below.
+			.tocToggleList, .tocToggleLabel {
+				display: none;
+			}
+
+			// A phone, folded: a button at the right end of the row of who changed the page
+			// (.revisionInfo, above), with a list icon and the word for contents; open: the box it
+			// always was, under that row. Before the script has folded it, it is drawn as the
+			// button already, so that the page does not jump.
+			@media @widthTablet {
+				&.collapsed, &:not(.tocReady) {
+					float: right;
+					clear: none;
+					margin: 6px 0 10px 8px;
+					padding: 0;
+					border-radius: 16px;
+
+					.tocBody {
+						display: none;
+					}
+
+					button.tocToggle {
+						float: none;
+						display: inline-flex;
+						align-items: center;
+						gap: 6px;
+						box-sizing: border-box;
+						min-height: 30px;
+						margin: 0;
+						padding: 0 12px;
+						font-size: 14px;
+						line-height: 1;
+						color: var(--color-muted-strong);
+					}
+
+					.tocToggleChevron {
+						display: none;
+					}
+					.tocToggleList {
+						display: inline-block;
+					}
+					.tocToggleLabel {
+						display: inline;
+					}
+				}
+			}
+		}
+
+		// The box the contents are in ends below the row, whether they are the button beside the
+		// line of who changed the page or the box under it, and the page goes on from there.
+		@media @widthTablet {
+			div:has(> div.toc)::after {
+				content: "";
+				display: block;
+				clear: both;
 			}
 		}
 	}

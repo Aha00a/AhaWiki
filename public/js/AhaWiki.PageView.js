@@ -485,9 +485,15 @@
         });
 
 
+        // The chevron, and a list icon and a word that only a phone shows: there the folded contents
+        // are a button beside the line of who changed the page, and say what they open
+        // (wiki.less, «A phone: who changed the page, and the contents, in one row»). The word is
+        // the frame's (logics.FrameText, js.contents), in the reader's language.
         function updateTocToggleLabel($toc, isCollapsed) {
             var $button = $toc.find('.tocToggle').first();
-            $button.html(isCollapsed ? '<i class="fas fa-chevron-right fa-fw"></i>' : '<i class="fas fa-chevron-down fa-fw"></i>');
+            $button.html('<i class="fas fa-chevron-' + (isCollapsed ? 'right' : 'down') + ' fa-fw tocToggleChevron"></i>'
+                + '<i class="fas fa-list-ul fa-fw tocToggleList"></i><span class="tocToggleLabel"></span>');
+            $button.find('.tocToggleLabel').text(frameText('js.contents'));
             $button.attr('aria-expanded', (!isCollapsed).toString());
         }
 
@@ -501,6 +507,16 @@
             var isMobile = window.matchMedia('(max-width: 768px)').matches;
             $toc.toggleClass('collapsed', isMobile).addClass('tocReady');
             updateTocToggleLabel($toc, isMobile);
+
+            // On a phone the line of who changed the page, just before, leaves this button its
+            // room in the row (wiki.less, .revisionInfo), which a stylesheet can only guess: the
+            // word is the reader's language, and «Contents» is 30px wider than «목차». Measured
+            // here, once the word is in. Too little room and the button went under the line.
+            var info = document.querySelector('.wikiContent .revisionInfo');
+            if (isMobile && info && info.nextElementSibling && info.nextElementSibling.nextElementSibling === this.parentElement) {
+                var room = this.getBoundingClientRect().width + parseFloat(getComputedStyle(this).marginLeft);
+                info.style.setProperty('--tocButtonRoom', Math.ceil(room) + 'px');
+            }
 
             var toggleToc = function () {
                 $toc.toggleClass('collapsed');

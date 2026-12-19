@@ -33,6 +33,7 @@ const tables = [
             ['../public/js/js.js', /frameText\('([^']+)'\)/g, ''],
             ['../public/js/js.js', /frameText\(isCollapsed \? '([^']+)'/g, ''],
             ['../public/js/js.js', /: '(js\.[a-z]+)'\)\)/g, ''],
+            ['../public/js/AhaWiki.PageView.js', /frameText\('([^']+)'\)/g, ''],
             ['../app/views/_base.scala.html', /@f\("([^"]+)"\)/g, ''],
             ['../app/views/_base.scala.html', /@kbdHotKey\("([A-Z])"\)/g, 'hotkey.'],
             ['../app/views/Wiki/action.scala.html', /@f\("([^"]+)"\)/g, ''],

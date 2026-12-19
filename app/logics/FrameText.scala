@@ -106,13 +106,15 @@ object FrameText extends TextTable("FrameText", Map(
   "oldRevision.latest" -> Text("최신 보기", "View the latest"),
   "oldRevision.changesSince" -> Text("그 뒤의 변경", "Changes since"),
 
-  // js.js, through window.AhaWikiFrameText.
+  // js.js and AhaWiki.PageView.js, through window.AhaWikiFrameText.
   "js.edit" -> Text("편집", "Edit"),
   "js.copy" -> Text("복사", "Copy"),
   "js.fold" -> Text("이 절 접기", "Fold this section"),
   "js.unfold" -> Text("이 절 펼치기", "Unfold this section"),
+  // The contents button a phone shows above the title, beside the line of who changed the page.
+  "js.contents" -> Text("목차", "Contents"),
 )) {
 
-  /** The `js.` keys, for js.js. */
+  /** The `js.` keys, for the scripts. */
   def scriptTexts(language: Language): Map[String, String] = scriptTexts(language, _.startsWith("js."))
 }

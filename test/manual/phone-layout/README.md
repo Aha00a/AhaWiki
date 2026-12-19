@@ -18,7 +18,15 @@ It checks, at each width:
 - a `#!WikiSyntaxPreview`'s Raw stands above its Preview, as wide as it;
 - a page history's rows are one line with their dates whole, a long comment wraps within 80% of
   the screen, and the table scrolls in its own box -- the one js.js puts every `wikiTableSimple` in
-  -- not the page.
+  -- not the page;
+- above the title, in a second frame with the real `AhaWiki.PageView.js` and the frame's words in
+  Korean and again in English: who changed the page last, when, and the revision on one line
+  (Korean; English may take two), without who made it or the words «last modified by»; the
+  contents folded into a button that says so, at the right end of that line; the title right under
+  that row; pressed, the contents open under the line, which takes the page's width again; pressed
+  again, the button is back; and a page without contents has the line alone. The owner chose this
+  on 2026-12-19 from three drawings (wiki page Dev Less, «휴대폰에서 지키는 것»). Before it, 12 of
+  the 38 checks the harness then had failed against the stylesheets and scripts of `768ff0ed`.
 
 Why it exists. A survey of 242 pages at 360px on 2026-12-19 (all of ahawiki.net and a sample of
 aha00a.com) found each of those: filter boxes zooming iOS on 46 pages; a fold button 12px high

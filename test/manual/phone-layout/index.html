@@ -64,7 +64,40 @@ const page = '<div role="main" class="wikiContent"><div class="limitWidth">'
     + historyRow(21, '2026-12-18T22:27:59', '짧은 줄.')
     + '</table></form></div>';
 
-async function drawn(width) {
+// The top of a page: the line of who made and changed it, as Wiki/action.scala.html writes it
+// with logics.FrameText's words for a Korean reader and for an English one, the anchor
+// Wiki/view.scala.html puts after it, then a contents box as InterpreterWiki writes one, and the
+// title. Copied; when any of them changes, change this with it.
+const frameWords = {
+    ko: { createdBy: '만든 사람', lastModifiedBy: '마지막 수정', at: '·', revision: '리비전:',
+        script: { 'js.contents': '목차', 'js.edit': '편집', 'js.copy': '복사', 'js.fold': '이 절 접기', 'js.unfold': '이 절 펼치기' } },
+    en: { createdBy: 'created by', lastModifiedBy: 'last modified by', at: 'at', revision: 'revision:',
+        script: { 'js.contents': 'Contents', 'js.edit': 'Edit', 'js.copy': 'Copy', 'js.fold': 'Fold this section', 'js.unfold': 'Unfold this section' } },
+};
+const avatar = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8" fill="#679"/></svg>');
+const profile = '<span class="userInlineProfile"><img src="' + avatar + '" alt="Aha00a" class="userInlineProfileImage"/><a href="/w/User%3AAha00a">Aha00a</a></span>';
+const pageTop = (w) => '<div role="main" class="wikiContent"><div class="limitWidth">'
+    + '<div class="revisionInfo">'
+    + '<div class="first"><span class="revisionInfoLabel">' + w.createdBy + '</span> ' + profile + ' ' + w.at + ' <a href="?action=history" rel="nofollow">2026-05-26</a></div>\n'
+    + '<div class="last"><span class="revisionInfoLabel">' + w.lastModifiedBy + '</span> ' + profile + ' ' + w.at + ' <a href="?action=diff&after=22" rel="nofollow">2026-12-19</a></div>\n'
+    + '<div class="revision">' + w.revision + ' <a href="?action=blame" rel="nofollow">22</a> </div>'
+    + '</div><div id="mainContent" tabindex="-1"></div>'
+    + '<div><div class="toc" data-default-collapsed-mobile="true"><button type="button" class="tocToggle" aria-label="Toggle table of contents" aria-expanded="true"><i class="fas fa-chevron-down fa-fw"></i></button>'
+    + '<div class="tocBody"><div><p> <a href="#Harness">Harness</a></p><ul style="list-style-type: decimal;"><li><a href="#A">A section</a></li><li><a href="#B">Another section</a></li></ul></div></div></div></div>'
+    + '<div class="HeadingWrapperHarness" id="titleBlock"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="#edit" data-line-start="1" data-line-end="1" data-edit-title="Edit">'
+    + '<div class="InterpreterRenderContent"><h1 id="Harness">Harness</h1></div></div></div>'
+    + '<p>The page begins.</p>'
+    + '</div></div>';
+
+// What a wiki page loads that AhaWiki.PageView.js uses, in the page's order; it is told the page is
+// an old revision, which is how it leaves its socket alone. The words the scripts show are
+// FrameText's `js.` ones, which _base.scala.html writes into every page.
+const pageViewScripts = (w) => '<script>window.AhaWikiFrameText = ' + JSON.stringify(w.script) + ';<\/script>'
+    + '<script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"><\/script><script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"><\/script>'
+    + '<script src="../../../public/js/AhaWiki.DomUtil.js"><\/script><script src="../../../public/js/AhaWiki.Color.js"><\/script>';
+const pageViewScript = '<script src="../../../public/js/AhaWiki.PageView.js" data-page-name="Harness" data-old-revision="true"><\/script>';
+
+async function drawn(width, body = page, scripts = '', after = '', ready = (doc) => doc.querySelector('.InterpreterRenderFoldToggle')) {
     const frame = document.body.appendChild(document.createElement('iframe'));
     frame.width = width; frame.height = 700;
     const inside = frame.contentDocument;
@@ -72,12 +105,12 @@ async function drawn(width) {
     inside.write('<!DOCTYPE html><html lang="ko" class="theme-ahawiki-light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         + '<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">'
         + '<link rel="stylesheet" href="../../../app/assets/less.css"><link rel="stylesheet" href="../../../app/assets/wiki.css"><link rel="stylesheet" href="../../../app/assets/interpreter.css">'
-        + '<script src="../../../public/vendor/jquery/jquery.min.js"><\/script><script src="../../../public/js/js.js"><\/script>'
+        + '<script src="../../../public/vendor/jquery/jquery.min.js"><\/script>' + scripts + '<script src="../../../public/js/js.js"><\/script>'
         // What takes a press, asked by the file scripts/click-sweep.mjs --measure asks by.
-        + '<script src="../lib/floating-box.js"><\/script>'
-        + '</head><body class="AhaWiki no-mathjax">' + page + '</body></html>');
+        + '<script src="../lib/floating-box.js"><\/script>' + after
+        + '</head><body class="AhaWiki no-mathjax">' + body + '</body></html>');
     inside.close();
-    for (let i = 0; i < 100 && !(inside.readyState === 'complete' && inside.querySelector('.InterpreterRenderFoldToggle') && frame.contentWindow.pressedAt); i++) await wait(50);
+    for (let i = 0; i < 100 && !(inside.readyState === 'complete' && ready(inside) && frame.contentWindow.pressedAt); i++) await wait(50);
     await wait(300);
     return { frame, doc: inside, win: frame.contentWindow };
 }
@@ -132,6 +165,54 @@ const pressedAt = (win, element, dy) => win.pressedAt(element, dy);
         const box = doc.querySelector('#history table').parentElement;
         check(box.scrollWidth > box.clientWidth && doc.documentElement.scrollWidth <= width, at + 'the history table scrolls in its own box, the page does not',
             `box ${box.clientWidth}px showing ${box.scrollWidth}px; document ${doc.documentElement.scrollWidth}px`);
+
+        // Above the title: who changed the page last and when, on one line, and the contents as a
+        // button beside it -- the owner's choice of 2026-12-19, over a box of three lines and a
+        // collapsed box of contents that put the title 228px down a 360px phone.
+        for (const lang of ['ko', 'en']) {
+            const w = frameWords[lang], on = width + 'px, ' + lang + ': ';
+            const top = await drawn(width, pageTop(w), pageViewScripts(w), pageViewScript, (d) => d.querySelector('.toc.tocReady'));
+            const tdoc = top.doc, twin = top.win;
+            const info = tdoc.querySelector('.revisionInfo'), contents = tdoc.querySelector('.toc'), button = contents.querySelector('.tocToggle');
+            const titleBlock = tdoc.getElementById('titleBlock');
+            const rect = (e) => e.getBoundingClientRect();
+            const shown = (e) => twin.getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+            // How many lines the elements' boxes stand on: a box whose middle is within 8px of a line's is on it.
+            const tops = (elements) => elements.flatMap((e) => Array.from(e.getClientRects(), (r) => (r.top + r.bottom) / 2))
+                .reduce((lines, middle) => (lines.some((l) => Math.abs(l - middle) <= 8) ? lines : [...lines, middle]), []).length;
+            check(contents.classList.contains('collapsed') && button.textContent.trim() === w.script['js.contents'], on + 'the contents start folded, as a button that says what it opens',
+                `classes "${contents.className}", button "${button.textContent.trim()}"`);
+            // One line in Korean, the wiki's readers' language. English's words are longer, and
+            // its button too: at 320px the line wraps, beside the button (the check after this).
+            const lines = tops([info.querySelector('.last'), info.querySelector('.revision')]);
+            check(!shown(info.querySelector('.first')) && !shown(info.querySelector('.last .revisionInfoLabel')) && (lang === 'ko' ? lines === 1 : lines <= 2),
+                on + `who changed the page last, when, and the revision are ${lang === 'ko' ? 'one line' : 'at most two'}, without who made it or the words «last modified by»`,
+                `${lines} lines, ${Math.round(rect(info).height)}px high`);
+            const i = rect(info), b = rect(button), t = rect(titleBlock);
+            check(b.left >= i.right - 1 && b.top < i.bottom && b.bottom > i.top && b.right >= t.right - 2, on + 'the contents button stands at the right end of that line, beside it',
+                `line ${Math.round(i.left)}-${Math.round(i.right)} at ${Math.round(i.top)}-${Math.round(i.bottom)}, button ${Math.round(b.left)}-${Math.round(b.right)} at ${Math.round(b.top)}-${Math.round(b.bottom)}, page to ${Math.round(t.right)}`);
+            check(t.top >= Math.max(i.bottom, b.bottom) - 1 && t.top - Math.max(i.bottom, b.bottom) <= 32, on + 'the title begins right under that row, within 32px -- where the drawing the owner chose had it',
+                `row from ${Math.round(i.top)}, title at ${Math.round(t.top)}`);
+            check(pressedAt(twin, button, -11) && pressedAt(twin, button, 11), on + 'the contents button takes a press 11px above and below its middle', `${Math.round(b.width)}x${Math.round(b.height)}`);
+
+            button.click();
+            await wait(400);
+            const opened = rect(contents), link = contents.querySelector('.tocBody li a');
+            check(!contents.classList.contains('collapsed') && twin.getComputedStyle(info).float === 'none' && opened.top >= rect(info).bottom - 1 && Math.abs(opened.width - rect(titleBlock).width) <= 1
+                && rect(titleBlock).top >= opened.bottom && rect(link).height > 0 && twin.pressedAt(link, 0),
+                on + 'pressed, the contents open under the line, which has the page\'s width again, as wide as the page, their links pressable, the title under them',
+                `contents ${Math.round(opened.width)}px from ${Math.round(opened.top)} to ${Math.round(opened.bottom)}; title ${Math.round(rect(titleBlock).width)}px at ${Math.round(rect(titleBlock).top)}`);
+            button.click();
+            await wait(400);
+            check(contents.classList.contains('collapsed') && rect(button).left >= rect(info).right - 1 && rect(button).top < rect(info).bottom,
+                on + 'pressed again, they are the button beside the line again');
+
+            contents.parentElement.remove();
+            await wait(50);
+            check(twin.getComputedStyle(info).float === 'none' && rect(titleBlock).top >= rect(info).bottom - 1 && rect(titleBlock).top - rect(info).top <= 70,
+                on + 'a page without contents: the line alone, and the title under it',
+                `line ${Math.round(rect(info).top)}-${Math.round(rect(info).bottom)}, title at ${Math.round(rect(titleBlock).top)}`);
+        }
     }
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
 })().catch(e => say('FAIL — ' + e.message));
