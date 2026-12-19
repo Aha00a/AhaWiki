@@ -48,9 +48,16 @@ compare_on_server() {
   # signed, and a template edit moves blank lines and doubled spaces around. An id in any other
   # form, or anything else drawn at random, makes its page differ from itself and drops it from
   # the comparison: maps had both, a dashless id and randomly moved markers, until 2026-10-03.
+  #
+  # And one thing two instances differ in whatever their code: when each was started, which
+  # [[Uptime]] writes. A site with it in its footer has it on every page, and since 2026-12-19
+  # each process draws the footer for itself (AhaWikiCache.Footer) -- so every page read
+  # «changed» on every deploy, and a deploy that changes nothing looked like one that changed
+  # them all. Seen on the first deploy after that day's: 269 of 274.
   canon() {
     sed -E -e 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/UUID/g' \
            -e 's/(X-Amz-[A-Za-z]+=)[^&"]*/\1SIGNED/g' \
+           -e 's/(class="Macro InlineMacro Uptime">)[^<]*/\1STARTED/g' \
            -e 's/[[:space:]]+/ /g' -e 's/> />/g; s/ </</g' -e 's/^ //; s/ $//' -e '/^$/d'
   }
   fetch() { curl -s --max-time 60 -H "Host: $site" "http://127.0.0.1:$1$2" | canon; }
