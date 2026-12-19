@@ -65,8 +65,8 @@
             }, { rootMargin: '300px' }).observe(element);
         },
         // Which part of a graph its canvas shows, and what changes that the same way in every graph:
-        // Ctrl + scroll, two fingers, and the two zoom buttons. The mouse is left to each graph's own
-        // script, because it drags nodes as well; it moves the graph with moveBy().
+        // Ctrl + scroll, two fingers, and the two zoom buttons. The mouse, which drags pages as well,
+        // is bindMouse's, below; it moves the graph with moveBy().
         //   options.minScale, options.maxScale
         //   options.zoomIn, options.zoomOut -- the selectors of the two buttons
         //   options.onChange()              -- told after each change, to draw it
@@ -189,6 +189,100 @@
             if(typeof ResizeObserver === 'function') new ResizeObserver(function() { options.onChange(); }).observe(canvas);
 
             return view;
+        },
+        // A graph's pages and the ground between them under the mouse, the same in every graph, and
+        // the left button only. A page pressed is dragged, and stays where it is let go; the ground
+        // pressed moves the graph. A page pressed and let go within 300ms is a click, which goes to
+        // that page in a graph that links to pages; let go over a page otherwise, the graph is told
+        // (onDrop). Once pressed, the mouse is followed over the whole page, so a drag that leaves
+        // the graph goes on until the button is let go.
+        //
+        // Each graph had this in its own script until 2026-12-19, and the two had come apart: a drag
+        // in a #!Graph or [[PageMap]] stopped at the graph's edge, and the adjacent-pages graph kept
+        // two listeners on the document for as long as the page was open.
+        //   options.nodeAt(x, y)  -- the page drawn at a point of the canvas, or null
+        //   options.simulation()  -- the graph's layout, which a dragged page warms; null until drawn
+        //   options.onHover(node) -- the page under the mouse, or null: at each move, and when let go
+        //   options.draw()
+        //   options.linkToPages   -- whether a click goes to the page
+        //   options.onLeave()     -- told before going there
+        //   options.onDrop(node)  -- optional
+        bindMouse: function(canvas, view, options) {
+            var clickMs = 300;
+            var pressed = null;     // while the button is down: the page pressed or null, where the mouse last was, and when
+            function warm(alphaTarget) {
+                var simulation = options.simulation();
+                if(simulation) simulation.alphaTarget(alphaTarget).restart();
+            }
+            function pin(node, at) {
+                var world = view.toWorld(at.x, at.y);
+                node.fx = world.x;
+                node.fy = world.y;
+            }
+            function hover(node) {
+                options.onHover(node);
+                options.draw();
+            }
+            function follow(e) {
+                // Let go where the page did not hear it -- over a menu, or in another window -- the
+                // press ends where the mouse was last seen with the button down.
+                if(!(e.buttons & 1)) return letGo(pressed.at);
+                var at = view.at(e);
+                if(pressed.node) {
+                    pin(pressed.node, at);
+                    warm(0.3);
+                    options.draw();
+                } else {
+                    view.moveBy(at.x - pressed.at.x, at.y - pressed.at.y);
+                }
+                pressed.at = at;
+            }
+            function up(e) {
+                letGo(view.at(e));
+            }
+            function letGo(at) {
+                document.removeEventListener('mousemove', follow);
+                document.removeEventListener('mouseup', up);
+                var press = pressed;
+                pressed = null;
+                // A page dragged is under the mouse wherever it is let go, though the layout may not
+                // have drawn it there yet; until 2026-12-19 it was looked for there, and a page let go
+                // within a frame of its last move was not found. The ground may be let go over a page.
+                var node = press.node || options.nodeAt(at.x, at.y);
+                if(press.node) pin(press.node, at);
+                var simulation = options.simulation();
+                if(simulation) simulation.alphaTarget(0);
+                var inside = at.x >= 0 && at.y >= 0 && at.x <= view.width && at.y <= view.height;
+                hover(inside ? node : null);
+                if(press.node && Date.now() - press.when < clickMs) {
+                    if(options.linkToPages) {
+                        options.onLeave();
+                        location.href = '/w/' + encodeURIComponent(press.node.id);
+                    }
+                }
+                else if(node && options.onDrop) options.onDrop(node);
+            }
+            canvas.addEventListener('mousedown', function(e) {
+                if(e.button !== 0) return;
+                if(pressed) letGo(pressed.at);
+                var at = view.at(e);
+                var node = options.nodeAt(at.x, at.y);
+                pressed = { node: node, at: at, when: Date.now() };
+                if(node) {
+                    pin(node, at);
+                    warm(0.3);
+                }
+                document.addEventListener('mousemove', follow);
+                document.addEventListener('mouseup', up);
+            });
+            canvas.addEventListener('mousemove', function(e) {
+                if(pressed) return;
+                var at = view.at(e);
+                hover(options.nodeAt(at.x, at.y));
+            });
+            canvas.addEventListener('mouseleave', function() {
+                if(!pressed) hover(null);
+            });
         }
     };
 

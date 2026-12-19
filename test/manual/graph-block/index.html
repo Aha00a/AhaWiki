@@ -21,7 +21,11 @@ var glowCreate = window.AhaWikiGraphGlow.create;
 window.started = 0;
 window.AhaWikiGraphGlow.create = function () { window.started++; return glowCreate.apply(this, arguments); };
 </script>
-<script src="../../../public/js/AhaWiki.Graph.js"></script>
+<script src="../lib/graph-pages.js"></script>
+<script>
+// ?graph= loads another copy of the graph's script -- the one from before a change, to see the checks fail.
+document.write(`<script src="${encodeURI(new URLSearchParams(location.search).get('graph') || '../../../public/js/AhaWiki.Graph.js')}"><\/script>`);
+</script>
 <script src="../lib/graph-layout.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
@@ -107,6 +111,79 @@ const nodesOf = root => new Set([root, ...links.flat()]).size;
         check(after !== before && parseFloat(after) > parseFloat(before), id.slice(0, 8) + ': its zoom button zooms in', `«${before}» then «${after}»`);
     }
     check(window.started === 2, 'each graph is started once', `${window.started} started`);
+
+    // The mouse, the same in every graph (bindMouse of AhaWiki.D3CanvasControls.js; graph-touch moves
+    // the adjacent-pages graph's). The first graph links to pages and the second does not. Their
+    // layouts are stopped, so what moves is what the mouse moved.
+    const stopLayout = (id) => $('.controlStopD3Canvas.' + id).trigger('click');
+    ids.forEach(stopLayout);
+    await wait(100);
+    const went = graphPages.keepFromLeaving();
+    const [linked, plain] = ids.map((id) => document.getElementById('graphD3Canvas-' + id));
+    const odd = links[links.length - 1][0];      // the name with a quote in it, which a mouse need not press
+    const round = (n) => Math.round(n * 10) / 10;
+    const at = (p) => p ? round(p.x) + ', ' + round(p.y) : 'not drawn';
+    const goneTo = () => went ? went.join(', ') || 'nowhere' : '(this browser cannot tell)';
+    plain.scrollIntoView({ block: 'center' });
+    await wait(100);
+
+    let before = graphPages.picture(plain);
+    const ground = graphPages.ground(plain);
+    if (ground) await graphPages.drag(plain, ground, [{ x: ground.x + 40, y: ground.y + 25 }], 0);
+    const moved = ground && graphPages.shift(before, graphPages.picture(plain));
+    check(!!moved && Math.abs(moved.dx - 40) <= 0.5 && Math.abs(moved.dy - 25) <= 0.5 && moved.off < 0.5, 'the ground dragged moves the whole graph with the mouse',
+        moved ? `moved by ${round(moved.dx)}, ${round(moved.dy)}; the farthest page ${round(moved.off)} off that` : 'no ground the mouse can reach');
+
+    let page = graphPages.pageToPress(plain, [odd]);
+    await graphPages.click(plain, graphPages.picture(plain)[page]);
+    await wait(50);
+    check(went && went.length === 0, 'a click on a page of a graph that does not link to pages goes nowhere', 'went to ' + goneTo());
+
+    let drop = graphPages.ground(plain);
+    await graphPages.drag(plain, graphPages.picture(plain)[page], [drop], 350);
+    await wait(300);                        // the layout the drag warmed goes on, and the page stays
+    check(graphPages.near(graphPages.picture(plain)[page], drop) && went.length === 0, 'a page dragged is drawn where it is let go, and is no click',
+        `${page} drawn at ${at(graphPages.picture(plain)[page])} for ${at(drop)}; went to ${goneTo()}`);
+    stopLayout(ids[1]);
+
+    // Off the graph and back, with the button held. The browser tells the canvas the mouse has left
+    // it; until 2026-12-19 that ended the drag in this graph, and not in the adjacent-pages one.
+    page = graphPages.pageToPress(plain, [odd, page]);
+    drop = graphPages.ground(plain);
+    await graphPages.drag(plain, graphPages.picture(plain)[page], [{ x: plain.getBoundingClientRect().width + 60, y: drop.y }, drop], 350);
+    await wait(300);
+    check(graphPages.near(graphPages.picture(plain)[page], drop), 'a page dragged off the graph and back goes on with the mouse until it is let go',
+        `${page} drawn at ${at(graphPages.picture(plain)[page])} for ${at(drop)}`);
+    stopLayout(ids[1]);
+
+    // Let go where the page did not hear it, as over a menu: the next move, with no button down, ends
+    // the drag where the mouse was last seen with it down, and the page goes no further.
+    const dragged = page;
+    page = graphPages.pageToPress(plain, [odd, dragged]);
+    const from = graphPages.picture(plain)[page];
+    drop = graphPages.ground(plain);
+    graphPages.mouse(plain, 'mousemove', from.x, from.y);
+    graphPages.mouse(plain, 'mousedown', from.x, from.y);
+    await wait(350);
+    graphPages.glide(plain, from, drop);
+    graphPages.letGoUnheard();
+    graphPages.glide(plain, drop, { x: drop.x + 60, y: drop.y + 40 });
+    await wait(300);
+    check(graphPages.near(graphPages.picture(plain)[page], drop), 'a drag whose let go the page did not hear ends where the mouse was last seen with the button down',
+        `${page} drawn at ${at(graphPages.picture(plain)[page])} for ${at(drop)}`);
+    stopLayout(ids[1]);
+
+    linked.scrollIntoView({ block: 'center' });
+    await wait(100);
+    page = graphPages.pageToPress(linked, [odd]);
+    drop = graphPages.ground(linked);
+    await graphPages.drag(linked, graphPages.picture(linked)[page], [drop], 350);
+    await wait(50);
+    check(went && went.length === 0, 'in a graph that links to pages, a page dragged goes nowhere', 'went to ' + goneTo());
+    stopLayout(ids[0]);
+    await graphPages.click(linked, graphPages.picture(linked)[page]);
+    await wait(50);
+    check(went && went.length === 1 && went[0] === '/w/' + page, 'and a click on a page goes to it', `${page}; went to ${goneTo()}`);
 
     // Asked again -- a page whose script runs initAll twice -- nothing starts a second time.
     window.AhaWiki.Graph.initAll(document);

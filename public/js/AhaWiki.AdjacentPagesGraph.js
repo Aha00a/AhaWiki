@@ -33,11 +33,6 @@ window.AhaWikiAdjacentPagesGraph = {
                 links: [],
                 rootNodeName: null,
                 hoverNodeId: null,
-                mouseDownAt: 0,
-                mouseDownNodeId: null,
-                dragNode: null,
-                isPanning: false,
-                lastMouse: null,
                 nodeDegree: new Map(),
                 depthFromRoot: new Map(),
                 focusDepth: 32,
@@ -627,86 +622,6 @@ window.AhaWikiAdjacentPagesGraph = {
                 return null;
             }
 
-            function bindCanvasEvents() {
-                $(canvasSelector).off('.d3canvas' + id);
-                $(document).off('.d3canvasDoc' + id);
-                $(canvasSelector).on('mousemove.d3canvas' + id, function(e) {
-                    var at = view.at(e);
-                    var n = nodeAt(at.x, at.y);
-                    state.hoverNodeId = n ? n.id : null;
-                    draw();
-                });
-                $(document).on('mousemove.d3canvasDoc' + id, function(e) {
-                    if(!state.dragNode && !state.isPanning) return;
-                    var at = view.at(e);
-                    if(state.dragNode) {
-                        var world = view.toWorld(at.x, at.y);
-                        state.dragNode.fx = world.x;
-                        state.dragNode.fy = world.y;
-                        state.simulation.alphaTarget(0.3).restart();
-                        draw();
-                        return;
-                    }
-                    if(state.isPanning) {
-                        var last = state.lastMouse;
-                        state.lastMouse = at;
-                        view.moveBy(at.x - last.x, at.y - last.y);
-                    }
-                });
-                $(canvasSelector).on('mousedown.d3canvas' + id, function(e) {
-                    var at = view.at(e);
-                    var world = view.toWorld(at.x, at.y);
-                    var n = nodeAt(at.x, at.y);
-                    state.mouseDownAt = new Date().getTime();
-                    state.mouseDownNodeId = n ? n.id : null;
-                    state.lastMouse = at;
-                    if(n) {
-                        state.dragNode = n;
-                        n.fx = world.x;
-                        n.fy = world.y;
-                        state.simulation.alphaTarget(0.3).restart();
-                    } else {
-                        state.isPanning = true;
-                    }
-                });
-                $(canvasSelector).on('mouseup.d3canvas' + id, function(e) {
-                    var at = view.at(e);
-                    finishPointerInteraction(at.x, at.y);
-                });
-                $(document).on('mouseup.d3canvasDoc' + id, function(e) {
-                    if(!state.dragNode && !state.isPanning && !state.mouseDownNodeId) return;
-                    var at = view.at(e);
-                    finishPointerInteraction(at.x, at.y);
-                });
-                $(canvasSelector).on('mouseleave.d3canvas' + id, function() {
-                    state.hoverNodeId = null;
-                    draw();
-                });
-            }
-
-            function finishPointerInteraction(x, y) {
-                    var world = view.toWorld(x, y);
-                    var n = nodeAt(x, y);
-                    var diff = new Date().getTime() - state.mouseDownAt;
-                    if(n && state.mouseDownNodeId === n.id && diff < 300) {
-                        if (enableWikiLink) {
-                        stop();
-                        location.href = '/w/' + encodeURIComponent(n.id);
-                        }
-                    } else if(n) {
-                        fetchLinks(n.id);
-                    }
-                    if(state.dragNode) {
-                        state.dragNode.fx = world.x;
-                        state.dragNode.fy = world.y;
-                        state.dragNode = null;
-                    }
-                    state.isPanning = false;
-                    state.simulation.alphaTarget(0);
-                    state.mouseDownNodeId = null;
-                    draw();
-            }
-
             function render() {
                 state.started = true;
                 clearIntervals();
@@ -737,10 +652,21 @@ window.AhaWikiAdjacentPagesGraph = {
                 state.queueFetch = [wikiContextName];
 
                 createSimulation();
-                bindCanvasEvents();
                 restart();
                 start();
             }
+
+            // As in a #!Graph, from the same function. A page let go after it has been dragged is
+            // asked for its links, which widens the graph from there; a click goes to the page.
+            controls.bindMouse(canvas, view, {
+                nodeAt: nodeAt,
+                simulation: function() { return state.simulation; },
+                onHover: function(node) { state.hoverNodeId = node ? node.id : null; },
+                draw: draw,
+                linkToPages: enableWikiLink,
+                onLeave: stop,
+                onDrop: function(node) { fetchLinks(node.id); },
+            });
 
             controls.bindActionControl('.controlStartD3Canvas.' + id, function() {
                 start();

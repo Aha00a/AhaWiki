@@ -17,6 +17,7 @@ document.write(`<script src="${encodeURI(query.get('controls') || '../../../publ
 </script>
 <script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
 <script src="../lib/adjacent-graph.js"></script>
+<script src="../lib/graph-pages.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
     .aspectRatioWrapper, .aspectRatioWrapper canvas { width: 340px; height: 340px; }
@@ -41,23 +42,17 @@ function check(ok, name, detail) {
     say((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' (' + detail + ')' : ''));
 }
 
-const table = [['Home', 'A'], ['Home', 'B'], ['Home', 'C'], ['A', 'D']].map(([src, dst]) => ({ src, dst }));
-adjacentGraph.answerLinks((name) => table.filter((l) => l.src === name || l.dst === name));
+// Two graphs: Home's, which fingers move, and Mouse's, which the mouse does. M1, M2 and M3 are asked
+// for and never answered, and three are as many as a graph waits on, so M4 and M5 are never asked for.
+const table = [['Home', 'A'], ['Home', 'B'], ['Home', 'C'], ['A', 'D'], ...['M1', 'M2', 'M3', 'M4', 'M5'].map((m) => ['Mouse', m])].map(([src, dst]) => ({ src, dst }));
+adjacentGraph.answerLinks((name) => /^M[123]$/.test(name) ? null : table.filter((l) => l.src === name || l.dst === name));
 adjacentGraph.neverHidden();
+const errors = [];
+window.addEventListener('error', (e) => errors.push(e.message));
 
-// Where each page is drawn, read off the canvas: its circle, and then its name beside it.
-let circle = null;
-let drawn = {};
-const { arc, fillText } = CanvasRenderingContext2D.prototype;
-CanvasRenderingContext2D.prototype.arc = function (x, y) {
-    circle = { x, y };
-    return arc.apply(this, arguments);
-};
-CanvasRenderingContext2D.prototype.fillText = function (name) {
-    drawn[name] = circle;
-    return fillText.apply(this, arguments);
-};
-const picture = () => ({ ...drawn });
+// Where each page of Home's graph is drawn, read off its canvas (test/manual/lib/graph-pages.js).
+let canvas = null;
+const picture = () => graphPages.picture(canvas);
 const round = (n) => Math.round(n * 10) / 10;
 // The one move and scale that takes the picture `from` to the picture `to`, and how far from it the
 // worst page is. What a gesture did, from outside: nothing is asked of the script.
@@ -83,10 +78,13 @@ Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...widthOf, set(va
 
 (async () => {
     const graph = await adjacentGraph.draw(graphFile, 'Home', document.getElementById('graphs'));
-    const { canvas, box } = graph;
+    const mouseGraph = await adjacentGraph.draw(graphFile, 'Mouse', document.getElementById('graphs'));
+    canvas = graph.canvas;
+    const { box } = graph;
     box.scrollIntoView({ block: 'center' });
-    for (let waited = 0; graph.nodes() < 5 && waited < 10000; waited += 100) await sleep(100);
+    for (let waited = 0; (graph.nodes() < 5 || mouseGraph.nodes() < 6) && waited < 10000; waited += 100) await sleep(100);
     graph.engine.stop();                    // what moves from here on, moves under a finger
+    mouseGraph.engine.stop();               // or under the mouse
     check(graph.nodes() === 5, 'the graph is drawn', graph.nodes() + ' of 5 pages');
 
     // Touches, as the browser would send them: `points` is every finger that is on the canvas after
@@ -236,6 +234,41 @@ Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...widthOf, set(va
     done = change(before, picture());
     check(canvas.width === 1000 && canvas.height === 560, 'a graph that changes its size is drawn again by itself', canvas.width + '×' + canvas.height + ' for 500×280');
     check(near(done.scale, 1, 0.001) && shows(done, { x: 170.2, y: 170 }, { x: 250, y: 140 }), 'and what was in its middle is in its middle', told(done));
+
+    // The mouse, which this graph has from the same function as #!Graph and [[PageMap]] (bindMouse
+    // of AhaWiki.D3CanvasControls.js; graph-block presses theirs). Mouse's graph, which does not link
+    // to pages, as adjacentGraph draws every graph.
+    const mc = mouseGraph.canvas;
+    mouseGraph.box.scrollIntoView({ block: 'center' });
+    await sleep(100);
+    const went = graphPages.keepFromLeaving();
+    const asks = (name) => adjacentGraph.asked.filter((a) => a.name === name).length;
+    const at = (p) => p ? round(p.x) + ', ' + round(p.y) : 'not drawn';
+    check(mouseGraph.nodes() === 6 && asks('M4') === 0 && asks('M5') === 0, 'Mouse\'s graph is drawn, and M4 and M5 have not been asked for', mouseGraph.nodes() + ' of 6 pages');
+
+    before = graphPages.picture(mc);
+    const ground = graphPages.ground(mc);
+    await graphPages.drag(mc, ground, [{ x: ground.x + 40, y: ground.y + 25 }], 0);
+    const moved = graphPages.shift(before, graphPages.picture(mc));
+    check(near(moved.dx, 40) && near(moved.dy, 25) && moved.off < 0.5, 'the ground dragged moves the whole graph with the mouse', `moved by ${round(moved.dx)}, ${round(moved.dy)}; the farthest page ${round(moved.off)} off that`);
+
+    await graphPages.click(mc, graphPages.picture(mc).M4);
+    await sleep(50);
+    check(asks('M4') === 0 && went && went.length === 0, 'a click on a page of a graph that does not link to pages asks for nothing and goes nowhere', `asked ${asks('M4')} times; went to ${went ? went.join(', ') || 'nowhere' : '(this browser cannot tell)'}`);
+
+    let drop = graphPages.ground(mc);
+    await graphPages.drag(mc, graphPages.picture(mc).M4, [drop], 350);
+    await sleep(300);                       // the layout the drag warmed goes on, and the page stays
+    check(graphPages.near(graphPages.picture(mc).M4, drop) && asks('M4') === 1, 'a page dragged is drawn where it is let go, and asked for its links, which widens the graph from there', `drawn at ${at(graphPages.picture(mc).M4)} for ${at(drop)}; asked ${asks('M4')} times`);
+    mouseGraph.engine.stop();
+
+    // Off the graph and back, with the button held. The browser tells the canvas the mouse has left it.
+    drop = graphPages.ground(mc);
+    await graphPages.drag(mc, graphPages.picture(mc).M5, [{ x: mc.getBoundingClientRect().width + 60, y: drop.y }, drop], 350);
+    await sleep(300);
+    check(graphPages.near(graphPages.picture(mc).M5, drop), 'a page dragged off the graph and back goes on with the mouse until it is let go', `drawn at ${at(graphPages.picture(mc).M5)} for ${at(drop)}`);
+    mouseGraph.engine.stop();
+    check(errors.length === 0, 'nothing threw', errors.slice(0, 3).join(' | '));
 
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
     document.getElementById('result').textContent = out.join('\n');

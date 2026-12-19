@@ -16,6 +16,13 @@ It checks:
 - each graph is started once, and asking again starts nothing again;
 - a graph put in after the page has loaded, with jQuery's `.html()` as the editor's preview does,
   is drawn when `initAll` is asked of it;
+- the mouse, on the first two graphs with their layouts stopped, through `test/manual/lib/graph-pages.js`:
+  the ground dragged moves the whole graph; a page dragged is drawn where it is let go, and is no
+  click; a page dragged off the graph and back goes on with the mouse until it is let go; a drag
+  whose let go the page did not hear, as over a menu, ends where the mouse was last seen with the
+  button down; a click on a page goes to it in the graph that links to pages and nowhere in the one
+  that does not, and a page dragged goes nowhere in either. Where a click goes is read through the
+  Navigation API, which keeps the harness from going there;
 - nothing throws. One of the names holds a quote, a backslash and `</script>`.
 
 Why it exists. Until 2026-12-19 the drawing was an inline script of four hundred lines written
@@ -23,8 +30,13 @@ into every page with each graph, the id, the name and the links filled in by Twi
 could run it without a server. It was moved into a file at the owner's word, and this is where the
 move is kept honest.
 
-What it does not check: what the sliders do, the layout of the buttons (`graph-hud` measures
-those), or a node pressed taking you to its page.
+What it does not check: what the sliders do, or the layout of the buttons (`graph-hud` measures
+those). Nor what the browser itself does with a mouse: the one here is made by the page, and with
+such a mouse the browser selects no text and moves no focus. A real one (`Input.dispatchMouseEvent`
+of the DevTools protocol, through `scripts/lib/headless-chrome.mjs`) was sent once, on 2026-12-19:
+a page of the second graph dragged down over a paragraph and back was drawn where it was let go, and
+no text was selected. With the script from before, the drag stopped at the graph's edge, and no text
+was selected either.
 
 ## Running it
 
@@ -37,3 +49,15 @@ open <http://localhost:9998/test/manual/graph-block/>. It ends in `PASS — N ch
 With `74d2b083`'s `graph.scala.html` (`git show 74d2b083:app/views/Wiki/graph.scala.html`), the
 inline script, put in place of this checkout's, it says `FAIL — 1 of 1`: there is no data element
 to draw from. Put the file back with `git checkout` afterwards.
+
+`?graph=` loads another copy of `AhaWiki.Graph.js`. With `e9578d71`'s, from before the graphs shared
+their mouse:
+
+```bash
+git show e9578d71:public/js/AhaWiki.Graph.js > test/manual/graph-block/_old.AhaWiki.Graph.js
+node scripts/harnesses.mjs "graph-block?graph=_old.AhaWiki.Graph.js"
+```
+
+it says `FAIL — 2 of 19`: the page dragged off the graph and back, which stopped at the graph's
+edge, and the let go the page did not hear, after which the page went on being dragged. Delete the
+file afterwards.

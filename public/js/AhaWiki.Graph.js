@@ -52,11 +52,6 @@
             running: false,
             rootNodeName: data.root,
             hoverNodeId: null,
-            mouseDownAt: 0,
-            mouseDownNodeId: null,
-            dragNode: null,
-            isPanning: false,
-            lastMouse: null,
             config: {
                 minDegree: 0,
                 labelScale: 1,
@@ -236,88 +231,18 @@
             $('.controlStopD3Canvas.' + id).addClass('active');
         }
 
-        function nodeAt(worldX, worldY) {
+        // The page drawn at a point of the canvas, or null. Its circle is hit in the layout's units,
+        // so a graph zoomed out has smaller targets.
+        function nodeAt(x, y) {
+            var world = view.toWorld(x, y);
             for(var i = state.nodes.length - 1; i >= 0; i--) {
                 var n = state.nodes[i];
                 var r = (n.id === state.rootNodeName ? radiusHighlight : radiusDefault) * state.config.nodeScale;
-                var dx = (n.x || 0) - worldX;
-                var dy = (n.y || 0) - worldY;
+                var dx = (n.x || 0) - world.x;
+                var dy = (n.y || 0) - world.y;
                 if(dx * dx + dy * dy <= (r + 3) * (r + 3)) return n;
             }
             return null;
-        }
-
-        function bindCanvasEvents() {
-            $(canvasSelector).off('.d3canvas' + id);
-            $(canvasSelector).on('mousemove.d3canvas' + id, function(e) {
-                var at = view.at(e);
-                var world = view.toWorld(at.x, at.y);
-                if(state.dragNode) {
-                    state.dragNode.fx = world.x;
-                    state.dragNode.fy = world.y;
-                    state.simulation.alphaTarget(0.3).restart();
-                    draw();
-                    return;
-                }
-                if(state.isPanning) {
-                    var last = state.lastMouse;
-                    state.lastMouse = at;
-                    view.moveBy(at.x - last.x, at.y - last.y);
-                    return;
-                }
-                var n = nodeAt(world.x, world.y);
-                state.hoverNodeId = n ? n.id : null;
-                draw();
-            });
-
-            $(canvasSelector).on('mousedown.d3canvas' + id, function(e) {
-                var at = view.at(e);
-                var world = view.toWorld(at.x, at.y);
-                var n = nodeAt(world.x, world.y);
-                state.mouseDownAt = new Date().getTime();
-                state.mouseDownNodeId = n ? n.id : null;
-                state.lastMouse = at;
-                if(n) {
-                    state.dragNode = n;
-                    n.fx = world.x;
-                    n.fy = world.y;
-                    state.simulation.alphaTarget(0.3).restart();
-                } else {
-                    state.isPanning = true;
-                }
-            });
-
-            $(canvasSelector).on('mouseup.d3canvas' + id, function(e) {
-                var at = view.at(e);
-                var world = view.toWorld(at.x, at.y);
-                var n = nodeAt(world.x, world.y);
-                var diff = new Date().getTime() - state.mouseDownAt;
-                if(n && state.mouseDownNodeId === n.id && diff < 300) {
-                    if (enableWikiLink) {
-                        stop();
-                        location.href = '/w/' + encodeURIComponent(n.id);
-                    }
-                }
-
-                if(state.dragNode) {
-                    state.dragNode.fx = world.x;
-                    state.dragNode.fy = world.y;
-                    state.dragNode = null;
-                }
-                state.isPanning = false;
-                state.simulation.alphaTarget(0);
-                state.mouseDownNodeId = null;
-            });
-
-            $(canvasSelector).on('mouseleave.d3canvas' + id, function() {
-                state.hoverNodeId = null;
-                state.isPanning = false;
-                if(state.dragNode) {
-                    state.dragNode = null;
-                    state.simulation.alphaTarget(0);
-                }
-                draw();
-            });
         }
 
         function buildGraphData() {
@@ -427,12 +352,22 @@
             applyFilters();
 
             createSimulation();
-            bindCanvasEvents();
             bindHudControls();
             resetView();
             restart();
             start();
         }
+
+        // As in the adjacent-pages graph, from the same function; what this one does with a click is
+        // only to go to the page, and only where the block links to pages.
+        controls.bindMouse(canvas, view, {
+            nodeAt: nodeAt,
+            simulation: function() { return state.simulation; },
+            onHover: function(node) { state.hoverNodeId = node ? node.id : null; },
+            draw: draw,
+            linkToPages: enableWikiLink,
+            onLeave: stop
+        });
 
         // At once, in sight or not: it is laid out for a few seconds and stops, and a page that is
         // printed before anyone scrolled to the graph has it laid out. From 2026-12-17 to 18 it

@@ -2,8 +2,9 @@
 
 Draws the Adjacent Pages graph of five made-up pages with the real `AhaWiki.AdjacentPagesGraph.js`,
 `AhaWiki.D3CanvasControls.js` and `adjacent.css`, stops its layout, and then moves and zooms it: with
-one finger, with two, with the two zoom buttons, and with Ctrl and the wheel. What came of each is
-read off the canvas -- where the five pages are drawn before and after -- and not asked of the script.
+one finger, with two, with the two zoom buttons, and with Ctrl and the wheel. A second graph, of six
+pages, is moved with the mouse. What came of each is read off the canvas -- where the pages are drawn
+before and after, through `test/manual/lib/graph-pages.js` -- and not asked of the script.
 
 What is checked:
 
@@ -23,12 +24,18 @@ What is checked:
    that is given its size again is made anew.
  * **A graph that changes its size**, as on a phone turned on its side, is drawn again by itself, with
    its middle in the middle.
+ * **The mouse**, on the second graph. The ground dragged moves the whole graph. A click on a page asks
+   for nothing and goes nowhere, since the graphs here do not link to pages. A page dragged is drawn
+   where it is let go, and asked for its links, which widens the graph from there. A page dragged off
+   the graph and back goes on with the mouse until it is let go. Three of its pages are asked for and
+   never answered, and three are as many as a graph waits on, so the other two are never asked for
+   until the mouse lets one go.
 
 Why it is one finger for the page and two for the graph is on the wiki page MacroAdjacentPages,
 «움직이고 확대하기», and why two dots and not three, under «화면 해상도에 맞춰 그리기».
-`#!Graph` and `[[PageMap]]` have all of this from the same function, `createView`
+`#!Graph` and `[[PageMap]]` have all of this from the same functions, `createView` and `bindMouse`
 of `AhaWiki.D3CanvasControls.js`. They are not drawn here; their script, `AhaWiki.Graph.js`, is
-run by `test/manual/graph-block/`, which does not touch it.
+run by `test/manual/graph-block/`, which presses it with the mouse and does not touch it.
 
 ## What it cannot see
 
@@ -64,6 +71,10 @@ done
 node scripts/harnesses.mjs "graph-touch?controls=_old.AhaWiki.D3CanvasControls.js&graph=_old.AhaWiki.AdjacentPagesGraph.js"
 ```
 
-it says `FAIL — 16 of 28`: everything two fingers do, the zoom button, one finger in fullscreen, and
-all that has to do with the canvas. With the ones of `ca583e14`, which has the fingers and draws one
-dot to the px, it says `FAIL — 9 of 28`. Delete both files afterwards.
+it says `FAIL — 17 of 34`: everything two fingers do, the zoom button, one finger in fullscreen, all
+that has to do with the canvas, and the page let go after a drag, which is not asked for its links.
+With the ones of `ca583e14`, which has the fingers and draws one dot to the px, it says
+`FAIL — 10 of 34`. With the ones of `e9578d71`, from before the two graphs shared their mouse, it
+says `FAIL — 1 of 34`: that same page let go. The mouse of then looked for a page where it was let
+go, before the layout had drawn it there, and a page let go within a frame of its last move was not
+found. Delete the files afterwards.
