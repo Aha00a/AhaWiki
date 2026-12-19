@@ -472,6 +472,9 @@ object InterpreterBlockUnit {
       // Until 2026-10-03 the query was stored as one, to a page named "?q=10", and the
       // adjacent-pages graph asked /api/links for it and got a 404.
       assertEquals(InterpreterWiki.toSeqLink("[#section] [#section label] [?q=10] [?q=10 label] [b]").toList, Seq(CalculatedLink("UnitTest", "b", "")))
+      // Written after wiki:, too. Until 2026-12-19 the check read the link as written, so
+      // [wiki:#section] was stored as a link to a page named "#section".
+      assertEquals(InterpreterWiki.toSeqLink("[wiki:#section] [wiki:#section label] [wiki:?q=10] [b]").toList, Seq(CalculatedLink("UnitTest", "b", "")))
 
       // A link to a place in another page, or with a query, is a link to that page. Until
       // 2026-12-19 what followed the name was stored with it, so a page's backlinks left such a link

@@ -505,7 +505,9 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       // An anchor (#x) and a query (?x) both point back at the page they are on, so neither is a
       // link to another page. The query was kept until 2026-10-03: it was stored as a link to a
       // page named "?q=10", and the adjacent-pages graph asked /api/links for it and got a 404.
-      .filterNot(link => link.uri.startsWith("#") || link.uri.startsWith("?"))
+      // Either one written after `wiki:` was kept until 2026-12-19, when this read the link as
+      // written; it now asks what the link is drawn as.
+      .filterNot(_.staysOnPage)
   }
 
   // Compiled once. They were compiled for every line drawn.

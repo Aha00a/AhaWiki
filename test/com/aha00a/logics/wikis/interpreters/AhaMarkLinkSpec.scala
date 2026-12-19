@@ -69,6 +69,19 @@ class AhaMarkLinkSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
   }
 
+  // What the link is drawn as and whether it is stored as one are decided by the same check, which
+  // reads the link without its `wiki:`. Until 2026-12-19 the storing side read it as written.
+  "a place on the page it is on, with no page name" - {
+    "is drawn as that place, written with wiki: or not" in {
+      for (uri <- Seq("#section", "wiki:#section", "?q=10", "wiki:?q=10")) {
+        val html = AhaMarkLink(uri).toHtmlString(Set("Page"))
+
+        assert(html.contains(s"""href="${uri.stripPrefix("wiki:")}""""), uri)
+        assert(!html.contains("missing"), uri)
+      }
+    }
+  }
+
   "a query after a name is left as it was" in {
     val html = AhaMarkLink("Page?revision=3").toHtmlString(Set("Page"))
 

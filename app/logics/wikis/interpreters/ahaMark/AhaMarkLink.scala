@@ -20,6 +20,15 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
   // 2026-12-19 only the address split it.
   private lazy val nameAndSuffix: (String, String) = splitSuffix(uriNormalized)
 
+  /**
+   * A link to a place on the page it is on, an anchor (`#x`) or a query (`?q=10`), whether it is
+   * written `[#x]` or `[wiki:#x]`. It is drawn as that place, and it is no link to a page, so it is
+   * not stored as one. One check for the two: until 2026-12-19 the storing side
+   * (`InterpreterWiki.extractLinkMarkup`) read the link as written, and stored `[wiki:#x]` as a link
+   * to a page named "#x".
+   */
+  lazy val staysOnPage: Boolean = uriNormalized.startsWith("#") || uriNormalized.startsWith("?")
+
   private def toCountryFlagEmoji(alpha2Code: String): Option[String] = {
     val code = alpha2Code.trim
     if (!regexAlpha2.matches(code) || !iso3166Alpha2CodeSet.contains(code)) {
@@ -46,8 +55,6 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       import logics.DefaultPageLogic
       import logics.wikis.PageNameLogic
       val external: Boolean = PageNameLogic.isExternal(uri)
-      val isStartsWithHash = uriNormalized.startsWith("#")
-      val isStartsWithQuestionMark = uriNormalized.startsWith("?")
       val isSchema = uriNormalized.startsWith("schema:")
       val schemaTypeClass = if (isSchema) {
         uriNormalized.stripPrefix("schema:").trim match {
@@ -65,15 +72,14 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       }
       val (pageName, suffix) = nameAndSuffix
       // A `?` left in the name is escaped, or the browser would read the rest as a query.
-      val href: String = if (external || isStartsWithHash || isStartsWithQuestionMark) uriNormalized else s"/w/${pageName.replace("?", "%3F")}$suffix"
+      val href: String = if (external || staysOnPage) uriNormalized else s"/w/${pageName.replace("?", "%3F")}$suffix"
       val attrTarget: String = if (external) """ target="_blank" rel="noopener"""" else ""
       // The page set is asked first: most links name a page that exists. `Regex.matches` is the
       // whole-string match `String.matches` was, without compiling the pattern again per link.
       val isMissing = !(
         set.isEmpty ||
         external ||
-        isStartsWithHash ||
-        isStartsWithQuestionMark ||
+        staysOnPage ||
         set.contains(pageName) ||
         // DateTimeUtil.regexIsoLocalDate.matches(uriNormalized) ||
         DateTimeUtil.regexYearDashMonth.matches(uriNormalized) ||
@@ -126,8 +132,8 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
    * by: to the page, without the anchor or query after its name. Until 2026-12-19 those were stored
    * with it, and `[끄적끄적201008#D2010-08-14 2010-08-14]` was not among the backlinks of
    * 끄적끄적201008. An address outside the wiki, which the page calculation leaves out, and a link
-   * with no page name (`#x`, `?q=10`, which `InterpreterWiki.extractLinkMarkup` leaves out) are
-   * stored as written.
+   * with no page name (`#x`, `?q=10` -- `staysOnPage`, which `InterpreterWiki.extractLinkMarkup`
+   * leaves out) are stored as written.
    */
   def toLink(src: String): CalculatedLink = {
     val pageName = nameAndSuffix._1
