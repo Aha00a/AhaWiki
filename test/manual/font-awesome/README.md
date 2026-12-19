@@ -6,8 +6,10 @@ classes, with `all.min.css` and then `used.css` linked as `_baseSkeleton.scala.h
 and checks:
 
 - the small fonts (`webfonts/*.used.woff2`) drew them, and none of the full fonts was fetched;
-- each glyph of each small font is drawn as the full font draws it, pixel for pixel, at 48px --
-  the full fonts are loaded under names of their own for this, after the first check;
+- each glyph of each small font has ink and measures as the full font's does at 48px -- its
+  advance and how far its ink reaches each way. The full fonts are loaded under names of their own
+  for this, after the first check. Pixels were compared at first, and on Linux plus and minus did
+  not match the full font's while Windows drew them alike -- why was not found;
 - an icon the engine does not use (`fa-anchor`) still draws, from the full solid font, which the
   page fetches for it: what an author's own `<i class="fa-...">` gets.
 

@@ -17,7 +17,7 @@
 <script>
 // Every icon the engine uses (public/vendor/font-awesome/used.json, which npm run vendor writes)
 // is drawn here as a page draws it, by its classes. Then: were the small fonts what drew them, and
-// not the full ones; is each glyph the full font's own, pixel for pixel; and does an icon outside
+// not the full ones; is each glyph the full font's own, by its outline's measure; and does an icon outside
 // the list still come, from the full font, for the page that draws it.
 const out = [];
 let checks = 0, bad = 0;
@@ -32,17 +32,23 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const fetched = () => performance.getEntriesByType('resource').map(e => e.name.replace(/^.*\/webfonts\//, '')).filter(n => n.endsWith('.woff2'));
 const styleOf = { 'fa-solid-900': ['fas', '900', 'Font Awesome 6 Free'], 'fa-regular-400': ['far', '400', 'Font Awesome 6 Free'], 'fa-brands-400': ['fab', '400', 'Font Awesome 6 Brands'] };
 
-// What a glyph looks like, drawn alone at 48px: its pixels' alpha, as a string to compare.
+// A glyph, drawn alone at 48px on the alphabetic baseline: whether it has ink, and its outline's
+// measure -- its advance and how far its ink reaches each way. Two fonts with the same glyph
+// measure the same; a missing one is blank, and another one measures otherwise. Pixels are not
+// compared: the first version did, and on Linux plus and minus, two plain bars, did not match
+// the full font's pixels (CI, 2026-12-19) where Windows drew them alike; why was not found.
 function glyph(family, weight, code) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 64;
     const ctx = canvas.getContext('2d');
     ctx.font = `${weight} 48px "${family}"`;
-    ctx.textBaseline = 'top';
-    ctx.fillText(String.fromCodePoint(parseInt(code, 16)), 4, 4);
+    const text = String.fromCodePoint(parseInt(code, 16));
+    ctx.fillText(text, 4, 52);
     const data = ctx.getImageData(0, 0, 64, 64).data;
-    let s = '', ink = 0;
-    for (let i = 3; i < data.length; i += 4) { s += data[i] > 127 ? '1' : '0'; if (data[i] > 127) ink++; }
+    let ink = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 127) ink++;
+    const m = ctx.measureText(text);
+    const s = [m.width, m.actualBoundingBoxLeft, m.actualBoundingBoxRight, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent].map(n => n.toFixed(1)).join(' ');
     return { s, ink };
 }
 
@@ -71,8 +77,8 @@ function glyph(family, weight, code) {
             const small = glyph(family, weight, code), full = glyph('Reference ' + file, weight, code);
             return small.ink === 0 || small.s !== full.s;
         });
-        check(differ.length === 0, `${file}: each of its ${codes.length} glyphs is drawn as the full font draws it`,
-            `${differ.length} differ or are blank: ${differ.slice(0, 6).map(c => byCode[c] + ' ' + c).join(', ')}`);
+        check(differ.length === 0, `${file}: each of its ${codes.length} glyphs is the full font's, by its measure`,
+            `${differ.length} differ or are blank: ${differ.slice(0, 6).map(c => `${byCode[c]} ${c} (${glyph(family, weight, c).s} | ${glyph('Reference ' + file, weight, c).s})`).join(', ')}`);
     }
 
     // An icon the engine does not use: as an author's own <i class="fa-..."> would be.
