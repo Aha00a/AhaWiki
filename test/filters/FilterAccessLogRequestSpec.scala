@@ -130,6 +130,27 @@ class FilterAccessLogRequestSpec extends PlaySpec with GuiceOneAppPerSuite with 
     }
   }
 
+  // An address the filter has not seen is looked up in IpDeny before anything else, and the lookup
+  // needs the database. Down for a patch on 2026-12-07, it failed the lookup of 78 requests in
+  // three minutes, and none of them was written down: they failed before the line above that writes
+  // a failed request. Here the table is put out of the lookup's way, which fails it the same way.
+  "a request whose address cannot be looked up" should {
+    "be written down as a 500, and still fail with the lookup's exception" in {
+      val uri = "/w/LookupFails"
+      def rename(from: String, to: String): Unit = db.withConnection { implicit connection =>
+        SQL(s"ALTER TABLE $from RENAME TO $to").execute()
+      }
+      rename("IpDeny", "IpDenyAway")
+      val thrown =
+        try intercept[Exception](await(through(request(uri, "X-Real-IP" -> "203.0.113.7"), _ => Future.successful(Results.Ok))))
+        finally rename("IpDenyAway", "IpDeny")
+
+      thrown mustBe a[java.sql.SQLException]
+      loggedStatuses(uri) mustBe Seq("500")
+      rowStatusesOnceWritten(uri) mustBe Seq(500)
+    }
+  }
+
   "a request that is answered" should {
     "be written down with the status it was answered with, and be told how long it took" in {
       val result = answered("/w/Missing", Results.NotFound)

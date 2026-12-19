@@ -30,6 +30,7 @@ import scala.concurrent.Future
 import scala.concurrent.duration._
 import scala.util.Failure
 import scala.util.Random
+import scala.util.control.NonFatal
 
 
 class FilterAccessLog @Inject()(
@@ -126,13 +127,42 @@ class FilterAccessLog @Inject()(
     val isCleanInMemory  = !isBannedInMemory && ipRateLimiter.isKnownClean(remoteAddress)
     // SiteLogic.get은 AhaWikiCacheMemoryDomainSite(메모리)만 사용하므로 connection 불필요
     implicit val site: Site = SiteLogic.get(rh.host)
+
+    // Writes down a request that reached the application, and says how long it took.
+    def written(status: Int): Int = {
+      val duration = (System.currentTimeMillis - startTime).toInt
+      logRequest(rh.method, status, duration, remoteAddress, uri, url, rh.userAgent.getOrElse(""))
+      if (shouldSkipAccessLogUri(uri))
+        logger.debug(s"Skip AccessLog insert: uri=$uri")
+      else if (shouldInsertAccessLog(status))
+        enqueue(makeInsert(status, duration))
+      else
+        logger.debug(s"Skip AccessLog insert by policy: status=$status")
+      // Every referral, not a sample: one from another site is rare, and the sample would lose
+      // most of them (evolution 73).
+      models.tables.Referral.of(rh.method, status, uri, rh.host, rh.referer)
+        .foreach(visit => actorAccessLog ! ActorAccessLog.Referral(site, visit))
+      duration
+    }
+
     val optionIpDeny: Option[IpDeny] =
       if (isWhitelisted || isBannedInMemory || isCleanInMemory) None
-      else database.withConnection { implicit connection =>
+      else try database.withConnection { implicit connection =>
         val found = models.tables.IpDeny.selectLatest(remoteAddress)
         if (found.isDefined) ipRateLimiter.ban(remoteAddress)
         else ipRateLimiter.markClean(remoteAddress)
         found
+      } catch {
+        // The first thing here to need the database, for an address it has not seen. A request
+        // that fails in it fails before reaching what is written down below, and until 2026-12-20
+        // left nothing in the access log or in AccessLog: the 78 500s of 2026-12-07 04:10-04:12,
+        // while the database was down for a patch, were in neither (wiki page Dev Logs). It is
+        // written down as a request that fails further in is, and the exception goes on to the
+        // error handler as it was: whether a request should be let through when its address cannot
+        // be looked up is a question of its own, not settled here.
+        case NonFatal(e) =>
+          written(INTERNAL_SERVER_ERROR)
+          throw e
       }
 
     if (isBannedInMemory || optionIpDeny.isDefined) {
@@ -150,23 +180,6 @@ class FilterAccessLog @Inject()(
         enqueueAndDeny(makeInsert(FORBIDDEN, duration), s"RateLimit:$remoteAddress")
       }
     } else {
-      // Writes down a request that reached the application, and says how long it took.
-      def written(status: Int): Int = {
-        val duration = (System.currentTimeMillis - startTime).toInt
-        logRequest(rh.method, status, duration, remoteAddress, uri, url, rh.userAgent.getOrElse(""))
-        if (shouldSkipAccessLogUri(uri))
-          logger.debug(s"Skip AccessLog insert: uri=$uri")
-        else if (shouldInsertAccessLog(status))
-          enqueue(makeInsert(status, duration))
-        else
-          logger.debug(s"Skip AccessLog insert by policy: status=$status")
-        // Every referral, not a sample: one from another site is rare, and the sample would lose
-        // most of them (evolution 73).
-        models.tables.Referral.of(rh.method, status, uri, rh.host, rh.referer)
-          .foreach(visit => actorAccessLog ! ActorAccessLog.Referral(site, visit))
-        duration
-      }
-
       nextFilter(requestHeader)
         // A request that ends in an exception has no Result here to read a status from: the error
         // handler answers it, further out than this filter. Until 2026-12-05 nothing was written
