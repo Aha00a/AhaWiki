@@ -11,7 +11,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { inPage } from '../scripts/lib/in-page.mjs';
-import { exitStatus, kindOf, linesOf, reportLines, summarise, toFollow, unpressable } from '../scripts/lib/click-sweep.mjs';
+import { checkoutFileFor, exitStatus, kindOf, linesOf, reportLines, summarise, toFollow, unpressable } from '../scripts/lib/click-sweep.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -104,6 +104,24 @@ test('a clean run says so in numbers, and a page is named as a person reads it',
   assert.equal(named[0], '2 pages, 1 with something that cannot be pressed, 1 not asked');
   assert.ok(named.some((line) => line.endsWith('on 1 page: /w/한글')));
   assert.ok(named.includes('  /w/Gone: HTTP 404'));
+});
+
+test('--checkout answers what /public/ serves from public/ or, for a stylesheet, from app/assets', () => {
+  const here = new Set(['public/js/js.js', 'app/assets/wiki.css', 'app/assets/wiki.css.map', 'public/vendor/a b.js']);
+  const exists = (file) => here.has(file);
+  assert.equal(checkoutFileFor('/public/js/js.js', exists), 'public/js/js.js');
+  assert.equal(checkoutFileFor('/public/wiki.css', exists), 'app/assets/wiki.css');
+  assert.equal(checkoutFileFor('/assets/wiki.css.map', exists), 'app/assets/wiki.css.map');
+  assert.equal(checkoutFileFor('/public/vendor/a%20b.js', exists), 'public/vendor/a b.js', 'a name as the page spells it');
+  // What this checkout has not got is the site's: a picture, an upload, a page.
+  assert.equal(checkoutFileFor('/public/img/logo.png', exists), null);
+  assert.equal(checkoutFileFor('/w/FrontPage', exists), null);
+  assert.equal(checkoutFileFor('/api/pageNames', exists), null);
+  // Nothing outside the two directories, however the path is spelt.
+  assert.equal(checkoutFileFor('/public/../AGENTS.md', () => true), null);
+  assert.equal(checkoutFileFor('/public/js/%2e%2e/%2e%2e/AGENTS.md', () => true), null);
+  assert.equal(checkoutFileFor('/public/js//js.js', () => true), null);
+  assert.equal(checkoutFileFor('/public/%E0%A4%A', () => true), null, 'a spelling that is not a name');
 });
 
 test('following takes each page once, and no more than there is room for', () => {

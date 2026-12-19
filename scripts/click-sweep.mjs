@@ -10,6 +10,10 @@
 //     --limit=<n>         no more than n pages followed to (200)
 //     --through=<port>    ask 127.0.0.1:<port> for the site's pages, under the site's own name:
 //                         an instance behind an ssh tunnel, before it is handed the site
+//     --checkout          with this checkout's scripts and stylesheets in place of the site's: a
+//                         change to js.js or a .less, asked of every page before it is deployed
+//     --phone[=<px>]      in a phone's window, 360px wide unless given: the boxes do not float
+//                         there, but a block's buttons and a table's columns are laid out anew
 //
 // Exit status 0 when everything asked can be pressed, 1 when something cannot or a page could not
 // be asked, 2 when it could not run.
@@ -31,22 +35,21 @@
 // contents-float and table-sticky ask by the same file: a thing passes if some part of it can be
 // pressed, so a link whose end lies under a button is not called dead.
 //
-// What it cannot see: a page that needs a login, what a page draws only after a click, and a
-// phone -- the boxes do not float there, and nothing has lain over anything.
+// What it cannot see: a page that needs a login, and what a page draws only after a click.
 //
 // It opens the pages one after another from wherever it runs, as browser-sweep.mjs does, and the
 // same warning holds: from an address the wiki does not whitelist, that is what IpRateLimiter bans
 // (wiki page Dev BotDetection) -- run it from one it does.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import http from 'node:http';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { answerMs, cannotRun, isOrigin, openHeadlessChrome, sitePaths, sleep } from './lib/headless-chrome.mjs';
 import { inPage } from './lib/in-page.mjs';
-import { exitStatus, linesOf, reportLines, summarise, toFollow, unpressable } from './lib/click-sweep.mjs';
+import { checkoutFileFor, exitStatus, linesOf, reportLines, summarise, toFollow, unpressable } from './lib/click-sweep.mjs';
 import { readable } from './lib/stylesheet-comparison.mjs';
 
-const usage = 'usage: node scripts/click-sweep.mjs <origin, e.g. https://ahawiki.net> [paths-file] [--follow=<path prefix>] [--limit=<n>] [--through=<port>]';
+const usage = 'usage: node scripts/click-sweep.mjs <origin, e.g. https://ahawiki.net> [paths-file] [--follow=<path prefix>] [--limit=<n>] [--through=<port>] [--checkout] [--phone[=<px>]]';
 const args = process.argv.slice(2);
 const [origin, pathsFile, ...tooMany] = args.filter((a) => !a.startsWith('--'));
 const flags = new Map(args.filter((a) => a.startsWith('--')).map((a) => {
@@ -56,17 +59,23 @@ const flags = new Map(args.filter((a) => a.startsWith('--')).map((a) => {
 const followPrefix = flags.get('follow') || '';
 const limit = flags.has('limit') ? Number(flags.get('limit')) : 200;
 const through = flags.has('through') ? Number(flags.get('through')) : null;
+const checkout = flags.get('checkout') === true;
+// A phone's width: 360px, the narrowest the owner's checks go by besides 320, unless given.
+const phone = flags.has('phone') ? (flags.get('phone') === true ? 360 : Number(flags.get('phone'))) : null;
 if (
   !isOrigin(origin) || tooMany.length
-  || [...flags.keys()].some((name) => !['follow', 'limit', 'through'].includes(name))
+  || [...flags.keys()].some((name) => !['follow', 'limit', 'through', 'checkout', 'phone'].includes(name))
   || (flags.has('follow') && !String(followPrefix).startsWith('/'))
   || !(Number.isInteger(limit) && limit >= 0)
   || (flags.has('through') && !(Number.isInteger(through) && through > 0 && through < 65536))
+  || (flags.has('checkout') && !checkout)
+  || (flags.has('phone') && !(Number.isInteger(phone) && phone >= 240 && phone < 1000))
 ) cannotRun(usage);
 
 const settleMs = Number(process.env.SWEEP_SETTLE_MS || 1500);
 const loadMs = 20000;
-const question = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'test', 'manual', 'lib', 'floating-box.js'), 'utf8');
+const repository = join(dirname(fileURLToPath(import.meta.url)), '..');
+const question = readFileSync(join(repository, 'test', 'manual', 'lib', 'floating-box.js'), 'utf8');
 
 let paths;
 let browser;
@@ -74,13 +83,24 @@ try {
   paths = await sitePaths(origin, pathsFile);
   if (!paths.length) throw new Error('no pages to open');
   browser = await openHeadlessChrome({ profilePrefix: 'click-sweep-', width: 1280, height: 900, domains: ['Page', 'Runtime', 'Network'] });
+  // Chrome makes no window narrower than about 500px; a phone's is the page's to be told.
+  if (phone) await browser.send('Emulation.setDeviceMetricsOverride', { width: phone, height: 780, deviceScaleFactor: 2, mobile: true });
 } catch (e) {
   cannotRun(String(e));
 }
+const asking = [phone ? `in a window ${phone}px wide` : 'in a window 1280px wide', checkout ? "with this checkout's scripts and stylesheets" : '', through ? `through 127.0.0.1:${through}` : ''];
+console.log(`asking ${paths.length} pages of ${origin}${followPrefix ? ` and those under ${followPrefix}` : ''}, ${asking.filter(Boolean).join(', ')}\n`);
 
-// --through: every request for the site is held, asked of the local port under the site's name,
-// and answered with what comes back. The page is the site's own in every respect but who drew it.
-if (through) {
+// --through and --checkout: every request for the site is held, and answered here. A file of this
+// checkout's, for --checkout; for --through, what the local port says under the site's name; for
+// anything else, the site's own answer. The page is the site's in every respect but those.
+if (through || checkout) {
+  const types = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
+  const local = (request) => {
+    if (!checkout) return null;
+    const file = checkoutFileFor(new URL(request.url).pathname, (f) => existsSync(join(repository, f)));
+    return file && { status: 200, headers: [{ name: 'content-type', value: types[extname(file)] || 'application/octet-stream' }], body: readFileSync(join(repository, file)) };
+  };
   const fetched = (request) => new Promise((resolve, reject) => {
     const url = new URL(request.url);
     const asking = http.request({
@@ -106,7 +126,12 @@ if (through) {
       if (event.method !== 'Fetch.requestPaused' || answered.has(event.params.requestId)) continue;
       const { requestId, request } = event.params;
       answered.add(requestId);
-      fetched(request).then(
+      const mine = local(request);
+      if (!mine && !through) {
+        browser.send('Fetch.continueRequest', { requestId });
+        continue;
+      }
+      (mine ? Promise.resolve(mine) : fetched(request)).then(
         (a) => browser.send('Fetch.fulfillRequest', { requestId, responseCode: a.status, responseHeaders: a.headers, body: a.body.toString('base64') }),
         () => browser.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionRefused' }),
       );

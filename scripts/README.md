@@ -326,6 +326,8 @@ node scripts/click-sweep.mjs https://ahawiki.net                  # every page t
 node scripts/click-sweep.mjs https://ahawiki.net paths.txt        # one path per line
 node scripts/click-sweep.mjs https://aha00a.com start.txt --follow=/w/schema: --limit=300
 node scripts/click-sweep.mjs https://ahawiki.net --through=18000  # an instance behind a tunnel
+node scripts/click-sweep.mjs https://ahawiki.net --checkout        # with this checkout's js and css
+node scripts/click-sweep.mjs https://ahawiki.net --phone           # in a window 360px wide
 ```
 
 Exit status 0 when everything asked can be pressed, 1 when something cannot or a page could not
@@ -357,9 +359,21 @@ Run it before deploying a change to what lies over what in a page: `position`, `
    alone, a link was called dead whose first line ends under its block's Edit button, or under
    the corner a code block keeps for its buttons, though the rest of it takes a click. That it
    is partly hidden is for the eye to mind, and not what this is for.
+ * `--checkout` answers the page's requests for what `/public/` serves -- the scripts, and the
+   stylesheets `app/assets` compiles -- with this checkout's files, and leaves the rest to the
+   site: the page itself, pictures, the API. It is how a change to `js.js` or a `.less` is asked
+   of every page before it is deployed, without a canary holding the deploy lock meanwhile; with
+   `--through` as well, the pages come through the tunnel and are not counted by the bot
+   detection. Run `npm run less` first: it is the compiled `.css` that is served. It was seen to
+   serve them: `ce385fdb`'s `js.js` put in place, AhaTracTable on aha00a.com was reported with
+   the second Copy button that the site, mended, no longer shows.
+ * `--phone` (or `--phone=320`) asks in a window as wide as a phone's -- Chrome makes no
+   window narrower than about 500px, so the page is told it is on one. The boxes do not float
+   there, but a heading's Edit button follows the title's last word, a table's columns are laid
+   out anew, and a block's buttons may come to lie on each other.
  * Not asked: a thing that is not drawn, and one scrolled out of a box that scrolls sideways --
-   the far columns of a wide table. Not seen at all: a page that needs a login, what a page
-   draws only after a click, and a phone, where the boxes do not float.
+   the far columns of a wide table. Not seen at all: a page that needs a login, and what a page
+   draws only after a click.
  * A page is asked a second and a half after it has loaded (`SWEEP_SETTLE_MS`). What a third
    party's script does to it later is not seen: an embedded tweet is drawn when its site's
    script gets round to it, and the same page was reported in one run and passed in the next.

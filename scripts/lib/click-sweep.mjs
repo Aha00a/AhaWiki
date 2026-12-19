@@ -143,6 +143,22 @@ export function reportLines(s, readable = (path) => path) {
 }
 
 /**
+ * The file of this checkout that answers `pathname` on a site, for --checkout: what /public/ (or
+ * /assets/) serves comes from public/, or, for what app/assets compiles -- the stylesheets and
+ * their maps -- from app/assets. null for anything else: what this checkout has not got (a
+ * picture, an upload) is the site's, and so is a page or an API. Nothing outside the two
+ * directories, however the path is spelt. `exists` says whether a path of the repository is a file.
+ */
+export function checkoutFileFor(pathname, exists) {
+  const served = /^\/(?:public|assets)\/(.+)$/.exec(pathname);
+  if (!served) return null;
+  let file;
+  try { file = decodeURIComponent(served[1]); } catch { return null; }
+  if (file.split(/[\\/]/).some((part) => part === '' || part === '.' || part === '..')) return null;
+  return [`public/${file}`, `app/assets/${file}`].find(exists) || null;
+}
+
+/**
  * The pages a run follows to, from those a page links: not one asked already or waiting, and no
  * more than `room` of them.
  */
