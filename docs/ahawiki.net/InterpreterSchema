@@ -85,6 +85,16 @@ actor	Actor A	Actor B
 character	Character A	Character B
 ]]]
 
+`contentLocation`(작품이 그리는 곳) 바로 다음 줄에 `locationCreated`(찍은 곳)가 같은 값으로 이어지면 한 줄로 표시합니다. 제목은 «Content Location / Location Created» 이고, 값은 한 번만 적되 값마다 `property="contentLocation locationCreated"` 를 달아 두 속성이 다 남습니다. 순서만 다른 값도 같은 값으로 봅니다. 값이 다르거나 사이에 다른 줄이 있으면 따로 두 줄로 표시합니다. --[2026-12-20]
+ * 같아도 둘 다 적는 것은 aha00a.com 의 규칙입니다. 속성마다 목록(`schema:locationCreated` 등)이 따로 만들어지고, 빈 칸은 «확인하지 못함» 이기 때문입니다. 그래서 화면에서는 같은 곳이 두 번 보였고, 그걸 한 줄로 합쳤습니다.
+ * JSON-LD 에는 두 속성이 그대로 다 들어갑니다. 합치는 것은 화면뿐입니다.
+
+[[[#!WikiSyntaxPreview Schema Movie
+name	Example Movie
+contentLocation	부산광역시
+locationCreated	부산광역시
+]]]
+
 == JSON-LD
 
 일반 렌더링에서는 HTML 표시와 함께 `application/ld+json` script를 출력합니다. JSON 은 `logics.HtmlJson` 으로 써서 `<`·`>`·`&` 가 유니코드 이스케이프가 됩니다. 2026-09-15 전에는 값에 `</script` 가 있으면 script 요소가 거기서 끝나고 나머지가 마크업으로 돌았습니다.

@@ -593,6 +593,19 @@ object InterpreterBlockUnit {
         assertEquals(Interpreters.toSeqSchemaOrg(wikiMarkup), extractSchemaResult)
       }
 
+      // Where a work is set and where it was shot, when they agree, are one row whose title names
+      // both and whose values each carry both properties; when they differ, two rows of one each.
+      {
+        def rows(markup: String) = org.jsoup.Jsoup.parse(InterpreterSchema.toHtmlString(markup)).select(".schemaFieldRow")
+        val same = rows("#!Schema Movie\nname\tX\ncontentLocation\t부산광역시\nlocationCreated\t부산광역시")
+        assertEquals(same.size, 2)
+        assertEquals(same.get(1).select("dt").text, "Content Location / Location Created")
+        assertEquals(same.get(1).select("dd[property]").eachAttr("property").toArray.toSeq, Seq("contentLocation locationCreated"))
+        val differ = rows("#!Schema Movie\nname\tX\ncontentLocation\tWashington, D.C.\nlocationCreated\tBaltimore, Maryland")
+        assertEquals(differ.size, 3)
+        assertEquals(differ.select("dd[property]").eachAttr("property").toArray.toSeq, Seq("name", "contentLocation", "locationCreated"))
+      }
+
       // A value that is the page's own name is drawn bold rather than as a link to the page it is
       // on (AhaMarkLink), and as text. Until 2026-12-05 it was drawn as written: on a page named
       // `Jerry & Marge Go Large` the block failed where the name was read as XML, and on a page

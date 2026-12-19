@@ -61,14 +61,23 @@ object InterpreterSchema extends TraitInterpreter {
     "startDate" -> "endDate",
     "actor" -> "character",
   ).toMap
+  // Two properties that often hold the same places: where a work is set and where it was shot.
+  // aha00a.com's SchemaConvention has both written even when they agree -- each is its own list,
+  // and an empty one means «not found» -- so when they agree the reader would see the places
+  // twice. They are drawn as one row then, and each value keeps both properties for RDFa.
+  // When they differ they are drawn as they are written, one row each.
+  val mapSame: Map[String, String] = Seq(
+    "contentLocation" -> "locationCreated",
+  ).toMap
   private val imageKeys = Set("image", "logo")
   private val urlKeys = Set("url", "codeRepository", "sameAs")
   private val locationKeys = Set("address", "geo", "location", "foundingLocation", "birthPlace")
   private val attachmentMacroRegex: Regex = """^\[\[Attachment\((.*)\)]]$""".r
 
-  case class DisplayField(key: String, values: Seq[String], pairKey: Option[String] = None, pairValues: Seq[String] = Seq.empty)
+  /** `same`: the pair holds the same values, drawn once with both properties (mapSame). */
+  case class DisplayField(key: String, values: Seq[String], pairKey: Option[String] = None, pairValues: Seq[String] = Seq.empty, same: Boolean = false)
 
-  def mergeFieldsForDisplay(seqSeqField: Seq[Seq[String]], mapPair: Map[String, String] = mapPair): Seq[DisplayField] = {
+  def mergeFieldsForDisplay(seqSeqField: Seq[Seq[String]], mapPair: Map[String, String] = mapPair, mapSame: Map[String, String] = mapSame): Seq[DisplayField] = {
     val buffer = scala.collection.mutable.ArrayBuffer.empty[DisplayField]
     var i = 0
     while (i < seqSeqField.size) {
@@ -76,16 +85,18 @@ object InterpreterSchema extends TraitInterpreter {
       val key = seqNow.head
       val values = seqNow.tail
 
-      val merged = mapPair.get(key)
-        .filter(_ => i + 1 < seqSeqField.size)
+      val seqNext: Option[Seq[String]] = seqSeqField.lift(i + 1)
+      val paired = mapPair.get(key)
         .flatMap { pairKey =>
-          val seqNext = seqSeqField(i + 1)
-          if (seqNext.head == pairKey && values.size == seqNext.tail.size) {
-            Some(DisplayField(key, values, Some(pairKey), seqNext.tail))
-          } else {
-            None
-          }
+          seqNext.filter(next => next.head == pairKey && values.size == next.tail.size)
+            .map(next => DisplayField(key, values, Some(pairKey), next.tail))
         }
+      // The same places in another order are the same places.
+      val merged = paired.orElse(mapSame.get(key)
+        .flatMap { pairKey =>
+          seqNext.filter(next => next.head == pairKey && values.toSet == next.tail.toSet)
+            .map(next => DisplayField(key, values, Some(pairKey), next.tail, same = true))
+        })
 
       merged match {
         case Some(v) =>
@@ -262,12 +273,14 @@ object InterpreterSchema extends TraitInterpreter {
               val key = field.key
               val tail = field.values
               val isActorCharacterField = key == "actor" && field.pairKey.contains("character")
+              // RDFa takes several properties separated by spaces: each value is both.
+              val property = if (field.same) (key +: field.pairKey.toSeq).mkString(" ") else key
               <div class={s"schemaFieldRow${if(isActorCharacterField) " actorCharacterPairRow" else ""}"}>
                 <dt class="schemaFieldKey">
                   {renderPropertyTitle(key, field.pairKey)}
                 </dt>
                 {
-                  field.pairKey match {
+                  field.pairKey.filterNot(_ => field.same) match {
                     case Some(pairKey) =>
                       tail.zip(field.pairValues).map {
                         case (v1, v2) =>
@@ -288,26 +301,26 @@ object InterpreterSchema extends TraitInterpreter {
                           }
                         case v if isAttachmentMacroValue(v) =>
                           val className = if (imageKeys.contains(key)) "schemaFieldValue schemaFieldImage schemaFieldAttachment" else "schemaFieldValue schemaFieldAttachment"
-                          <dd class={className} property={key}>{renderAttachmentMacro(v)}</dd>
+                          <dd class={className} property={property}>{renderAttachmentMacro(v)}</dd>
                         case v if imageKeys.contains(key) =>
-                          <dd class="schemaFieldValue schemaFieldImage" property={key}><img src={normalizeUrlValue(v, baseUrl)} alt={s"${wikiContext.name} $key"}></img></dd>
+                          <dd class="schemaFieldValue schemaFieldImage" property={property}><img src={normalizeUrlValue(v, baseUrl)} alt={s"${wikiContext.name} $key"}></img></dd>
                         case v if urlKeys.contains(key) =>
-                          <dd class="schemaFieldValue" property={key}>{XML.loadString(AhaMarkLink(normalizeUrlValue(v, baseUrl)).toHtmlString(pageNameSet))}</dd>
+                          <dd class="schemaFieldValue" property={property}>{XML.loadString(AhaMarkLink(normalizeUrlValue(v, baseUrl)).toHtmlString(pageNameSet))}</dd>
                         // A page's own rating: a number, and for a reader who may edit the page something to press.
                         // Until 2026-12-18 it went to the last case and was a link to a page called 9.0.
                         case v if key == logics.wikis.PageRating.RatingValue && logics.wikis.PageRating.isRating(parseResult) =>
-                          <dd class="schemaFieldValue" property={key}>{
+                          <dd class="schemaFieldValue" property={property}>{
                             if (canRate) scala.xml.Unparsed(logics.wikis.PageRating.control(wikiContext.name, Some(v))) else scala.xml.Text(v)
                           }</dd>
                         case v if isDateKey(key) =>
-                          <dd class="schemaFieldValue" property={key}>
+                          <dd class="schemaFieldValue" property={property}>
                             {XML.loadString(AhaMarkLink(v).toHtmlString(pageNameSet))}
                             <span class="datePeriod">({MacroPeriod.toHtmlString(v)})</span>
                           </dd>
                         case v if isLocationKey(key) =>
                           val mapJavaScriptApiKey = wikiContext.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key()
                           <div class="address">
-                            <dd property={key}>
+                            <dd property={property}>
                               {
                                 if(Hangul.containsKo(v)) {
                                   expandAddress(v).flatMap(seq => Seq(
@@ -339,7 +352,7 @@ object InterpreterSchema extends TraitInterpreter {
                             </dd>
                           </div>
                         case v =>
-                          <dd class="schemaFieldValue" property={key}>{mapAndWrapLink(v, pageNameSet)}</dd>
+                          <dd class="schemaFieldValue" property={property}>{mapAndWrapLink(v, pageNameSet)}</dd>
                       }
                   }
                 }

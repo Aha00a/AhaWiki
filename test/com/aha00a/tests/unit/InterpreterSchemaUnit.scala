@@ -29,6 +29,37 @@ object InterpreterSchemaUnit {
       )
     )
 
+    // Where a work is set and where it was shot: one row when they hold the same places, in any
+    // order; two when they do not, or when another line comes between them.
+    {
+      import InterpreterSchema.DisplayField
+      assertEquals(
+        InterpreterSchema.mergeFieldsForDisplay(Seq(
+          Seq("contentLocation", "KR", "PH"),
+          Seq("locationCreated", "PH", "KR"),
+        )),
+        Seq(DisplayField("contentLocation", Seq("KR", "PH"), Some("locationCreated"), Seq("PH", "KR"), same = true))
+      )
+      assertEquals(
+        InterpreterSchema.mergeFieldsForDisplay(Seq(
+          Seq("contentLocation", "Washington, D.C."),
+          Seq("locationCreated", "Baltimore, Maryland", "Joppa, Maryland"),
+        )),
+        Seq(
+          DisplayField("contentLocation", Seq("Washington, D.C.")),
+          DisplayField("locationCreated", Seq("Baltimore, Maryland", "Joppa, Maryland")),
+        )
+      )
+      assertEquals(
+        InterpreterSchema.mergeFieldsForDisplay(Seq(
+          Seq("contentLocation", "Tokyo"),
+          Seq("name", "Change"),
+          Seq("locationCreated", "Tokyo"),
+        )).map(_.same),
+        Seq(false, false, false)
+      )
+    }
+
     assertEquals(
       InterpreterSchema.mergeFields(Seq(
         Seq("name", "Aha00a"),
