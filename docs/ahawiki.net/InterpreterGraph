@@ -26,3 +26,9 @@ AhaMark->Interpreter
 노드가 12개 이상이면 서로 자주 이어진 무리마다 은은한 빛이 깔리고 노드 링에 무리 색이 입혀집니다. 이유와 규칙은 [Dev GraphGlow].
 
 그래프 위의 Control·Metrics 단추와 바닥 막대는 [MacroAdjacentPages] «그래프 위의 단추» 와, 마우스와 손가락으로 움직이고 확대하는 법은 같은 페이지의 «움직이고 확대하기» 와 같습니다.
+
+== 구현
+ * 그리는 코드는 `public/js/AhaWiki.Graph.js` 한 파일입니다. [MacroPageMap] 도 같은 템플릿(`graph.scala.html`)과 같은 파일로 그립니다.
+ * 템플릿은 캔버스와 단추, 그리고 그 옆에 데이터 하나만 씁니다 — 페이지 이름과 링크를 담은 `<script type="application/json" class="wikiGraphData">` 입니다. `logics.HtmlJson` 으로 쓰므로 따옴표·역슬래시·`</script>` 가 든 이름도 그대로 갑니다. 돌아가는 코드는 페이지에 없습니다.
+ * 파일은 모든 페이지가 불러 두고, 페이지를 다 읽으면 `AhaWiki.Graph.initAll(document)` 로 아직 그리지 않은 그래프를 모두 그립니다. 편집 화면의 미리 보기는 HTML 을 넣은 뒤에 미리 보기에 대고 `initAll` 을 부릅니다 — jQuery 의 `.html()` 은 데이터 요소를 돌리지 않고, 파일도 다시 불러오지 않습니다. Gantt·Kanban 과 같은 모양입니다.
+ * '''2026-12-19 전에는''' 그리는 코드 400줄이 그래프마다 페이지에 인라인 스크립트로 들어갔고, 아이디·이름·링크는 Twirl 이 코드 사이에 채웠습니다. 소유자의 말로 파일로 옮겼습니다. 이제 한 번 받아 캐시하고, 서버 없이 하네스(`test/manual/graph-block/`)로 돌려 볼 수 있습니다 — 그 하네스는 템플릿이 쓰는 그대로의 단추와 데이터 위에서 진짜 파일을 돌립니다. 인접 페이지 그래프는 처음부터 파일이었습니다(`AhaWiki.AdjacentPagesGraph.js`).

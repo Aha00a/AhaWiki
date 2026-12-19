@@ -12,3 +12,4 @@ D3.js 기반 인터랙티브 그래프로 렌더링됩니다. 자리를 잡으�
  * [MacroAdjacentPages]
  * [InterpreterGraph]
  * [Dev GraphGlow] - 무리마다 깔리는 성운 빛
+ * 그리는 코드는 `#!Graph` 와 같습니다 — [InterpreterGraph] «구현»

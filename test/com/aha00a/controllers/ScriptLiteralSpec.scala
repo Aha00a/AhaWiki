@@ -91,10 +91,16 @@ class ScriptLiteralSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
       page(s"/w/${PageNameUrl.encode(trickyName)}?action=history") must include(s"name: ${HtmlJson.string(trickyName)}")
     }
 
-    "reach a graph's data as a JavaScript string of exactly that name" in {
-      val html = page("/w/Graph")
-      html must include(HtmlJson.string(trickyName))
-      html must include(s"rootNodeName: ${HtmlJson.string("Graph")}")
+    "reach a graph's data as JSON that parses back to exactly that name" in {
+      // The data element public/js/AhaWiki.Graph.js reads with JSON.parse. Until 2026-12-19 it was
+      // an inline script that the template wrote the names into.
+      val data = Jsoup.parse(page("/w/Graph")).select("script.wikiGraphData")
+      data.size() mustBe 1
+      data.attr("type") mustBe "application/json"
+      val json = Json.parse(data.first().data())
+      (json \ "root").as[String] mustBe "Graph"
+      (json \ "links").as[Seq[Seq[String]]] mustBe Seq(Seq(trickyName, "plain"))
+      data.first().data() must not include "</"
     }
   }
 

@@ -28,6 +28,7 @@ document.write('<script src="' + quoted(fileOf('controls', 'public/js/AhaWiki.D3
 </script>
 <script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
 <script src="../lib/adjacent-graph.js"></script>
+<script src="../lib/graph-layout.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; margin: 16px; }
     /* A graph is as wide as what holds it. Each box is one such width, and none is wider than the page. */
@@ -87,32 +88,11 @@ document.write('<script src="' + quoted(fileOf('controls', 'public/js/AhaWiki.D3
             read(fileOf('css', 'app/assets/adjacent.css')),
         ]);
 
-        // The layout's parameters, and what each of the two templates that call it passes for them:
-        // `name = "text"` or `name = true`. The id is the caller's own.
-        const signature = layout.match(/^@\(([^)]*)\)/);
-        if (!signature) throw new Error('the layout no longer starts with its parameters, @(…)');
-        const parameters = [...signature[1].matchAll(/(\w+)\s*:/g)].map(m => m[1]);
-        const callerOf = text => {
-            const call = text.slice(text.indexOf('_graphD3CanvasLayout('));
-            const passed = {};
-            for (const name of parameters) {
-                const m = call.match(new RegExp('\\b' + name + '\\s*=\\s*(?:"([^"]*)"|(true|false)\\b)'));
-                if (m) passed[name] = m[1] !== undefined ? m[1] : m[2] === 'true';
-            }
-            const wrapper = text.match(/<div class="(aspectRatioWrapper[^"@]*)@id">/);
-            if (!wrapper) throw new Error('a template that calls the layout no longer writes <div class="aspectRatioWrapper … @id">');
-            return { passed, wrapperClass: wrapper[1] };
-        };
-        const callers = { adjacentPages: callerOf(adjacentPages), graph: callerOf(graph) };
-
-        // What Twirl writes for the layout: the signature and the @* comments *@ dropped, an
-        // @if(flag){…} kept or dropped, @name and @(name) filled in. That is all the template uses.
-        // When it uses more, an @ is left over and a check below says so.
-        const expand = passed => layout
-            .replace(/^@\([^)]*\)/, '')
-            .replace(/@\*[\s\S]*?\*@/g, '')
-            .replace(/@if\((\w+)\)\s*\{([^{}]*)\}/g, (all, flag, body) => flag in passed ? (passed[flag] ? body : '') : all)
-            .replace(/@\((\w+)\)|@(\w+)/g, (all, a, b) => (a || b) in passed ? passed[a || b] : all);
+        // What each of the two templates that call the layout passes for its parameters, and what
+        // Twirl writes for it then (test/manual/lib/graph-layout.js). When the template uses more
+        // than that reads, an @ is left over and a check below says so.
+        const callers = { adjacentPages: window.graphLayout.callerOf(layout, adjacentPages), graph: window.graphLayout.callerOf(layout, graph) };
+        const expand = passed => window.graphLayout.expand(layout, passed);
 
         // Below this width a graph is narrow: its buttons are icons, and it shows one panel at a
         // time. Only the stylesheet has the number, and it is read from there; the two graphs a
@@ -177,8 +157,8 @@ document.write('<script src="' + quoted(fileOf('controls', 'public/js/AhaWiki.D3
         say(!leftOver, 'this page can draw all of the template' + (leftOver ? ': it does not know «' + leftOver.trim() + '»' : ''));
 
         // The real script, for the Adjacent Pages graphs, with /api/links answered here: a page with
-        // three around it and one beyond those. (A #!Graph's script is written into its page by
-        // graph.scala.html and cannot be loaded from a file; its buttons are drawn and clicked all the same.)
+        // three around it and one beyond those. (A #!Graph's buttons are drawn and clicked without its
+        // script, AhaWiki.Graph.js, which test/manual/graph-block runs.)
         const links = [['Root', 'A'], ['Root', 'B'], ['Root', 'C'], ['A', 'D']].map(([src, dst]) => ({ src, dst }));
         const pageCount = new Set(links.flatMap(link => [link.src, link.dst])).size;
         adjacentGraph.answerLinks(name => links.filter(link => [link.src, link.dst].includes(name)));

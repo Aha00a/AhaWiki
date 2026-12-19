@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>#!Graph block harness</title>
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/adjacent.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/vendor/d3/d3.min.js"></script>
+<!-- The page skeleton's order: the controls and the glow, then the graph's own script. -->
+<script src="../../../public/js/AhaWiki.D3CanvasControls.js"></script>
+<script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
+<script>
+// Uncaught errors, from here on; and how many graphs are started, counted where each one starts.
+window.errors = [];
+window.addEventListener('error', function (e) { window.errors.push(e.message); });
+var glowCreate = window.AhaWikiGraphGlow.create;
+window.started = 0;
+window.AhaWikiGraphGlow.create = function () { window.started++; return glowCreate.apply(this, arguments); };
+</script>
+<script src="../../../public/js/AhaWiki.Graph.js"></script>
+<script src="../lib/graph-layout.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    section { width: 700px; margin: 16px 0; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<pre id="result">running…</pre>
+<div role="main" class="wikiContent"><div class="limitWidth" id="graphs"></div></div>
+<script>
+// A #!Graph block as a page has it: the canvas and buttons app/views/Wiki/_graphD3CanvasLayout
+// writes, read from the template, and the data app/views/Wiki/graph.scala.html puts beside them --
+// the page's name and the links, in a <script type="application/json">. The script that draws it,
+// public/js/AhaWiki.Graph.js, was inline in graph.scala.html until 2026-12-19, and could not be
+// run without a server.
+const out = [];
+let checks = 0, bad = 0;
+function say(s) { out.push(s); document.getElementById('result').textContent = out.join('\n'); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name);
+    if (!ok && detail) say('    ' + detail);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const read = async url => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(url + ' answered ' + response.status);
+    return response.text();
+};
+// What HtmlJson.stringify writes: JSON with <, > and & as unicode escapes.
+const htmlJson = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+
+// The first example of the wiki page InterpreterGraph, and a name of the kind that broke scripts.
+const links = [['a'], ['b', 'c'], ['d', 'e'], ['e', 'f'], ['f', 'd'], ['g', 'h'], ['h', 'i'], ['i', 'g'], ['b', 'd'], ['d', 'g'], ["It's \\ \"<\/script>\"", 'a']];
+// The page itself is a node too, linked or not.
+const nodesOf = root => new Set([root, ...links.flat()]).size;
+
+(async () => {
+    const views = '../../../app/views/Wiki/';
+    const [layout, graph] = await Promise.all([read(views + '_graphD3CanvasLayout.scala.html'), read(views + 'graph.scala.html')]);
+    const caller = window.graphLayout.callerOf(layout, graph);
+    // The data element as graph.scala.html writes it, with its attributes read from the template.
+    const dataTag = graph.match(/<script type="application\/json" class="wikiGraphData"[^>]*>/);
+    check(!!dataTag && !/<script(?![^>]*application\/json)[^>]*>/.test(graph), 'graph.scala.html writes the data element and no script of its own',
+        dataTag ? 'there is a script that is not data' : 'no <script type="application/json" class="wikiGraphData">');
+    if (!dataTag) { say(`FAIL — ${bad} of ${checks}`); return; }
+    const draw = (id, enableWikiLink, root) => '<div class="InterpreterRenderMetaWrapper" style="position: relative;"><div class="InterpreterRenderContent">'
+        + '<div class="' + caller.wrapperClass + id + '">' + window.graphLayout.expand(layout, Object.assign({}, caller.passed, { id }))
+        + dataTag[0].replace(/@id/g, id).replace(/@enableWikiLink/g, String(enableWikiLink))
+        + htmlJson({ root, links }) + '<\/script></div></div></div>';
+
+    // Two graphs on one page, as UUIDs name them: one starting with a digit, which not every
+    // selector takes, and one with a letter.
+    const ids = ['31023b7f-72f6-406d-9087-32fb39bd5959', 'c0ffee00-0000-4000-8000-000000000000'];
+    const graphs = document.getElementById('graphs');
+    ids.forEach((id, i) => {
+        const section = graphs.appendChild(document.createElement('section'));
+        section.innerHTML = draw(id, i === 0, 'InterpreterGraph');
+    });
+    const leftOver = graphs.innerHTML.match(/.{0,30}@.{0,30}/);
+    check(!leftOver, 'this page can draw all of the template', leftOver && leftOver[0]);
+
+    // The page has loaded: what AhaWiki.Graph.js does on DOMContentLoaded has run, before these
+    // graphs were here. A page's graphs are there from the start, so start them as it would.
+    window.AhaWiki.Graph.initAll(document);
+    await wait(1500);
+
+    for (const id of ids) {
+        const summary = $('.nodeCountSummaryD3Canvas.' + id).text();
+        const nodeCount = nodesOf('InterpreterGraph');
+        check(summary === nodeCount + '/' + nodeCount, id.slice(0, 8) + ': every page of the links is in the graph, and the page itself',
+            `node count reads «${summary}», ${nodeCount} expected`);
+        const canvas = document.getElementById('graphD3Canvas-' + id);
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        let drawn = 0;
+        for (let p = 3; p < pixels.length; p += 4 * 16) if (pixels[p] > 0) drawn++;
+        check(drawn > 50, id.slice(0, 8) + ': the canvas is drawn on', `${drawn} of the sampled pixels`);
+        const before = $('.zoomScaleD3Canvas.' + id).text();
+        $('.controlZoomInD3Canvas.' + id).trigger('click');
+        await wait(50);
+        const after = $('.zoomScaleD3Canvas.' + id).text();
+        check(after !== before && parseFloat(after) > parseFloat(before), id.slice(0, 8) + ': its zoom button zooms in', `«${before}» then «${after}»`);
+    }
+    check(window.started === 2, 'each graph is started once', `${window.started} started`);
+
+    // Asked again -- a page whose script runs initAll twice -- nothing starts a second time.
+    window.AhaWiki.Graph.initAll(document);
+    await wait(100);
+    check(window.started === 2, 'initAll again starts nothing again', `${window.started} started`);
+
+    // The edit screen's preview: HTML put in with jQuery's .html() after the page has loaded, and
+    // initAll asked of it (Wiki/edit.page.js). jQuery runs no data element.
+    const preview = graphs.appendChild(document.createElement('section'));
+    $(preview).html(draw('0a0a0a0a-0000-4000-8000-000000000000', false, 'Preview'));
+    window.AhaWiki.Graph.initAll(preview);
+    await wait(1500);
+    const previewSummary = $('.nodeCountSummaryD3Canvas.0a0a0a0a-0000-4000-8000-000000000000').text();
+    check(window.started === 3 && previewSummary === nodesOf('Preview') + '/' + nodesOf('Preview'), 'a graph put in later, as the preview does, is drawn when asked',
+        `${window.started} started; node count «${previewSummary}»`);
+
+    check(window.errors.length === 0, 'no uncaught error', window.errors.slice(0, 3).join(' | '));
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+})().catch(e => say('FAIL — ' + e.message));
+</script>
+</body>
+</html>

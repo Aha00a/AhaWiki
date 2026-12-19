@@ -72,8 +72,11 @@ a block's `InterpreterRenderMetaWrapper`, the table of a `#!WikiSyntaxPreview` -
 is why Adjacent Pages is 306px wide on a 360px phone and not 336px. Nothing checks that these match
 the server.
 
-A `#!Graph`'s script is written into its page by `graph.scala.html` and cannot be loaded from a
-file. Its buttons are drawn and clicked all the same; what its sliders do is not checked here.
+A `#!Graph`'s buttons are drawn and clicked here without its script; what its sliders do is not
+checked. The script, `public/js/AhaWiki.Graph.js`, is run by `test/manual/graph-block/`, over the
+same buttons: until 2026-12-19 it was written into the page by `graph.scala.html` and could not
+be loaded from a file. How the layout is read from its template is `test/manual/lib/graph-layout.js`,
+which the two harnesses share.
 
 ## Running it
 
