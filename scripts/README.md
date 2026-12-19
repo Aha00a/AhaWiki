@@ -122,7 +122,8 @@ Rules of the copy:
    draws only those icons fetches only the small fonts, and any other icon -- an author's own
    `<i class="fa-...">` -- comes from the full font, fetched for the page that draws it. The solid
    font every page took was 156kB, for some 90 of its 1,400 icons; the small one is 8kB, and a
-   first visit on a phone went from 506kB to about 370kB (2026-12-19). Which icons, is read from
+   first visit on a phone, measured on ahawiki.net's InterpreterTable, went from 506kB to 391kB
+   (2026-12-19). Which icons, is read from
    the engine's source each time the script runs (`scripts/lib/font-awesome-icons.mjs`: every
    `fa-` name in `app/` and `public/js/`, through the package's metadata, aliases included,
    two names the admin screen builds at run time, and the code points stylesheets draw by), and
