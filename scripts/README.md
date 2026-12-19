@@ -398,7 +398,11 @@ Run it before deploying a change to what lies over what in a page: `position`, `
    that takes a press under 24px high where a press beside it goes to something else to be
    pressed. A press that goes to nothing pressable passes, as WCAG 2.2's spacing exception has it,
    and so does one that goes to what the button is part of: a schema box's heading folds the box
-   as the fold button in it does. These fail the run. Told as well, and failing nothing: the text
+   as the fold button in it does. Not asked: a button or field that, brought into view, is still
+   under something that stays put while its box scrolls sideways -- the filter input of a column
+   a sorted table's first column passes over. It is pressed when it comes out from under it. Until
+   2026-12-20 it was asked, and eight such filter inputs on four ahawiki.net pages were told as
+   too small, all of them clear of anything when in view. These fail the run. Told as well, and failing nothing: the text
    drawn under 12px, which no rule forbids yet, and what a first visit receives before anything
    is scrolled -- the cache is off, so every page is a first visit, and what came from other sites
    is told apart. Measure the bytes against the site itself: with `--through` or `--checkout`

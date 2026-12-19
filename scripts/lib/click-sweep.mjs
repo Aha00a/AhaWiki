@@ -130,6 +130,13 @@ export function phoneFaults() {
     const box = e.getBoundingClientRect();
     if (box.height >= 24) continue;
     e.scrollIntoView({ block: 'center', inline: 'center' });
+    // Brought into view, it may still lie under something that stays put while its box scrolls
+    // sideways: the first column of a sorted table, whose filter input then covers the input of
+    // the column scrolled under it. It is pressed when it comes out from under it, so its size is
+    // not asked about here. Until 2026-12-20 it was, and the press 11px above it -- landing, like
+    // its middle, on the column's input -- counted as a press beside a small target: eight such
+    // filter inputs on four ahawiki.net pages, none of them too close to anything when in view.
+    if (!window.pressedAt(e, 0)) continue;
     for (const dy of [-11, 11]) {
       if (window.pressedAt(e, dy)) continue;
       // Nor is a press on what the button is part of a press on something else: a schema box's

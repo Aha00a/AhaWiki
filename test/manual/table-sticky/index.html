@@ -227,6 +227,22 @@ $('.tablesorter').each(function () { window.AhaWiki.StickyHeadings.place(this); 
             `${pieces.length} pieces; over it is ${window.namedForAReport(split)}`);
     }
 
+    // What scripts/click-sweep.mjs --measure asks of a phone, of the wide table in a box as wide as
+    // one: a filter input brought to the box's middle lies under the first column's, which stays
+    // put. It is pressed when it comes out from under it. Until 2026-12-20 the press 11px above it,
+    // landing on the first column's input, had it told as too small to press: eight filter inputs
+    // on four ahawiki.net pages, clear of anything when in view.
+    {
+        const { phoneFaults } = await import('/scripts/lib/click-sweep.mjs');
+        wideBox.style.width = '360px';
+        wideBox.scrollLeft = 0;
+        await frame();
+        const told = phoneFaults().found.filter((f) => f.kind === 'target' && f.where.includes('tablesorter-filter'));
+        check(told.length === 0, 'wideBox: on a phone, a filter input the first column lies over is not told as too small',
+            told.length + ' told, as ' + told.slice(0, 2).map((f) => `${f.detail}, ${f.instead}`).join('; '));
+        wideBox.style.width = '';
+    }
+
     window.scrollTo(0, 0);
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
 })();
