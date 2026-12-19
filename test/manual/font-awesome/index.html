@@ -36,7 +36,10 @@ const styleOf = { 'fa-solid-900': ['fas', '900', 'Font Awesome 6 Free'], 'fa-reg
 // measure -- its advance and how far its ink reaches each way. Two fonts with the same glyph
 // measure the same; a missing one is blank, and another one measures otherwise. Pixels are not
 // compared: the first version did, and on Linux plus and minus, two plain bars, did not match
-// the full font's pixels (CI, 2026-12-19) where Windows drew them alike; why was not found.
+// the full font's pixels (CI, 2026-12-19) where Windows drew them alike. Measured, the plus
+// still reached 2px below the baseline there against the full font's 1px, so each measure may
+// differ by a pixel; another glyph, or none, differs by far more.
+const alike = (a, b) => { const x = a.split(' ').map(Number), y = b.split(' ').map(Number); return x.every((n, i) => Math.abs(n - y[i]) <= 1); };
 function glyph(family, weight, code) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 64;
@@ -75,7 +78,7 @@ function glyph(family, weight, code) {
         document.fonts.add(await reference.load());
         const differ = codes.filter(code => {
             const small = glyph(family, weight, code), full = glyph('Reference ' + file, weight, code);
-            return small.ink === 0 || small.s !== full.s;
+            return small.ink === 0 || !alike(small.s, full.s);
         });
         check(differ.length === 0, `${file}: each of its ${codes.length} glyphs is the full font's, by its measure`,
             `${differ.length} differ or are blank: ${differ.slice(0, 6).map(c => `${byCode[c]} ${c} (${glyph(family, weight, c).s} | ${glyph('Reference ' + file, weight, c).s})`).join(', ')}`);
@@ -90,9 +93,9 @@ function glyph(family, weight, code) {
     await wait(500);
     const drawn = glyph('Font Awesome 6 Free', '900', 'f13d');
     const full = glyph('Reference fa-solid-900', '900', 'f13d');
-    check(drawn.ink > 0 && drawn.s === full.s && performance.getEntriesByType('resource').some(e => /webfonts\/fa-solid-900\.woff2/.test(e.name)),
+    check(drawn.ink > 0 && alike(drawn.s, full.s) && performance.getEntriesByType('resource').some(e => /webfonts\/fa-solid-900\.woff2/.test(e.name)),
         'an icon outside them comes from the full font, which the page fetches for it',
-        `ink ${drawn.ink}; same as the full font's: ${drawn.s === full.s}; fetched before: ${before}`);
+        `ink ${drawn.ink}; same as the full font's: ${alike(drawn.s, full.s)}; fetched before: ${before}`);
 
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
 })().catch(e => say('FAIL — ' + e.message));
