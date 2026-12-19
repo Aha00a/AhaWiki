@@ -61,6 +61,16 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(!DefaultPageLogic.isDefined("schema:TVSeries:publisher:a\n= b"))
     }
 
+    "a property this wiki defines is a page, as schema.org's are, and a label from an infobox is not" in {
+      // public/schema.org/custom.jsonld; aha00a.com's programming languages have it.
+      assert(DefaultPageLogic.isDefined("schema:designer"))
+      assert(DefaultPageLogic.isDefined("schema:ComputerLanguage:designer"))
+      assert(DefaultPageLogic.isDefined("schema:designer:Dennis Ritchie"))
+      // As aha00a.com's Microsoft wrote them: no property's name, and no page.
+      assert(!DefaultPageLogic.isDefined("schema:Services"))
+      assert(!DefaultPageLogic.isDefined("schema:Company type"))
+    }
+
     "the single-term pages are not affected" in {
       assert(DefaultPageLogic.isDefined("schema:TVSeries"))
       assert(DefaultPageLogic.isDefined("schema:publisher"))

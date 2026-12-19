@@ -55,15 +55,15 @@
 
 `getClassHierarchy` 는 원래 안전했다. `mapClass.get` 이 None 이면 `Seq()` 로 끝나서 외부 이름이 결과에 끼지 않는다. 문제는 그것을 거치지 않는 `getParents` 쪽이었다.
 
-== schema.org 에 없는 class 를 직접 정의한다
+== schema.org 에 없는 class·property 를 직접 정의한다
 
-`public/schema.org/custom.jsonld` 가 우리가 정의하는 class 를 담는다. 버전 디렉터리 '''바깥'''에 있다 — 우리 것이고, 어휘를 올려도 바뀌지 않기 때문이다. 모양은 변환된 어휘와 같아서 `parseGraph` 가 둘 다 읽는다.
+`public/schema.org/custom.jsonld` 가 우리가 정의하는 class 와 property 를 담는다. 버전 디렉터리 '''바깥'''에 있다 — 우리 것이고, 어휘를 올려도 바뀌지 않기 때문이다. 모양은 변환된 어휘와 같아서 `parseGraph` 가 둘 다 읽는다.
 
-'''`subClassOf` 로 진짜 schema.org class 를 가리켜야 한다.''' 그것이 이 파일의 전부이자 값어치다 — 부모가 있어야 상속 property 추천이 생기고, `jsonTree` 에 접붙일 자리가 생기고, 그대로가 schema.org 제안서의 내용이 된다.
+'''class 는 `subClassOf` 로 진짜 schema.org class 를 가리켜야 한다.''' 그것이 class 의 전부이자 값어치다 — 부모가 있어야 상속 property 추천이 생기고, `jsonTree` 에 접붙일 자리가 생기고, 그대로가 schema.org 제안서의 내용이 된다.
 
 부모를 안 주면 `mapClass` 에 없는 class 와 똑같아진다. 그때도 렌더는 된다 — `getSchemaClass` 가 빈 `SchemaType` 으로 떨어지므로 — 다만 설명도 부모도 없고, 문서 목록에서 맨 아래 `= Custom` 평평한 더미로 간다.
 
-=== 지금 정의한 것
+=== 지금 정의한 class
 
 [[[#!Table tsv 1
 class	부모	쓰는 곳	제안할 만한가
@@ -84,6 +84,28 @@ class	부모	쓰는 곳	제안할 만한가
 둘은 '''형제'''다. 코냑은 브랜디이지 위스키가 아니다. 중간 class(`Spirit`·`AlcoholicBeverage`)를 두지 않은 것은 페이지 두 개에 가지를 새로 만드는 일이라서다 — 세 번째 술이 생기면 그때 만든다.
 
 JSON-LD 에는 '''정의한 이름 그대로''' 나간다. `CreativeWork`·`Product` + `additionalType` 으로 희석하지 않기로 했다(2026-09-20 소유자 결정) — 주장하려는 것이 «이것은 표준이다», «이것은 시다» 라서다.
+
+=== 지금 정의한 property
+
+2026-12-19 부터 property 도 정의한다. 페이지들이 이미 쓰고 있었는데 schema.org 에 맞는 것이 없는 이름들이다 — aha00a.com 의 `#!Schema` 블록이 있는 772쪽을 훑어 찾았다. '''`domainIncludes` 로 그 property 를 쓰는 진짜 schema.org class 를 가리켜야 하고''', 이름은 작은 글자로 시작해야 한다 — 큰 글자면 `schema:` 페이지가 class 의 것으로 읽힌다(`DefaultPageLogic.isSchemaProperty`). 둘 다 `test/schema-org-vocabulary.test.mjs` 가 확인한다.
+
+[[[#!Table tsv 1
+property	쓰는 class	쓰는 곳(aha00a.com)	제안할 만한가
+`designer`	`ComputerLanguage`	프로그래밍 언어 15쪽	'''그렇다'''
+`volume`	`ComicSeries`	만화 19쪽	이 이름으로는 아니다
+`narration`	`Movie`	1쪽	아니다
+`bloodType`	`Person`	1쪽	아니다
+]]]
+
+`designer` — `ComputerLanguage` 는 `Intangible` 이라 `CreativeWork` 의 `creator`·`author` 가 없다. 언어를 누가 설계했는지는 참고서가 가장 먼저 적는 사실이고, 빠진 것은 class 하나의 property 하나다.
+
+`volume` — 단행본으로 몇 권까지 나왔는지다. schema.org 는 TV 시리즈의 시즌·회 수는 세지만 시리즈의 권 수는 세지 않고, `volumeNumber` 는 `PublicationVolume` 한 권의 번호다. 제안한다면 한 권으로 읽히는 이 이름이 아니라 `numberOfVolumes` 같은 이름이어야 한다.
+
+`narration` — 영화의 해설(내레이션)을 맡은 사람이다. schema.org 의 `readBy` 가 같은 일을 `Audiobook` 에만 한다. 새 낱말보다 `readBy` 를 `Movie` 로 넓히는 쪽이 맞는 제안이다.
+
+정의하면 달라지는 것: `schema:designer` 같은 페이지가 생겨 이 위키가 정의한 property 라는 것과 쓰는 class 를 말하고, 값을 «값 (쪽수)» 로 늘어놓는다. 블록의 상자는 «Unknown property» 대신 그 페이지로 가는 링크를 보이고, 페이지 아래 «어느 페이지의 무슨 속성» 목록도 링크가 된다. 편집 미리보기의 추천 property 에도 그 class 에서 나온다. JSON-LD 는 그대로다 — 정의하기 전에도 그 이름으로 나가고 있었다.
+
+'''정의하지 않은 것:''' 위키백과의 정보 상자에서 옮겨 온 이름 — `Services`, `Products`, `Company type`, `Type of business`, `Type of site`(aha00a.com 의 Microsoft, GitHub, letsencrypt.org). property 이름의 모양이 아니고, 맞는 schema.org property 로 옮기거나 지울 데이터다. 그런 이름은 «Unknown property» 로 보이고 링크가 없다. `themeColor` 도 정의하지 않는다 — 위키의 표시용 값이라 JSON-LD 에서 빠지는 따로 다루는 키다(`PageColor.Key`).
 
 === 트리 접붙이기
 

@@ -10,16 +10,16 @@ object SchemaOrgUnit {
 
     // After CalculatedSchemaOrg.isSchemaOrgTerm, which drops the namespaced terms the release
     // bundles from other vocabularies and the two the prefix stripping renames to `type` and
-    // `label`, and plus the classes in public/schema.org/custom.jsonld.
+    // `label`, and plus the four classes and four properties in public/schema.org/custom.jsonld.
     // test/schema-org-vocabulary.test.mjs asserts the schema.org side of these from the file.
-    assertEquals(logics.CalculatedSchemaOrg.mapAll.size, 3027)
+    assertEquals(logics.CalculatedSchemaOrg.mapAll.size, 3031)
     assertEquals(logics.CalculatedSchemaOrg.mapClass.size, 943)
-    assertEquals(logics.CalculatedSchemaOrg.mapProperty.size, 1538)
+    assertEquals(logics.CalculatedSchemaOrg.mapProperty.size, 1542)
 
     // A custom class is a class like any other once merged: it has the parent it declares, so it
     // inherits CreativeWork's properties and sits under it in the tree rather than in the flat
     // "Custom" list renderExistingPages falls back to.
-    assertEquals(logics.CalculatedSchemaOrg.seqCustom.map(_.id), Seq("Standard", "Poem", "Whiskey", "Cognac"))
+    assertEquals(logics.CalculatedSchemaOrg.seqCustom.map(_.id), Seq("Standard", "Poem", "Whiskey", "Cognac", "designer", "volume", "narration", "bloodType"))
     assertEquals(logics.CalculatedSchemaOrg.getClassHierarchy("Standard"), Seq("Standard", "CreativeWork", "Thing"))
     assertEquals(logics.CalculatedSchemaOrg.getClassHierarchy("Poem"), Seq("Poem", "CreativeWork", "Thing"))
     assertEquals(logics.CalculatedSchemaOrg.getClassHierarchy("Whiskey"), Seq("Whiskey", "Product", "Thing"))
@@ -27,10 +27,17 @@ object SchemaOrgUnit {
 
     // Every custom class must name a parent schema.org really has, or it is grafted onto nothing
     // and its pages fall back to the flat list without saying why.
-    logics.CalculatedSchemaOrg.seqCustom.foreach { custom =>
+    logics.CalculatedSchemaOrg.seqCustom.filter(_.schemaType == "Class").foreach { custom =>
       assertEquals(custom.subClassOf.size, 1)
       assertEquals(logics.CalculatedSchemaOrg.mapClass.isDefinedAt(custom.subClassOf.head), true)
     }
+
+    // A custom property is a property like any other once merged, with the classes it names.
+    // test/schema-org-vocabulary.test.mjs checks the file's shape for every entry; this, that it
+    // is read.
+    assertEquals(CalculatedSchemaOrg.mapProperty("designer").domainIncludes, Seq("ComputerLanguage"))
+    assertEquals(CalculatedSchemaOrg.isCustom("designer"), true)
+    assertEquals(CalculatedSchemaOrg.isCustom("director"), false)
 
     // The graft into the tree, which is a separate file from the vocabulary: without it Standard
     // would have a parent in the maps and still be listed in the flat "Custom" section here.

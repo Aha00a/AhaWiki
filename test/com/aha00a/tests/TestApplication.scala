@@ -23,6 +23,12 @@ object TestApplication {
     /** The keys something is kept under, for a spec that pins what a key is made of. */
     def keys: Set[String] = values.keySet.toSet
 
+    /**
+     * Forgets everything, for a spec that puts a page straight into the tables after something has
+     * been drawn: the list of pages a reader may see is kept here, and would not have it.
+     */
+    def clear(): Unit = values.clear()
+
     override def set(key: String, value: Any, expiration: Duration): Unit =
       values.put(key, value)
 

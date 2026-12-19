@@ -349,13 +349,16 @@ object DefaultPageLogic {
    * a 404, which is what these pages did from the moment defining the classes made them exist.
    *
    * The parent is named here rather than linked from the heading because this template draws no
-   * hierarchy for any class, ours or schema.org's.
+   * hierarchy for any class, ours or schema.org's. A property of ours names the classes whose
+   * pages use it instead, which is what it has in place of a parent (custom.jsonld).
    */
   private def schemaSourceLine(schemaType: CalculatedSchemaOrg.SchemaType): String =
-    if (CalculatedSchemaOrg.isCustom(schemaType.id))
-      s"""''schema.org 에 없어서 이 위키가 정의한 class 입니다. 상위는 ["schema:${schemaType.subClassOf.headOption.getOrElse("Thing")}"] 입니다.''"""
-    else
+    if (!CalculatedSchemaOrg.isCustom(schemaType.id))
       s"[https://schema.org/${schemaType.id}]"
+    else if (schemaType.schemaType == "Property")
+      s"""''schema.org 에 없어서 이 위키가 정의한 property 입니다. 쓰는 class 는 ${schemaType.domainIncludes.map(c => s"""["schema:$c"]""").mkString(", ")} 입니다.''"""
+    else
+      s"""''schema.org 에 없어서 이 위키가 정의한 class 입니다. 상위는 ["schema:${schemaType.subClassOf.headOption.getOrElse("Thing")}"] 입니다.''"""
 
   private def schemaClassPageContent(schema: String, schemaType: CalculatedSchemaOrg.SchemaType)(implicit wikiContext: ContextWikiPage, connection: Connection): String = {
     implicit val site: models.tables.Site = wikiContext.site

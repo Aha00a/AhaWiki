@@ -493,10 +493,12 @@ controllerComponents: ControllerComponents,
     import models.tables.CalculatedSchemaOrg
     val listSchemaOrg = CalculatedSchemaOrg.selectWhereValue(name).filter(s => s.and(wikiContext.pageCanSee))
     val mapClsList = listSchemaOrg.groupBy(_.cls)
-    // A class or property schema.org lacks -- a wiki's own, as aha00a.com's programming languages
-    // have `designer` -- has no schema: page, and until 2026-12-19 was a link to a 404 here all
-    // the same (click-sweep's crawl of every schema: page found two). It is a word, as the
-    // #!Schema box shows it (InterpreterSchema.renderPropertyTitle).
+    // A class or property that neither schema.org nor public/schema.org/custom.jsonld defines -- a
+    // label copied from an infobox, as `Services` on aha00a.com's Microsoft -- has no schema: page,
+    // and until 2026-12-19 was a link to a 404 here all the same (click-sweep's crawl of every
+    // schema: page found two). It is a word, as the #!Schema box shows it
+    // (InterpreterSchema.renderPropertyTitle). The other one found, `designer`, was given a page
+    // the same day, in custom.jsonld.
     def term(t: String): String = if (logics.DefaultPageLogic.isDefined(s"schema:$t")) s"[schema:$t $t]" else t
     mapClsList.keys.toSeq.sorted.map(k => {
       s"""==== ${term(k)} ==== #$k-Generated.generated

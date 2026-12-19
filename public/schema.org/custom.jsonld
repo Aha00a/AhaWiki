@@ -1,5 +1,5 @@
 {
-    "comment": "Classes this wiki needs that schema.org does not define. Same shape as the transformed vocabulary beside it, so CalculatedSchemaOrg can merge the two without a second parser. Every entry needs `subClassOf` naming a real schema.org class: that is what gives it a place in the class tree and a set of inherited properties. Whether an entry is also worth proposing to schema.org is a separate question, answered per entry below. See docs/ahawiki.net/'Dev SchemaOrgVocabulary'.",
+    "comment": "Classes and properties this wiki needs that schema.org does not define. Same shape as the transformed vocabulary beside it, so CalculatedSchemaOrg can merge the two without a second parser. A class needs `subClassOf` naming a real schema.org class: that is what gives it a place in the class tree and a set of inherited properties. A property needs `domainIncludes` naming the real classes whose pages use it: that is what suggests it on their pages. Whether an entry is also worth proposing to schema.org is a separate question, answered per entry below. See docs/ahawiki.net/'Dev SchemaOrgVocabulary'.",
     "graph": [
         {
             "id": "Standard",
@@ -24,6 +24,30 @@
             "type": "Class",
             "subClassOf": "Product",
             "comment": "A cognac. A sibling of Whiskey rather than a child of it: cognac is a brandy. Both hang directly off Product because an intermediate — Spirit, or AlcoholicBeverage — would be inventing a branch for two pages. Introduce one when a third kind of drink arrives, not before. Not a candidate to propose, for the reason given under Whiskey."
+        },
+        {
+            "id": "designer",
+            "type": "Property",
+            "domainIncludes": "ComputerLanguage",
+            "comment": "The person or organization who designed a programming language: Dennis Ritchie for C. A ComputerLanguage is an Intangible, so creator and author, which a CreativeWork has, are not among its properties, and schema.org has no other word for it. A candidate to propose: the gap is one property on one class, and who designed a language is the first thing a reference says of it."
+        },
+        {
+            "id": "volume",
+            "type": "Property",
+            "domainIncludes": "ComicSeries",
+            "comment": "How many volumes a comic series has been collected into: 12 for Death Note. schema.org counts a TV series' seasons and episodes, and not a series' volumes; volumeNumber is the number of one PublicationVolume, not how many there are. Not to propose under this name, which reads as one volume: numberOfVolumes would be the proposal."
+        },
+        {
+            "id": "narration",
+            "type": "Property",
+            "domainIncludes": "Movie",
+            "comment": "Who narrates a film: the voice heard over it that belongs to no character. schema.org has readBy, for an Audiobook only. Not a candidate to propose as it is: widening readBy to Movie would say the same without a new word."
+        },
+        {
+            "id": "bloodType",
+            "type": "Property",
+            "domainIncludes": "Person",
+            "comment": "A person's ABO blood type, as A, B, O or AB, with Rh after it when it is known. schema.org's Person has no such property, and its medical vocabulary none for a person. Not a candidate to propose."
         }
     ]
 }

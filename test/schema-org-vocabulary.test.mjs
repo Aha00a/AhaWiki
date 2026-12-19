@@ -47,7 +47,8 @@ test('single-key @id objects were unwrapped to plain strings', () => {
 
 test('the counts match what SchemaOrgUnit pins, so the two cannot drift apart', () => {
     // test/com/aha00a/tests/unit/SchemaOrgUnit.scala asserts these three against the loaded maps.
-    // They are the counts AFTER CalculatedSchemaOrg.isSchemaOrgTerm, which is what the maps hold.
+    // They are the counts AFTER CalculatedSchemaOrg.isSchemaOrgTerm, which is what the maps hold,
+    // less the terms public/schema.org/custom.jsonld adds there: its classes and its properties.
     const kept = schemaOrgTerms(graph);
     assert.equal(kept.length, 3023, 'mapAll');
     assert.equal(countOf(kept, 'Class'), 939, 'mapClass');
@@ -108,19 +109,30 @@ test('the tree names no term the maps have thrown away, bar the one known stray'
     assert.deepEqual(missing.sort(), ['StupidType']);
 });
 
-test('every class we define ourselves names a real schema.org parent', () => {
+test('every class we define ourselves names a real schema.org parent, and every property real classes', () => {
     // A custom class earns its place by declaring a parent: that is what gives it inherited
     // properties and a spot in the class tree instead of the flat "Custom" list, and it is also
     // the whole of a proposal to schema.org. A parent that does not exist grafts onto nothing.
+    // A custom property (since 2026-12-19) names the classes whose pages use it instead: that is
+    // what its page says and what suggests it on those pages. It is spelt with a small letter, or
+    // its schema: page would be read as a class's (DefaultPageLogic.isSchemaProperty).
     const custom = readCustomVocabulary().graph;
     const classes = new Set(schemaOrgTerms(graph).filter((node) => typesOf(node).includes('Class')).map((node) => node.id));
 
     assert.ok(custom.length > 0, 'custom.jsonld should not be empty while the code reads it');
     for (const node of custom) {
         assert.equal(typeof node.id, 'string');
-        assert.deepEqual(typesOf(node), ['Class'], `${node.id}: only classes are supported`);
         assert.equal(typeof node.comment, 'string', `${node.id} needs a comment — it is the tooltip and the proposal`);
         assert.ok(node.comment.length > 40, `${node.id}'s comment should say what it is for`);
+        if (typesOf(node).includes('Property')) {
+            assert.deepEqual(typesOf(node), ['Property'], `${node.id}: a property is nothing else`);
+            assert.match(node.id, /^[a-z][A-Za-z0-9]*$/, `${node.id}: a property's name begins with a small letter`);
+            const domain = [].concat(node.domainIncludes ?? []);
+            assert.ok(domain.length > 0, `${node.id} needs the classes whose pages use it`);
+            for (const cls of domain) assert.ok(classes.has(cls), `${node.id}'s class ${cls} is not a schema.org class`);
+            continue;
+        }
+        assert.deepEqual(typesOf(node), ['Class'], `${node.id}: a class or a property`);
         assert.equal(typeof node.subClassOf, 'string', `${node.id} needs exactly one parent`);
         assert.ok(classes.has(node.subClassOf), `${node.id}'s parent ${node.subClassOf} is not a schema.org class`);
     }

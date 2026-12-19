@@ -46,7 +46,7 @@ name	AhaWiki
 codeRepository	github.com/Aha00a/AhaWiki
 ]]]
 
-값이 다른 페이지의 이름이면, 그 페이지 아래에 클래스와 속성별로 «어느 페이지의 무슨 속성» 이 이 페이지를 가리키는지 목록이 붙습니다. 클래스와 속성은 그 `schema:` 페이지로 가는 링크인데, schema.org 에 없는 것(위키가 지어 쓴 속성, 예를 들어 aha00a.com 의 프로그래밍 언어들이 쓰는 `designer`)은 갈 페이지가 없어 링크 없이 낱말로 적습니다 — 상자에서도 그렇게 보입니다. 2026-12-19 까지는 이것도 링크였고 404 로 갔습니다(`schema:` 페이지를 모두 훑다 찾음).
+값이 다른 페이지의 이름이면, 그 페이지 아래에 클래스와 속성별로 «어느 페이지의 무슨 속성» 이 이 페이지를 가리키는지 목록이 붙습니다. 클래스와 속성은 그 `schema:` 페이지로 가는 링크입니다. schema.org 에 없어도 엔진이 정의한 것(예를 들어 프로그래밍 언어의 `designer`)은 페이지가 있어 링크가 됩니다 — 무엇을 정의했는지는 [Dev SchemaOrgVocabulary] «schema.org 에 없는 class·property 를 직접 정의한다». 둘 다에 없는 것(정보 상자에서 옮겨 온 `Services` 같은 이름)은 갈 페이지가 없어 링크 없이 낱말로 적습니다 — 상자에서도 «Unknown property» 로 보입니다. 2026-12-19 까지는 이것도 링크였고 404 로 갔습니다(`schema:` 페이지를 모두 훑다 찾음).
 
 == 날짜
 
@@ -267,7 +267,7 @@ preview 렌더링에서는 추천 property, schema 계층, 사용 가능한 prop
   * '''[schema:Species] - 생물 종'''
   * '''[schema:Organ] - 장기, 기관'''
 
-`Standard`(표준안)는 2026-09-20 에 생겨서 이 목록에서 뺐습니다. 새 class 를 정의하는 곳과 방법은 [Dev SchemaOrgVocabulary] «schema.org 에 없는 class 를 직접 정의한다».
+`Standard`(표준안)는 2026-09-20 에 생겨서 이 목록에서 뺐습니다. 새 class 를 정의하는 곳과 방법은 [Dev SchemaOrgVocabulary] «schema.org 에 없는 class·property 를 직접 정의한다».
 
 == 참고
 

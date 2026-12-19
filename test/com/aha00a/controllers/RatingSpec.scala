@@ -434,24 +434,41 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
 
   "a page's list of the pages that point at it" should {
     // Under a page, a section names, by class and property, the pages whose schema values are this
-    // page. A property schema.org has links to its schema: page; one it lacks -- a wiki's own, as
-    // aha00a.com's programming languages have designer -- has no such page, and until 2026-12-19
-    // was a link to a 404 all the same. It is a word now, as the #!Schema box shows it.
-    "link a schema.org property, and name a wiki's own without a link" in {
-      // Rows of their own, on a class nothing above lists: brand is schema.org's, designer is not.
+    // page. A property schema.org has links to its schema: page, and so does one this wiki defines
+    // in public/schema.org/custom.jsonld, as designer. One neither has -- a label copied from an
+    // infobox, as Services -- has no such page, and until 2026-12-19 was a link to a 404 all the
+    // same. It is a word now, as the #!Schema box shows it.
+    "link a schema.org property and the wiki's own, and name an unknown one without a link" in {
+      // Rows of their own, on a class nothing above lists.
       db.withConnection { implicit connection =>
         SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Gadget', 'Product', 'brand', 'A Maker')").execute()
         SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Gadget', 'Product', 'designer', 'A Maker')").execute()
+        SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (81, 'Gadget', 'Product', 'Services', 'A Maker')").execute()
       }
       put("Gadget", "= Gadget\nmade by A Maker\n")
       put("A Maker", "= A Maker\nwho makes things\n")
       TestApplication.resetMemoryCaches()
+      // The pages a reader may see are kept from the cases above, without these two; the page of a
+      // property lists only the rows of pages among them.
+      app.injector.instanceOf[SyncCacheApi].asInstanceOf[TestApplication.TestSyncCacheApi].clear()
       val result = route(app, anonymous(GET, "/w/A%20Maker")).get
       status(result) mustBe OK
       val html = contentAsString(result)
       html must include("href=\"/w/schema:brand\"")
-      html must not include "href=\"/w/schema:designer\""
-      Jsoup.parse(html).text() must include("designer of Gadget")
+      html must include("href=\"/w/schema:designer\"")
+      html must not include "href=\"/w/schema:Services\""
+      Jsoup.parse(html).text() must include("Services of Gadget")
+
+      // And the page designer links to is there: what the wiki means by it, that it is the wiki's
+      // own and which class it is for -- not a link to schema.org, where it is a 404 -- and its
+      // values with how many pages hold each.
+      val page = route(app, anonymous(GET, "/w/schema:designer")).get
+      status(page) mustBe OK
+      val property = contentAsString(page)
+      property must include("이 위키가 정의한 property")
+      property must include("href=\"/w/schema:ComputerLanguage\"")
+      property must not include "https://schema.org/designer"
+      Jsoup.parse(property).text() must include("A Maker (1)")
     }
   }
 }
