@@ -8,8 +8,8 @@
 // combined configuration pulled one more file from cdn.mathjax.org on every view. The admin
 // screen had the same shape with esm.sh and stopped for a day when esm.sh ran out of disk
 // (scripts/README.md, "Front-end admin build"); the pages were one CDN incident away from the
-// same. Now the only addresses off this host are Google's services (Maps, AdSense, Fonts,
-// reCAPTCHA on the edit page) and profile pictures.
+// same. Now the only addresses off this host are Google's services (Maps, Fonts, reCAPTCHA on
+// the edit page) and profile pictures. AdSense was one of them until 2026-12-19.
 //
 // The manifest below is the one list. The versions come from package.json; a version is raised
 // by changing it there and running this again. The output directory is emptied first, so a

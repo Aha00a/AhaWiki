@@ -114,9 +114,9 @@
                 }
             </script>
         }
-        @if(contextSite.applicationConf.AhaWiki.google.AdSense.adClient()) {
-            <script data-ad-client="@(contextSite.applicationConf.AhaWiki.google.AdSense.adClient())" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
-        }
+        @* AdSense was loaded here when AhaWiki.google.AdSense.adClient was set, which production
+           still had on 2026-12-19, long after the owner stopped using AdSense: some 280kB of a
+           first visit's 800kB. Taken out that day. /ads.txt still answers from adsTxtContent. *@
 
         <script defer src="@logics.PublicAsset.url("vendor/dayjs/dayjs.min.js")"></script>
 

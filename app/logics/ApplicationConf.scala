@@ -51,8 +51,8 @@ class ApplicationConf @Inject()(configuration: Configuration) {
           }
         }
       }
+      // adClient, which loaded AdSense into every page, went on 2026-12-19 (_baseSkeleton.scala.html).
       object AdSense {
-        def adClient(): String = configuration.getOptional[String](fqn).getOrElse("")
         def adsTxtContent(): String = configuration.getOptional[String](fqn).getOrElse("")
       }
       object reCAPTCHA {
