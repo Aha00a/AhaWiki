@@ -317,6 +317,10 @@ object InterpreterSchema extends TraitInterpreter {
                             {XML.loadString(AhaMarkLink(v).toHtmlString(pageNameSet))}
                             <span class="datePeriod">({MacroPeriod.toHtmlString(v)})</span>
                           </dd>
+                        // A country's code is a link to the country, not a map: Google Maps reads `KR` as
+                        // whatever is named so nearby, and until 2026-12-20 drew a building in Busan.
+                        case v if isLocationKey(key) && AhaMarkLink.isIso3166Code(v.trim) =>
+                          <dd class="schemaFieldValue" property={property}>{mapAndWrapLink(v, pageNameSet)}</dd>
                         case v if isLocationKey(key) =>
                           val mapJavaScriptApiKey = wikiContext.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key()
                           <div class="address">

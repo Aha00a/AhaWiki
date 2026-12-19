@@ -31,7 +31,7 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
 
   private def toCountryFlagEmoji(alpha2Code: String): Option[String] = {
     val code = alpha2Code.trim
-    if (!regexAlpha2.matches(code) || !iso3166Alpha2CodeSet.contains(code)) {
+    if (!isIso3166Alpha2(code)) {
       None
     } else {
       Some(code.map(ch => Character.toChars(0x1F1E6 + (ch - 'A')).mkString).mkString)
@@ -149,6 +149,14 @@ object AhaMarkLink {
   // time (2026-10-07).
   private val iso3166Alpha2CodeSet: Set[String] = java.util.Locale.getISOCountries.toSet
   private val regexAlpha2 = """[A-Z]{2}""".r
+  /** A country's two-letter code, `KR`: the kind a link draws a flag for. */
+  def isIso3166Alpha2(code: String): Boolean = regexAlpha2.matches(code) && iso3166Alpha2CodeSet.contains(code)
+  private val regexSubdivision = """([A-Z]{2})-[A-Z0-9]{1,3}""".r
+  /** A country's code or one of its parts' (ISO 3166-2, `US-NY`): a place a map cannot look up by name. */
+  def isIso3166Code(code: String): Boolean = code match {
+    case regexSubdivision(country) => isIso3166Alpha2(country)
+    case _ => isIso3166Alpha2(code)
+  }
   /**
    * A page link split into the page name and what follows it: an anchor (`#x`) or a query
    * (`?revision=3`).

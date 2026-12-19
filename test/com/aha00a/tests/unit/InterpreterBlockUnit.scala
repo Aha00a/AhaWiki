@@ -604,6 +604,11 @@ object InterpreterBlockUnit {
         val differ = rows("#!Schema Movie\nname\tX\ncontentLocation\tWashington, D.C.\nlocationCreated\tBaltimore, Maryland")
         assertEquals(differ.size, 3)
         assertEquals(differ.select("dd[property]").eachAttr("property").toArray.toSeq, Seq("name", "contentLocation", "locationCreated"))
+        // A country's code, or one of its parts', is a link to it and no map; a place's name is a map.
+        val places = rows("#!Schema Movie\ncontentLocation\tKR\tUS-NY\tTokyo\tZZ")
+        val placeValues = places.select("dd[property=contentLocation]").toArray.toSeq.map(_.asInstanceOf[org.jsoup.nodes.Element])
+        assertEquals(placeValues.map(_.select("iframe").size), Seq(0, 0, 1, 1))
+        assertEquals(placeValues.take(2).map(_.select("a").attr("href")), Seq("/w/KR", "/w/US-NY"))
       }
 
       // A value that is the page's own name is drawn bold rather than as a link to the page it is
