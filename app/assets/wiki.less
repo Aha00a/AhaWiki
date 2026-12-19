@@ -1363,10 +1363,10 @@
 			line-height: 1;
 			vertical-align: middle;
 			cursor: pointer;
-			// On a phone it is pressed with a finger, and it is half a heading high: 12px to 14px,
+			// On a phone it is pressed with a finger, and it is half a heading high: 10px to 14px,
 			// beside the heading's number, which is a link. What takes the press reaches 6px above
-			// and below it, which is 24px, the least WCAG 2.2 asks of a target; not sideways,
-			// where the number is. It looks the same.
+			// and below it -- 24px from 12px, WCAG 2.2's least; a schema box's h5 gets 22px, and its
+			// heading folds the box too. Not sideways, where the number is. It looks the same.
 			@media @widthTablet {
 				position: relative;
 				&::after {

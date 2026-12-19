@@ -14,9 +14,14 @@
 //                         change to js.js or a .less, asked of every page before it is deployed
 //     --phone[=<px>]      in a phone's window, 360px wide unless given: the boxes do not float
 //                         there, but a block's buttons and a table's columns are laid out anew
+//     --measure           with --phone, and what a phone gets wrong, by the rules wiki page Dev
+//                         Less keeps under «휴대폰에서 지키는 것»: a page wider than the window, a
+//                         field whose text is under 16px, a button or field that takes a press
+//                         under 24px high. Also told, and no fault: text under 12px, and what a
+//                         first visit receives -- the cache is off, so every page is a first visit
 //
-// Exit status 0 when everything asked can be pressed, 1 when something cannot or a page could not
-// be asked, 2 when it could not run.
+// Exit status 0 when everything asked can be pressed (and, with --measure, a phone gets nothing
+// wrong), 1 when something cannot or a page could not be asked, 2 when it could not run.
 //
 // Why it exists: a thing that cannot be pressed looks like one that can. In two days of December
 // 2026 it happened four times, and none of them was found by looking. The contents of a page of
@@ -46,10 +51,10 @@ import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { answerMs, cannotRun, isOrigin, openHeadlessChrome, sitePaths, sleep } from './lib/headless-chrome.mjs';
 import { inPage } from './lib/in-page.mjs';
-import { checkoutFileFor, exitStatus, linesOf, reportLines, summarise, toFollow, unpressable } from './lib/click-sweep.mjs';
+import { bytesReceived, checkoutFileFor, exitStatus, linesOf, phoneFaults, reportLines, summarise, toFollow, unpressable } from './lib/click-sweep.mjs';
 import { readable } from './lib/stylesheet-comparison.mjs';
 
-const usage = 'usage: node scripts/click-sweep.mjs <origin, e.g. https://ahawiki.net> [paths-file] [--follow=<path prefix>] [--limit=<n>] [--through=<port>] [--checkout] [--phone[=<px>]]';
+const usage = 'usage: node scripts/click-sweep.mjs <origin, e.g. https://ahawiki.net> [paths-file] [--follow=<path prefix>] [--limit=<n>] [--through=<port>] [--checkout] [--phone[=<px>] [--measure]]';
 const args = process.argv.slice(2);
 const [origin, pathsFile, ...tooMany] = args.filter((a) => !a.startsWith('--'));
 const flags = new Map(args.filter((a) => a.startsWith('--')).map((a) => {
@@ -62,9 +67,11 @@ const through = flags.has('through') ? Number(flags.get('through')) : null;
 const checkout = flags.get('checkout') === true;
 // A phone's width: 360px, the narrowest the owner's checks go by besides 320, unless given.
 const phone = flags.has('phone') ? (flags.get('phone') === true ? 360 : Number(flags.get('phone'))) : null;
+const measure = flags.get('measure') === true;
 if (
   !isOrigin(origin) || tooMany.length
-  || [...flags.keys()].some((name) => !['follow', 'limit', 'through', 'checkout', 'phone'].includes(name))
+  || [...flags.keys()].some((name) => !['follow', 'limit', 'through', 'checkout', 'phone', 'measure'].includes(name))
+  || (flags.has('measure') && !(measure && phone))
   || (flags.has('follow') && !String(followPrefix).startsWith('/'))
   || !(Number.isInteger(limit) && limit >= 0)
   || (flags.has('through') && !(Number.isInteger(through) && through > 0 && through < 65536))
@@ -85,10 +92,13 @@ try {
   browser = await openHeadlessChrome({ profilePrefix: 'click-sweep-', width: 1280, height: 900, domains: ['Page', 'Runtime', 'Network'] });
   // Chrome makes no window narrower than about 500px; a phone's is the page's to be told.
   if (phone) await browser.send('Emulation.setDeviceMetricsOverride', { width: phone, height: 780, deviceScaleFactor: 2, mobile: true });
+  // What a first visit receives is what a phone on a slow line waits for. With the cache on, every
+  // page after the first would have the stylesheets and fonts already.
+  if (measure) await browser.send('Network.setCacheDisabled', { cacheDisabled: true });
 } catch (e) {
   cannotRun(String(e));
 }
-const asking = [phone ? `in a window ${phone}px wide` : 'in a window 1280px wide', checkout ? "with this checkout's scripts and stylesheets" : '', through ? `through 127.0.0.1:${through}` : ''];
+const asking = [phone ? `in a window ${phone}px wide` : 'in a window 1280px wide', measure ? 'measuring what a phone gets wrong, the cache off' : '', checkout ? "with this checkout's scripts and stylesheets" : '', through ? `through 127.0.0.1:${through}` : ''];
 console.log(`asking ${paths.length} pages of ${origin}${followPrefix ? ` and those under ${followPrefix}` : ''}, ${asking.filter(Boolean).join(', ')}\n`);
 
 // --through and --checkout: every request for the site is held, and answered here. A file of this
@@ -151,9 +161,16 @@ async function ask(path) {
   // What the page does to itself after it has loaded: js.js puts the blocks' buttons where they
   // go and says which elements take a click.
   await sleep(settleMs);
+  // Counted before anything is asked: asking scrolls the page, and a picture further down that is
+  // loaded only when it comes into view would be counted as part of the first visit.
+  const bytes = measure ? bytesReceived(browser.events, origin) : null;
   const ran = await browser.evaluate(`${question}\n'ran'`);
   if (ran !== 'ran') return { error: `the question could not be put to the page: ${ran?.error ?? ran}` };
-  return browser.evaluate(inPage(unpressable, followPrefix));
+  const pressing = await browser.evaluate(inPage(unpressable, followPrefix));
+  if (!measure || pressing.error) return pressing;
+  const measured = await browser.evaluate(inPage(phoneFaults));
+  if (measured.error) return { error: `the page could not be measured: ${measured.error}` };
+  return { ...pressing, phone: measured, bytes };
 }
 
 const rows = [];
@@ -176,9 +193,10 @@ for (let i = 0; i < queue.length; i++) {
     followed += fresh.length;
     queue.push(...fresh);
   }
-  const state = row.error ? 'FAILED ' : row.found.length ? 'COVERED' : 'ok     ';
+  const state = row.error ? 'FAILED ' : row.found.length ? 'COVERED' : row.phone?.found.length ? 'PHONE  ' : 'ok     ';
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  console.log(`${state} ${readable(path)} (${seconds}s)${linesOf(row).slice(0, 8).map((x) => `\n    ${x}`).join('')}${linesOf(row).length > 8 ? `\n    ... and ${linesOf(row).length - 8} more` : ''}`);
+  const received = row.bytes ? `, ${Math.round(row.bytes.all / 1024)}kB` : '';
+  console.log(`${state} ${readable(path)} (${seconds}s${received})${linesOf(row).slice(0, 8).map((x) => `\n    ${x}`).join('')}${linesOf(row).length > 8 ? `\n    ... and ${linesOf(row).length - 8} more` : ''}`);
   // Whatever the page still runs or loads stops here, so it cannot hold up the next one.
   await browser.send('Page.stopLoading', {}, 5000);
 }

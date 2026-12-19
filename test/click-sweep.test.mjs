@@ -11,7 +11,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { inPage } from '../scripts/lib/in-page.mjs';
-import { checkoutFileFor, exitStatus, kindOf, linesOf, reportLines, summarise, toFollow, unpressable } from '../scripts/lib/click-sweep.mjs';
+import { bytesReceived, checkoutFileFor, exitStatus, kindOf, linesOf, phoneFaults, reportLines, summarise, toFollow, unpressable } from '../scripts/lib/click-sweep.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -35,9 +35,10 @@ test('the page is asked by the file the harnesses ask by', () => {
   const question = path.join(rootDir, 'test', 'manual', 'lib', 'floating-box.js');
   assert.ok(fs.existsSync(question));
   const source = fs.readFileSync(question, 'utf8');
-  for (const name of ['whatIsOver', 'namedForAReport', 'linksUnderSomething']) assert.ok(source.includes(`window.${name} = `), name);
+  for (const name of ['whatIsOver', 'namedForAReport', 'linksUnderSomething', 'pressedAt', 'pressAt', 'isDrawn', 'wordsOf']) assert.ok(source.includes(`window.${name} = `), name);
   assert.ok(fs.readFileSync(path.join(rootDir, 'scripts', 'click-sweep.mjs'), 'utf8').includes("'test', 'manual', 'lib', 'floating-box.js'"));
-  for (const harness of ['contents-float', 'table-sticky']) {
+  // phone-layout asks how high a button takes a press, as --measure does.
+  for (const harness of ['contents-float', 'table-sticky', 'phone-layout']) {
     assert.ok(fs.readFileSync(path.join(rootDir, 'test', 'manual', harness, 'index.html'), 'utf8').includes('../lib/floating-box.js'), harness);
   }
 });
@@ -122,6 +123,78 @@ test('--checkout answers what /public/ serves from public/ or, for a stylesheet,
   assert.equal(checkoutFileFor('/public/js/%2e%2e/%2e%2e/AGENTS.md', () => true), null);
   assert.equal(checkoutFileFor('/public/js//js.js', () => true), null);
   assert.equal(checkoutFileFor('/public/%E0%A4%A', () => true), null, 'a spelling that is not a name');
+});
+
+// --measure: what a phone gets wrong, on a page that was measured in a phone's window.
+const measured = (pagePath, found = [], smallText = [], bytes = { all: 300 * 1024, offOrigin: 0, requests: 20 }) => ({
+  ...asked(pagePath), phone: { asked: { fields: 2, targets: 6 }, found, smallText }, bytes,
+});
+const smallField = { kind: 'field', what: 'Limit', where: 'input#limit', detail: '13px' };
+const lowButton = { kind: 'target', what: 'Toggle', where: 'button.tocToggle', detail: '15x14', instead: 'below it, a.headingNumber' };
+const wide = { kind: 'wider', what: '', where: 'img#shot', detail: 'reaches 674px of a 674px page in a 360px window' };
+
+test('the measuring function sent to the page is an expression on its own', () => {
+  assert.doesNotThrow(() => new vm.Script(inPage(phoneFaults)));
+});
+
+test('a measured page says one line for each thing a phone gets wrong, after what cannot be pressed', () => {
+  assert.deepEqual(linesOf(measured('/w/A')), []);
+  assert.deepEqual(linesOf({ ...measured('/w/A', [smallField, lowButton, wide]), found: [dead] }), [
+    'link «CreativeWork» in Markdown is under div.HeadingWrapper',
+    'field «Limit» input#limit has 13px text, under 16px',
+    '«Toggle» button.tocToggle is 15x14, and a press under 24px high goes below it, a.headingNumber',
+    'img#shot sticks out of the window: it reaches 674px of a 674px page in a 360px window',
+  ]);
+});
+
+test('a phone\'s faults are counted apart, and the same one on many pages is told once', () => {
+  const s = summarise([measured('/w/A', [smallField]), measured('/w/B', [smallField, lowButton]), measured('/w/C', [], [{ where: 'small', size: 11, count: 3 }]), asked('/w/D')]);
+  assert.equal(s.withFaults, 0, 'nothing that cannot be pressed');
+  assert.equal(s.phone.pages, 3, 'a page asked without --measure is not counted as measured');
+  assert.equal(s.phone.withFaults, 2);
+  assert.deepEqual(s.phone.asked, { fields: 6, targets: 18 });
+  assert.deepEqual([s.phone.wider, s.phone.smallFields, s.phone.smallTargets], [0, 2, 1]);
+  assert.deepEqual(s.phone.faults.map((f) => [f.kind, f.where, f.count, f.pages.length]), [['field', 'input', 2, 2], ['target', 'button.tocToggle', 1, 1]]);
+  assert.equal(summarise([asked('/w/A')]).phone, null, 'a run without --measure has no phone summary');
+});
+
+test('a phone\'s fault fails the run; small text and bytes do not', () => {
+  assert.equal(exitStatus(summarise([measured('/w/A'), measured('/w/B', [lowButton])])), 1);
+  assert.equal(exitStatus(summarise([measured('/w/A', [], [{ where: 'small', size: 11, count: 9 }], { all: 5e6, offOrigin: 4e6, requests: 90 })])), 0);
+});
+
+test('the report says what a phone gets wrong, the small text, and what a first visit received', () => {
+  const lines = reportLines(summarise([
+    measured('/w/A', [smallField], [{ where: 'small', size: 11, count: 2 }], { all: 400 * 1024, offOrigin: 130 * 1024, requests: 30 }),
+    measured('/w/B', [smallField], [], { all: 200 * 1024, offOrigin: 0, requests: 10 }),
+    measured('/w/C', [], [], { all: 300 * 1024, offOrigin: 0, requests: 20 }),
+  ]));
+  for (const line of [
+    "in a phone's window: 2 of 3 pages with something a phone gets wrong",
+    '  pages wider than the window: 0',
+    '  fields: 6 asked, 2 with text under 16px',
+    '  buttons and fields: 18 asked, 0 taking a press under 24px high',
+    '  2 fields input with text under 16px, on 2 pages: /w/A, /w/B',
+    'text under 12px, which no rule forbids yet (wiki page Dev Less), on 1 page, the most first',
+    '  2 in small at 11px, on 1 page',
+    'received on a first visit, before anything is scrolled: 300kB the median page; the most',
+    '  400kB /w/A, 130kB of it from other sites',
+    '  200kB /w/B',
+  ]) assert.ok(lines.includes(line), `${line}\n---\n${lines.join('\n')}`);
+});
+
+test('the bytes a page received are what came over the wire, and what came from elsewhere is told apart', () => {
+  const events = [
+    { method: 'Network.requestWillBeSent', params: { requestId: '1', request: { url: 'https://ahawiki.net/w/A' } } },
+    { method: 'Network.requestWillBeSent', params: { requestId: '2', request: { url: 'https://fonts.gstatic.com/s/notosans/x.ttf' } } },
+    { method: 'Network.requestWillBeSent', params: { requestId: '3', request: { url: 'https://ahawiki.net.example/trick.js' } } },
+    { method: 'Network.requestWillBeSent', params: { requestId: '4', request: { url: 'https://ahawiki.net/public/js/js.js' } } },
+    { method: 'Network.loadingFinished', params: { requestId: '1', encodedDataLength: 1000 } },
+    { method: 'Network.loadingFinished', params: { requestId: '2', encodedDataLength: 200 } },
+    { method: 'Network.loadingFinished', params: { requestId: '3', encodedDataLength: 30 } },
+    // One still loading is not counted.
+  ];
+  assert.deepEqual(bytesReceived(events, 'https://ahawiki.net'), { all: 1230, offOrigin: 230, requests: 3 });
 });
 
 test('following takes each page once, and no more than there is room for', () => {

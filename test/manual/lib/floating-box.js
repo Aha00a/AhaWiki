@@ -3,8 +3,9 @@
 // asked and not looked at.
 //
 // Shared by the harnesses that put a page's blocks beside a box floating at the right
-// (table-sticky, contents-float) and by scripts/click-sweep.mjs, which asks it of a site's pages.
-// One file, so that a harness and the sweep cannot come to mean different things by "on top".
+// (table-sticky, contents-float), by phone-layout, which asks how high a small button takes a
+// press, and by scripts/click-sweep.mjs, which asks both of a site's pages. One file, so that a
+// harness and the sweep cannot come to mean different things by "on top", or by "takes a press".
 (function () {
     'use strict';
 
@@ -62,6 +63,38 @@
         }
         return line;
     }
+
+    // Whether a press `dy` px above or below the element's middle, on its own line, lands on it: on
+    // the element, on something in it, or on one of its labels, which pass a press on to it. A small
+    // button that takes a press 24px high has an invisible ::after doing it, which belongs to the
+    // element, and its box does not show. The phone-layout harness and click-sweep.mjs --measure
+    // ask by this.
+    window.pressedAt = function (element, dy) {
+        var hit = window.pressAt(element, dy);
+        if (!hit) return false;
+        if (hit === element || element.contains(hit)) return true;
+        return Array.prototype.some.call(element.labels || [], function (label) { return label === hit || label.contains(hit); });
+    };
+
+    // What a press `dy` px above or below the element's middle lands on: the topmost element there.
+    window.pressAt = function (element, dy) {
+        var r = element.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy);
+    };
+
+    // Whether an element is drawn at all: a thing not drawn, or hidden on purpose, is not there to
+    // be pressed, or read.
+    window.isDrawn = function (element) {
+        var style = getComputedStyle(element);
+        return style.visibility !== 'hidden' && style.display !== 'none' && element.getClientRects().length > 0;
+    };
+
+    // The words a report names an element by: what it says, or else what it is called.
+    window.wordsOf = function (element) {
+        var words = element.textContent || element.getAttribute('aria-label') || element.getAttribute('title')
+            || element.getAttribute('placeholder') || element.getAttribute('name') || '';
+        return words.trim().replace(/\s+/g, ' ').slice(0, 40);
+    };
 
     // How a harness or the sweep names an element in a line of its report.
     window.namedForAReport = function (element) {

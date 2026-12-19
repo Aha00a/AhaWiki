@@ -11,7 +11,8 @@ It checks, at each width:
   Copyable's field. iOS Safari zooms the page in when a smaller one is pressed;
 - the fold button js.js puts on a heading, and the contents box's button, take a press 11px above
   and below their middle -- 24px, though they look as before -- and the heading's number beside
-  the fold button can still be pressed;
+  the fold button can still be pressed. Asked by `pressedAt` of `test/manual/lib/floating-box.js`,
+  which `scripts/click-sweep.mjs --phone --measure` asks every page of a site by;
 - a picture wider than the page is drawn as wide as the page, and the page is no wider than the
   frame;
 - a `#!WikiSyntaxPreview`'s Raw stands above its Preview, as wide as it;

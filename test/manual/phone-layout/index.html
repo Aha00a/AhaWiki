@@ -73,19 +73,17 @@ async function drawn(width) {
         + '<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">'
         + '<link rel="stylesheet" href="../../../app/assets/less.css"><link rel="stylesheet" href="../../../app/assets/wiki.css"><link rel="stylesheet" href="../../../app/assets/interpreter.css">'
         + '<script src="../../../public/vendor/jquery/jquery.min.js"><\/script><script src="../../../public/js/js.js"><\/script>'
+        // What takes a press, asked by the file scripts/click-sweep.mjs --measure asks by.
+        + '<script src="../lib/floating-box.js"><\/script>'
         + '</head><body class="AhaWiki no-mathjax">' + page + '</body></html>');
     inside.close();
-    for (let i = 0; i < 100 && !(inside.readyState === 'complete' && inside.querySelector('.InterpreterRenderFoldToggle')); i++) await wait(50);
+    for (let i = 0; i < 100 && !(inside.readyState === 'complete' && inside.querySelector('.InterpreterRenderFoldToggle') && frame.contentWindow.pressedAt); i++) await wait(50);
     await wait(300);
     return { frame, doc: inside, win: frame.contentWindow };
 }
 
-// What takes a press `dy` px above or below the element's middle, on its own line.
-function pressedAt(win, element, dy) {
-    const r = element.getBoundingClientRect();
-    const hit = win.document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy);
-    return hit === element || (hit && element.contains(hit));
-}
+// Whether a press `dy` px above or below the element's middle lands on it (test/manual/lib/floating-box.js).
+const pressedAt = (win, element, dy) => win.pressedAt(element, dy);
 
 (async () => {
     for (const width of [360, 320]) {

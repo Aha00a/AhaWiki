@@ -23,8 +23,8 @@ worse, what the exit status is — runs in `npm test` without a browser.
 failing, or not done. Apart from the script for the same reason.
 
 `lib/click-sweep.mjs` is what `click-sweep.mjs` asks of a page and how it reads the answers:
-what lies over what, on how many pages, and whether the run was clean. Apart from the script for
-the same reason again.
+what lies over what, what a phone gets wrong, on how many pages, and whether the run was clean.
+Apart from the script for the same reason again.
 
 `lib/in-page.mjs` is how a script hands a page a function to run: its source, with its
 arguments. It was part of `lib/stylesheet-comparison.mjs` until `click-sweep.mjs` needed it too.
@@ -345,6 +345,7 @@ node scripts/click-sweep.mjs https://aha00a.com start.txt --follow=/w/schema: --
 node scripts/click-sweep.mjs https://ahawiki.net --through=18000  # an instance behind a tunnel
 node scripts/click-sweep.mjs https://ahawiki.net --checkout        # with this checkout's js and css
 node scripts/click-sweep.mjs https://ahawiki.net --phone           # in a window 360px wide
+node scripts/click-sweep.mjs https://ahawiki.net --phone --measure # and what a phone gets wrong
 ```
 
 Exit status 0 when everything asked can be pressed, 1 when something cannot or a page could not
@@ -391,6 +392,19 @@ Run it before deploying a change to what lies over what in a page: `position`, `
    window narrower than about 500px, so the page is told it is on one. The boxes do not float
    there, but a heading's Edit button follows the title's last word, a table's columns are laid
    out anew, and a block's buttons may come to lie on each other.
+ * `--measure`, with `--phone`, also asks what a phone gets wrong, by the rules wiki page
+   `Dev Less` keeps under «휴대폰에서 지키는 것»: a page wider than the window, and what sticks
+   out of it; a field whose text is under 16px, which iOS zooms the page in on; a button or field
+   that takes a press under 24px high where a press beside it goes to something else to be
+   pressed. A press that goes to nothing pressable passes, as WCAG 2.2's spacing exception has it,
+   and so does one that goes to what the button is part of: a schema box's heading folds the box
+   as the fold button in it does. These fail the run. Told as well, and failing nothing: the text
+   drawn under 12px, which no rule forbids yet, and what a first visit receives before anything
+   is scrolled -- the cache is off, so every page is a first visit, and what came from other sites
+   is told apart. How high a button takes a press is asked by `floating-box.js` too, by the
+   function the harness `phone-layout` asks by. It was written on 2026-12-19, after a survey of
+   242 pages at 360px by a script that was never kept: the survey found what the rules mend, and
+   the next survey would have had to be written again.
  * Not asked: a thing that is not drawn, and one scrolled out of a box that scrolls sideways --
    the far columns of a wide table. Not seen at all: a page that needs a login, and what a page
    draws only after a click.
