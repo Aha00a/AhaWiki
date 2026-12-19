@@ -175,6 +175,15 @@ Everything inside the brackets is the page name, spaces included; write the alia
 
 판정은 `AhaMarkLink.splitSuffix` 가 하고, `AhaMarkLinkSpec` 이 확인합니다.
 
+=== 저장하는 링크는 이름만 (2026-12-19)
+링크를 저장할 때도 위와 같은 판정으로 '''페이지 이름만''' 남깁니다. `[끄적끄적201008#D2010-08-14 2010-08-14]` 는 «끄적끄적201008» 로 가는 링크로, `[Page?revision=3]` 은 «Page» 로 가는 링크로 저장됩니다. `#!redirect Page#절` 도 Page 로 갑니다.
+
+저장한 링크(`CalculatedLink`)는 [MacroBacklinks|Backlinks], 백링크 API, [MacroAdjacentPages|관련 문서 그래프], 페이지 지도, `#!Map` 이 페이지를 찾는 표입니다. 그 전에는 `#…` 와 `?…=…` 까지 이름으로 저장해서, 이런 링크를 그 페이지의 것으로 세지 못했습니다. aha00a.com 의 «26년 (ComicSeries)» 는 옛 서명으로 끄적끄적201008 을 가리키는데 그 백링크에 나오지 않았고, 그래프에는 «끄적끄적201008#D2010-08-14» 라는 점이 따로 생겼습니다. 화면의 링크는 멀쩡했습니다. 주소를 만드는 쪽은 처음부터 이름과 `#…` 를 나눴고, 저장하는 쪽만 나누지 않았기 때문입니다. 이제 둘이 한 판정을 씁니다(`AhaMarkLink.toLink`).
+
+이미 저장된 링크는 그 페이지를 다시 계산할 때 바뀝니다. 페이지를 고칠 때, 계산한 지 `PageLogic.ViewRecalculationInterval` 이 지난 페이지를 볼 때, 관리자가 `POST /api/Admin/Site/:seq/Calculate` 로 한 페이지씩 줄 세울 때입니다.
+
+Markdown 블록의 링크(`[글](주소)`)는 손대지 않았습니다. 그것은 페이지 이름이 아니라 쓴 주소 그대로(`/w/FrontPage`) 저장되는, 따로 된 문제입니다.
+
 === 그 페이지 자신으로 가는 링크 (2026-12-05)
 링크의 대상이 지금 그리는 페이지 자신이면 링크로 만들지 않고 '''굵은 글씨'''로 씁니다. 글자는 다른 링크와 똑같이 글자로 냅니다 — `&` 는 `&amp;` 로, `<` 는 `&lt;` 로.
 

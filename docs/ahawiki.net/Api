@@ -148,6 +148,7 @@ curl "https://ahawiki.net/api/v1/backlinks/Dev%20Page"   -H "Authorization: Bear
  * '''없는 페이지에도 답합니다.''' 지우거나 이름을 바꾸기 전에, 또는 이미 없는 페이지를 아직 누가 가리키는지 볼 때 쓰는 것이라서입니다.
  * 읽을 수 있는 페이지만 나옵니다. 그 페이지 자체를 읽을 수 없으면 `403` 입니다.
  * 링크는 저장 뒤 페이지 계산이 쓰는 표(`CalculatedLink`)에서 읽습니다. 방금 저장한 링크는 계산이 닿기 전 잠깐 빠질 수 있습니다.
+ * `[Dev Page#절]` 처럼 앵커나 쿼리가 붙은 링크도 `Dev Page` 로 셉니다 — [InterpreterWiki] 의 «저장하는 링크는 이름만».
 
 == Batch 페이지 메타 조회
 

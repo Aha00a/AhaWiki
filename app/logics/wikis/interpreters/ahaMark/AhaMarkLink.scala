@@ -15,6 +15,11 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
 
   import AhaMarkLink._
 
+  // The page a link goes to, and what follows its name: the address is drawn from both, and the
+  // link is stored by the name alone. One split for the two, so they cannot come to disagree; until
+  // 2026-12-19 only the address split it.
+  private lazy val nameAndSuffix: (String, String) = splitSuffix(uriNormalized)
+
   private def toCountryFlagEmoji(alpha2Code: String): Option[String] = {
     val code = alpha2Code.trim
     if (!regexAlpha2.matches(code) || !iso3166Alpha2CodeSet.contains(code)) {
@@ -58,7 +63,7 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       } else {
         None
       }
-      val (pageName, suffix) = splitSuffix(uriNormalized)
+      val (pageName, suffix) = nameAndSuffix
       // A `?` left in the name is escaped, or the browser would read the rest as a query.
       val href: String = if (external || isStartsWithHash || isStartsWithQuestionMark) uriNormalized else s"/w/${pageName.replace("?", "%3F")}$suffix"
       val attrTarget: String = if (external) """ target="_blank" rel="noopener"""" else ""
@@ -116,7 +121,19 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
     }
   }
 
-  def toLink(src: String): CalculatedLink = CalculatedLink(src, uriNormalized, alias)
+  /**
+   * The link as stored, which backlinks, the adjacent-pages graph and the page map look a page up
+   * by: to the page, without the anchor or query after its name. Until 2026-12-19 those were stored
+   * with it, and `[끄적끄적201008#D2010-08-14 2010-08-14]` was not among the backlinks of
+   * 끄적끄적201008. An address outside the wiki, which the page calculation leaves out, and a link
+   * with no page name (`#x`, `?q=10`, which `InterpreterWiki.extractLinkMarkup` leaves out) are
+   * stored as written.
+   */
+  def toLink(src: String): CalculatedLink = {
+    val pageName = nameAndSuffix._1
+    val dst = if (logics.wikis.PageNameLogic.isExternal(uri) || pageName.isEmpty) uriNormalized else pageName
+    CalculatedLink(src, dst, alias)
+  }
 
   override def toHtml: Elem = XML.loadString(toHtmlString())
 }

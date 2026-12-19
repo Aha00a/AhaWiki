@@ -473,6 +473,14 @@ object InterpreterBlockUnit {
       // adjacent-pages graph asked /api/links for it and got a 404.
       assertEquals(InterpreterWiki.toSeqLink("[#section] [#section label] [?q=10] [?q=10 label] [b]").toList, Seq(CalculatedLink("UnitTest", "b", "")))
 
+      // A link to a place in another page, or with a query, is a link to that page. Until
+      // 2026-12-19 what followed the name was stored with it, so a page's backlinks left such a link
+      // out and the adjacent-pages graph drew a page of its own for it.
+      assertEquals(InterpreterWiki.toSeqLink("[끄적끄적201008#D2010-08-14 2010-08-14]").toList, Seq(CalculatedLink("UnitTest", "끄적끄적201008", "2010-08-14")))
+      assertEquals(InterpreterWiki.toSeqLink("[Page?revision=3]").toList, Seq(CalculatedLink("UnitTest", "Page", "")))
+      assertEquals(InterpreterWiki.toSeqLink("#!redirect Page#section\n").toList, Seq(CalculatedLink("UnitTest", "Page", "redirect")))
+      assertEquals(InterpreterWiki.toSeqLink("#!redirect Page\n").toList, Seq(CalculatedLink("UnitTest", "Page", "redirect")))
+
       // A link does not span lines, as the renderer draws it. An unclosed [ -- a half-open interval
       // in a note -- used to run to the next ] and become a link named after the text in between.
       assertEquals(InterpreterWiki.toSeqLink("index in [0, size) - half open\n\n== Counting ==\nsee [b]").toList, Seq(CalculatedLink("UnitTest", "b", "")))

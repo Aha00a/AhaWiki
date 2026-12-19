@@ -75,4 +75,33 @@ class AhaMarkLinkSpec extends AnyFreeSpec with EmptyContextWikiPage {
     assert(html.contains("""href="/w/Page?revision=3""""))
     assert(!html.contains("missing"))
   }
+
+  // What is stored is what backlinks, the adjacent-pages graph and the page map look a page up by,
+  // so it is the page's name, split off as the address's is. Until 2026-12-19 the anchor or query
+  // was stored with it, and `[끄적끄적201008#D2010-08-14 2010-08-14]` was not among the backlinks of
+  // 끄적끄적201008.
+  "the link it is stored as" - {
+    "goes to the page, not to a place in it" in {
+      assert(AhaMarkLink("끄적끄적201008#D2010-08-14", "2010-08-14").toLink("26년").dst === "끄적끄적201008")
+      assert(AhaMarkLink("wiki:Page#section").toLink("Src").dst === "Page")
+    }
+
+    "leaves out a query" in {
+      assert(AhaMarkLink("Page?revision=3").toLink("Src").dst === "Page")
+    }
+
+    "keeps a ? that does not start a query" in {
+      assert(AhaMarkLink("What If...?: Season One").toLink("Src").dst === "What If...?: Season One")
+    }
+
+    "keeps where it is from and its alias" in {
+      val link = AhaMarkLink("Page#section", "here").toLink("Src")
+
+      assert((link.src, link.alias) === ("Src", "here"))
+    }
+
+    "leaves an address outside the wiki whole" in {
+      assert(AhaMarkLink("https://example.com/a?b=1#c").toLink("Src").dst === "https://example.com/a?b=1#c")
+    }
+  }
 }
