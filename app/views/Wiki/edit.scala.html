@@ -48,8 +48,10 @@
 } {
     <script defer src="@logics.PublicAsset.url("js/Wiki/edit.hotkeyAlt.js")"></script>
     <script defer src="@logics.PublicAsset.url("js/Wiki/edit.divider.js")"></script>
+    @* Before the article, not in it: it covers the whole window while a file is dragged over, and
+       the article is a stacking context of its own (.wikiContent in wiki.less), under the bar. *@
+    <div id="uploadDragOverlay" class="uploadDragOverlay">@t("dropToUpload")</div>
     <div class="wikiContent">
-        <div id="uploadDragOverlay" class="uploadDragOverlay">@t("dropToUpload")</div>
         <div class="limitWidth">
             <h1>@t("title") - <a href="?">@page.name</a></h1>
             @partialRange.map { case (lineStart, lineEnd) =>

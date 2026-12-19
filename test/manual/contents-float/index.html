@@ -63,6 +63,18 @@
 <div class="InterpreterRenderMetaWrapper Markdown" id="wordsWrapper" style="position: relative;" data-edit-link="#edit" data-edit-title="Edit (r0, L2-L4)"><div class="InterpreterRenderContent"><p id="words">The country of origin of something, including products as well as creative works such as movie and TV content.</p><p>In the case of TV and movie, this would be the country of the principle offices of the production company or individual responsible for the movie. For other kinds of <a href="#second" id="secondLink">CreativeWork</a> it is difficult to say.</p></div></div>
 <div style="clear: both"></div>
 
+<!-- A block no rule of its own keeps off the contents: an author's #!Html, a box as wide as the
+     page. js.js lets it take a block's clicks, as it does any block's first element. -->
+<div><div class="toc" id="htmlContents"><div class="tocBody"><div><p><a href="#html">Harness</a></p><ul></ul></div></div></div></div>
+<div class="InterpreterRenderMetaWrapper Html" id="htmlWrapper" style="position: relative;" data-edit-link="#edit" data-edit-title="Edit (r0, L9-L11)"><div class="InterpreterRenderContent"><div id="html" style="min-height: 120px; border: 1px dashed #999;">An author's own box, as wide as the page, with <a href="#inside" id="htmlLink">a link in it</a>.</div></div></div>
+<div style="clear: both"></div>
+
+<!-- A #!Schema block: its box floats at the right itself, inside the block's wrapper, and the
+     block's Edit button lies on the box's corner. -->
+<div class="InterpreterRenderMetaWrapper Schema" id="schemaWrapper" style="position: relative;" data-edit-link="#edit" data-edit-title="Edit (r0, L1-L4)"><div class="InterpreterRenderContent"><div class="InterpreterSchema" id="schemaBox"><dl vocab="https://schema.org/" typeof="Movie"><h5 class="schemaClassTitle">Movie</h5><div class="schemaFields"><div class="schemaFieldRow"><dt class="schemaFieldKey">Name</dt><dd class="schemaFieldValue">A Film</dd></div><div class="schemaFieldRow"><dt class="schemaFieldKey">Director</dt><dd class="schemaFieldValue"><a href="#maker">KOZUKA Ryota</a></dd></div></div></dl></div></div></div>
+<p>The page's words stand beside the box.</p>
+<div style="clear: both"></div>
+
 </div>
 </div>
 </div>
@@ -81,7 +93,7 @@ const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimatio
 const px = (n) => Math.round(n * 10) / 10 + 'px';
 
 // Contents long enough to reach well past the words and the heading a block comes after.
-for (const id of ['boardContents', 'deckContents', 'wordsContents']) {
+for (const id of ['boardContents', 'deckContents', 'wordsContents', 'htmlContents']) {
     for (let i = 1; i <= 14; i++) document.querySelector(`#${id} ul`).insertAdjacentHTML('beforeend', `<li><a href="#${id}">Section ${i}</a></li>`);
 }
 
@@ -157,6 +169,56 @@ for (const id of ['boardContents', 'deckContents', 'wordsContents']) {
         const under = window.linksUnderSomething(contents);
         check(under.length === 0, 'words: every link of its contents is on top, to be pressed',
             `${under.length} of ${contents.querySelectorAll('a').length} are not: ${under.slice(0, 2).join('; ')}`);
+    }
+
+    // What floats is over the blocks, whatever the block. Until 2026-12-19 each kind of block
+    // that could lie under the contents had a rule of its own to keep it off them -- a table's
+    // box, a query, a board, a deck, a paragraph of Markdown -- and one nobody had thought of
+    // took the contents' clicks again. This one has no such rule.
+    {
+        const contents = document.getElementById('htmlContents');
+        const block = document.getElementById('html').getBoundingClientRect(), box = contents.getBoundingClientRect();
+        check(block.right > box.left && block.top < box.bottom && block.bottom > box.top, 'html: the block does lie under its contents',
+            `block ${px(block.left)}..${px(block.right)}, contents ${px(box.left)}..${px(box.right)}`);
+        const under = window.linksUnderSomething(contents);
+        check(under.length === 0, 'html: and every link of the contents is on top all the same',
+            `${under.length} of ${contents.querySelectorAll('a').length} are not: ${under.slice(0, 2).join('; ')}`);
+        const link = document.getElementById('htmlLink');
+        link.scrollIntoView({ block: 'center' });
+        const at = link.getClientRects()[0];
+        check(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2) === link, 'html: the block\'s own link can be pressed');
+    }
+
+    // A box that floats is lifted over the blocks, and a #!Schema box is in a block of its own
+    // whose Edit button lies on the box: the button is lifted with it.
+    {
+        const button = document.querySelector('#schemaWrapper a.InterpreterRenderEditLink');
+        const box = document.getElementById('schemaBox');
+        check(!!button && getComputedStyle(box).float === 'right', 'schema: the box floats, and its block has an Edit button');
+        if (button) {
+            button.scrollIntoView({ block: 'center' });
+            const at = button.getBoundingClientRect(), on = box.getBoundingClientRect();
+            const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+            check(at.left >= on.left && at.right <= on.right + 1 && (hit === button || button.contains(hit)), 'schema: the button is on the box\'s corner, on top, to be pressed',
+                `button ${px(at.left)}..${px(at.right)}, box ${px(on.left)}..${px(on.right)}; at it is ${hit ? hit.tagName.toLowerCase() + '.' + hit.className : 'nothing'}`);
+        }
+        const link = box.querySelector('a');
+        const at = link.getClientRects()[0];
+        check(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2) === link, 'schema: a link in the box can be pressed');
+    }
+
+    // The bar at the top stays over everything in the article, lifted or not. The first contents
+    // of the page: the last cannot be scrolled up to the bar.
+    {
+        const contents = document.getElementById('boardContents');
+        const bar = document.querySelector('nav.topNavbar');
+        window.scrollTo(0, window.scrollY + contents.getBoundingClientRect().top - bar.getBoundingClientRect().bottom + 30);
+        await frame();
+        const box = contents.getBoundingClientRect(), strip = bar.getBoundingClientRect();
+        const x = box.left + box.width / 2, y = strip.bottom - 4;
+        const hit = document.elementFromPoint(x, y);
+        check(getComputedStyle(bar).position === 'sticky' && box.top < y && box.bottom > y && bar.contains(hit), 'the bar: contents scrolled under it are under it',
+            `contents ${px(box.top)}..${px(box.bottom)}, bar bottom ${px(strip.bottom)}; at (${px(x)}, ${px(y)}) is ${hit ? hit.tagName.toLowerCase() + '.' + hit.className : 'nothing'}`);
     }
 
     window.scrollTo(0, 0);

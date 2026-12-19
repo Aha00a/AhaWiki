@@ -14,6 +14,14 @@ with the real `js.js`:
 - each paragraph stops where the contents begin, and no entry of the contents is under one;
 - the block's Edit button is off the contents, at the top of what it edits.
 
+And, since the boxes that float were lifted over the blocks:
+
+- an author's `#!Html` box, which no rule keeps off the contents and which does lie under them:
+  every entry of the contents is on top all the same, and the box's own link can be pressed;
+- a `#!Schema` box, which floats inside its own block: the block's Edit button is on the box's
+  corner, on top;
+- the bar at the top of the window: contents scrolled under it are under it.
+
 Why it exists. A board and a deck are as wide as the page and what they draw does not flow round
 a float, so they began where the page's text had got to and lay under the contents. A board's
 third list was behind the contents box, which could be seen; that every contents link at the
@@ -30,6 +38,13 @@ pointer events through and gave them back to the block's first element alone, so
 several nothing after the first could be pressed. The terms a description names had just become
 links, and most were in a second paragraph. Every element takes them back now, and each paragraph
 is `display: flow-root`, so that it stops at the contents instead of taking their clicks.
+
+Then the boxes themselves were lifted (`z-index: 1`), which ends it for every kind of block:
+until then each kind that could lie under the contents had needed a rule of its own, and one
+nobody had thought of -- the `#!Html` box here -- took the contents' clicks. Lifting them alone
+breaks two things, which the last two checks are for: the bar at the top is z-index 1 too, so the
+article has to be a stacking context of its own or the contents pass over the bar; and a Schema
+box lifted over its own block's Edit button hides it, so the button is lifted as well.
 
 The board and the deck are written as `js.js` leaves them, with the three pointer-event styles in
 the markup, from before the harness loaded that script; it sets the same. Each has contents of its own -- once the first block is
@@ -57,3 +72,7 @@ For the paragraphs, each half alone: `2a2d5b75`'s stylesheet with this `js.js` s
 `FAIL — 3 of 14` (the paragraphs run under the contents, an entry is under one, the Edit button is
 on the contents), and this stylesheet with `2a2d5b75`'s `js.js`, `FAIL — 1 of 14` (the link in the
 second paragraph).
+
+For the lifting: with `1b5038bf`'s stylesheet the page says `FAIL — 1 of 21`, four entries of the
+contents under the `#!Html` box. With the boxes lifted and nothing else, `FAIL — 2 of 21`: the
+Schema box over its block's button, and the contents over the bar.

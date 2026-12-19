@@ -403,6 +403,7 @@
   padding: 0 0 0 0;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  isolation: isolate;
 }
 .AhaWiki .wikiContent > .limitWidth > div > p,
 .AhaWiki .wikiContent > .limitWidth > div > div > p,
@@ -776,6 +777,7 @@
 .AhaWiki .wikiContent div.InterpreterSchema,
 .AhaWiki .wikiContent div.schema {
   position: relative;
+  z-index: 1;
   float: right;
   margin-bottom: 10px;
   margin-left: 10px;
@@ -1139,6 +1141,8 @@
 .AhaWiki .revisionInfo {
   clear: right;
   float: right;
+  position: relative;
+  z-index: 1;
   margin-bottom: 10px;
   margin-left: 10px;
   text-align: right;
@@ -1697,6 +1701,7 @@
 .AhaWiki .paperContent .page .pageContent div.InterpreterSchema,
 .AhaWiki .paperContent .page .pageContent div.schema {
   position: relative;
+  z-index: 1;
   float: right;
   margin-bottom: 10px;
   margin-left: 10px;
@@ -3230,6 +3235,7 @@
 .AhaWiki .InterpreterRenderMetaWrapper a.InterpreterRenderEditLink,
 .AhaWiki .InterpreterRenderMetaWrapper .InterpreterRenderCopyButton {
   position: absolute;
+  z-index: 1;
   top: 6px;
   right: 8px;
   border: 1px solid var(--color-input-border);

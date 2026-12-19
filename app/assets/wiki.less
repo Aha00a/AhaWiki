@@ -620,6 +620,15 @@
 		}
 		div.toc, div.MacroLinkDate, div.rightInfoBox, div.InterpreterSchema, div.schema {
 			position: relative;
+			// Over the blocks. A block's wrapper is positioned, for its Edit button, and what is
+			// positioned is drawn after what floats: wherever a block's box ran on under one of
+			// these, the block took the clicks meant for it, with nothing to see. For two days each
+			// kind of block got a rule of its own to keep it off them -- a table's box, a query, a
+			// board, a deck, the paragraphs of Markdown -- and the next kind nobody had thought of
+			// would have done it again. Lifted, these are over every block there is or will be.
+			// The article is a stacking context (.wikiContent), so "over" is over the article's own
+			// and nothing else: the bar at the top is z-index 1 too, and was not to go under them.
+			z-index: 1;
 			float: right;
 			margin-bottom: 10px;
 			margin-left: 10px;
@@ -993,6 +1002,14 @@
 
 	.wikiContent {
 		.commonAhaWiki();
+		// A stacking context of its own: a z-index in the article orders it against the rest of
+		// the article and nothing else. The boxes that float in it are lifted over its blocks
+		// (z-index 1, below), and the bar at the top of the window, which is z-index 1 too and
+		// earlier in the page, would otherwise have gone under them as they scrolled past. It
+		// also takes back what had been getting out: a slide's number, z-index 1, was drawn over
+		// the bar. What has to be over the whole window -- a preview's card, a toast, a board's
+		// dialog, the search box -- is put in the body by its script, outside this.
+		isolation: isolate;
 
 		// Smaller headings on a phone (2026-11-23). At the wide screen's sizes an h2 was 32px on a
 		// 390px screen and an ordinary title such as «이런 사람에게 좋습니다» took two lines.
@@ -1038,6 +1055,10 @@
 	.revisionInfo {
 		clear: right;
 		float: right;
+		// Lifted over the blocks as the other boxes that float are (div.toc and the rest, above):
+		// its links are the page's history, and the title's block runs on under it.
+		position: relative;
+		z-index: 1;
 		margin-bottom: 10px;
 		margin-left: 10px;
 		text-align: right;
@@ -1219,6 +1240,10 @@
 
 		a.InterpreterRenderEditLink, .InterpreterRenderCopyButton {
 			position: absolute;
+			// With the boxes that float: a #!Schema box floats inside its own block, and the
+			// block's Edit button lies on the box's corner. Later in the page than the box, it is
+			// over it at the same z-index, and was under it at none.
+			z-index: 1;
 			top: 6px;
 			right: 8px;
 			border: 1px solid var(--color-input-border);
