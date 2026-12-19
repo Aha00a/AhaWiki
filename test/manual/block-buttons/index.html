@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Block buttons harness</title>
+<!-- The stylesheets _baseSkeleton.scala.html loads for a page, in its order. -->
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/interpreter.css">
+<!-- js.js gives each block its Edit button, and a code block its Copy button, and says where. -->
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/js/js.js"></script>
+<script src="../lib/floating-box.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<nav class="topNavbar"><div class="wrap"><a class="homeLink" href="#">Harness <small>AhaWiki</small></a></div></nav>
+<pre id="result">running…</pre>
+<div role="main" class="wikiContent">
+<div class="limitWidth">
+<div>
+
+<!-- A «Wiki Text | Result» table written the way pages brought over from Trac write it: the
+     table's HTML split across #!html blocks, with the markup shown as code and drawn as a table
+     in between. Copied from what the server sends for aha00a.com's AhaTracTable. The first
+     block leaves its <table> and <td> open, so the browser puts every block after it inside that
+     cell; a block that only closes one cell and opens the next is left holding nothing, because
+     its </td> closes its own two divs as well. -->
+<div class="InterpreterRenderMetaWrapper Html" id="opening" style="position: relative;"
+  data-edit-link="#edit-63" data-line-start="63" data-line-end="74" data-edit-title="Edit (r12, L63-L73)">
+  <div class="InterpreterRenderContent"><!-- TOP -->
+<table width="100%">
+<tr>
+<th>Wiki Text</th>
+<th>Result</th>
+</tr>
+<tr>
+<td></div>
+</div>
+<div class="InterpreterRenderMetaWrapper Text" id="code" style="position: relative;"
+  data-edit-link="#edit-75" data-line-start="75" data-line-end="83" data-edit-title="Edit (r12, L75-L82)">
+  <div class="InterpreterRenderContent"><pre class="Interpreter Text text">
+[[[
+#!Table
+#!tsv
+1	2	3	4
+5	6	7	8
+9	10	11	12</pre></div>
+</div>
+<p>]]]</p>
+<div class="InterpreterRenderMetaWrapper Html" id="glue" style="position: relative;"
+  data-edit-link="#edit-85" data-line-start="85" data-line-end="91" data-edit-title="Edit (r12, L85-L90)">
+  <div class="InterpreterRenderContent"><!-- Middle -->
+</td>
+<td></div>
+</div>
+<div class="InterpreterRenderMetaWrapper Table" id="drawn" style="position: relative;"
+  data-edit-link="#edit-93" data-line-start="93" data-line-end="100" data-edit-title="Edit (r12, L93-L99)">
+  <div class="InterpreterRenderContent"><table class="InterpreterTable wikiTableSimple"><tbody><tr><td class="numeric"><div><p>1</p></div></td><td class="numeric"><div><p>2</p></div></td><td class="numeric"><div><p>3</p></div></td><td class="numeric"><div><p>4</p></div></td></tr>
+<tr><td class="numeric"><div><p>5</p></div></td><td class="numeric"><div><p>6</p></div></td><td class="numeric"><div><p>7</p></div></td><td class="numeric"><div><p>8</p></div></td></tr>
+<tr><td class="numeric"><div><p>9</p></div></td><td class="numeric"><div><p>10</p></div></td><td class="numeric"><div><p>11</p></div></td><td class="numeric"><div><p>12</p></div></td></tr></tbody></table></div>
+</div>
+<div class="InterpreterRenderMetaWrapper Html" id="lineEnd" style="position: relative;"
+  data-edit-link="#edit-102" data-line-start="102" data-line-end="110" data-edit-title="Edit (r12, L102-L109)">
+  <div class="InterpreterRenderContent"><!-- Line End -->
+</td>
+</tr>
+<tr>
+<td></div>
+</div>
+<div class="InterpreterRenderMetaWrapper Text" id="code2" style="position: relative;"
+  data-edit-link="#edit-112" data-line-start="112" data-line-end="120" data-edit-title="Edit (r12, L112-L119)">
+  <div class="InterpreterRenderContent"><pre class="Interpreter Text text">
+[[[
+#!Table
+#!tsv 1
+1	2	3	4
+5	6	7	8
+9	10	11	12</pre></div>
+</div>
+<div class="InterpreterRenderMetaWrapper Html" id="closing" style="position: relative;"
+  data-edit-link="#edit-122" data-line-start="122" data-line-end="128" data-edit-title="Edit (r12, L122-L127)">
+  <div class="InterpreterRenderContent"><!-- BOTTOM -->
+</td>
+<td>Result</td>
+</tr>
+</table></div>
+</div>
+
+<p>The page goes on.</p>
+
+</div>
+</div>
+</div>
+
+<script>
+const out = [];
+let checks = 0, bad = 0;
+function say(s) { out.push(s); document.getElementById('result').textContent = out.join('\n'); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name);
+    if (!ok && detail) say('    ' + detail);
+}
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const px = (n) => Math.round(n * 10) / 10 + 'px';
+const box = (e) => { const r = e.getBoundingClientRect(); return `${px(r.left)}..${px(r.right)} x ${px(r.top)}..${px(r.bottom)}`; };
+const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+const buttonsOf = (id) => {
+    const wrapper = document.getElementById(id);
+    // A block's own buttons: js.js appends them to the block (or its heading), and the blocks here
+    // are inside one another, so not every button under a block is that block's.
+    return [...wrapper.querySelectorAll('a.InterpreterRenderEditLink, .InterpreterRenderCopyButton')]
+        .filter((b) => b.closest('.InterpreterRenderMetaWrapper') === wrapper);
+};
+
+(async () => {
+    await frame();
+    await new Promise(r => setTimeout(r, 300));
+
+    // The page is what the browser makes of the markup: the blocks after the first are inside its
+    // table, and the one between two cells holds nothing.
+    check(document.getElementById('opening').contains(document.getElementById('code')), 'the code is inside the first block, as on the page');
+    check(document.getElementById('glue').getBoundingClientRect().height < 1, 'the block between two cells draws nothing, as on the page',
+        `it is ${box(document.getElementById('glue'))}`);
+
+    // A code block is given a Copy button by the block it is in -- for code that is a cell of the
+    // block's own table, the «Raw | Preview» help pages (2026-11-23). Code that is a block of its
+    // own has its own. Until 2026-12-19 the first block here gave the code a second Copy button,
+    // which lay on the code's own Edit.
+    check(buttonsOf('opening').filter((b) => b.matches('.InterpreterRenderCopyButton')).length === 0,
+        'opening: no Copy button for code that is a block of its own');
+    for (const id of ['code', 'code2']) {
+        for (const button of buttonsOf(id)) {
+            const over = window.whatIsOver(button);
+            check(over === null, `${id}: its ${button.matches('.InterpreterRenderCopyButton') ? 'Copy' : 'Edit'} button can be pressed`,
+                `over it is ${window.namedForAReport(over)}`);
+        }
+    }
+
+    // A block that draws nothing has no Edit button to show. Until 2026-12-19 it had one, at the
+    // top of the nothing it draws, which is where the next block's Edit is: two buttons, one on
+    // the other, the one under it editing other lines than the one it showed.
+    for (const id of ['glue', 'lineEnd']) {
+        const edit = buttonsOf(id).find((b) => b.matches('a.InterpreterRenderEditLink'));
+        check(!shown(edit), `${id}: a block that draws nothing shows no Edit button`, edit ? `it is at ${box(edit)}` : '');
+    }
+
+    // And whatever is shown, no button lies on another.
+    const all = [...document.querySelectorAll('a.InterpreterRenderEditLink, .InterpreterRenderCopyButton')].filter(shown);
+    const overlapping = [];
+    for (let i = 0; i < all.length; i++) {
+        for (let j = i + 1; j < all.length; j++) {
+            const [a, b] = [all[i].getBoundingClientRect(), all[j].getBoundingClientRect()];
+            if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
+                overlapping.push(`${all[i].closest('.InterpreterRenderMetaWrapper').id}'s ${all[i].className} and ${all[j].closest('.InterpreterRenderMetaWrapper').id}'s ${all[j].className}`);
+            }
+        }
+    }
+    check(all.length >= 5 && overlapping.length === 0, 'no button lies on another',
+        `${all.length} shown; ${overlapping.slice(0, 2).join('; ')}`);
+
+    window.scrollTo(0, 0);
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+})();
+</script>
+</body>
+</html>

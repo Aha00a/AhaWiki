@@ -347,9 +347,12 @@ Run it before deploying a change to what lies over what in a page: `position`, `
    leaves waiting (wiki page `Dev Deploying`). The browser is told it is on the site, so the
    stylesheets, scripts and API calls of a page come from that instance too. The list of pages
    is still the site's own; give a paths file for pages only the new release has.
- * The question is `test/manual/lib/floating-box.js`, the file the harnesses `contents-float`
-   and `table-sticky` ask by -- one file, so a harness and the sweep cannot come to mean
-   different things by «on top». It asks at three points along each line a thing is drawn on,
+ * The question is `test/manual/lib/floating-box.js`, the file the harnesses `contents-float`,
+   `table-sticky` and `block-buttons` ask by -- one file, so a harness and the sweep cannot come
+   to mean different things by «on top». It brings the thing to the middle of what it is in first,
+   sideways too: a wide table scrolls under a first column that stays, and a cell brought only to
+   the nearest edge lay under that column -- the first run over all of aha00a.com called two links
+   of PlayFramework dead for that. It asks at three points along each line a thing is drawn on,
    and the thing passes when it is on top at any of them. Asked at the middle of its first line
    alone, a link was called dead whose first line ends under its block's Edit button, or under
    the corner a code block keeps for its buttons, though the rest of it takes a click. That it
@@ -377,6 +380,15 @@ button of an embedded tweet there too, for another reason and with more to it: t
 replaces the element the button went by, and the one it puts in had never been given pointer
 events back, so nothing in the tweet could be pressed either. Both mended that day (wiki page
 `Dev Editor`, «블록 단추와 휴대폰»).
+
+The first run over all 4,016 pages of aha00a.com -- three at once, through a tunnel to the
+instance, about an hour at idle priority -- asked some 106,000 links and 11,500 buttons and
+reported eight pages. Two links of PlayFramework, which were the question's fault: brought to the
+nearest edge of a wide table, under its first column (see the bullets above). And Edit buttons of
+blocks that draw nothing -- a `#!Comment`, a `#!html` block that only closes one table cell and
+opens the next -- lying on other buttons or on the line of who wrote the page, and a second Copy
+button on code that has its own: mended in `js.js` the same day, and kept by
+`test/manual/block-buttons/`.
 
 ## Running every browser harness
 

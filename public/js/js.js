@@ -179,7 +179,13 @@ document.addEventListener('DOMContentLoaded', function () {
         // a heading that is the block itself -- a #!Schema box's class title is a heading inside
         // a block, and the button belongs to the box.
         var ownHeading = content.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6');
-        var interpreterCodeBlock = content.querySelector('.Interpreter.Text, .Interpreter.Vim');
+        // The block's own code: in it, but not in a block of its own inside it, which has its own
+        // Copy button. A block whose HTML leaves a <table> open has the blocks after it put inside
+        // it by the browser, and until 2026-12-19 gave their code a second Copy button, which lay
+        // on that code's Edit (aha00a.com's AhaTracTable).
+        var interpreterCodeBlock = Array.prototype.filter.call(content.querySelectorAll('.Interpreter.Text, .Interpreter.Vim'), function (code) {
+            return code.closest('.InterpreterRenderMetaWrapper') === wrapper;
+        })[0] || null;
         // Inside a slide deck these absolutely-positioned top-right overlays (Edit, Copy) sit on
         // top of the slide content -- and cover it entirely in the small overview thumbnails -- so
         // a presentation skips them. The page is still edited from the normal view. So does the
@@ -408,6 +414,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 observedAnchor = contentAnchorTarget;
             }
             var targetRect = contentAnchorTarget.getBoundingClientRect();
+            // A block that draws nothing has no button to show. A page brought over from Trac
+            // writes a «Wiki Text | Result» table's HTML across #!html blocks, and the block that
+            // only closes one cell and opens the next is left holding nothing: until 2026-12-19
+            // its Edit button lay on the next block's (aha00a.com's AhaTracTable). Its lines are
+            // still edited with the section's or the page's.
+            editLink.style.display = contentAnchorTarget === content && targetRect.height < 1 ? 'none' : '';
             var wrapperRect = wrapper.getBoundingClientRect();
             var top = targetRect.top - wrapperRect.top + 4;
             var rightOffset = 8;

@@ -16,8 +16,11 @@
     // block's Edit button, or under the corner a code block keeps clear for its buttons, can still
     // be pressed on the rest of it. That it is partly hidden is for the eye to mind.
     window.whatIsOver = function (element) {
-        // In view first: nothing is at a point outside the window.
-        element.scrollIntoView({ block: 'center', inline: 'nearest' });
+        // In view first: nothing is at a point outside the window. In the middle of what it is
+        // in, sideways too: a wide table scrolls sideways under a first column that stays, and a
+        // cell brought only to the nearest edge lies under that column, where nobody scrolling the
+        // table would leave it (aha00a.com's PlayFramework, 2026-12-19).
+        element.scrollIntoView({ block: 'center', inline: 'center' });
         var lines = Array.prototype.filter.call(element.getClientRects(), function (r) { return r.width >= 2 && r.height >= 2; });
         var over = null;
         for (var i = 0; i < lines.length && i < 4; i++) {

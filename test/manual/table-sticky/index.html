@@ -202,6 +202,21 @@ $('.tablesorter').each(function () { window.AhaWiki.StickyHeadings.place(this); 
     check(Math.abs(rowHead.left - boxLeft) <= 1.5, 'wideBox: its first column stays at the left',
         `row heading left ${px(rowHead.left)}, box left ${px(boxLeft)}`);
 
+    // So a cell scrolled to the box's left edge is under the first column. The question every
+    // harness and scripts/click-sweep.mjs ask, whether a link can be pressed, brings the link into
+    // view first; brought to the nearest edge, a link in a wide table's second column came to lie
+    // under the first, and the sweep called links dead that a person scrolling the table presses
+    // (aha00a.com's PlayFramework, 2026-12-19). It brings the link to the middle of the box.
+    {
+        const cell = document.querySelector('#wide tbody tr:nth-child(3) td:nth-child(3) p');
+        cell.innerHTML = '<a href="#cell" id="wideLink">' + cell.textContent + '</a>';
+        wideBox.scrollLeft = wideBox.scrollWidth;
+        await frame();
+        const over = window.whatIsOver(document.getElementById('wideLink'));
+        check(over === null, 'wideBox: a link in a column the box has scrolled past is asked where it can be seen',
+            `over it is ${window.namedForAReport(over)}`);
+    }
+
     window.scrollTo(0, 0);
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
 })();
