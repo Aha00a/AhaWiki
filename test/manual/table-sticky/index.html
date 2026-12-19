@@ -213,6 +213,18 @@ $('.tablesorter').each(function () { window.AhaWiki.StickyHeadings.place(this); 
         const over = window.whatIsOver(document.getElementById('wideLink'));
         check(over === null, 'wideBox: a link in a column the box has scrolled past is asked where it can be seen',
             `over it is ${window.namedForAReport(over)}`);
+        // A link on two lines, its pieces further apart than the box is wide: the end of one line
+        // and the start of the next, in a cell wider than the box. Brought to the middle as a
+        // whole, neither piece is in sight (ahawiki.net's MacroInclude on a phone, 2026-12-19);
+        // each line is brought in by itself.
+        const wideCell = document.querySelector('#wide tbody tr:nth-child(4) td:nth-child(3) p');
+        wideCell.style.whiteSpace = 'nowrap';
+        wideCell.innerHTML = '<span style="display: inline-block; width: ' + (wideBox.clientWidth + 400) + 'px"></span><a href="#cell" id="splitLink">end of one line<br>start of the next</a>';
+        await frame();
+        const pieces = [...document.getElementById('splitLink').getClientRects()].filter(r => r.width >= 2);
+        const split = window.whatIsOver(document.getElementById('splitLink'));
+        check(pieces.length === 2 && split === null, 'wideBox: a link split across two lines wider apart than the box is asked where it can be seen',
+            `${pieces.length} pieces; over it is ${window.namedForAReport(split)}`);
     }
 
     window.scrollTo(0, 0);

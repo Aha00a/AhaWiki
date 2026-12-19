@@ -12,7 +12,10 @@ the navigation bar every page has, and measures where their headings end up as t
   second column is asked whether it can be pressed and is found where it can be seen: that is a
   check of `test/manual/lib/floating-box.js`, which brought a link to the box's nearest edge,
   under the first column, until 2026-12-19 -- and `scripts/click-sweep.mjs` called two links of
-  aha00a.com's PlayFramework dead for it;
+  aha00a.com's PlayFramework dead for it. And a link split across two lines further apart than
+  the box is wide -- the end of one line of a cell and the start of the next -- is asked where
+  each piece can be seen: brought into sight as a whole, neither was (ahawiki.net's MacroInclude
+  at a phone's width, 2026-12-19);
 - three short tables beside the contents box that floats at the right -- a `#!Table`, what
   `[[PageList]]` writes, and a `#!Query` with its count: each one's box ends where the contents
   begin, and every link of the contents is the thing on top where it is drawn.
@@ -60,5 +63,6 @@ pixels above the screen. Put the files back with `git checkout` afterwards.
 For the contents, the stylesheets of `7ef5ebf4` the same way: `FAIL — 5 of 23`. All four boxes
 reach to the page's right edge, under the contents, and 33 of the 41 links are under one of them.
 
-For the question, `ce385fdb`'s `test/manual/lib/floating-box.js`: `FAIL — 1 of 24`, the link in
-the wide table's second column under the first column's paragraph.
+For the question, `ce385fdb`'s `test/manual/lib/floating-box.js`: `FAIL — 2 of 25`, the link in
+the wide table's second column under the first column's paragraph, and the split link with nothing
+at either piece; `a9026b8b`'s, `FAIL — 1 of 25`, the split link.

@@ -354,7 +354,10 @@ Run it before deploying a change to what lies over what in a page: `position`, `
    to mean different things by «on top». It brings the thing to the middle of what it is in first,
    sideways too: a wide table scrolls under a first column that stays, and a cell brought only to
    the nearest edge lay under that column -- the first run over all of aha00a.com called two links
-   of PlayFramework dead for that. It asks at three points along each line a thing is drawn on,
+   of PlayFramework dead for that. And each line of a link is brought into sight by itself: a link
+   that wraps in a wide cell has its end on one line and its start on the next, and when the two
+   are further apart than the box is wide, the middle of the whole is between them and neither is
+   in sight -- MacroInclude's, at a phone's width. It asks at three points along each line a thing is drawn on,
    and the thing passes when it is on top at any of them. Asked at the middle of its first line
    alone, a link was called dead whose first line ends under its block's Edit button, or under
    the corner a code block keeps for its buttons, though the rest of it takes a click. That it

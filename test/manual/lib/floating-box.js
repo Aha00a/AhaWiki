@@ -21,18 +21,47 @@
         // cell brought only to the nearest edge lies under that column, where nobody scrolling the
         // table would leave it (aha00a.com's PlayFramework, 2026-12-19).
         element.scrollIntoView({ block: 'center', inline: 'center' });
-        var lines = Array.prototype.filter.call(element.getClientRects(), function (r) { return r.width >= 2 && r.height >= 2; });
+        var count = Math.min(linesOf(element).length, 4);
         var over = null;
-        for (var i = 0; i < lines.length && i < 4; i++) {
+        for (var i = 0; i < count; i++) {
+            var line = inSight(element, i);
+            if (!line) continue;
             for (var k = 0; k < 3; k++) {
-                var x = lines[i].left + lines[i].width * [0.5, 0.15, 0.85][k];
-                var hit = document.elementFromPoint(x, lines[i].top + lines[i].height / 2);
+                var x = line.left + line.width * [0.5, 0.15, 0.85][k];
+                var hit = document.elementFromPoint(x, line.top + line.height / 2);
                 if (hit === element || (hit && element.contains(hit))) return null;
                 if (!over) over = hit || document.documentElement;
             }
         }
         return over;
     };
+
+    // The boxes an element is drawn in, one to a line it is on.
+    function linesOf(element) {
+        return Array.prototype.filter.call(element.getClientRects(), function (r) { return r.width >= 2 && r.height >= 2; });
+    }
+
+    // Line i of the element, brought into sight within the nearest box that scrolls sideways. A
+    // link on two lines of a wide cell has its end on one and its start on the next, and its whole
+    // box can be wider than the box it scrolls in: brought to the middle as a whole, neither piece
+    // is in sight (ahawiki.net's MacroInclude, on a phone, 2026-12-19). A person scrolls the table
+    // to one piece or the other, and so does this.
+    function inSight(element, i) {
+        var line = linesOf(element)[i];
+        if (!line) return null;
+        for (var box = element.parentElement; box && box !== document.body; box = box.parentElement) {
+            var style = getComputedStyle(box);
+            if (!/auto|scroll/.test(style.overflowX) || box.scrollWidth <= box.clientWidth) continue;
+            var seen = box.getBoundingClientRect();
+            var middle = line.left + line.width / 2;
+            if (middle < seen.left || middle > seen.right) {
+                box.scrollLeft += middle - (seen.left + seen.width / 2);
+                line = linesOf(element)[i];
+            }
+            break;
+        }
+        return line;
+    }
 
     // How a harness or the sweep names an element in a line of its report.
     window.namedForAReport = function (element) {
