@@ -18,7 +18,9 @@
 //                         Less keeps under «휴대폰에서 지키는 것»: a page wider than the window, a
 //                         field whose text is under 16px, a button or field that takes a press
 //                         under 24px high. Also told, and no fault: text under 12px, and what a
-//                         first visit receives -- the cache is off, so every page is a first visit
+//                         first visit receives -- the cache is off, so every page is a first visit.
+//                         With --through or --checkout what is answered here goes uncompressed,
+//                         so its bytes are not what a reader receives
 //
 // Exit status 0 when everything asked can be pressed (and, with --measure, a phone gets nothing
 // wrong), 1 when something cannot or a page could not be asked, 2 when it could not run.

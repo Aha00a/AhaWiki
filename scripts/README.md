@@ -401,7 +401,9 @@ Run it before deploying a change to what lies over what in a page: `position`, `
    as the fold button in it does. These fail the run. Told as well, and failing nothing: the text
    drawn under 12px, which no rule forbids yet, and what a first visit receives before anything
    is scrolled -- the cache is off, so every page is a first visit, and what came from other sites
-   is told apart. How high a button takes a press is asked by `floating-box.js` too, by the
+   is told apart. Measure the bytes against the site itself: with `--through` or `--checkout`
+   what this script answers in the browser's place goes uncompressed, and the same pages of
+   aha00a.com came to 850kB and more through a tunnel. How high a button takes a press is asked by `floating-box.js` too, by the
    function the harness `phone-layout` asks by. It was written on 2026-12-19, after a survey of
    242 pages at 360px by a script that was never kept: the survey found what the rules mend, and
    the next survey would have had to be written again.
