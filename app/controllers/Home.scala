@@ -136,9 +136,7 @@ class Home @Inject() (
     Ok(xml).as("application/xml; charset=utf-8")
   }
 
-  def adsTxt: Action[AnyContent] = Action { implicit request =>
-    applicationConf.AhaWiki.google.AdSense.adsTxtContent().toOption
-      .map(s => Ok(s))
-      .getOrElse(NotFound(""))
-  }
+  // /ads.txt was answered here from AhaWiki.google.AdSense.adsTxtContent until 2026-12-19, when
+  // the owner had it taken out: AdSense is not used, and its page tag had gone the same day
+  // (_baseSkeleton.scala.html). The path now answers as any other unknown one does.
 }

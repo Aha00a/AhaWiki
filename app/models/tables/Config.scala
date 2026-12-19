@@ -45,13 +45,6 @@ object Config extends Logging{
       (ste.getClassName.replace(getClass.getName, "") + ste.getMethodName).replaceAll("\\$", ".")
     }
 
-    // no use of this. But I want to keep this for the future use.
-    object Google {
-      object AdSense {
-        def adClient()(implicit connection: Connection, site: Site): String = Config.getOrElse(fqn, "")
-        def adsTxtContent()(implicit connection: Connection, site: Site): String = Config.getOrElse(fqn, "")
-      }
-    }
 
     object Telegram {
       private val key = "Telegram.chatId"

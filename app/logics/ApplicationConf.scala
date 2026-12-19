@@ -51,10 +51,8 @@ class ApplicationConf @Inject()(configuration: Configuration) {
           }
         }
       }
-      // adClient, which loaded AdSense into every page, went on 2026-12-19 (_baseSkeleton.scala.html).
-      object AdSense {
-        def adsTxtContent(): String = configuration.getOptional[String](fqn).getOrElse("")
-      }
+      // AdSense's two settings went on 2026-12-19: adClient, which loaded it into every page
+      // (_baseSkeleton.scala.html), and adsTxtContent, which /ads.txt answered with (Home.scala).
       object reCAPTCHA {
         def siteKey(): String = configuration.getOptional[String](fqn).getOrElse("")
         def secretKey(): String = configuration.getOptional[String](fqn).getOrElse("")
