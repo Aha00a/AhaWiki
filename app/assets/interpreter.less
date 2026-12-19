@@ -157,6 +157,10 @@
 							background: var(--color-input-bg);
 							color: var(--color-text);
 							font-size: 13px;
+							// 16px on a phone, where iOS zooms in on a smaller field (wiki.less).
+							@media @widthTablet {
+								font-size: 16px;
+							}
 						}
 
 						&.is-checkbox {

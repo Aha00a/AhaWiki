@@ -1036,6 +1036,23 @@
 .AhaWiki .wikiContent .wikiSyntax .preview {
   padding: 10px 10px 10px 35px;
 }
+@media (max-width: 767px) {
+  .AhaWiki .wikiContent .wikiSyntax,
+  .AhaWiki .wikiContent .wikiSyntax > tbody,
+  .AhaWiki .wikiContent .wikiSyntax > tbody > tr,
+  .AhaWiki .wikiContent .wikiSyntax > tbody > tr > td {
+    display: block;
+  }
+  .AhaWiki .wikiContent .wikiSyntax > thead {
+    display: none;
+  }
+  .AhaWiki .wikiContent .wikiSyntax > tbody > tr > td {
+    width: auto;
+  }
+  .AhaWiki .wikiContent .wikiSyntax .preview {
+    padding: 10px;
+  }
+}
 .AhaWiki .wikiContent .success {
   overflow: hidden;
   padding: 10px;
@@ -1959,6 +1976,23 @@
 }
 .AhaWiki .paperContent .page .pageContent .wikiSyntax .preview {
   padding: 10px 10px 10px 35px;
+}
+@media (max-width: 767px) {
+  .AhaWiki .paperContent .page .pageContent .wikiSyntax,
+  .AhaWiki .paperContent .page .pageContent .wikiSyntax > tbody,
+  .AhaWiki .paperContent .page .pageContent .wikiSyntax > tbody > tr,
+  .AhaWiki .paperContent .page .pageContent .wikiSyntax > tbody > tr > td {
+    display: block;
+  }
+  .AhaWiki .paperContent .page .pageContent .wikiSyntax > thead {
+    display: none;
+  }
+  .AhaWiki .paperContent .page .pageContent .wikiSyntax > tbody > tr > td {
+    width: auto;
+  }
+  .AhaWiki .paperContent .page .pageContent .wikiSyntax .preview {
+    padding: 10px;
+  }
 }
 .AhaWiki .paperContent .page .pageContent .success {
   overflow: hidden;
@@ -3200,8 +3234,23 @@
 }
 .AhaWiki .wikiHistory table {
   margin-top: 20px;
-  word-break: break-all;
-  overflow-wrap: normal;
+  width: max-content;
+}
+.AhaWiki .wikiHistory table th,
+.AhaWiki .wikiHistory table td {
+  white-space: nowrap;
+}
+.AhaWiki .wikiHistory table td.historyComment {
+  white-space: normal;
+  max-width: min(40em, 80vw);
+}
+@media (max-width: 767px) {
+  .AhaWiki :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]), select, textarea) {
+    font-size: 16px;
+  }
+}
+.AhaWiki .wikiContent img:not([height]):not(:is(td, th, .InterpreterKanban) img) {
+  max-width: 100%;
 }
 .AhaWiki .InterpreterRenderMetaWrapper a.InterpreterRenderEditLink,
 .AhaWiki .InterpreterRenderMetaWrapper .InterpreterRenderCopyButton,
@@ -3288,6 +3337,16 @@
   line-height: 1;
   vertical-align: middle;
   cursor: pointer;
+}
+@media (max-width: 767px) {
+  .AhaWiki .InterpreterRenderMetaWrapper .InterpreterRenderFoldToggle {
+    position: relative;
+  }
+  .AhaWiki .InterpreterRenderMetaWrapper .InterpreterRenderFoldToggle::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
 }
 @media screen {
   .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3):has(> .InterpreterRenderFoldToggle) {
@@ -3431,6 +3490,16 @@
   background: transparent;
   color: var(--color-muted);
   cursor: pointer;
+}
+@media (max-width: 767px) {
+  .AhaWiki .wikiContent div.toc button.tocToggle {
+    position: relative;
+  }
+  .AhaWiki .wikiContent div.toc button.tocToggle::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
 }
 .AhaWiki .wikiContent div.toc .tocBody {
   overflow: hidden;

@@ -140,6 +140,11 @@
   color: var(--color-text);
   font-size: 13px;
 }
+@media (max-width: 767px) {
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes-form .macro-recent-changes-form-control input[type="number"] {
+    font-size: 16px;
+  }
+}
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes-form .macro-recent-changes-form-control.is-checkbox {
   padding-right: 12px;
 }

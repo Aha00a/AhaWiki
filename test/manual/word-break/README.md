@@ -31,7 +31,7 @@ The result is printed under the page as `PASS`/`FAIL` lines, and the last line c
 
 It is what a wiki's `/api/renderAhaMark` answered for the text below, unchanged, put in twice.
 The bare table at the end of the narrow box is written by hand, as `Wiki/history.scala.html`
-writes one. When `InterpreterWiki` changes what it writes, change the page with it. Nothing
+wrote one until 2026-12-19 (it keeps its cells whole now and scrolls; `test/manual/phone-layout/`). When `InterpreterWiki` changes what it writes, change the page with it. Nothing
 checks that they match.
 
 ```text

@@ -1,0 +1,42 @@
+# Phone layout harness
+
+Draws, in frames 360px and 320px wide, what a phone gets that a wide window does not, with the
+real `app/assets/wiki.css`, `interpreter.css` and `public/js/js.js`. A frame is a window to the
+stylesheet, so its `@media (max-width: 767px)` rules apply in it while the harness's own window is
+wide. Chrome makes no window narrower than about 500px, which is why it is frames.
+
+It checks, at each width:
+
+- every field's text is 16px or more -- a sorted table's filter box, RecentChanges' limit, a
+  Copyable's field. iOS Safari zooms the page in when a smaller one is pressed;
+- the fold button js.js puts on a heading, and the contents box's button, take a press 11px above
+  and below their middle -- 24px, though they look as before -- and the heading's number beside
+  the fold button can still be pressed;
+- a picture wider than the page is drawn as wide as the page, and the page is no wider than the
+  frame;
+- a `#!WikiSyntaxPreview`'s Raw stands above its Preview, as wide as it;
+- a page history's rows are one line with their dates whole, a long comment wraps within 80% of
+  the screen, and the table scrolls in its own box -- the one js.js puts every `wikiTableSimple` in
+  -- not the page.
+
+Why it exists. A survey of 242 pages at 360px on 2026-12-19 (all of ahawiki.net and a sample of
+aha00a.com) found each of those: filter boxes zooming iOS on 46 pages; a fold button 12px high
+next to a link; a 632px screenshot making a page 674px wide; source code two or three letters to a
+line; history dates on five lines and rows 170px high. Wiki page Dev Less, «휴대폰에서 지키는 것»,
+has the rules and what was left alone.
+
+The markup is what the server writes, put in by hand. `Wiki/history.scala.html` and
+InterpreterWiki's contents box are copied; when either changes, change this with it.
+
+## Running it
+
+`npm run harnesses phone-layout`, or serve the repository root (`python -m http.server 9998`) and
+open <http://localhost:9998/test/manual/phone-layout/>. It ends in `PASS — N checks` or
+`FAIL — n of N`. No server, no login.
+
+## Trusting it
+
+With the stylesheets of `e9578d71` (`git show e9578d71:app/assets/wiki.css`, and `interpreter.css`
+the same) put in place of this checkout's, it says `FAIL — 18 of 22`: every field under 16px, both
+buttons too low to press beside, the picture wider than the page, Raw beside Preview, the history's
+dates broken. Put the files back with `git checkout` afterwards.

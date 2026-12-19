@@ -33,6 +33,8 @@
 
 예시로 아무 페이지나 고르면 그 페이지의 역링크가 지저분해집니다. 설명과 관계있는 페이지를 고르세요.
 
+휴대폰(767px 이하)에서는 Raw 와 Preview 가 나란히 서지 않고 Raw 위에 Preview 가 옵니다. 까닭은 [Dev Less] «휴대폰에서 지키는 것».
+
 == Related Pages
  * [Interpreter]
  * [Interpreter Examples]

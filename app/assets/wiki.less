@@ -954,6 +954,24 @@
 			.preview {
 				padding: 10px 10px 10px 10+25px;
 			}
+
+			// On a phone the source and what it draws stand one above the other. Side by side
+			// each had half of 306px, and the source was a column of two or three letters a line
+			// (2026-12-19). The headings go: stacked, the code is plainly the source.
+			@media @widthTablet {
+				&, & > tbody, & > tbody > tr, & > tbody > tr > td {
+					display: block;
+				}
+				& > thead {
+					display: none;
+				}
+				& > tbody > tr > td {
+					width: auto;
+				}
+				.preview {
+					padding: 10px;
+				}
+			}
 		}
 
 		.success {
@@ -1199,18 +1217,47 @@
 
 	@import "_wiki_table";
 
+	// Its cells are timestamps, addresses and key names more than sentences. Until 2026-12-19 the
+	// table was squeezed into the page and broke them after any letter, and on a phone a date
+	// stood on five lines and each row was 170px high. Now each cell is whole and the table as
+	// wide as they make it; js.js has put it, as every wikiTableSimple, in a box that scrolls
+	// sideways (.wikiTableSimpleScroll), as a wide #!Table does (the owner's choice of
+	// 2026-11-18). A row is one line, and a comment wraps only past the width a wide table's
+	// cells stop at. Breaking between words instead had made the page 38% longer on a phone and
+	// no easier to read (2026-11-26).
 	.wikiHistory {
 		table {
 			margin-top: 20px;
-			// Its cells are timestamps, addresses and key names more than sentences, and on a
-			// phone the table is squeezed until each is a column of fragments whatever the rule.
-			// So they go on breaking after any letter, as all of .wikiContent did until
-			// 2026-11-26: with the page's break between words this page was 38% longer on a
-			// phone and no easier to read. What this table needs is a phone layout, which
-			// nobody has written.
-			word-break: break-all;
-			overflow-wrap: normal;
+			width: max-content;
+			th, td {
+				white-space: nowrap;
+			}
+			td.historyComment {
+				white-space: normal;
+				max-width: ~"min(40em, 80vw)";
+			}
 		}
+	}
+
+	// On a phone every field's text is 16px. iOS Safari zooms the page in when a field whose
+	// text is smaller is pressed, and leaves it zoomed. A sorted table's filter boxes are the
+	// browser's own 13.3px, and on 2026-12-19 did that on 46 of 242 pages measured at 360px;
+	// RecentChanges' limit and a Copyable's field did it on a few more. :where() keeps this at the
+	// weight of the .AhaWiki it is under, so a field another rule makes larger stays larger.
+	@media @widthTablet {
+		:where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]), select, textarea) {
+			font-size: 16px;
+		}
+	}
+
+	// A picture is no wider than the article. Until 2026-12-19 nothing held one: a screenshot
+	// 632px wide made a page of aha00a.com 674px wide on a 360px phone, the whole page scrolling
+	// sideways. Not one that sets its height, which would be squeezed out of shape; not one in a
+	// table, which is as wide as it needs and scrolls in its own box; and not one on a #!Kanban
+	// board, which lays out its own and draws the copy that follows a dragged card outside the
+	// article, where this does not reach (test/manual/kanban-board compares the two).
+	.wikiContent img:not([height]):not(:is(td, th, .InterpreterKanban) img) {
+		max-width: 100%;
 	}
 
 	// The buttons js.js puts on a rendered block: Edit, a code block's Copy, a heading's fold.
@@ -1316,6 +1363,18 @@
 			line-height: 1;
 			vertical-align: middle;
 			cursor: pointer;
+			// On a phone it is pressed with a finger, and it is half a heading high: 12px to 14px,
+			// beside the heading's number, which is a link. What takes the press reaches 6px above
+			// and below it, which is 24px, the least WCAG 2.2 asks of a target; not sideways,
+			// where the number is. It looks the same.
+			@media @widthTablet {
+				position: relative;
+				&::after {
+					content: "";
+					position: absolute;
+					inset: -6px 0;
+				}
+			}
 		}
 		@media screen {
 			:is(h1, h2, h3):has(> .InterpreterRenderFoldToggle) {
@@ -1505,6 +1564,16 @@
 				background: transparent;
 				color: var(--color-muted);
 				cursor: pointer;
+				// 15px by 14px, which a finger misses: on a phone what takes the press reaches 5px
+				// round it, 25px by 24px. It looks the same, and the title it stands beside is 8px off.
+				@media @widthTablet {
+					position: relative;
+					&::after {
+						content: "";
+						position: absolute;
+						inset: -5px;
+					}
+				}
 			}
 
 			.tocBody {
