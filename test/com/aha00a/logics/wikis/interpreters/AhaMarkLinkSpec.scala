@@ -46,6 +46,28 @@ class AhaMarkLinkSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
   }
 
+  // Written escaped or not, an address outside the wiki is one link: the address asked for has its
+  // letters escaped, and the words shown are the letters. Until 2026-12-20 both were as written.
+  "an address outside the wiki" - {
+    val escaped = "https://ko.wikipedia.org/wiki/%ED%99%94%EC%9D%B4%ED%8A%B8_%EC%B9%BC%EB%9D%BC_(%EB%93%9C%EB%9D%BC%EB%A7%88)"
+    val letters = "https://ko.wikipedia.org/wiki/화이트_칼라_(드라마)"
+
+    "is asked for escaped, however it was written" in {
+      assert(AhaMarkLink(escaped).toHtmlString().contains(s"""href="$escaped""""))
+      assert(AhaMarkLink(letters).toHtmlString().contains(s"""href="$escaped""""))
+    }
+
+    "is shown in letters, however it was written" in {
+      assert(AhaMarkLink(escaped).toHtmlString().contains(s""">$letters</a>"""))
+      assert(AhaMarkLink(letters).toHtmlString().contains(s""">$letters</a>"""))
+    }
+
+    "keeps an escape that is no letter, and a name given to it" in {
+      assert(AhaMarkLink("https://en.wikipedia.org/wiki/What_If...%3F_(TV_series)").toHtmlString().contains(""">https://en.wikipedia.org/wiki/What_If...%3F_(TV_series)</a>"""))
+      assert(AhaMarkLink(escaped, "Wikipedia").toHtmlString().contains(""">Wikipedia</a>"""))
+    }
+  }
+
   "a link to the page it is on" - {
     def on(page: String): ContextWikiPage = new ContextWikiPage(Seq(page), RenderingMode.Normal)
 

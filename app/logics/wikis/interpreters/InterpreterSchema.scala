@@ -144,7 +144,11 @@ object InterpreterSchema extends TraitInterpreter {
     case _ => None
   }
   private def isAttachmentMacroValue(v: String): Boolean = attachmentMacroArgument(v).isDefined
-  private def normalizeUrlValue(v: String, baseUrl: Option[String]): String = {
+  // The JSON-LD and an image's src get the address a browser asks for, letters outside ASCII
+  // escaped: a reader may write it either way (AhaMarkLink, which draws the link the same way).
+  private def normalizeUrlValue(v: String, baseUrl: Option[String]): String =
+    UriUtil.encodeNonAscii(normalizeUrlForm(v, baseUrl))
+  private def normalizeUrlForm(v: String, baseUrl: Option[String]): String = {
     if (v.matches("^[\\w.+-]+://.*")) v
     else if (v.startsWith("//")) s"https:$v"
     else if (v.startsWith("/")) baseUrl.map(_ + v).getOrElse(v)

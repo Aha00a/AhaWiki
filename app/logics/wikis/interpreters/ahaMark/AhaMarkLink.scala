@@ -72,7 +72,11 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       }
       val (pageName, suffix) = nameAndSuffix
       // A `?` left in the name is escaped, or the browser would read the rest as a query.
-      val href: String = if (external || staysOnPage) uriNormalized else s"/w/${pageName.replace("?", "%3F")}$suffix"
+      // An address outside the wiki is written to the page as the address a browser asks for, its
+      // letters outside ASCII escaped, and shown as a reader reads it (below): written either way,
+      // `https://ko.wikipedia.org/wiki/화이트_칼라` and its escaped form are one link. Until 2026-12-20
+      // it went out as written, and most were written escaped -- `%ED%99%94…` was what a reader saw.
+      val href: String = if (external) com.aha00a.commons.utils.UriUtil.encodeNonAscii(uriNormalized) else if (staysOnPage) uriNormalized else s"/w/${pageName.replace("?", "%3F")}$suffix"
       val attrTarget: String = if (external) """ target="_blank" rel="noopener"""" else ""
       // The page set is asked first: most links name a page that exists. `Regex.matches` is the
       // whole-string match `String.matches` was, without compiling the pattern again per link.
@@ -106,6 +110,8 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
           uriNormalized.stripPrefix("User:").trim
         } else if (isSchema && (alias == null || alias.isEmpty)) {
           uriNormalized.stripPrefix("schema:").trim
+        } else if (external && (alias == null || alias.isEmpty)) {
+          com.aha00a.commons.utils.UriUtil.decodeNonAscii(uriNormalized)
         } else {
           aliasWithDefault
         }

@@ -9,6 +9,56 @@ object UriUtil {
   def isLocalPath(path: String): Boolean =
     path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\")
 
+  /**
+   * An address as a reader reads it: the escaped bytes of letters outside ASCII -- a Korean or a
+   * Japanese title -- written as those letters, and every other escape left as it is. `%3F` stays,
+   * or `What If...?` would gain a query; `%20` stays, being no letter. Bytes that are not a whole
+   * UTF-8 letter stay escaped, so nothing is lost or changed but the letters.
+   * `encodeNonAscii` takes the result back to the address it was.
+   */
+  def decodeNonAscii(s: String): String =
+    regexEscapes.replaceAllIn(s, m => scala.util.matching.Regex.quoteReplacement(decodeEscapeRun(m.matched)))
+
+  /** The address a browser asks for: every letter outside ASCII as its UTF-8 bytes, escaped. ASCII, escapes included, is left as written. */
+  def encodeNonAscii(s: String): String = {
+    val builder = new StringBuilder
+    s.codePoints().forEach { codePoint =>
+      if (codePoint < 0x80) builder.append(codePoint.toChar)
+      else new String(Character.toChars(codePoint)).getBytes(java.nio.charset.StandardCharsets.UTF_8).foreach(b => builder.append(f"%%${b & 0xff}%02X"))
+    }
+    builder.toString
+  }
+
+  private val regexEscapes = """(?:%[0-9A-Fa-f]{2})+""".r
+
+  private def decodeEscapeRun(run: String): String = {
+    val escapes: IndexedSeq[String] = run.grouped(3).toIndexedSeq
+    val bytes: IndexedSeq[Int] = escapes.map(e => Integer.parseInt(e.substring(1), 16))
+    val builder = new StringBuilder
+    var i = 0
+    while (i < bytes.size) {
+      val lead = bytes(i)
+      val length = if (lead >= 0xF0 && lead < 0xF8) 4 else if (lead >= 0xE0) 3 else if (lead >= 0xC2) 2 else 1
+      val letter: Option[String] =
+        if (lead < 0x80 || length == 1 || i + length > bytes.size) None
+        else {
+          val decoder = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+          scala.util.Try(decoder.decode(java.nio.ByteBuffer.wrap(bytes.slice(i, i + length).map(_.toByte).toArray)).toString).toOption
+            // A space or an invisible mark (a direction override) would let the text say other than the address.
+            .filterNot(l => l.codePoints().anyMatch(cp => Character.isWhitespace(cp) || Character.isSpaceChar(cp) || Character.getType(cp) == Character.FORMAT || Character.isISOControl(cp)))
+        }
+      letter match {
+        case Some(l) =>
+          builder.append(l)
+          i += length
+        case None =>
+          builder.append(escapes(i))
+          i += 1
+      }
+    }
+    builder.toString
+  }
+
   def encodeURIComponent(s: String): String = {
     import java.net.URLEncoder
 
