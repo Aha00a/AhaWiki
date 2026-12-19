@@ -22,6 +22,13 @@ worse, what the exit status is — runs in `npm test` without a browser.
 `lib/harness-result.mjs` is how `harnesses.mjs` reads what a harness page printed: passing,
 failing, or not done. Apart from the script for the same reason.
 
+`lib/click-sweep.mjs` is what `click-sweep.mjs` asks of a page and how it reads the answers:
+what lies over what, on how many pages, and whether the run was clean. Apart from the script for
+the same reason again.
+
+`lib/in-page.mjs` is how a script hands a page a function to run: its source, with its
+arguments. It was part of `lib/stylesheet-comparison.mjs` until `click-sweep.mjs` needed it too.
+
 ## Front-end admin build
 
 `app/assets/js/admin.jsx` is bundled to `public/js/babel/admin.js`. The packages it imports —
@@ -302,6 +309,63 @@ back (the `overflow-wrap: normal` lines of `code` and `pre` taken out), at 390px
 came out `WORSE` — 121.0%, 47.4% and 22.3% taller — six `moved` and 127 `same`. Nothing stuck
 out further on any of them. Two of the six that moved had grown 17.1% and 12.5%: under the
 fifth, and at the top of the list of pages that grew. That is why the list is to be read.
+
+## Asking every page what a click would land on
+
+`click-sweep.mjs` opens each page of a site in headless Chrome and asks, of everything in the
+article that is there to be pressed, whether it is the thing on top where it is drawn: the links
+inside the blocks the engine wraps, the links in the boxes that float in the article (the
+contents, a `#!Schema` box, a date box, the line of who wrote the page), and the blocks' Edit and
+Copy buttons. A thing that cannot be pressed looks like one that can, so nothing above finds it:
+the comparison of two instances sees the HTML, `browser-sweep.mjs` what the browser complains
+of, `compare-stylesheets.mjs` where things are. Why it was written is in its header; what makes
+a block lie over a box, and what was done about it, on the wiki page `Dev Page`.
+
+```bash
+node scripts/click-sweep.mjs https://ahawiki.net                  # every page the site lists
+node scripts/click-sweep.mjs https://ahawiki.net paths.txt        # one path per line
+node scripts/click-sweep.mjs https://aha00a.com start.txt --follow=/w/schema: --limit=300
+node scripts/click-sweep.mjs https://ahawiki.net --through=18000  # an instance behind a tunnel
+```
+
+Exit status 0 when everything asked can be pressed, 1 when something cannot or a page could not
+be asked, 2 when it could not run -- or asked nothing: a run in which every page answered 403 has
+not found the site clean. It needs what `browser-sweep.mjs` needs, and the same warning holds
+about the address it runs from.
+
+Run it before deploying a change to what lies over what in a page: `position`, `float`,
+`z-index`, `overflow` or `pointer-events` in a stylesheet, or what `js.js` does to a block.
+
+ * `--follow=<prefix>` also asks the pages those link to whose path begins with the prefix, and
+   the ones these link to in turn, up to `--limit` of them (200). It is for the pages the engine
+   makes up: one for every schema.org term, and for each property and value in use
+   (`schema:Movie`, `schema:actor`, `schema:Movie:countryOfOrigin:KR`). The site's list holds
+   saved pages only, so a sweep of that list never opened them -- and the dead links of
+   2026-12-19 were all on such pages. A paths file holding `/w/schema:Schema` is where to start.
+ * `--through=<port>` asks `127.0.0.1:<port>` for the site's pages, under the site's own name:
+   for an instance that is up and has not been handed the site, which is what a canary deploy
+   leaves waiting (wiki page `Dev Deploying`). The browser is told it is on the site, so the
+   stylesheets, scripts and API calls of a page come from that instance too. The list of pages
+   is still the site's own; give a paths file for pages only the new release has.
+ * The question is `test/manual/lib/floating-box.js`, the file the harnesses `contents-float`
+   and `table-sticky` ask by -- one file, so a harness and the sweep cannot come to mean
+   different things by «on top». It asks at three points along each line a thing is drawn on,
+   and the thing passes when it is on top at any of them. Asked at the middle of its first line
+   alone, a link was called dead whose first line ends under its block's Edit button, or under
+   the corner a code block keeps for its buttons, though the rest of it takes a click. That it
+   is partly hidden is for the eye to mind, and not what this is for.
+ * Not asked: a thing that is not drawn, and one scrolled out of a box that scrolls sideways --
+   the far columns of a wide table. Not seen at all: a page that needs a login, what a page
+   draws only after a click, and a phone, where the boxes do not float.
+ * The same fault is usually on many pages, so the report ends with each told once: what lies
+   over what, how many times, and on which pages. An element is named there without its id and
+   without the classes that are its own alone, or two pages' faults would not add up.
+
+It was seen to find what it is for. Served the pages of `contents-float` and `table-sticky`
+with the stylesheets of the day before the faults were mended, it reported 62 of the 102 links
+of their contents boxes, each with the board, deck, table or paragraph lying over it; with the
+mended stylesheets, none. And its first run over ahawiki.net found one thing nobody had seen:
+the Edit button of a `keynote` deck, drawn at the top left corner of the page, under the bar.
 
 ## Running every browser harness
 

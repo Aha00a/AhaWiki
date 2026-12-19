@@ -51,7 +51,7 @@ the markup, from before the harness loaded that script; it sets the same. Each h
 below its contents, a second one after it would be below them whatever its own rule said.
 
 `test/manual/lib/floating-box.js` is the question itself, which link is under something, shared
-with `table-sticky`.
+with `table-sticky` -- and with `scripts/click-sweep.mjs`, which asks it of every page of a site.
 
 ## Running it
 

@@ -4,9 +4,8 @@
 // nothing but its arguments and what a page has. The second half is what the script does with the
 // numbers that come back; it needs no browser, and test/compare-stylesheets.test.mjs runs it.
 
-/** `fn(...args)` as an expression for the page. A function among `args` is sent as its source. */
-export const inPage = (fn, ...args) =>
-  `(${fn})(${args.map((a) => (typeof a === 'function' ? String(a) : JSON.stringify(a))).join(', ')})`;
+// How a function goes to the page is in-page.mjs, which click-sweep.mjs uses too.
+export { inPage } from './in-page.mjs';
 
 // ---------------------------------------------------------------------------------------------
 // In the page
