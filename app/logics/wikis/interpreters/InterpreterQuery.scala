@@ -106,8 +106,21 @@ object InterpreterQuery extends TraitInterpreter {
     s"<td$several>${cell(row, prop, rateable)}</td>"
   }
 
+  /**
+   * A column's heading is the property's name as the page wrote it in `show`, except the rating's,
+   * which is a star with the name for its title. A table's columns are as narrow as their words
+   * allow, and a column of ratings -- "9.0", or a "+" to set one -- was as wide as the word
+   * ratingValue: on a phone that was most of a 360px screen beside a film's name, and the table
+   * of KR History and Media grew to 963px when it took the column (2026-12-19). A word in the
+   * reader's language would not do: the headings are page content, which is in the site's
+   * language, and the others are the names the author wrote.
+   */
+  private def heading(prop: String): String =
+    if (prop == PageRating.RatingValue) s"""<th class="ratingHeading" title="$prop" aria-label="$prop">★</th>"""
+    else s"<th>${prop.escapeHtml()}</th>"
+
   private def renderTable(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
-    val head = ("Name" +: spec.show).map(h => s"<th>${h.escapeHtml()}</th>").mkString
+    val head = ("Name" +: spec.show).map(heading).mkString
     val columns = 1 + spec.show.size
     val sb = new StringBuilder
     sb.append(s"""<table class="wikiTableSimple tablesorter"><thead><tr>$head</tr></thead><tbody>""")

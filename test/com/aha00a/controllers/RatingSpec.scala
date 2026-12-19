@@ -291,9 +291,12 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
     "be a table of them, the rated ones first, with when and by whom" in {
       put("Rated", rated)
       val table = rows(anonymous(GET, "/w/schema:Movie:countryOfOrigin:KR"))
-      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "ratingValue", "datePublished", "director")
+      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "★", "datePublished", "director")
       table.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Rated 9.0 2019-05-30", "Film")
       table.select("button.ratingEdit").size() mustBe 0
+      // The rating column's heading is a star, narrow on a phone, with the property for its name.
+      table.select("thead th.ratingHeading").attr("title") mustBe "ratingValue"
+      table.select("thead th.ratingHeading").attr("aria-label") mustBe "ratingValue"
     }
 
     "have each rating to press, for an admin who may edit that row's page" in {
@@ -315,7 +318,7 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       page.select("h2").eachText().toArray.toSeq.map(_.toString.replaceFirst("""^[\d. ]+""", "")) mustBe Seq("Article", "Movie")
       val table = page.select(".InterpreterQuery table")
       table.size() mustBe 1
-      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "ratingValue", "datePublished", "director")
+      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "★", "datePublished", "director")
       table.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Rated 9.0 2019-05-30", "Film")
       page.select(".WikiColumns a[href=/w/Notes]").size() mustBe 1
       page.select(".WikiColumns a[href=/w/Film]").size() mustBe 0
@@ -379,7 +382,7 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
     "be a table of its pages, the rated ones first, when the class is one this wiki rates" in {
       put("Rated", rated)
       val table = rows(anonymous(GET, "/w/schema:Movie"))
-      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "ratingValue", "datePublished", "director")
+      table.select("thead th").eachText().toArray.toSeq mustBe Seq("Name", "★", "datePublished", "director")
       table.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Rated 9.0 2019-05-30", "Film")
       rows(as("owner")(GET, "/w/schema:Movie")).select("button.ratingEdit").eachAttr("data-page").toArray.toSeq mustBe Seq("Rated", "Film")
     }
