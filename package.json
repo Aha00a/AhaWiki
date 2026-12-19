@@ -38,6 +38,7 @@
     "react-router-dom": "^7.18.5",
     "recharts": "^2.15.4",
     "sortablejs": "1.15.6",
+    "subset-font": "2.10.0",
     "tablesorter": "2.31.3"
   }
 }

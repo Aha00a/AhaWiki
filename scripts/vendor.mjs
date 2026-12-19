@@ -24,6 +24,8 @@ import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import subsetFont from "subset-font";
+import { codePointsByFace, faces, usedIcons, usedStylesheet } from "./lib/font-awesome-icons.mjs";
 
 const outRoot = "public/vendor";
 
@@ -109,6 +111,27 @@ for (const entry of manifest) {
     cpSync(source, dest, { recursive: statSync(source).isDirectory() });
   }
   versions.set(entry.pkg, versionOf(entry.pkg));
+}
+
+// Font Awesome, the icons the engine uses: a small font of them beside each full one, and a
+// stylesheet that puts the small fonts first for their code points (scripts/lib/
+// font-awesome-icons.mjs says why). Made from the engine's source every time this runs, so an
+// icon added to the code and not here makes CI's run of this differ from the tree, and fail.
+{
+  const faDir = path.join(outRoot, "font-awesome");
+  const { icons, unknown } = usedIcons(".");
+  if (unknown.length) throw new Error(`fa- names that are no icon of Font Awesome ${versionOf("@fortawesome/fontawesome-free")}: ${unknown.join(", ")}`);
+  const byFace = codePointsByFace(icons);
+  for (const face of faces) {
+    const codes = byFace[face.file];
+    if (!codes.length) continue;
+    const full = readFileSync(path.join(faDir, "webfonts", `${face.file}.woff2`));
+    const text = codes.map((code) => String.fromCodePoint(parseInt(code, 16))).join("");
+    writeFileSync(path.join(faDir, "webfonts", `${face.file}.used.woff2`), await subsetFont(full, text, { targetFormat: "woff2" }));
+  }
+  writeFileSync(path.join(faDir, "css", "used.css"), usedStylesheet(byFace));
+  writeFileSync(path.join(faDir, "used.json"), JSON.stringify({ faces: byFace, icons: Object.fromEntries(icons.map((icon) => [icon.name, icon.unicode])) }, null, 1) + "\n");
+  console.log(`font-awesome: ${icons.length} icons the engine uses, in ${faces.filter((face) => byFace[face.file].length).map((face) => `${face.file}.used.woff2`).join(", ")}`);
 }
 
 // What was copied, in the tree itself, so a reader of public/vendor/ sees the versions

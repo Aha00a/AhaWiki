@@ -84,7 +84,8 @@ Until 2026-10-31 every page loaded these from cdnjs, jsdelivr and unpkg, and Mat
 configuration fetched one more file from cdn.mathjax.org on every view. The admin screen had the
 same shape with esm.sh and stopped for a day when esm.sh ran out of disk (above); the pages were
 one incident away from the same. Now the only addresses a page goes off this host for are
-Google's services (Maps, AdSense, Fonts, reCAPTCHA on the edit page) and profile pictures.
+Google's services (Maps, Fonts, reCAPTCHA on the edit page) and profile pictures; AdSense was one
+until 2026-12-19.
 
 Rules of the copy:
 
@@ -115,6 +116,21 @@ Rules of the copy:
    it once inlined that way held no Hangul (`app/assets/less.less`).
  * Font Awesome is one copy now, 6.5.2, for the pages and the admin UI alike. The admin UI's icon
    names are v5 names, which v6 keeps as aliases.
+ * Beside each of its fonts the script writes a small one of just the icons the engine uses
+   (`webfonts/*.used.woff2`), with `css/used.css`, which the templates link after `all.min.css`:
+   a face declared later is tried first for the code points in its `unicode-range`, so a page that
+   draws only those icons fetches only the small fonts, and any other icon -- an author's own
+   `<i class="fa-...">` -- comes from the full font, fetched for the page that draws it. The solid
+   font every page took was 156kB, for some 90 of its 1,400 icons; the small one is 8kB, and a
+   first visit on a phone went from 506kB to about 370kB (2026-12-19). Which icons, is read from
+   the engine's source each time the script runs (`scripts/lib/font-awesome-icons.mjs`: every
+   `fa-` name in `app/` and `public/js/`, through the package's metadata, aliases included,
+   two names the admin screen builds at run time, and the code points stylesheets draw by), and
+   made with the `subset-font` package, harfbuzz in wasm, the same bytes on every machine. So an
+   icon added to the code makes CI's run of this differ from the tree, and `npm test`
+   (`test/font-awesome.test.mjs`) says which. A stylesheet that draws an icon by its code point
+   has to name "Font Awesome 6 Free": the older family names in `all.min.css` come from the full
+   fonts. `test/manual/font-awesome/` draws every icon and compares it with the full font's.
  * These packages are in `package.json`, so Dependabot reports their advisories. Raising one is
    a change to the pages, not to this script. jQuery stops at 3.7.1: 4 removes more than this
    code was checked against, and `jquery.form` 3.51 has no release that claims to work on it.

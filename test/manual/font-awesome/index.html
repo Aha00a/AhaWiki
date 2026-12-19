@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Font Awesome, the icons the engine uses</title>
+<!-- As _baseSkeleton.scala.html links them: the full stylesheet, then the small fonts' faces. -->
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/used.css">
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    #icons i { font-size: 24px; margin: 4px; }
+</style>
+</head>
+<body>
+<pre id="result">running…</pre>
+<div id="icons"></div>
+<script>
+// Every icon the engine uses (public/vendor/font-awesome/used.json, which npm run vendor writes)
+// is drawn here as a page draws it, by its classes. Then: were the small fonts what drew them, and
+// not the full ones; is each glyph the full font's own, pixel for pixel; and does an icon outside
+// the list still come, from the full font, for the page that draws it.
+const out = [];
+let checks = 0, bad = 0;
+function say(s) { out.push(s); document.getElementById('result').textContent = out.join('\n'); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name);
+    if (!ok && detail) say('    ' + detail);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const fetched = () => performance.getEntriesByType('resource').map(e => e.name.replace(/^.*\/webfonts\//, '')).filter(n => n.endsWith('.woff2'));
+const styleOf = { 'fa-solid-900': ['fas', '900', 'Font Awesome 6 Free'], 'fa-regular-400': ['far', '400', 'Font Awesome 6 Free'], 'fa-brands-400': ['fab', '400', 'Font Awesome 6 Brands'] };
+
+// What a glyph looks like, drawn alone at 48px: its pixels' alpha, as a string to compare.
+function glyph(family, weight, code) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.font = `${weight} 48px "${family}"`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(String.fromCodePoint(parseInt(code, 16)), 4, 4);
+    const data = ctx.getImageData(0, 0, 64, 64).data;
+    let s = '', ink = 0;
+    for (let i = 3; i < data.length; i += 4) { s += data[i] > 127 ? '1' : '0'; if (data[i] > 127) ink++; }
+    return { s, ink };
+}
+
+(async () => {
+    const used = await (await fetch('../../../public/vendor/font-awesome/used.json')).json();
+    const byCode = Object.fromEntries(Object.entries(used.icons).map(([name, code]) => [code, name]));
+    const box = document.getElementById('icons');
+    for (const [file, codes] of Object.entries(used.faces)) {
+        for (const code of codes) box.insertAdjacentHTML('beforeend', `<i class="${styleOf[file][0]} fa-${byCode[code]}" title="${file} ${byCode[code]}"></i>`);
+    }
+    await document.fonts.ready;
+    await wait(300);
+
+    const icons = Object.values(used.faces).reduce((n, codes) => n + codes.length, 0);
+    const first = fetched();
+    check(icons > 50 && first.every(n => n.endsWith('.used.woff2')) && first.length >= 1, `the ${icons} icons are drawn from the small fonts alone`,
+        `fonts fetched: ${first.join(', ') || 'none'}`);
+
+    // Each glyph against the full font's, which is loaded now under a name of its own.
+    for (const [file, codes] of Object.entries(used.faces)) {
+        if (!codes.length) continue;
+        const [, weight, family] = styleOf[file];
+        const reference = new FontFace('Reference ' + file, `url(../../../public/vendor/font-awesome/webfonts/${file}.woff2)`, { weight });
+        document.fonts.add(await reference.load());
+        const differ = codes.filter(code => {
+            const small = glyph(family, weight, code), full = glyph('Reference ' + file, weight, code);
+            return small.ink === 0 || small.s !== full.s;
+        });
+        check(differ.length === 0, `${file}: each of its ${codes.length} glyphs is drawn as the full font draws it`,
+            `${differ.length} differ or are blank: ${differ.slice(0, 6).map(c => byCode[c] + ' ' + c).join(', ')}`);
+    }
+
+    // An icon the engine does not use: as an author's own <i class="fa-..."> would be.
+    const before = fetched().filter(n => n === 'fa-solid-900.woff2').length;
+    const other = 'anchor';
+    check(!(other in used.icons), `fa-${other} is not among them`);
+    box.insertAdjacentHTML('beforeend', `<i class="fas fa-${other}" id="other"></i>`);
+    await document.fonts.ready;
+    await wait(500);
+    const drawn = glyph('Font Awesome 6 Free', '900', 'f13d');
+    const full = glyph('Reference fa-solid-900', '900', 'f13d');
+    check(drawn.ink > 0 && drawn.s === full.s && performance.getEntriesByType('resource').some(e => /webfonts\/fa-solid-900\.woff2/.test(e.name)),
+        'an icon outside them comes from the full font, which the page fetches for it',
+        `ink ${drawn.ink}; same as the full font's: ${drawn.s === full.s}; fetched before: ${before}`);
+
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+})().catch(e => say('FAIL — ' + e.message));
+</script>
+</body>
+</html>
