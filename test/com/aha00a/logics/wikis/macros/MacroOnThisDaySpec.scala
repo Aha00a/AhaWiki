@@ -13,9 +13,10 @@ import org.scalatest.freespec.AnyFreeSpec
 import java.time.LocalDate
 
 /**
- * The parts of `OnThisDay` that do not need a database: which day a call is about, and how the
- * rows the database returns become a list. Reading the rows and drawing the links are not covered
- * here — both need the page-name cache.
+ * The parts of `OnThisDay` that do not need a database: which day a call is about, how the rows
+ * the database returns become a list, and how an entry and a day are drawn. Reading the rows is not
+ * covered here. The links are drawn without the page-name set, as the macro draws them, so none is
+ * marked missing.
  */
 class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
   private def on(name: String, today: LocalDate = LocalDate.of(2026, 10, 24)): ContextWikiPage =
@@ -110,6 +111,41 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       val entries = MacroOnThisDay.toEntries(Seq(row("Ada", "description", "1815-10-23")))
 
       assert(entries.isEmpty)
+    }
+  }
+
+  "drawn" - {
+    "an entry links its date to the day's page and its property to the pages that have it, and keeps the property's name" in {
+      val html = MacroOnThisDay.toListItem(Entry(Some("2017-12-20"), "datePublished", "Some Film"))(on("FrontPage"))
+
+      assert(html.contains("""<span class="date"><a href="/w/2017-12-20" rel="nofollow">2017-12-20</a></span>"""))
+      assert(html.contains("""<a href="/w/schema:datePublished" title=""""))
+      assert(html.contains(""">datePublished</a></span>"""))
+      assert(html.contains("""<a href="/w/Some Film" rel="nofollow">Some Film</a>"""))
+    }
+
+    "an entry without a year leaves its date empty, for the stylesheet's dash" in {
+      val html = MacroOnThisDay.toListItem(Entry(None, "birthDate", "Me"))(on("FrontPage"))
+
+      assert(html.contains("""<span class="date"></span>"""))
+    }
+
+    "a property schema.org does not know is its name, not a link" in {
+      val html = MacroOnThisDay.toListItem(Entry(Some("2017-12-20"), "dateOfNothing", "Some Film"))(on("FrontPage"))
+
+      assert(html.contains("""<span class="prop">dateOfNothing</span>"""))
+    }
+
+    "a day's month and day go to that day's own list; the word beside it goes nowhere" in {
+      val html = MacroOnThisDay.toDay(Day("12", "20", Some("today")), Seq(Entry(Some("2017-12-20"), "datePublished", "Some Film")))(on("FrontPage"))
+
+      assert(html.contains("""<span class="monthDay"><a href="/w/--12-20" rel="nofollow">12-20</a></span> <span class="relative">today</span>"""))
+    }
+
+    "the date of the page it is on is bold, not a link" in {
+      val html = MacroOnThisDay.toListItem(Entry(Some("2017-12-20"), "datePublished", "Some Film"))(on("2017-12-20"))
+
+      assert(html.contains("""<span class="date"><b>2017-12-20</b></span>"""))
     }
   }
 

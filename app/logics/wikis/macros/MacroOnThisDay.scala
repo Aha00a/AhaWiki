@@ -100,14 +100,28 @@ object MacroOnThisDay extends TraitMacro {
     if (entries.isEmpty) ""
     else entries.map(toListItem).mkString("<ul class=\"OnThisDay\">", "", "</ul>")
 
-  /** One of the days around today, under a line that says which; a day with nothing on it is left out. */
-  private def toDay(d: Day, entries: Seq[Entry])(implicit wikiContext: ContextWikiPage): String = {
+  /**
+   * One of the days around today, under a line that says which; a day with nothing on it is left out.
+   * The month and day go to that day's own list, `--MM-DD`; the word beside it says where the day
+   * is, and goes nowhere.
+   */
+  def toDay(d: Day, entries: Seq[Entry])(implicit wikiContext: ContextWikiPage): String = {
     val word = d.relative.getOrElse("")
-    s"""<div class="OnThisDayDay $word"><div class="OnThisDayCaption"><span class="monthDay">${d.month}-${d.day}</span> <span class="relative">$word</span></div>${toList(entries)}</div>"""
+    val monthDay = AhaMarkLink(s"--${d.month}-${d.day}", s"${d.month}-${d.day}", noFollow = true).toHtmlString()
+    s"""<div class="OnThisDayDay $word"><div class="OnThisDayCaption"><span class="monthDay">$monthDay</span> <span class="relative">$word</span></div>${toList(entries)}</div>"""
   }
 
-  private def toListItem(e: Entry)(implicit wikiContext: ContextWikiPage): String = {
-    val date = e.date.getOrElse("")
-    s"""<li><span class="date">$date</span> <span class="prop">${e.prop.escapeHtml()}</span> ${AhaMarkLink(e.page, noFollow = true).toHtmlString()}</li>"""
+  /**
+   * A row: the date, the property and the page, each a link since 2026-12-21, at the owner's word.
+   * The date goes to its day page and the property to the pages that have it, `schema:<property>`,
+   * with schema.org's description as its title, as the `#!Schema` box draws a property; the
+   * property keeps its own name, not the box's spaced one. A date without a year leaves its column
+   * empty, for the stylesheet's dash. Day pages are as many as there are days, so the date's link,
+   * like the page's, asks a crawler not to follow it.
+   */
+  def toListItem(e: Entry)(implicit wikiContext: ContextWikiPage): String = {
+    val date = e.date.map(AhaMarkLink(_, noFollow = true).toHtmlString()).getOrElse("")
+    val prop = logics.CalculatedSchemaOrg.mapProperty.get(e.prop).map(_.toXmlSpan(toTitleCase = false).toString).getOrElse(e.prop.escapeHtml())
+    s"""<li><span class="date">$date</span> <span class="prop">$prop</span> ${AhaMarkLink(e.page, noFollow = true).toHtmlString()}</li>"""
   }
 }
