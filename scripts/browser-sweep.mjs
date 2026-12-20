@@ -19,6 +19,7 @@
 //
 // Which Chrome it runs, and how, is lib/headless-chrome.mjs.
 import { answerMs, cannotRun, isOrigin, openHeadlessChrome, sitePaths, sleep } from './lib/headless-chrome.mjs';
+import { holdFontsBlocking } from './lib/wiki-fonts.mjs';
 
 const [, , origin, pathsFile] = process.argv;
 const settleMs = Number(process.env.SWEEP_SETTLE_MS || 2500);
@@ -31,6 +32,8 @@ let browser;
 try {
   paths = await sitePaths(origin, pathsFile);
   browser = await openHeadlessChrome({ profilePrefix: 'browser-sweep-', width: 1280, height: 900, domains: ['Page', 'Runtime', 'Log', 'Network'] });
+  // In the wiki's fonts, as a reader sees a page from the second on: lib/wiki-fonts.mjs.
+  await holdFontsBlocking(browser, origin);
 } catch (e) {
   cannotRun(String(e));
 }

@@ -30,6 +30,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cannotRun, openHeadlessChrome, sleep } from './lib/headless-chrome.mjs';
 import { verdictOf } from './lib/harness-result.mjs';
+import { blockingFonts, fontsCssPath } from './lib/wiki-fonts.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const harnessRoot = join(root, 'test', 'manual');
@@ -80,14 +81,10 @@ const types = {
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8',
 };
-// The wiki's fonts, served with font-display: block instead of optional. A harness is a page's
-// first load, and on a first load an optional font is not used: the text is drawn in the first
-// font of the list the machine has installed. Since 2026-12-20, when the list came to begin with
-// Pretendard, that was Pretendard on the machine the harnesses were written on, which has it
-// installed, and on the CI runner its own system-ui -- wider, so that two checks of where a line
-// breaks failed there and passed here. Blocking, every machine draws in Pretendard, as a reader
-// does from the second page on. A harness opened by hand is served the file as it is.
-const fontsCss = join(root, 'public', 'vendor', 'fonts', 'fonts.css');
+// The wiki's fonts, served with font-display: block instead of optional (lib/wiki-fonts.mjs says
+// why), so that every machine draws a harness in them. A harness opened by hand is served the file
+// as it is.
+const fontsCss = join(root, ...fontsCssPath.split('/'));
 // The repository root, read only, to this machine only.
 const server = createServer((request, response) => {
   let path;
@@ -101,7 +98,7 @@ const server = createServer((request, response) => {
   }
   response.writeHead(200, { 'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   if (file === fontsCss) {
-    response.end(readFileSync(file, 'utf8').replace(/font-display: optional;/g, 'font-display: block;'));
+    response.end(blockingFonts(readFileSync(file, 'utf8')));
     return;
   }
   createReadStream(file).pipe(response);

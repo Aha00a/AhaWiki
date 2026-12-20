@@ -31,6 +31,10 @@
 // file, `npm run less` first. When the first page links nothing that differs it stops with status
 // 2: a stylesheet compared with itself moves nothing, and "nothing moved" would read as "safe".
 //
+// The pages get the wiki's fonts blocking rather than optional (lib/wiki-fonts.mjs): until
+// 2026-12-21 the first pages of a run were drawn in the machine's fallback fonts and the later ones
+// in the web fonts, and a font that only a swapped stylesheet needed was never used.
+//
 // What it cannot see: a page that needs a login, what a page draws only after a click, and print.
 // It changes nothing on the site -- the stylesheets are swapped in the page Chrome has open.
 //
@@ -44,6 +48,7 @@ import {
   exitStatus, inPage, linkedStylesheets, measurePage, readable, replaceStylesheets, reportLines, sameText,
   servedText, summarise, verdict, whenStill, withAbsoluteUrls,
 } from './lib/stylesheet-comparison.mjs';
+import { holdFontsBlocking } from './lib/wiki-fonts.mjs';
 import { assetsDir } from './less.mjs';
 
 const usage = 'usage: node scripts/compare-stylesheets.mjs <origin, e.g. https://ahawiki.net> [paths-file] [--phone[=<width>]] [--shots=<dir>] [--assets=<dir>]';
@@ -80,6 +85,8 @@ try {
   paths = await sitePaths(origin, pathsFile);
   if (!paths.length) throw new Error('no pages to open');
   browser = await openHeadlessChrome({ profilePrefix: 'compare-stylesheets-', width: size.width, height: size.height, domains: ['Page', 'Runtime', 'Network'] });
+  // In the wiki's fonts on every page, and in the ones a swapped stylesheet newly needs: lib/wiki-fonts.mjs.
+  await holdFontsBlocking(browser, origin);
 } catch (e) {
   cannotRun(String(e));
 }

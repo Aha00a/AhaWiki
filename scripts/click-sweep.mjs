@@ -55,6 +55,7 @@ import { answerMs, cannotRun, isOrigin, openHeadlessChrome, sitePaths, sleep } f
 import { inPage } from './lib/in-page.mjs';
 import { bytesReceived, checkoutFileFor, exitStatus, linesOf, phoneFaults, reportLines, summarise, toFollow, unpressable } from './lib/click-sweep.mjs';
 import { readable } from './lib/stylesheet-comparison.mjs';
+import { blockingFonts, holdFontsBlocking, isFontsCss } from './lib/wiki-fonts.mjs';
 
 const usage = 'usage: node scripts/click-sweep.mjs <origin, e.g. https://ahawiki.net> [paths-file] [--follow=<path prefix>] [--limit=<n>] [--through=<port>] [--checkout] [--phone[=<px>] [--measure]]';
 const args = process.argv.slice(2);
@@ -105,7 +106,8 @@ console.log(`asking ${paths.length} pages of ${origin}${followPrefix ? ` and tho
 
 // --through and --checkout: every request for the site is held, and answered here. A file of this
 // checkout's, for --checkout; for --through, what the local port says under the site's name; for
-// anything else, the site's own answer. The page is the site's in every respect but those.
+// anything else, the site's own answer. The page is the site's in every respect but those -- and
+// the wiki's fonts.css, whose faces are blocking here, as without either flag (lib/wiki-fonts.mjs).
 if (through || checkout) {
   const types = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
   const local = (request) => {
@@ -144,11 +146,22 @@ if (through || checkout) {
         continue;
       }
       (mine ? Promise.resolve(mine) : fetched(request)).then(
-        (a) => browser.send('Fetch.fulfillRequest', { requestId, responseCode: a.status, responseHeaders: a.headers, body: a.body.toString('base64') }),
+        (a) => {
+          // The fonts rewritten, and without the length of the text they were.
+          const fonts = a.status === 200 && isFontsCss(request.url);
+          return browser.send('Fetch.fulfillRequest', {
+            requestId, responseCode: a.status,
+            responseHeaders: fonts ? a.headers.filter((h) => h.name.toLowerCase() !== 'content-length') : a.headers,
+            body: (fonts ? Buffer.from(blockingFonts(a.body.toString('utf8'))) : a.body).toString('base64'),
+          });
+        },
         () => browser.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionRefused' }),
       );
     }
   }, 10).unref();
+} else {
+  // The wiki's fonts blocking, so that each page is asked in them: lib/wiki-fonts.mjs.
+  await holdFontsBlocking(browser, origin);
 }
 
 /** One page: `{ asked, found, follow }`, or `{ error }` when it could not be asked. */
@@ -163,6 +176,9 @@ async function ask(path) {
   // What the page does to itself after it has loaded: js.js puts the blocks' buttons where they
   // go and says which elements take a click.
   await sleep(settleMs);
+  // And its fonts, which are blocking (lib/wiki-fonts.mjs): text whose font is still coming is laid
+  // out in another, and moves when it comes.
+  await browser.evaluate('document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 5000))]).then(() => 1) : 1');
   // Counted before anything is asked: asking scrolls the page, and a picture further down that is
   // loaded only when it comes into view would be counted as part of the first visit.
   const bytes = measure ? bytesReceived(browser.events, origin) : null;

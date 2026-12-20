@@ -221,8 +221,9 @@ node scripts/browser-sweep.mjs https://ahawiki.net              # every page the
 node scripts/browser-sweep.mjs https://ahawiki.net paths.txt    # one path per line
 ```
 
-Exit status 0 when every page was clean, 1 when any was not, 2 when it could not run. It needs
-Chrome (`CHROME`, or the usual install path) and Node 22 or later for the built-in `WebSocket`.
+It draws the pages in the wiki's fonts, as the stylesheet comparison below does, and for
+the same reason. Exit status 0 when every page was clean, 1 when any was not, 2 when it could not
+run. It needs Chrome (`CHROME`, or the usual install path) and Node 22 or later for the built-in `WebSocket`.
 It opens pages back to back, which is what the bot detection bans — run it from an address the
 wiki whitelists.
 
@@ -290,6 +291,13 @@ compiled. `--assets=<dir>` takes the stylesheets from another directory: with
 `git show <commit>:app/assets/wiki.css` written to `<dir>/wiki.css`, the run shows what going
 back to that commit's stylesheet would move.
 
+The pages are drawn in the wiki's fonts: their `fonts.css` is answered with its faces blocking
+instead of optional (`scripts/lib/wiki-fonts.mjs`, which says why, and which the two sweeps and the
+harness runner use too). Until 2026-12-21 a run drew its first pages in the machine's fallback
+fonts and the later ones in the web fonts, from the cache, and a font that only the swapped-in
+stylesheet needed was never used: a paragraph swapped into Nanum Gothic Coding was measured in
+Batang. Numbers from runs before that day mix the two.
+
 Each page comes out as one of five:
 
  * `same` — both drawings measure alike.
@@ -342,7 +350,8 @@ contents, a `#!Schema` box, a date box, the line of who wrote the page), and the
 Copy buttons. A thing that cannot be pressed looks like one that can, so nothing above finds it:
 the comparison of two instances sees the HTML, `browser-sweep.mjs` what the browser complains
 of, `compare-stylesheets.mjs` where things are. Why it was written is in its header; what makes
-a block lie over a box, and what was done about it, on the wiki page `Dev Page`.
+a block lie over a box, and what was done about it, on the wiki page `Dev Page`. Like the
+comparison above, it draws the pages in the wiki's fonts, waiting for them before it asks.
 
 ```bash
 node scripts/click-sweep.mjs https://ahawiki.net                  # every page the site lists
@@ -516,7 +525,7 @@ tests (`.github/workflows/ci.yml`). What that took, the day it was added:
    first load, which does not use an optional font (wiki page Dev Less «글꼴»), so the first run
    drew the harnesses in Pretendard here, where it is installed, and in the runner's own
    system-ui there, and two checks of where a line breaks failed on the runner alone. The runner
-   serves `fonts.css` with `font-display: block` now (`scripts/harnesses.mjs` says why), and every
+   serves `fonts.css` with `font-display: block` now (`scripts/lib/wiki-fonts.mjs` says why), and every
    machine draws them in Pretendard. So since 2026-12-21 CI installs no font: on a trial branch,
    with `fc-list` counting no Korean, Japanese or Chinese font on the runner, all twenty-seven
    passed twice. The package had taken ten to twenty seconds a run, and twenty-one minutes once,
