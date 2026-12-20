@@ -80,6 +80,8 @@ object FrameText extends TextTable("FrameText", Map(
   "notFound.create" -> Text("이 문서 만들기", "create page"),
   "notFound.fromTemplate" -> Text("틀로 만들기:", "create from template:"),
   "notFound.search" -> Text("{link} — {engine} 에서 찾기", "Search {link} on {engine}"),
+  "notFound.searchWiki" -> Text("{link} — 이 위키에서 찾기", "Search {link} in this wiki"),
+  "notFound.similar" -> Text("혹시 이 문서인가요", "Did you mean"),
 
   // A page the reader may not see (Wiki/error.scala.html).
   "denied" -> Text("권한이 없습니다.", "Permission denied."),

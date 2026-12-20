@@ -69,4 +69,39 @@ class WikiSnippetSpec extends AnyFreeSpec {
       assert(!text.contains("Search ["))
     }
   }
+
+  // Since 2026-12-21: the pages whose names are close (SimilarPageNames), and a link to this wiki's
+  // search, first among the searches.
+  "close names and this wiki's search" - {
+    "the close names are links under a heading of their own, before the actions" in {
+      val text = WikiSnippet.notFound("AiAgnet", Seq.empty, Language.English, Seq("AiAgent", "Agent"))
+      val lines = text.linesIterator.toSeq
+      val heading = lines.indexOf("== Did you mean")
+      assert(heading > 0 && heading < lines.indexWhere(_.startsWith("== Possible actions")), text)
+      assert(lines(heading + 1) === """ * [[Html(<a href="/w/AiAgent" rel="nofollow">AiAgent</a>)]]""")
+      assert(lines(heading + 2) === """ * [[Html(<a href="/w/Agent" rel="nofollow">Agent</a>)]]""")
+    }
+
+    "without close names there is no such heading, and the actions follow the body as before" in {
+      val text = WikiSnippet.notFound("Missing", Seq.empty, Language.English)
+      assert(!text.contains("Did you mean"))
+      assert(text.contains("This page does not exist.\n== Possible actions"))
+    }
+
+    "a close name that holds markup or a parenthesis is text, in one Html macro" in {
+      val text = WikiSnippet.notFound("Missing", Seq.empty, Language.English, Seq("A) <b>x</b>"))
+      val line = text.linesIterator.find(_.contains("/w/A")).get
+      assert(line.endsWith(")]]"), line)
+      assert(!line.contains("<b>"), line)
+      assert(line.count(_ == ')') === 1, line)
+    }
+
+    "searches this wiki for the name, in the actions list, before Google" in {
+      val text = WikiSnippet.notFound("없는 문서", Seq.empty, Language.Korean)
+      val items = text.linesIterator.dropWhile(!_.startsWith("== 할 수 있는 것")).drop(1).toSeq
+      val wiki = items.indexWhere(_.contains("이 위키에서 찾기"))
+      assert(wiki > 0 && wiki < items.indexWhere(_.contains("Google")), items.mkString("\n"))
+      assert(items(wiki).contains("""href="/search?q=%EC%97%86%EB%8A%94%20%EB%AC%B8%EC%84%9C""""), items(wiki))
+    }
+  }
 }

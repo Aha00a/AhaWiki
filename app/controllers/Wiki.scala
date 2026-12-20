@@ -339,7 +339,8 @@ controllerComponents: ControllerComponents,
       .filter(_ => DefaultPageLogic.isWithinCalendarSpan(name, wikiContext.setPageNameByPermission, wikiContext.localDateNow.getYear))
       .map(content => render(Ok, content))
       .map(result => if (DefaultPageLogic.isShippedPage(name)) result else result.withHeaderRobotNoIndexNoFollow)
-      .getOrElse(render(NotFound, WikiSnippet.notFound(name, templates, logics.ScreenLanguage.Language.current)))
+      .getOrElse(render(NotFound, WikiSnippet.notFound(name, templates, logics.ScreenLanguage.Language.current,
+        logics.wikis.SimilarPageNames.of(name, wikiContext.setPageNameByPermission))))
   }
 
   private def renderReadablePage(page: Page,

@@ -22,32 +22,49 @@ object WikiSnippet {
     name.replace("[", "(").replace("]", ")").replace("`", "'")
 
   /**
+   * A link as an Html macro, for a name that may hold anything: the address takes what
+   * `PageNameUrl.encode` gives, the text is escaped, and `)` is spelt out in both because the
+   * macro's argument ends at the first one. `text` is escaped here; `before` goes in as it is, so
+   * it is FrameText's words alone.
+   */
+  private def htmlLink(href: String, text: String, before: String = ""): String =
+    s"""[[Html(<a href="${href.replace(")", "%29")}" rel="nofollow">$before${text.escapeHtml().replace(")", "&#41;")}</a>)]]"""
+
+  /**
    * One line per template the reader may use, each linking to the editor on this page with that
    * template's text. Each starts with its own newline, so that no template means no blank line to
-   * split the list. The name goes through `PageNameUrl.encode` for the address and is escaped for
-   * the label, and `)` is spelt out because the macro's argument ends at the first one.
+   * split the list.
    */
   private def templateLinks(templates: Seq[String], language: Language): String =
     templates.map { template =>
-      val href = s"?action=edit&amp;template=${PageNameUrl.encode(template)}".replace(")", "%29")
-      val label = PageTemplate.label(template).escapeHtml().replace(")", "&#41;")
-      s"""\n * [[Html(<a href="$href" rel="nofollow">${FrameText("notFound.fromTemplate", language)} $label</a>)]]"""
+      "\n * " + htmlLink(s"?action=edit&amp;template=${PageNameUrl.encode(template)}", PageTemplate.label(template), FrameText("notFound.fromTemplate", language) + " ")
     }.mkString
+
+  /**
+   * The pages whose names are close to this one (SimilarPageNames), under a heading of their own,
+   * when there are any; nothing at all when there are none.
+   */
+  private def similarLinks(similar: Seq[String], language: Language): String =
+    if (similar.isEmpty) ""
+    else s"== ${FrameText("notFound.similar", language)}\n" + similar.map(n => " * " + htmlLink(s"/w/${PageNameUrl.encode(n)}", n)).mkString("\n") + "\n"
 
   /**
    * The page for a name nobody has written, in the reader's language (FrameText). The texts go
    * into this markup as they are, so FrameText keeps them free of the characters that would open
-   * a link or close the Html macro.
+   * a link or close the Html macro. `similar` is what it offers under «did you mean»; the search of
+   * this wiki is a link to its search page, not results drawn here, since that search reads every
+   * page's text and a missing page is asked for by every crawler that follows an old address.
    */
-  def notFound(name: String, templates: Seq[String], language: Language): String = {
+  def notFound(name: String, templates: Seq[String], language: Language, similar: Seq[String] = Seq.empty): String = {
     val safeName = asLiteralText(name)
     def t(key: String): String = FrameText(key, language)
     def search(url: String, label: String, engine: String): String =
       " * " + t("notFound.search").replace("{link}", s"""["$url" $label]""").replace("{engine}", engine)
     s"""= $safeName
        |${t("notFound.body")}
-       |== ${t("notFound.actions")}
+       |${similarLinks(similar, language)}== ${t("notFound.actions")}
        | * [[Html(<a href="?action=edit" rel="nofollow">${t("notFound.create")}</a>)]]${templateLinks(templates, language)}
+       | * ${t("notFound.searchWiki").replace("{link}", htmlLink(s"/search?q=${PageNameUrl.encode(name)}", name))}
        |${search(s"https://google.com/search?q=$safeName", safeName, "Google")}
        |${search(s"https://google.com/search?q=$safeName wiki", s"$safeName wiki", "Google")}
        |${search(s"https://duckduckgo.com/?q=$safeName", safeName, "DuckDuckGo")}
