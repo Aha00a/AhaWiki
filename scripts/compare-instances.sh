@@ -14,7 +14,12 @@
 #
 # Exit status: 0 when nothing changed, 1 when something did -- which may well be the change being
 # deployed, so read the report -- and 2 when there is nothing to compare, such as both instances
-# running the same release.
+# running the same release. A page whose only difference is the version its stylesheets and
+# scripts are linked by (`?v=`, logics.PublicAsset) is counted apart and does not make it 1: the
+# HTML says nothing new, the file behind the address did, and this does not read the file --
+# compare-stylesheets.mjs and the harnesses do. Until 2026-12-21 such a page was «changed», so a
+# deploy that changed a stylesheet called all 269 pages changed and ended in 1, the same as one
+# that broke them, and the status could not be a gate.
 #
 # Until this existed each canary comparison was written again by hand, and the first attempt on
 # 2026-09-26 called 226 of 231 pages different: the adjacent-pages graph draws a new UUID on every
@@ -75,7 +80,10 @@ compare_on_server() {
     fi
   }
 
-  : > same; : > varies; : > differs; : > settled; : > changed
+  # An asset's address with its version taken out: `?v=` and the ten hex digits of its sha1.
+  unversioned() { sed -E 's/\?v=[0-9a-f]{10}/?v=VERSION/g' "$1"; }
+
+  : > same; : > varies; : > differs; : > settled; : > changed; : > assets; : > assetlines
   mkdir changes
   while IFS= read -r path; do
     [ -n "$path" ] || continue
@@ -91,20 +99,36 @@ compare_on_server() {
       same) echo "$path" >> settled ;;
       varies) echo "$path" >> varies ;;
       differs)
-        # Grouped by what changed, so a change every page shares prints once. A page's own name is
-        # left out of the key: the page view's script tag carries it (data-page-name), so a change to
-        # that script made a group of every page -- 133 groups for one change on 2026-12-01, 2 with
-        # the name left out. What is printed for a group is still its first page's hunk, name and all.
-        diff a c | grep '^[<>]' > hunk || true
-        key=$(sed -E 's/data-page-name="[^"]*"/data-page-name=""/g' hunk | md5sum | cut -c1-12)
-        [ -e "changes/$key" ] || cp hunk "changes/$key"
-        echo "$key $path" >> changed
+        # The asset addresses that moved, whatever else did, gathered once for the report.
+        diff a c | grep '^[<>]' | grep -F '?v=' >> assetlines || true
+        unversioned a > au
+        unversioned c > cu
+        if cmp -s au cu; then
+          echo "$path" >> assets
+        else
+          # Grouped by what changed, so a change every page shares prints once. A page's own name
+          # is left out of the key: the page view's script tag carries it (data-page-name), so a
+          # change to that script made a group of every page -- 133 groups for one change on
+          # 2026-12-01, 2 with the name left out. What is printed for a group is still its first
+          # page's hunk, name and all, with the asset versions taken out, which are reported apart.
+          diff au cu | grep '^[<>]' > hunk || true
+          key=$(sed -E 's/data-page-name="[^"]*"/data-page-name=""/g' hunk | md5sum | cut -c1-12)
+          [ -e "changes/$key" ] || cp hunk "changes/$key"
+          echo "$key $path" >> changed
+        fi
         ;;
     esac
   done < differs
 
   echo "$n paths on $site: $(wc -l < same) same, $(wc -l < settled) same on a second look," \
-       "$(wc -l < varies) differ between two renders of the old code, $(wc -l < changed) changed"
+       "$(wc -l < varies) differ between two renders of the old code," \
+       "$(wc -l < assets) differ only in their assets' versions, $(wc -l < changed) changed"
+
+  if [ -s assetlines ]; then
+    echo
+    echo "assets whose version changed -- what is in them is for compare-stylesheets.mjs and the harnesses:"
+    sort -u assetlines | head -20 | cut -c1-200 | sed 's/^/  /'
+  fi
 
   if [ -s varies ]; then
     echo

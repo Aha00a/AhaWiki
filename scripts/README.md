@@ -206,7 +206,9 @@ AHAWIKI_DEPLOY_HOST=<ssh host> bash scripts/compare-instances.sh 10000 10001 <si
 ```
 
 Exit status 0 when nothing changed, 1 when something did, 2 when there is nothing to compare —
-it refuses two instances running the same release. It needs `ssh` to the server and `node`
+it refuses two instances running the same release. A page that differs only in the version its
+stylesheets and scripts are linked by (`?v=`) is counted apart and does not make it 1, and the
+assets whose version moved are listed once; since 2026-12-21 (the header says why). It needs `ssh` to the server and `node`
 locally.
 
 ## Opening every page in a browser
