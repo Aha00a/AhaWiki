@@ -1035,6 +1035,9 @@
     grid-column: 1 / -1;
   }
 }
+.AhaWiki .wikiContent .previewPane tr.filterRowPlaceholder {
+  display: none;
+}
 .AhaWiki .wikiContent .previewPane div.toc,
 .AhaWiki .wikiContent .previewPane div.schema {
   max-width: 25vw;
@@ -2028,6 +2031,9 @@
   .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul.OnThisDay li a {
     grid-column: 1 / -1;
   }
+}
+.AhaWiki .paperContent .page .pageContent .previewPane tr.filterRowPlaceholder {
+  display: none;
 }
 .AhaWiki .paperContent .page .pageContent .previewPane div.toc,
 .AhaWiki .paperContent .page .pageContent .previewPane div.schema {

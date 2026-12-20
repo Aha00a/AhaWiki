@@ -31,6 +31,13 @@ argued from tablesorter's minified source when the numeric columns went in, by r
    sorted was the downward arrow alone, so every heading read as sorted downwards. `?unescaped`
    leaves the script out, and these fail with it.
 
+ * **Setting the tables up moves nothing under them.** Each table carries the row the server
+   draws in the filter row's place (`logics.wikis.TablesorterMarkup`), and
+   `AhaWiki.Tablesorter.setUp` -- what a page calls -- takes it away as the widget puts its own in.
+   The body of every table is where it was, and each has one filter row. Until 2026-12-21 the row
+   came after the page had been drawn and pushed what was under a table down by it, 28px a table
+   here; `?noplaceholder` takes the server's row away first, to see that check fail.
+
 That every number spelling reads to tablesorter as the value the server gives it is
 `test/table.number-contract.test.mjs`, under `npm test`; this page is for what needs a browser.
 

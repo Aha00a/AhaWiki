@@ -947,6 +947,11 @@
 		}
 
 		.previewPane {
+			// The editor's preview sets no table up, so it has no filter row to keep a place for
+			// (logics.wikis.TablesorterMarkup).
+			tr.filterRowPlaceholder {
+				display: none;
+			}
 			div.toc, div.schema {
 				max-width: 25vw;
 			}

@@ -4,6 +4,7 @@ import com.aha00a.commons.Implicits._
 import logics.wikis.PageRating
 import logics.wikis.QueryEngine
 import logics.wikis.QueryEngine.Row
+import logics.wikis.TablesorterMarkup
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import logics.wikis.macros.MacroError
 import models.ContextWikiPage
@@ -129,7 +130,7 @@ object InterpreterQuery extends TraitInterpreter {
     // missing value, a date and Hangul otherwise than QueryEngine does.
     val sorted = spec.sortedColumn.map { case (i, descending) => s""" data-sorted-column="$i" data-sorted-order="${if (descending) 1 else 0}"""" }.getOrElse("")
     val sb = new StringBuilder
-    sb.append(s"""<table class="wikiTableSimple tablesorter"$sorted><thead><tr>$head</tr></thead><tbody>""")
+    sb.append(s"""<table class="wikiTableSimple tablesorter"$sorted><thead><tr>$head</tr>${TablesorterMarkup.filterRowPlaceholder(columns)}</thead><tbody>""")
     var previousGroup: Option[Option[String]] = None
     rows.foreach { row =>
       spec.group.foreach { prop =>

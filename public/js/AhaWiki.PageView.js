@@ -476,7 +476,7 @@
 
         // A map's table is left out: Wiki/map.scala.html sets it up itself, with a different
         // filter for each column (Tag, Category, Score).
-        $('.tablesorter').not('[id^="mapTable"]').tablesorter({ widgets: ["filter"] });
+        window.AhaWiki.Tablesorter.setUp($('.tablesorter').not('[id^="mapTable"]'));
 
         // A #!Query table comes sorted by the server; its column is marked so.
         $('.tablesorter[data-sorted-column]').each(function () {

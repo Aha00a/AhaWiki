@@ -93,7 +93,7 @@ const pageTop = (w) => '<div role="main" class="wikiContent"><div class="limitWi
 // an old revision, which is how it leaves its socket alone. The words the scripts show are
 // FrameText's `js.` ones, which _base.scala.html writes into every page.
 const pageViewScripts = (w) => '<script>window.AhaWikiFrameText = ' + JSON.stringify(w.script) + ';<\/script>'
-    + '<script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"><\/script><script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"><\/script>'
+    + '<script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"><\/script><script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"><\/script><script src="../../../public/js/AhaWiki.Tablesorter.js"><\/script>'
     + '<script src="../../../public/js/AhaWiki.DomUtil.js"><\/script><script src="../../../public/js/AhaWiki.Color.js"><\/script>';
 const pageViewScript = '<script src="../../../public/js/AhaWiki.PageView.js" data-page-name="Harness" data-old-revision="true"><\/script>';
 

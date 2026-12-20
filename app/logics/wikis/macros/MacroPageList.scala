@@ -2,6 +2,7 @@ package logics.wikis.macros
 
 import com.aha00a.commons.Implicits._
 import logics.wikis.PageNameUrl
+import logics.wikis.TablesorterMarkup
 import models.ContextWikiPage
 
 object MacroPageList extends TraitMacro {
@@ -12,7 +13,9 @@ object MacroPageList extends TraitMacro {
 
     sb.append("<table class=\"wikiTableSimple tablesorter\"><thead><tr>")
       .append("<th>Name</th><th>DateTime</th><th>Size</th><th>Revision</th>")
-      .append("</tr></thead><tbody>")
+      .append("</tr>")
+      .append(TablesorterMarkup.filterRowPlaceholder(4))
+      .append("</thead><tbody>")
 
     wikiContext.seqPageByPermission.foreach { page =>
       val pageHref = s"/w/${PageNameUrl.encode(page.name)}"

@@ -86,17 +86,21 @@ object InterpreterBlockUnit {
     }; testSectionEditLinksOpenTheirSection()
 
     def testInterpreterTable(): Unit = {
+      // Every sortable table with a header row carries the filter row's place (TablesorterMarkup).
+      def ph(columns: Int): String = logics.wikis.TablesorterMarkup.filterRowPlaceholder(columns)
+      assertEquals(ph(2), """<tr class="tablesorter-filter-row filterRowPlaceholder" aria-hidden="true"><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td></tr>""")
+      assertEquals(ph(0), "")
       assertEquals(Interpreters.toHtmlString("#!table tsv\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><tbody><tr><td><div><p>a</p></div></td><td><div><p>b</p></div></td></tr></tbody></table>.toString())
       assertEquals(Interpreters.toHtmlString("#!table\n#!tsv\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><tbody><tr><td><div><p>a</p></div></td><td><div><p>b</p></div></td></tr></tbody></table>.toString())
-      assertEquals(Interpreters.toHtmlString("#!table tsv 1\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr></thead><tbody></tbody></table>.toString())
+      assertEquals(Interpreters.toHtmlString("#!table tsv 1\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr>{scala.xml.Unparsed(ph(2))}</thead><tbody></tbody></table>.toString())
       assertEquals(Interpreters.toHtmlString("#!table tsv 0 1\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><tbody><tr><th><div><p>a</p></div></th><td><div><p>b</p></div></td></tr></tbody></table>.toString())
 
       assertEquals(Interpreters.toHtmlString("#!table tsv some classes\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter some classes"><tbody><tr><td><div><p>a</p></div></td><td><div><p>b</p></div></td></tr></tbody></table>.toString())
-      assertEquals(Interpreters.toHtmlString("#!table tsv 1 some classes\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter some classes"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr></thead><tbody></tbody></table>.toString())
-      assertEquals(Interpreters.toHtmlString("#!table tsv 1 tablesorter\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr></thead><tbody></tbody></table>.toString())
+      assertEquals(Interpreters.toHtmlString("#!table tsv 1 some classes\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter some classes"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr>{scala.xml.Unparsed(ph(2))}</thead><tbody></tbody></table>.toString())
+      assertEquals(Interpreters.toHtmlString("#!table tsv 1 tablesorter\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr>{scala.xml.Unparsed(ph(2))}</thead><tbody></tbody></table>.toString())
       assertEquals(Interpreters.toHtmlString("#!table tsv 0 1 some classes\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter some classes"><tbody><tr><th><div><p>a</p></div></th><td><div><p>b</p></div></td></tr></tbody></table>.toString())
-      assertEquals(Interpreters.toHtmlString("#!table tsv 1 some \"bad\" classes\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter some classes"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr></thead><tbody></tbody></table>.toString())
-      assertEquals(Interpreters.toHtmlString("#!table tsv 1 \"bad\"\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr></thead><tbody></tbody></table>.toString())
+      assertEquals(Interpreters.toHtmlString("#!table tsv 1 some \"bad\" classes\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter some classes"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr>{scala.xml.Unparsed(ph(2))}</thead><tbody></tbody></table>.toString())
+      assertEquals(Interpreters.toHtmlString("#!table tsv 1 \"bad\"\na\tb"), <table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>a</p></div></th><th><div><p>b</p></div></th></tr>{scala.xml.Unparsed(ph(2))}</thead><tbody></tbody></table>.toString())
       assertEquals(Interpreters.toHtmlString("#!table csv\n\"a,b\",c"), <table class="InterpreterTable wikiTableSimple tablesorter"><tbody><tr><td><div><p>a,b</p></div></td><td><div><p>c</p></div></td></tr></tbody></table>.toString())
 
       // What a cell has to look like to be a number. The spellings are in a fixture that
@@ -118,7 +122,7 @@ object InterpreterBlockUnit {
       // A column whose body cells are all numbers is numeric: each cell says so, and its header
       // names tablesorter's digit parser, so the column sorts by value whatever its first cell
       // holds. Nothing else about the table changes -- same classes, same inner HTML.
-      val headNameScore = """<thead><tr><th><div><p>Name</p></div></th><th class="numeric sorter-digit"><div><p>Score</p></div></th></tr></thead>"""
+      val headNameScore = """<thead><tr><th><div><p>Name</p></div></th><th class="numeric sorter-digit"><div><p>Score</p></div></th></tr>""" + ph(2) + """</thead>"""
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 1\nName\tScore\nA\t10\nB\t2"),
         """<table class="InterpreterTable wikiTableSimple tablesorter">""" + headNameScore + """<tbody><tr><td><div><p>A</p></div></td><td class="numeric"><div><p>10</p></div></td></tr>""" + "\n" +
@@ -127,12 +131,12 @@ object InterpreterBlockUnit {
       // One word among the numbers and the column is text; so is a Unicode minus.
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 1\nName\tScore\nA\t10\nB\tten"),
-        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Name</p></div></th><th><div><p>Score</p></div></th></tr></thead><tbody><tr><td><div><p>A</p></div></td><td><div><p>10</p></div></td></tr>""" + "\n" +
+        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Name</p></div></th><th><div><p>Score</p></div></th></tr>""" + ph(2) + """</thead><tbody><tr><td><div><p>A</p></div></td><td><div><p>10</p></div></td></tr>""" + "\n" +
           """<tr><td><div><p>B</p></div></td><td><div><p>ten</p></div></td></tr></tbody></table>"""
       )
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 1\nName\tScore\nA\t10\nB\t−3"),
-        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Name</p></div></th><th><div><p>Score</p></div></th></tr></thead><tbody><tr><td><div><p>A</p></div></td><td><div><p>10</p></div></td></tr>""" + "\n" +
+        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Name</p></div></th><th><div><p>Score</p></div></th></tr>""" + ph(2) + """</thead><tbody><tr><td><div><p>A</p></div></td><td><div><p>10</p></div></td></tr>""" + "\n" +
           """<tr><td><div><p>B</p></div></td><td><div><p>−3</p></div></td></tr></tbody></table>"""
       )
       // An empty cell, "-" and "n/a" are a spreadsheet's "no value": the column stays numeric and
@@ -157,7 +161,7 @@ object InterpreterBlockUnit {
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 2 1\nYear\tScore\n-\tpoints\n2024\t10\n2025\t2"),
         """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Year</p></div></th><th class="numeric sorter-digit"><div><p>Score</p></div></th></tr>""" + "\n" +
-          """<tr><th><div><p>-</p></div></th><th class="numeric sorter-digit"><div><p>points</p></div></th></tr></thead><tbody><tr><th><div><p>2024</p></div></th><td class="numeric"><div><p>10</p></div></td></tr>""" + "\n" +
+          """<tr><th><div><p>-</p></div></th><th class="numeric sorter-digit"><div><p>points</p></div></th></tr>""" + ph(2) + """</thead><tbody><tr><th><div><p>2024</p></div></th><td class="numeric"><div><p>10</p></div></td></tr>""" + "\n" +
           """<tr><th><div><p>2025</p></div></th><td class="numeric"><div><p>2</p></div></td></tr></tbody></table>"""
       )
 
@@ -179,7 +183,7 @@ object InterpreterBlockUnit {
       // Only the first header row names a column; the second row's text names nothing.
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 2 bar=points\nName\tScore\n-\tpoints\nA\t10"),
-        """<table class="InterpreterTable wikiTableSimple tablesorter">""" + headNameScore.replace("</tr></thead>", "</tr>\n<tr><th><div><p>-</p></div></th><th class=\"numeric sorter-digit\"><div><p>points</p></div></th></tr></thead>") +
+        """<table class="InterpreterTable wikiTableSimple tablesorter">""" + headNameScore.replace("</tr>" + ph(2), "</tr>\n<tr><th><div><p>-</p></div></th><th class=\"numeric sorter-digit\"><div><p>points</p></div></th></tr>" + ph(2)) +
           """<tbody><tr><td><div><p>A</p></div></td><td class="numeric"><div><p>10</p></div></td></tr></tbody></table>"""
       )
       // Naming a text column, a column that is not there, or a number no Int holds draws nothing
@@ -191,7 +195,7 @@ object InterpreterBlockUnit {
       // A unit on the number is the habit of Korean tables; the bar reads the number under it.
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 1 bar=2\n품목\t가격\n가\t1,200원\n나\t300원"),
-        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>품목</p></div></th><th class="numeric sorter-digit"><div><p>가격</p></div></th></tr></thead><tbody><tr><td><div><p>가</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>1,200원</p></div></td></tr>""" + "\n" +
+        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>품목</p></div></th><th class="numeric sorter-digit"><div><p>가격</p></div></th></tr>""" + ph(2) + """</thead><tbody><tr><td><div><p>가</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>1,200원</p></div></td></tr>""" + "\n" +
           """<tr><td><div><p>나</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:25.0%"><div><p>300원</p></div></td></tr></tbody></table>"""
       )
       // bar=all: every numeric column, each on its own scale. Thousands separators and percent
@@ -199,7 +203,7 @@ object InterpreterBlockUnit {
       // its bar; a column of zeros has no range and gets none.
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 1 bar=all\nMonth\tRevenue\tChange\tFlat\tZero\nJan\t65,438,723\t8%\t5\t0\nFeb\t119,526,353\t-8%\t5\t0"),
-        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Month</p></div></th><th class="numeric sorter-digit"><div><p>Revenue</p></div></th><th class="numeric sorter-digit"><div><p>Change</p></div></th><th class="numeric sorter-digit"><div><p>Flat</p></div></th><th class="numeric sorter-digit"><div><p>Zero</p></div></th></tr></thead><tbody>""" +
+        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Month</p></div></th><th class="numeric sorter-digit"><div><p>Revenue</p></div></th><th class="numeric sorter-digit"><div><p>Change</p></div></th><th class="numeric sorter-digit"><div><p>Flat</p></div></th><th class="numeric sorter-digit"><div><p>Zero</p></div></th></tr>""" + ph(5) + """</thead><tbody>""" +
           """<tr><td><div><p>Jan</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:54.7%"><div><p>65,438,723</p></div></td><td class="numeric dataBar axis" style="--bar-start:50.0%;--bar-end:100.0%"><div><p>8%</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>5</p></div></td><td class="numeric"><div><p>0</p></div></td></tr>""" + "\n" +
           """<tr><td><div><p>Feb</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>119,526,353</p></div></td><td class="numeric dataBar negative axis" style="--bar-start:0.0%;--bar-end:50.0%"><div><p>-8%</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>5</p></div></td><td class="numeric"><div><p>0</p></div></td></tr></tbody></table>"""
       )
@@ -210,12 +214,12 @@ object InterpreterBlockUnit {
       // row is deleted.
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 1 bar=all\n월\t매출\n1월\t100\n2월\t50"),
-        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th class="numeric sorter-digit"><div><p>월</p></div></th><th class="numeric sorter-digit"><div><p>매출</p></div></th></tr></thead><tbody><tr><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:50.0%"><div><p>1월</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>100</p></div></td></tr>""" + "\n" +
+        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th class="numeric sorter-digit"><div><p>월</p></div></th><th class="numeric sorter-digit"><div><p>매출</p></div></th></tr>""" + ph(2) + """</thead><tbody><tr><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:50.0%"><div><p>1월</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>100</p></div></td></tr>""" + "\n" +
           """<tr><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>2월</p></div></td><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:50.0%"><div><p>50</p></div></td></tr></tbody></table>"""
       )
       assertEquals(
         Interpreters.toHtmlString("#!table tsv 1 1 bar=all\n월\t매출\n1월\t100\n2월\t50"),
-        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>월</p></div></th><th class="numeric sorter-digit"><div><p>매출</p></div></th></tr></thead><tbody><tr><th><div><p>1월</p></div></th><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>100</p></div></td></tr>""" + "\n" +
+        """<table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>월</p></div></th><th class="numeric sorter-digit"><div><p>매출</p></div></th></tr>""" + ph(2) + """</thead><tbody><tr><th><div><p>1월</p></div></th><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:100.0%"><div><p>100</p></div></td></tr>""" + "\n" +
           """<tr><th><div><p>2월</p></div></th><td class="numeric dataBar" style="--bar-start:0.0%;--bar-end:50.0%"><div><p>50</p></div></td></tr></tbody></table>"""
       )
       // The axis class is for a column that holds both signs: an all-positive column (Revenue
@@ -303,8 +307,11 @@ object InterpreterBlockUnit {
       // tag= names columns as bar= does, and each cell says its tone, or the hue its word gives.
       // Whole words, case aside: 충족기재 is not 충족. A placeholder gets no chip.
       val regexTd = """<td( class="[^"]*")?( data-text="")?( style="[^"]*")?>""".r
-      def tds(shebang: String, body: String): Seq[String] =
-        regexTd.findAllMatchIn(Interpreters.toHtmlString(s"#!table tsv 1 $shebang\n$body")).map(_.matched).toSeq
+      // The body's cells: the head carries the filter row's place, whose cells are <td> too.
+      def tds(shebang: String, body: String): Seq[String] = {
+        val html = Interpreters.toHtmlString(s"#!table tsv 1 $shebang\n$body")
+        regexTd.findAllMatchIn(html.substring(html.indexOf("<tbody>"))).map(_.matched).toSeq
+      }
       val checklist = "No\tItem\tResult\n1\tA\t충족\n2\tB\t보강\n3\tC\t취약\n4\tD\t예외\n5\tE\t운영\n6\tF\t충족기재\n7\tG\tOK\n8\tH\t-"
       assertEquals(tds("tag=Result", checklist).grouped(3).map(_.last).toSeq, Seq(
         """<td class="tag good">""", """<td class="tag warn">""", """<td class="tag bad">""", """<td class="tag muted">""",

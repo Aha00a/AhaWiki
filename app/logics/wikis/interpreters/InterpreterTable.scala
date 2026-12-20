@@ -5,6 +5,7 @@ import java.math.{BigDecimal => JBigDecimal, RoundingMode}
 
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.Using
+import logics.wikis.TablesorterMarkup
 import models.{PageContent, ContextWikiPage}
 import org.supercsv.io.CsvListReader
 import org.supercsv.prefs.CsvPreference
@@ -468,8 +469,12 @@ object InterpreterTable extends TraitInterpreter {
       val tbody = tbodyBuilder.toString
       if(thead.isEmpty)
         s"""<table class="InterpreterTable ${shebang.getClasses}"><tbody>$tbody</tbody></table>"""
-      else
-        s"""<table class="InterpreterTable ${shebang.getClasses}"><thead>$thead</thead><tbody>$tbody</tbody></table>"""
+      else {
+        // The filter row's place (TablesorterMarkup): a cell for each column the widest header row has,
+        // as tablesorter counts them.
+        val headerColumns = rows.take(shebang.thRow).map(_.size).maxOption.getOrElse(0)
+        s"""<table class="InterpreterTable ${shebang.getClasses}"><thead>$thead${TablesorterMarkup.filterRowPlaceholder(headerColumns)}</thead><tbody>$tbody</tbody></table>"""
+      }
     }.getOrElse("""Error: invalid table options. Use <code>#!table tsv [thRow] [thColumn] [bar=all] [classes]</code>.""")
   }
 

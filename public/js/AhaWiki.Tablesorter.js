@@ -24,6 +24,15 @@
 
     window.AhaWiki = window.AhaWiki || {};
     window.AhaWiki.Tablesorter = {
+        // Sets sortable tables up with the filter row. The server draws a row in its place
+        // (logics.wikis.TablesorterMarkup), which goes here, in the same task as the widget adds
+        // its own -- it does so inside the .tablesorter() call -- so nothing is drawn between and
+        // nothing under the table moves. Until 2026-12-21 the row came in after the page had been
+        // drawn, and moved what was under the table down by its height.
+        setUp: function ($tables) {
+            $tables.children('thead').children('tr.filterRowPlaceholder').remove();
+            return $tables.tablesorter({ widgets: ['filter'] });
+        },
         // A #!Query table comes sorted by the server, which says by which column in
         // data-sorted-column and data-sorted-order (InterpreterQuery.renderTable). tablesorter
         // knows only the sorts it did itself, so it is told this one without sorting again: the
