@@ -62,7 +62,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      # The runner has no Korean font, and Korean drawn as empty boxes is not as wide as Korean.
-      # Without one, paper-contract and word-break each fail a check about where a line breaks.
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk
+      # No font is installed: the runner has no Korean one, and the harnesses draw in the wiki's
+      # own fonts from the repository (scripts/README.md, the same section, «A Korean font»).
       - run: npm run harnesses

@@ -516,8 +516,12 @@ tests (`.github/workflows/ci.yml`). What that took, the day it was added:
    drew the harnesses in Pretendard here, where it is installed, and in the runner's own
    system-ui there, and two checks of where a line breaks failed on the runner alone. The runner
    serves `fonts.css` with `font-display: block` now (`scripts/harnesses.mjs` says why), and every
-   machine draws them in Pretendard. The runner still needs its Korean font for what Pretendard
-   has not: Hanja, and Korean in code.
+   machine draws them in Pretendard. So since 2026-12-21 CI installs no font: on a trial branch,
+   with `fc-list` counting no Korean, Japanese or Chinese font on the runner, all twenty-seven
+   passed twice. The package had taken ten to twenty seconds a run, and twenty-one minutes once,
+   when the mirror was slow. What Pretendard does not draw — Hanja, and Korean inside code, which
+   is set in Ubuntu Mono and then the system's monospace — comes out as empty boxes on the
+   runner. No harness has either; one that measures them needs `fonts-noto-cjk` back.
  * **A check that failed one run in two.** `vendor-assets` asked dayjs to put ninety minutes
    into words and expected «2 hours». `humanize()` reads the clock twice, and when a millisecond
    passes between the two readings ninety minutes is a hair under an hour and a half, which
