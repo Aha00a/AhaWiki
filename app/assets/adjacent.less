@@ -130,8 +130,35 @@
 	canvas.graphD3Canvas {
 		touch-action: pan-x pan-y;
 	}
-	.aspectRatioWrapper:fullscreen canvas.graphD3Canvas {
+	.aspectRatioWrapper:fullscreen canvas.graphD3Canvas, .aspectRatioWrapper.windowFilled canvas.graphD3Canvas {
 		touch-action: none;
+	}
+
+	// The graph filling the window where the browser has no fullscreen for it -- an iPhone's -- since
+	// 2026-12-21 (AhaWiki.AdjacentPagesGraph.js). Its size is the window's, whatever its ratio box
+	// says, and it is over the article's floating boxes and buttons. But the article is a stacking
+	// context of its own (isolation, wiki.less), and what comes after it -- the footer, the button back
+	// to the top -- was drawn over the graph, as the bar at the top would be: so while the graph fills
+	// the window the article is lifted over the rest of the page, and the page under it does not
+	// scroll. 1000 is over the button back to the top (200, less.less), whose display its script
+	// sets; under the dialogs and the search box. The bar is left where it is, under the graph; put
+	// away, it moved the page by its height when the graph was put back.
+	.aspectRatioWrapper.windowFilled {
+		position: fixed;
+		inset: 0;
+		width: auto;
+		height: auto;
+		margin: 0;
+		z-index: 10;
+		overflow: hidden;
+		background: var(--color-bg);
+	}
+	&.graphFillsWindow {
+		overflow: hidden;
+		.wikiContent {
+			position: relative;
+			z-index: 1000;
+		}
 	}
 
 	.adjacentPagesHud {

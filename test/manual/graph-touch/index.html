@@ -269,6 +269,33 @@ Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...widthOf, set(va
     await sleep(300);
     check(graphPages.near(graphPages.picture(mc).M5, drop), 'a page dragged off the graph and back goes on with the mouse until it is let go', `drawn at ${at(graphPages.picture(mc).M5)} for ${at(drop)}`);
     mouseGraph.engine.stop();
+
+    // Where the browser has no fullscreen for an element -- an iPhone's -- the button fills the window
+    // instead, since 2026-12-21; until then it was taken away. A graph is drawn here with the API
+    // taken out, as such a browser has it, and given back once the graph has looked.
+    const fullscreenApi = Element.prototype.requestFullscreen;
+    delete Element.prototype.requestFullscreen;
+    const fill = await adjacentGraph.draw(graphFile, 'Fill', document.getElementById('graphs'));
+    Element.prototype.requestFullscreen = fullscreenApi;
+    const fillButton = fill.box.querySelector('.toggleFullscreenD3Canvas');
+    check(!!fillButton && document.contains(fillButton), 'without fullscreen the button is still there');
+    if (fillButton) {
+        fillButton.click();
+        await sleep(100);
+        const filled = fill.box.getBoundingClientRect();
+        check(Math.round(filled.left) === 0 && Math.round(filled.top) === 0 && Math.round(filled.width) === innerWidth && Math.round(filled.height) === innerHeight
+            && document.body.classList.contains('graphFillsWindow') && getComputedStyle(document.body).overflow === 'hidden',
+            'pressed, the graph fills the window, and the page under it is put away', `${Math.round(filled.left)},${Math.round(filled.top)} ${Math.round(filled.width)}x${Math.round(filled.height)} of ${innerWidth}x${innerHeight}`);
+        canvas = fill.canvas;
+        const alone = drag([{ x: 170, y: 250 }], [{ x: 150, y: 120 }]);
+        lift();
+        check(getComputedStyle(fill.canvas).touchAction === 'none' && alone.every(Boolean), 'and there, as in fullscreen, one finger is the graph\'s', getComputedStyle(fill.canvas).touchAction + ', ' + alone.filter(Boolean).length + ' of ' + alone.length + ' moves kept');
+        fillButton.click();
+        await sleep(100);
+        check(getComputedStyle(fill.box).position !== 'fixed' && !document.body.classList.contains('graphFillsWindow') && getComputedStyle(fill.canvas).touchAction === 'pan-x pan-y',
+            'pressed again, it is back in the page', getComputedStyle(fill.box).position);
+        fill.engine.stop();
+    }
     check(errors.length === 0, 'nothing threw', errors.slice(0, 3).join(' | '));
 
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);

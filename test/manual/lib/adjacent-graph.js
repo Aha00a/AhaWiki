@@ -60,7 +60,7 @@ window.adjacentGraph = (function () {
         box.className = 'aspectRatioWrapper adjacentPagesGraphWrapper ' + id;
         box.innerHTML = `<canvas id="graphD3Canvas-${id}" class="graph graphD3Canvas ${id}"></canvas><input type="hidden" name="wikiContextName">`
             + ['nodeCountSummary', 'linkCountSummary', 'queueStatus', 'zoomScale'].map((name) => `<span hidden class="${name}D3Canvas ${id}"></span>`).join('')
-            + ['more', 'controlZoomOut', 'controlZoomIn'].map((name) => `<a hidden class="${name}D3Canvas ${id}"></a>`).join('');
+            + ['more', 'controlZoomOut', 'controlZoomIn', 'toggleFullscreen'].map((name) => `<a hidden class="${name}D3Canvas ${id}"></a>`).join('');
         box.querySelector('input').value = root;
         parent.append(Object.assign(document.createElement('h2'), { textContent: root }), box);
         const engine = await load(file, id);

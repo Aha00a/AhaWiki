@@ -18,6 +18,15 @@ What is checked:
  * **The buttons** zoom around the middle of the graph, and one undoes the other.
  * **The wheel** alone is the page's; with Ctrl it zooms around the pointer.
  * **In fullscreen** one finger moves the graph.
+ * **Without fullscreen**, as an iPhone's browser is for anything but a video, the button is still
+   there and fills the window with the graph instead (since 2026-12-21; until then it was taken away):
+   pressed, the graph is the window's size and the page is put away under it, one finger is the
+   graph's, and pressed again it is back in the page. A third graph is drawn for it with
+   `Element.prototype.requestFullscreen` taken out. The graph script from before
+   (`git show 0a53dba4:public/js/AhaWiki.AdjacentPagesGraph.js`) says `FAIL — 1 of 35`. What it does
+   not see is the rest of a real page: there, until the article was lifted over it, the footer and
+   the button back to the top were drawn over the filled graph -- seen by pressing the button on
+   ahawiki.net's AhaWiki in a 390px phone with the fullscreen API taken away.
  * **The canvas has the screen's dots**, up to two to the px, and what is drawn on it stays where it was
    and as large as it was. The page says how many dots its screen has.
  * **A canvas that is as large as it should be is left alone**, in a graph 340.4px wide as well. One

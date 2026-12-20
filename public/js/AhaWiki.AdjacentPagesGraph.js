@@ -121,8 +121,20 @@ window.AhaWikiAdjacentPagesGraph = {
                 };
             }
 
+            // An iPhone's browser makes nothing but a video fullscreen. Until 2026-12-21 the button was
+            // taken away there; since, at the owner's word, it has the graph fill the window instead
+            // (.windowFilled, adjacent.less) and the page put away under it (.graphFillsWindow on the
+            // body), which a press undoes.
+            var canFullscreen = !!($wrapper.get(0) && $wrapper.get(0).requestFullscreen);
+
             function isFullscreen() {
-                return document.fullscreenElement === $wrapper.get(0);
+                return document.fullscreenElement === $wrapper.get(0) || $wrapper.hasClass('windowFilled');
+            }
+
+            function fillWindow(filling) {
+                $wrapper.toggleClass('windowFilled', filling);
+                $('body').toggleClass('graphFillsWindow', filling);
+                updateFullscreenButton();
             }
 
             function updateFullscreenButton() {
@@ -140,6 +152,10 @@ window.AhaWikiAdjacentPagesGraph = {
             function toggleFullscreen() {
                 var el = $wrapper.get(0);
                 if(!el) return;
+                if(!canFullscreen) {
+                    fillWindow(!isFullscreen());
+                    return;
+                }
                 if(isFullscreen()) {
                     if(document.exitFullscreen) document.exitFullscreen();
                     return;
@@ -745,9 +761,11 @@ window.AhaWikiAdjacentPagesGraph = {
                 restart: restart,
             };
 
-            // An iPhone's browser makes nothing but a video fullscreen. There the button did nothing.
-            if($wrapper.get(0).requestFullscreen) updateFullscreenButton();
-            else $('.toggleFullscreenD3Canvas.' + id).remove();
+            updateFullscreenButton();
+            // Escape leaves the filled window, as it leaves fullscreen.
+            $(document).on('keydown.d3canvas' + id, function(e) {
+                if(e.key === 'Escape' && $wrapper.hasClass('windowFilled')) fillWindow(false);
+            });
             // The graph sits at the foot of the page, and its layout took 30 seconds of a phone's main
             // thread on a page nobody had scrolled through. It starts when it is about to be seen.
             controls.drawInSight($wrapper.get(0), {

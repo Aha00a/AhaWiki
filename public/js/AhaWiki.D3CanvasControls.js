@@ -175,7 +175,9 @@
                 // Not cancelable: the page is scrolling already, and goes on.
                 if(!e.cancelable || !before) return;
                 if(e.targetTouches.length > 1) taken = true;
-                if(!taken && !(document.fullscreenElement && document.fullscreenElement.contains(canvas))) return;
+                // Fullscreen, or the window filled where there is none (.windowFilled, AhaWiki.AdjacentPagesGraph.js).
+                var fillsScreen = (document.fullscreenElement && document.fullscreenElement.contains(canvas)) || !!canvas.closest('.windowFilled');
+                if(!taken && !fillsScreen) return;
                 // Every move the graph follows. After one that is left to the browser, Chrome sends
                 // only some of the rest, and those not cancelable.
                 e.preventDefault();

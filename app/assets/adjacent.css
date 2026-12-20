@@ -77,8 +77,26 @@
 .AhaWiki canvas.graphD3Canvas {
   touch-action: pan-x pan-y;
 }
-.AhaWiki .aspectRatioWrapper:fullscreen canvas.graphD3Canvas {
+.AhaWiki .aspectRatioWrapper:fullscreen canvas.graphD3Canvas,
+.AhaWiki .aspectRatioWrapper.windowFilled canvas.graphD3Canvas {
   touch-action: none;
+}
+.AhaWiki .aspectRatioWrapper.windowFilled {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+.AhaWiki.graphFillsWindow {
+  overflow: hidden;
+}
+.AhaWiki.graphFillsWindow .wikiContent {
+  position: relative;
+  z-index: 1000;
 }
 .AhaWiki .adjacentPagesHud {
   position: absolute;
