@@ -14,7 +14,8 @@ It checks, at each width:
   the fold button can still be pressed. Asked by `pressedAt` of `test/manual/lib/floating-box.js`,
   which `scripts/click-sweep.mjs --phone --measure` asks every page of a site by;
 - a picture wider than the page is drawn as wide as the page, and the page is no wider than the
-  frame;
+  frame; so is an embedded page, an iframe 500px wide as a Facebook post is embedded, which keeps
+  its height (since 2026-12-21: such a post pushed a page of aha00a.com sideways on a phone);
 - a `#!WikiSyntaxPreview`'s Raw stands above its Preview, as wide as it;
 - a page history's rows are one line with their dates whole, a long comment wraps within 80% of
   the screen, and the table scrolls in its own box -- the one js.js puts every `wikiTableSimple` in

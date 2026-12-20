@@ -1354,6 +1354,16 @@
 		max-width: 100%;
 	}
 
+	// Nor is an embedded page -- an iframe an author put in with #!Html, a post or a video -- since
+	// 2026-12-21. Nine day pages of aha00a.com embed a Facebook post 500px wide, and on a 360px
+	// phone each pushed its whole page sideways (scripts/click-sweep.mjs --phone found the first).
+	// Its height stays as written: what is inside is drawn by the site it comes from, and a
+	// Facebook post is still 500px wide in there, so its right side is cut -- which the owner chose
+	// over the page scrolling sideways. Not in a table, as with a picture.
+	.wikiContent iframe:not(:is(td, th) iframe) {
+		max-width: 100%;
+	}
+
 	// The buttons on a rendered block: Edit and a code block's Copy (js.js), a heading's fold (AhaWiki.Fold.js).
 	// Until 2026-11-23 js.js set each of these styles inline, the same dozen three times, and
 	// nothing here could change them for a phone. js.js still sets where Edit and Copy sit (top,

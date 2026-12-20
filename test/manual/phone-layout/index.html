@@ -45,6 +45,9 @@ const page = '<div role="main" class="wikiContent"><div class="limitWidth">'
     + '<div class="InterpreterRenderContent"><h2 id="Arguments" class=""><a href="#Arguments" aria-label="Link to this heading" class="headingNumber">1.</a> Arguments</h2></div></div></div>'
     // A picture wider than the page.
     + '<p><span class="Macro InlineMacro Image"><img id="shot" src="' + wideShot + '" alt="a screenshot"></span></p>'
+    // An embedded page as an author puts one in with #!Html: a Facebook post, 500px wide as nine
+    // day pages of aha00a.com embed one.
+    + '<div class="InterpreterRenderContent"><iframe id="embed" srcdoc="<p>a post</p>" width="500" height="141" style="border:none;overflow:hidden" scrolling="no"></iframe></div>'
     // A sorted table's filter box, as tablesorter writes it; RecentChanges' limit; a Copyable.
     + '<table class="wikiTableSimple tablesorter"><thead><tr><th>Name</th></tr><tr class="tablesorter-filter-row"><td><input type="search" class="tablesorter-filter" id="filter" data-column="0"></td></tr></thead><tbody><tr><td>A</td></tr></tbody></table>'
     + '<div class="Macro BlockMacro RecentChanges"><div class="macroRecentChanges"><form class="macro-recent-changes-form"><div class="macro-recent-changes-form-controls">'
@@ -145,6 +148,12 @@ const pressedAt = (win, element, dy) => win.pressedAt(element, dy);
         const shot = doc.getElementById('shot').getBoundingClientRect();
         check(shot.width <= article.width + 1 && doc.documentElement.scrollWidth <= width, at + 'a picture wider than the page is drawn as wide as the page',
             `picture ${Math.round(shot.width)}px, page ${Math.round(article.width)}px, document ${doc.documentElement.scrollWidth}px`);
+
+        // So is an embedded page, which keeps its height: what is inside it is drawn by the site it
+        // comes from.
+        const embed = doc.getElementById('embed').getBoundingClientRect();
+        check(embed.width <= article.width + 1 && Math.round(embed.height) === 141 && doc.documentElement.scrollWidth <= width, at + 'an embedded page wider than the page is drawn as wide as the page, as high as it was',
+            `embed ${Math.round(embed.width)}x${Math.round(embed.height)}px, page ${Math.round(article.width)}px, document ${doc.documentElement.scrollWidth}px`);
 
         // The source and what it draws, one above the other, each as wide as the table.
         const raw = doc.querySelector('#syntax td.raw').getBoundingClientRect();
