@@ -1,6 +1,7 @@
 package com.aha00a.logics.wikis.macros
 
 import com.aha00a.tests.provider.EmptyContextWikiPage
+import logics.ScreenLanguage.Language
 import logics.wikis.ExtractConvertInjectMacro
 import logics.wikis.RenderingMode
 import logics.wikis.macros.MacroOnThisDay
@@ -137,9 +138,20 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "a day's month and day go to that day's own list; the word beside it goes nowhere" in {
-      val html = MacroOnThisDay.toDay(Day("12", "20", Some("today")), Seq(Entry(Some("2017-12-20"), "datePublished", "Some Film")))(on("FrontPage"))
+      val html = MacroOnThisDay.toDay(Day("12", "20", Some("today")), Seq(Entry(Some("2017-12-20"), "datePublished", "Some Film")), Language.English)(on("FrontPage"))
 
       assert(html.contains("""<span class="monthDay"><a href="/w/--12-20" rel="nofollow">12-20</a></span> <span class="relative">today</span>"""))
+    }
+
+    "the word beside it is in the reader's language; the day's class stays English for the stylesheet" in {
+      val entries = Seq(Entry(Some("2017-12-20"), "datePublished", "Some Film"))
+      val words = Seq("yesterday", "today", "tomorrow").map { w =>
+        val html = MacroOnThisDay.toDay(Day("12", "20", Some(w)), entries, Language.Korean)(on("FrontPage"))
+        assert(html.startsWith(s"""<div class="OnThisDayDay $w">"""))
+        """<span class="relative">([^<]*)</span>""".r.findFirstMatchIn(html).map(_.group(1)).getOrElse("")
+      }
+
+      assert(words === Seq("어제", "오늘", "내일"))
     }
 
     "the date of the page it is on is bold, not a link" in {

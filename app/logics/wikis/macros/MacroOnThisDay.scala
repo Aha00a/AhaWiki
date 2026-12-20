@@ -2,6 +2,7 @@ package logics.wikis.macros
 
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.DateTimeUtil
+import logics.ScreenLanguage
 import logics.wikis.interpreters.InterpreterSchema
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
@@ -42,7 +43,7 @@ object MacroOnThisDay extends TraitMacro {
         val lists = rows.map { case (d, r) => d -> toEntries(r).filter(e => wikiContext.pageCanSee(e.page)) }
         lists match {
           case Seq((_, entries)) => toList(entries)
-          case _ => lists.filter(_._2.nonEmpty).map { case (d, entries) => toDay(d, entries) }.mkString
+          case _ => lists.filter(_._2.nonEmpty).map { case (d, entries) => toDay(d, entries, ScreenLanguage.Language.current) }.mkString
         }
     }
 
@@ -101,14 +102,26 @@ object MacroOnThisDay extends TraitMacro {
     else entries.map(toListItem).mkString("<ul class=\"OnThisDay\">", "", "</ul>")
 
   /**
+   * The word that says where a day is, in the reader's language (ScreenLanguage), since 2026-12-21
+   * at the owner's word: until then it was the English word for everyone. The English word is also
+   * the day's class, which the stylesheet reads, and stays so whatever the reader's language.
+   */
+  private val relativeWords: Map[String, ScreenLanguage.Text] = Map(
+    "yesterday" -> ScreenLanguage.Text("어제", "yesterday"),
+    "today" -> ScreenLanguage.Text("오늘", "today"),
+    "tomorrow" -> ScreenLanguage.Text("내일", "tomorrow"),
+  )
+
+  /**
    * One of the days around today, under a line that says which; a day with nothing on it is left out.
    * The month and day go to that day's own list, `--MM-DD`; the word beside it says where the day
    * is, and goes nowhere.
    */
-  def toDay(d: Day, entries: Seq[Entry])(implicit wikiContext: ContextWikiPage): String = {
+  def toDay(d: Day, entries: Seq[Entry], language: ScreenLanguage.Language)(implicit wikiContext: ContextWikiPage): String = {
     val word = d.relative.getOrElse("")
+    val said = d.relative.flatMap(relativeWords.get).map(_(language)).getOrElse(word)
     val monthDay = AhaMarkLink(s"--${d.month}-${d.day}", s"${d.month}-${d.day}", noFollow = true).toHtmlString()
-    s"""<div class="OnThisDayDay $word"><div class="OnThisDayCaption"><span class="monthDay">$monthDay</span> <span class="relative">$word</span></div>${toList(entries)}</div>"""
+    s"""<div class="OnThisDayDay $word"><div class="OnThisDayCaption"><span class="monthDay">$monthDay</span> <span class="relative">$said</span></div>${toList(entries)}</div>"""
   }
 
   /**
