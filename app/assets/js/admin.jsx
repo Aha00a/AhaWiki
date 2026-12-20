@@ -75,7 +75,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const rootElement = document.getElementById("main");
     if (!rootElement) { console.error("[AdminUI] #main not found"); return; }
     createRoot(rootElement).render(
-        <MantineProvider colorSchemeManager={wikiThemeManager} defaultColorScheme="light" theme={{primaryColor: "indigo", defaultRadius: "md"}}>
+        <MantineProvider colorSchemeManager={wikiThemeManager} defaultColorScheme="auto" theme={{primaryColor: "indigo", defaultRadius: "md"}}>
             <RouterProvider router={router}/>
         </MantineProvider>
     );

@@ -198,51 +198,28 @@
             const $drawerToggle = $nav.find('.navDrawerToggle');
             const $authMenu = $('nav.topNavbar .actionAuth .authMenu');
             const $authToggle = $authMenu.find('.authMenuToggle').first();
-            const themeStorageKey = 'ahawiki-theme';
-            const themeNames = ['ahawiki-light', 'ahawiki-dark'];
-            const defaultTheme = 'ahawiki-light';
+            // Which theme a page shows, and what a choice does, is _themeClass.scala.html's: the
+            // toggle flips what is shown and hands the choice over. A page that follows the system
+            // can change under it too, so the icon and the event come from the change, not the click.
+            const theme = window.AhaWikiTheme;
 
-            function normalizeTheme(theme) {
-                return themeNames.indexOf(theme) >= 0 ? theme : defaultTheme;
-            }
-
-            function storedTheme() {
-                try {
-                    return localStorage.getItem(themeStorageKey);
-                } catch (e) {
-                    return null;
-                }
-            }
-
-            function saveTheme(theme) {
-                try {
-                    localStorage.setItem(themeStorageKey, theme);
-                } catch (e) {
-                    // Ignore storage failures; the theme still applies for this page.
-                }
-            }
-
-            function applyTheme(theme) {
-                const normalizedTheme = normalizeTheme(theme);
-                themeNames.forEach(function (name) {
-                    document.documentElement.classList.toggle('theme-' + name, name === normalizedTheme);
-                });
-                const isDark = normalizedTheme === 'ahawiki-dark';
+            function showThemeToggle(current) {
+                const isDark = current === theme.dark;
                 $nav.find('.themeToggle').each(function () {
                     $(this).find('i').attr('class', 'fas ' + (isDark ? 'fa-moon' : 'fa-sun'));
                     $(this).toggleClass('active', isDark).attr('aria-pressed', isDark ? 'true' : 'false');
                 });
-                $(document).trigger('ahawiki:themeChanged', [normalizedTheme]);
             }
 
-            applyTheme(storedTheme());
+            showThemeToggle(theme.shown());
+            theme.onChange(function (current) {
+                showThemeToggle(current);
+                $(document).trigger('ahawiki:themeChanged', [current]);
+            });
 
             $nav.find('.themeToggle').on('click', function (event) {
                 event.stopPropagation();
-                const current = normalizeTheme(storedTheme());
-                const next = current === 'ahawiki-light' ? 'ahawiki-dark' : 'ahawiki-light';
-                saveTheme(next);
-                applyTheme(next);
+                theme.choose(theme.shown() === theme.dark ? theme.light : theme.dark);
             });
 
             const look = window.AhaWikiLook;

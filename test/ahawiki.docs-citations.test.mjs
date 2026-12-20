@@ -17,6 +17,7 @@ import { docsGitPath, manifestFileName, rootDir } from '../scripts/lib/ahawiki.n
 // that the list stays a set of decisions rather than a place to silence failures.
 const namedOutsideTheRepository = new Map([
     ['redis.conf', "Redis's own configuration file on the host, not part of this repository"],
+    ['Emulation.setEmulatedMedia', "a Chrome DevTools protocol command: Dev Theme Support says it is how a page was checked against a dark system, which the harness runner cannot make"],
     ['wiki.aha00a.com.conf', 'a per-environment Play config deployed to the server; it carries secrets and is not committed'],
     ['SchemaOrgTransform/index.js', 'the transform that produces public/schema.org/; it lives in the Aha00a/SchemaOrgTransform repository, and Dev SchemaOrgVocabulary explains why the files here look nothing like what schema.org publishes'],
 ]);

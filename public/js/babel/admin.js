@@ -7,7 +7,7 @@ import { MantineProvider } from "@mantine/core";
 // app/assets/js/admin/layout/AdminLayout.jsx
 import React3, { useEffect as useEffect2, useState as useState2 } from "react";
 import { Outlet, useNavigate as useNavigate2 } from "react-router-dom";
-import { ActionIcon, AppShell, Badge as Badge2, Group as Group2, Stack as Stack2, Text as Text2, Title, useMantineColorScheme } from "@mantine/core";
+import { ActionIcon, AppShell, Badge as Badge2, Group as Group2, Stack as Stack2, Text as Text2, Title, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
 
 // app/assets/js/admin/navigation.jsx
 import React, { useEffect, useMemo, useState } from "react";
@@ -171,8 +171,8 @@ function pageTitleFromPath(pathname) {
   return "Dashboard";
 }
 function ThemeToggle() {
-  const { colorScheme, toggleColorScheme } = useMantineColorScheme();
-  const isDark = colorScheme === "dark";
+  const { toggleColorScheme } = useMantineColorScheme();
+  const isDark = useComputedColorScheme("light") === "dark";
   return /* @__PURE__ */ React3.createElement(ActionIcon, { variant: "subtle", color: "gray", size: "lg", "aria-label": "Toggle theme", title: "Toggle theme", "aria-pressed": isDark, onClick: toggleColorScheme }, /* @__PURE__ */ React3.createElement("i", { className: `fas ${isDark ? "fa-moon" : "fa-sun"}` }));
 }
 function AdminLayout() {
@@ -2106,43 +2106,34 @@ function SiteRequestsPage() {
 }
 
 // app/assets/js/admin/theme.js
-var storageKey = "ahawiki-theme";
-var themeOfScheme = { light: "ahawiki-light", dark: "ahawiki-dark" };
-function schemeOfTheme(theme) {
-  return theme === themeOfScheme.dark ? "dark" : "light";
-}
-function createWikiThemeManager({ getStorage = () => window.localStorage, events = window, root = document.documentElement } = {}) {
-  let onStorage = null;
+function createWikiThemeManager({ theme = window.AhaWikiTheme } = {}) {
+  const schemeOf = (name) => name === theme.dark ? "dark" : "light";
+  const scheme = () => {
+    const stored = theme.stored();
+    return stored ? schemeOf(stored) : "auto";
+  };
+  let off = null;
   return {
-    get(defaultValue) {
-      try {
-        return schemeOfTheme(getStorage().getItem(storageKey));
-      } catch {
-        return defaultValue;
-      }
+    get() {
+      return scheme();
     },
-    set(scheme) {
-      const theme = themeOfScheme[scheme] ?? themeOfScheme.light;
-      for (const name of Object.values(themeOfScheme)) root.classList.toggle(`theme-${name}`, name === theme);
-      try {
-        getStorage().setItem(storageKey, theme);
-      } catch {
-      }
+    set(value) {
+      theme.choose(value === "dark" ? theme.dark : value === "light" ? theme.light : null);
     },
+    // A change that did not come through Mantine: the system's scheme, or another tab. Mantine
+    // is told what the page now follows, so that a choice it holds does not outlast the one
+    // the script dropped -- a choice of what the system shows is not kept.
     subscribe(onUpdate) {
-      onStorage = (event) => {
-        if (event.key === storageKey) onUpdate(schemeOfTheme(event.newValue));
-      };
-      events.addEventListener("storage", onStorage);
+      off = theme.onChange((current, cause) => {
+        if (cause !== "choice") onUpdate(scheme());
+      });
     },
     unsubscribe() {
-      events.removeEventListener("storage", onStorage);
+      if (off) off();
+      off = null;
     },
     clear() {
-      try {
-        getStorage().removeItem(storageKey);
-      } catch {
-      }
+      theme.choose(null);
     }
   };
 }
@@ -2199,6 +2190,6 @@ window.addEventListener("DOMContentLoaded", () => {
     return;
   }
   createRoot(rootElement).render(
-    /* @__PURE__ */ React27.createElement(MantineProvider, { colorSchemeManager: wikiThemeManager, defaultColorScheme: "light", theme: { primaryColor: "indigo", defaultRadius: "md" } }, /* @__PURE__ */ React27.createElement(RouterProvider, { router }))
+    /* @__PURE__ */ React27.createElement(MantineProvider, { colorSchemeManager: wikiThemeManager, defaultColorScheme: "auto", theme: { primaryColor: "indigo", defaultRadius: "md" } }, /* @__PURE__ */ React27.createElement(RouterProvider, { router }))
   );
 });

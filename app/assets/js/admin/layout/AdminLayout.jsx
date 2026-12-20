@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from "react";
 import {Outlet, useNavigate} from "react-router-dom";
-import {ActionIcon, AppShell, Badge, Group, Stack, Text, Title, useMantineColorScheme} from "@mantine/core";
+import {ActionIcon, AppShell, Badge, Group, Stack, Text, Title, useComputedColorScheme, useMantineColorScheme} from "@mantine/core";
 import Navigation from "../navigation.jsx";
 import {AdminContext} from "../context/AdminContext.jsx";
 import {fetchJson, logError} from "../api.js";
@@ -25,10 +25,13 @@ function pageTitleFromPath(pathname) {
     return "Dashboard";
 }
 
-/** The wiki's theme toggle, with the same icons: it switches the same setting (theme.js). */
+/**
+ * The wiki's theme toggle, with the same icons: it switches the same setting (theme.js). The scheme
+ * is "auto" while the page follows the system, so the icon goes by what is shown.
+ */
 function ThemeToggle() {
-    const {colorScheme, toggleColorScheme} = useMantineColorScheme();
-    const isDark = colorScheme === "dark";
+    const {toggleColorScheme} = useMantineColorScheme();
+    const isDark = useComputedColorScheme("light") === "dark";
     return (
         <ActionIcon variant="subtle" color="gray" size="lg" aria-label="Toggle theme" title="Toggle theme" aria-pressed={isDark} onClick={toggleColorScheme}>
             <i className={`fas ${isDark ? "fa-moon" : "fa-sun"}`}/>

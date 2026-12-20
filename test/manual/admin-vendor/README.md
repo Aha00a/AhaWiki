@@ -32,12 +32,15 @@ What it checks, and prints as `PASS`/`FAIL` every second:
    on the other pages; go there with the navigation. Do not press the buttons -- they open the
    mail program -- but hover one to read the link. The letter itself is checked by
    `test/admin.site-request-mail.test.mjs`.
- * **The colour scheme follows `ahawiki-theme`**: Mantine's attribute, the class on `<html>`, and
-   the page background actually being that dark or light. The stylesheets are the same as
-   `_baseAdmin.scala.html` in the same order, because the wiki's own CSS sets `html` and `body`
-   too. Open it with `?theme=dark` to store the dark theme first, and with `?theme=light` to go
-   back: the setting outlives the page. The toggle beside the page title switches it, and the
-   checks follow.
+ * **The colour scheme follows `ahawiki-theme`, or the system's when nothing is stored**:
+   Mantine's attribute, the class on `<html>`, and the page background actually being that dark
+   or light. The theme is put there by the real script of `_themeClass.scala.html`, read from the
+   template by `test/manual/lib/theme-class.js`, as the admin skeleton runs it inline. The
+   stylesheets are the same as `_baseAdmin.scala.html` in the same order, because the wiki's own
+   CSS sets `html` and `body` too. Open it with `?theme=dark` or `?theme=light` to store that
+   theme first, and with `?theme=system` to take the stored one away: the setting outlives the
+   page. The toggle beside the page title switches it, and the checks follow. The harness runner
+   cannot make the system dark; wiki page Dev Theme Support says how that was checked.
 
 What you have to look at: that Mantine is styled (cards with borders, a sidebar with the section
 labels), that the chart draws and its axis labels and grid can be read in both schemes, and that

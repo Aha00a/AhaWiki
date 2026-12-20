@@ -1,22 +1,90 @@
 @()
-@* Puts the stored theme on <html> before the first paint: inline, because anything loaded would
-   arrive after it. Both page skeletons take it from here, the wiki's and the admin UI's, so they
-   read the choice the same way. Dev Theme Support has the key, the values and the reasons. *@
+@* Puts the theme on <html> before the first paint: inline, because anything loaded would arrive
+   after it. Both page skeletons take it from here, the wiki's and the admin UI's, so they read the
+   choice the same way, and it leaves window.AhaWikiTheme for their toggles: the rule of which theme
+   a page shows is written here only. Dev Theme Support has the key, the values and the reasons.
+
+   A page follows the system's light or dark (prefers-color-scheme) until the reader chooses with a
+   toggle, and goes with it when it changes. A choice of what the system already shows is not kept,
+   so choosing it again is how a reader goes back to following the system.
+   test/theme.class.test.mjs runs this script. *@
 <script>
     (function () {
-        var allowed = {
-            "ahawiki-light": true,
-            "ahawiki-dark": true
+        var key = "ahawiki-theme";
+        var light = "ahawiki-light";
+        var dark = "ahawiki-dark";
+        var root = document.documentElement;
+        var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+        var listeners = [];
+
+        function stored() {
+            try {
+                var value = localStorage.getItem(key);
+                return value === light || value === dark ? value : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function system() {
+            return media && media.matches ? dark : light;
+        }
+
+        function shown() {
+            return root.classList.contains("theme-" + dark) ? dark : light;
+        }
+
+        // cause: "choice" (a toggle on this page), "system" or "storage" (another tab).
+        function show(theme, cause) {
+            var changed = theme !== shown();
+            root.classList.toggle("theme-" + light, theme === light);
+            root.classList.toggle("theme-" + dark, theme === dark);
+            if (changed || cause === "storage") {
+                for (var i = 0; i < listeners.length; i++) listeners[i](theme, cause);
+            }
+        }
+
+        function follow(cause) {
+            show(stored() || system(), cause);
+        }
+
+        // theme: light, dark, or null to follow the system.
+        function choose(theme) {
+            try {
+                if (theme !== light && theme !== dark || theme === system()) localStorage.removeItem(key);
+                else localStorage.setItem(key, theme);
+            } catch (e) {
+                // Blocked storage: the theme still applies to this page.
+            }
+            show(theme === light || theme === dark ? theme : system(), "choice");
+        }
+
+        function onChange(listener) {
+            listeners.push(listener);
+            return function () {
+                var at = listeners.indexOf(listener);
+                if (at >= 0) listeners.splice(at, 1);
+            };
+        }
+
+        if (media && media.addEventListener) {
+            media.addEventListener("change", function () {
+                if (!stored()) follow("system");
+            });
+        }
+        window.addEventListener("storage", function (event) {
+            if (event.key === key || event.key === null) follow("storage");
+        });
+
+        window.AhaWikiTheme = {
+            light: light,
+            dark: dark,
+            stored: stored,
+            system: system,
+            shown: shown,
+            choose: choose,
+            onChange: onChange
         };
-        var theme = "ahawiki-light";
-        try {
-            theme = localStorage.getItem("ahawiki-theme") || theme;
-        } catch (e) {
-            theme = "ahawiki-light";
-        }
-        if (!allowed[theme]) {
-            theme = "ahawiki-light";
-        }
-        document.documentElement.classList.add("theme-" + theme);
+        follow("load");
     })();
 </script>
