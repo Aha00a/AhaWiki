@@ -28,6 +28,18 @@ test('nothing but font-display changes', () => {
   assert.equal(blockingFonts(fontsCss).replace(/font-display: block;/g, 'font-display: optional;'), fontsCss);
 });
 
+// The edit page links fonts.swap.css after the skeleton's fonts.css (scripts/vendor.mjs says why):
+// the same faces, swapping in, so that a syllable typed after the page was drawn is drawn in its font
+// once its slice comes. Since 2026-12-21; until then it stayed in the fallback while the page was open.
+test('fonts.swap.css is fonts.css with every face swapping in, and the edit page links it', () => {
+  const swap = fs.readFileSync(path.join(root, 'public/vendor/fonts/fonts.swap.css'), 'utf8');
+  const body = (css) => css.slice(css.indexOf('*/') + 2);
+  assert.equal(body(swap), body(fontsCss).replace(/font-display: optional;/g, 'font-display: swap;'));
+  assert.equal(count(body(swap), /font-display: swap;/g), count(fontsCss, /@font-face/g));
+  const editPage = fs.readFileSync(path.join(root, 'app/views/Wiki/edit.scala.html'), 'utf8');
+  assert.match(editPage, /PublicAsset\.url\("vendor\/fonts\/fonts\.swap\.css"\)/);
+});
+
 test('the fonts.css a page links is known with or without its version query, and nothing else is', () => {
   assert.ok(isFontsCss('https://ahawiki.net/public/vendor/fonts/fonts.css'));
   assert.ok(isFontsCss('https://ahawiki.net/public/vendor/fonts/fonts.css?v=499c6a9fb8'));

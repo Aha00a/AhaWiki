@@ -18,6 +18,9 @@
     <script defer src="@logics.PublicAsset.url("js/AhaWiki.EditHelpContext.js")"></script>
     <link rel="stylesheet" href="@logics.PublicAsset.url("vendor/codemirror/codemirror.css")"/>
     <link rel="stylesheet" href="@logics.PublicAsset.url("edit.css")">
+    @* The wiki's fonts swapping in rather than optional, after the skeleton's fonts.css, whose faces
+       these take the place of: here text is written after the page is drawn (scripts/vendor.mjs). *@
+    <link rel="stylesheet" href="@logics.PublicAsset.url("vendor/fonts/fonts.swap.css")">
     <script defer src="@logics.PublicAsset.url("vendor/codemirror/codemirror.min.js")"></script>
     <script defer src="@logics.PublicAsset.url("js/AhaWiki.CodeMirror.AhaMark.js")"></script>
     <script defer src="@logics.PublicAsset.url("js/AhaWiki.WikipediaToSchema.js")"></script>

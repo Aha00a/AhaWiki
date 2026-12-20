@@ -114,6 +114,9 @@ Rules of the copy:
    slices, each with its `unicode-range`, with `font-display` changed to `optional`. Pretendard
    is the package's dynamic subset, ninety-two slices where the one-file build is 2 MB; the other
    two are Fontsource's packages of Google Fonts. A page fetches only the slices its text falls in.
+   The same faces with `font-display: swap` go into `fonts/fonts.swap.css`, which the edit page
+   links after `fonts.css` (since 2026-12-21: a syllable typed after the page was drawn stayed in
+   the fallback, wiki page Dev Less, «글꼴»).
    None of it is a remote `@import` in the less: lessc inlines one, and what it inlined from
    Google until 2026-12-20 was one TrueType file per style with Latin-1 only.
  * Until 2026-12-20 the text was Noto Sans, with Hangul in whatever the device had, and only a

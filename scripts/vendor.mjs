@@ -179,10 +179,17 @@ for (const entry of manifest) {
     versions.set(family.pkg, versionOf(family.pkg));
   }
   if (fileCount !== faceCount) throw new Error(`fonts: ${faceCount} @font-face rules but ${fileCount} woff2 files`);
-  writeFileSync(path.join(fontDir, "fonts.css"),
-    `/* Made by scripts/vendor.mjs from ${families.map((family) => `${family.pkg} ${versionOf(family.pkg)}`).join(", ")}. Do not edit. */\n`
-    + stylesheets.join("\n\n") + "\n");
-  console.log(`fonts: ${faceCount} faces, each a slice of Unicode, in fonts/fonts.css`);
+  const faces = stylesheets.join("\n\n") + "\n";
+  const madeFrom = families.map((family) => `${family.pkg} ${versionOf(family.pkg)}`).join(", ");
+  writeFileSync(path.join(fontDir, "fonts.css"), `/* Made by scripts/vendor.mjs from ${madeFrom}. Do not edit. */\n` + faces);
+  // The same faces with font-display: swap, which the edit page links after fonts.css, so its faces
+  // are the ones used there (of two @font-face rules alike, the later). In the editor text is written
+  // after the page is drawn, and a syllable whose slice had not come by then was drawn in the
+  // fallback for as long as the page was open -- GulimChe among Nanum Gothic Coding, on 2026-12-21.
+  // Swapped in, a slice is used when it comes; a Korean syllable is as wide in either font.
+  writeFileSync(path.join(fontDir, "fonts.swap.css"), `/* Made by scripts/vendor.mjs from ${madeFrom}: fonts.css with font-display: swap, for the edit page. Do not edit. */\n`
+    + faces.replace(/font-display: optional;/g, "font-display: swap;"));
+  console.log(`fonts: ${faceCount} faces, each a slice of Unicode, in fonts/fonts.css, and swapping in fonts/fonts.swap.css`);
 }
 
 // What was copied, in the tree itself, so a reader of public/vendor/ sees the versions
