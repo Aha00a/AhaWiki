@@ -50,6 +50,9 @@ Pretendard	13.8px	어긋남	23px	12.1px
   * 받는 양(이 위키 137쪽의 원문으로 셈, Ubuntu Mono 가 그리는 글자는 뺌): 보기 화면은 코드 블록과 인라인 코드 속 한글만이다 — 그런 쪽이 71쪽, 쪽 중앙값 38kB, 상위 10% 258kB, 가장 많은 Dev Editor 446kB. 편집기는 원문 전체가 코드 글꼴이라 중앙값 283kB, 제목·굵게의 굵은 글꼴까지 558kB. 조각은 쪽끼리 같이 쓰고 캐시된다. 다른 글꼴처럼 `optional` 이라 첫 방문은 그 전처럼 기기 글꼴이다.
   * 코드 블록의 줄 높이는 `line-height: normal` 이라 글꼴의 높이를 따른다 — 16px 에서 22px 가 20px 가 됐다. 편집기는 줄 높이가 정해져 있어 그대로다.
   * 나눔고딕코딩의 조각은 한자도 435자 담는다. 코드 속 그 한자는 이것으로, 나머지와 글의 한자는 전처럼 기기 글꼴로 그려진다.
+ * '''`#!Vim` 블록도 코드 글꼴이다'''(2026-12-21). Vim 이 블록의 스타일에 `font-family: monospace` 를 직접 적고, `InterpreterVim` 이 그것을 `.AhaWiki .wikiContent .class_<md5> pre`(클래스 셋)로 가둬서 위키의 `pre` 규칙보다 강했다. 그리고 `monospace` 하나만 적힌 글자는 브라우저가 13px 로 그린다. 그래서 그날까지 Vim 블록은 영문·한글 모두 기기의 고정폭 글꼴 13px 였다 — 한국어 Windows 에서는 굴림체. Ubuntu Mono 였던 것은 인라인 코드뿐이다. 나눔고딕코딩을 고른 뒤에야 알았다 — 고를 때 본 비교 그림은 블록에 코드 글꼴을 입혀 그린 것이라, 그 «굴림체» 칸도 Vim 블록의 실제 모습이 아니었다.
+  * `interpreter.less` 의 `.Interpreter.Vim[data-md5] > pre` 가 클래스 넷으로 이긴다. 크기는 소유자가 13px·14px·16px 를 그려 보고 14px(편집기와 같은 크기, `0.875em`)를 골랐다. 16px 면 블록이 26% 커지고(AiAgent 의 첫 블록 88px → 111px), 13px 의 Ubuntu Mono 는 꽤 작다.
+  * 이 체크아웃의 스타일시트를 운영 쪽에 입혀 잰 것(`scripts/compare-stylesheets.mjs`, Vim 블록이 있는 다섯 쪽): 나빠진 쪽 없음, AiAgent 가 데스크톱에서 3.2%, 360px 에서 6.0% 길어졌다. 다른 쪽에서 `monospace` 하나로만 그려지는 요소를 찾아보니 Vim 블록의 `pre` 뿐이었다(ahawiki.net 다섯 쪽과 aha00a.com 첫 페이지).
 
  * 그 전에는 Noto Sans 였다. Noto Sans 에는 한글이 없어서 한글은 기기가 가진 글꼴로 그려졌다 — Windows 는 맑은 고딕, Mac·iPhone 은 Apple SD Gothic Neo. 한 줄 안에서 영문과 한글이 다른 글꼴이었다. 소유자의 PC 는 Noto Sans KR 이 깔려 있어 그것으로 보였다 — 그 PC 의 하네스도 한글을 그것으로 쟀다.
  * 견준 방법: 헤드리스 Chrome 으로 운영 쪽을 열고 스타일시트의 `font-family` 만 바꿨다. 글꼴은 모두 웹 글꼴로 받아 다 온 뒤에 쟀다. 맑은 고딕 칸은 Noto Sans KR 이 없는 Windows 독자의 화면이다. Apple SD Gothic Neo 는 Windows 에서 그릴 수 없어 빠졌다.

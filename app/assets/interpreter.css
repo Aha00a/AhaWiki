@@ -529,6 +529,10 @@
   color: #fff;
   background: rgba(39, 109, 195, 0.8);
 }
+.AhaWiki .Interpreter.Vim[data-md5] > pre {
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
+  font-size: 0.875em;
+}
 .AhaWiki .Interpreter.Vim::before {
   content: attr(data-lang);
   color: #fff;

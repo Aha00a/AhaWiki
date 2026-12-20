@@ -53,6 +53,10 @@ Admin에서 별도 colorscheme 설정을 제공하지 않는다.
  * AhaWiki light 테마에서는 `ron`이 만든 주요 token class를 CSS로 덮어써 밝은 코드 블록으로 표시한다.
  * 사이트 전체 테마와 Vim colorscheme 설정을 분리한다.
 
+=== 글꼴
+
+코드는 위키의 코드 글꼴(Ubuntu Mono, 한글은 나눔고딕코딩) 14px 다. Vim 2html 이 `pre` 에 적는 `font-family: monospace` 를 `interpreter.less` 의 `.Interpreter.Vim[data-md5] > pre` 가 덮는다. 2026-12-21 전에는 그 `monospace` 가 이겨서, 블록이 기기의 고정폭 글꼴 13px(한국어 Windows 에서는 영문까지 굴림체)였다. 까닭과 크기를 고른 경위는 [Dev Less] «글꼴».
+
 === 동적 테마 전환 방식
 
 브라우저에서 AhaWiki 테마를 light/dark로 스위치할 때 `InterpreterVim`을 다시 서버 렌더링하지 않는다.
