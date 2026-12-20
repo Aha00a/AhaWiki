@@ -2,7 +2,7 @@
   display: none;
 }
 .AhaWiki .diff .d2h-diff-table {
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
   line-height: 20px;
 }
 .AhaWiki .diff .d2h-diff-table tr,

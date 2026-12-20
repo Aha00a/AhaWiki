@@ -233,7 +233,7 @@
 .AhaWiki pre,
 .AhaWiki samp,
 .AhaWiki tt {
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
 }
 .AhaWiki s {
   opacity: 0.5;
@@ -1296,7 +1296,7 @@
   background-color: var(--color-surface-alt);
 }
 .AhaWiki .MacroCopyable > input {
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
   box-sizing: border-box;
   border: none;
   border-radius: 5px 0 0 5px;
@@ -2872,7 +2872,7 @@
   }
   .AhaWiki .slideDeck.presenting .slideKeyHelp table th {
     text-align: left;
-    font-family: 'Ubuntu Mono', 'Consolas', monospace;
+    font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
     font-weight: bold;
   }
   .AhaWiki .slideDeck.presenting .slideKeyHelp table tr:first-child > * {

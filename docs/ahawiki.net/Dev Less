@@ -22,8 +22,8 @@ lessc --source-map wiki.less wiki.css
  * 진짜 한글 웹폰트를 쓰려면 브라우저가 직접 받게 해야 한다. 모든 사이트의 한글 모양이 바뀌므로 그때는 하지 않았다. 2026-12-20 에 Pretendard 로 했다 — 아래 «글꼴».
  * 2026-11-02 의 `display=swap` 은 `less.less` 를 다시 컴파일하지 않아서 운영에 닿은 적이 없었다 — 그때 `npm run less` 는 `less.less` 를 건너뛰었다.
  * 같은 이유로, 손대지 않은 `.less` 를 다시 컴파일해도 Google 이 그 사이 올린 폰트 버전이 들어왔다. 2026-10-04 에 `less.less` 를 그대로 다시 컴파일하니 `notosanskr/v39` 가 `v40` 이 됐다.
- * '''2026-12-20 부터 원격 `@import` 는 없다.''' 글꼴은 이 서버의 `public/vendor/fonts/fonts.css` 가 내준다 — 지금은 Pretendard 와 Ubuntu Mono(아래 «글꼴»), 그날 아침부터 저녁까지는 Noto Sans 와 Ubuntu Mono 였다. `scripts/vendor.mjs` 가 패키지(`pretendard`·`@fontsource/ubuntu-mono`, 버전은 `package.json`)에서 만들고, 두 뼈대(`_baseSkeleton`·`_baseAdmin`)가 `less.css` 앞에 링크한다. 그래서 `less.less` 도 `npm run less` 와 `test/less.compiled.test.mjs` 의 목록에 들어갔고, 그 테스트는 목록의 어느 `.less` 에든 원격 `@import` 가 생기면 실패한다.
-  * 그 전에 `lessc` 가 박아 넣은 것은 스타일마다 TTF 하나, 기본 라틴과 Latin-1 뿐이었다(Noto Sans 232자, Ubuntu Mono 221자). 키릴·그리스·베트남어·Latin 확장 글자는 기기 글꼴로 그려졌다. 지금 것은 글자 범위마다 나눈 woff2 조각(`unicode-range`)이다 — Pretendard 는 그 패키지의 «dynamic subset» 92조각, Ubuntu Mono 는 Google 이 브라우저에게 주는 조각 그대로. 쪽은 그 글이 들어 있는 조각만 받고, 글꼴이 가진 글자는 모두 그 글꼴로 그려진다. 어느 조각에도 없는 글자(Pretendard 에서는 키릴·베트남어 성조 글자·한자)는 `font-family` 의 다음 글꼴로 간다. '''글자를 빼는 것이 아니다'''(2026-12-19 소유자 «이건 위키라서 언제 어떤 글자가 나올지 몰라» — 영구히 잘라낸 부분집합은 하지 않는다).
+ * '''2026-12-20 부터 원격 `@import` 는 없다.''' 글꼴은 이 서버의 `public/vendor/fonts/fonts.css` 가 내준다 — 지금은 Pretendard·Ubuntu Mono·나눔고딕코딩(아래 «글꼴»), 그날 아침부터 저녁까지는 Noto Sans 와 Ubuntu Mono 였다. `scripts/vendor.mjs` 가 패키지(`pretendard`·`@fontsource/ubuntu-mono`·`@fontsource/nanum-gothic-coding`, 버전은 `package.json`)에서 만들고, 두 뼈대(`_baseSkeleton`·`_baseAdmin`)가 `less.css` 앞에 링크한다. 그래서 `less.less` 도 `npm run less` 와 `test/less.compiled.test.mjs` 의 목록에 들어갔고, 그 테스트는 목록의 어느 `.less` 에든 원격 `@import` 가 생기면 실패한다.
+  * 그 전에 `lessc` 가 박아 넣은 것은 스타일마다 TTF 하나, 기본 라틴과 Latin-1 뿐이었다(Noto Sans 232자, Ubuntu Mono 221자). 키릴·그리스·베트남어·Latin 확장 글자는 기기 글꼴로 그려졌다. 지금 것은 글자 범위마다 나눈 woff2 조각(`unicode-range`)이다 — Pretendard 는 그 패키지의 «dynamic subset» 92조각, Ubuntu Mono·나눔고딕코딩은 Google 이 브라우저에게 주는 조각 그대로. 쪽은 그 글이 들어 있는 조각만 받고, 글꼴이 가진 글자는 모두 그 글꼴로 그려진다. 어느 조각에도 없는 글자(Pretendard 에서는 키릴·베트남어 성조 글자·한자)는 `font-family` 의 다음 글꼴로 간다. '''글자를 빼는 것이 아니다'''(2026-12-19 소유자 «이건 위키라서 언제 어떤 글자가 나올지 몰라» — 영구히 잘라낸 부분집합은 하지 않는다).
   * `font-display: optional` 은 그대로다(2026-12-18). 글이 보인 뒤에 온 글꼴은 그 화면에서 쓰지 않는다. 까닭은 [Dev Page] «글은 스크립트를 기다리지 않는다». `.woff` 사본은 가져오지 않았다 — `oklch()` 를 읽는 브라우저는 모두 woff2 를 읽는다.
   * 바깥으로 나가던 요청이 하나 줄었다. 쪽마다 `fonts.gstatic.com` 에 가던 것이 이 서버로 왔다.
 
@@ -31,10 +31,25 @@ lessc --source-map wiki.less wiki.css
 
 === 글꼴
 
-2026-12-20 부터 위키의 글은 '''Pretendard''' 다. 소유자가 아래 비교를 보고 골랐다. 코드는 전처럼 Ubuntu Mono 다. 둘 다 `fonts.css`(위 절)가 내고, 이름은 `_mixins.less` 의 믹스인 하나씩이 댄다 — 글은 `.defaultFont()`, 코드는 `.monospace()`.
+2026-12-20 부터 위키의 글은 '''Pretendard''' 다. 소유자가 아래 비교를 보고 골랐다. 코드는 전처럼 Ubuntu Mono 이고, 2026-12-21 부터 코드 속 한글은 나눔고딕코딩이다(아래). 모두 `fonts.css`(위 절)가 내고, 이름은 `_mixins.less` 의 믹스인 하나씩이 댄다 — 글은 `.defaultFont()`, 코드는 `.monospace()`.
 
  * 2026-12-21 부터는 편집기 본문(CodeMirror), 그래프의 수치, 칸반 카드의 번호도 `.monospace()` 다. 소유자가 «위키 글의 코드처럼» 맞추자고 했다. 그 전에는 셋이 제 글꼴을 따로 적었다 — 편집기는 Consolas, 그래프는 `ui-monospace`, 칸반은 기기의 `monospace`. 편집기의 글자 크기 14px 는 그대로 두었다.
- * 편집기는 Ubuntu Mono 가 도착하면 글자 폭을 다시 잰다(`Wiki/edit.page.js`). CodeMirror 5 는 처음에 한 번 재고 다시 재지 않는데, 웹 글꼴은 곧바로 내줘도 그 뒤에 온다. 그대로 두면 Consolas 의 폭(14px 에서 7.7px, Ubuntu Mono 는 7px)을 쥐고 있어서 줄 번호 칸이 2px 넓고 가로 스크롤이 가장 긴 줄보다 10% 남짓 더 갔다. 클릭한 자리는 맞았다 — 글자 자리는 물을 때마다 잰다. `test/manual/editor-font/` 가 지킨다.
+ * 편집기는 코드 글꼴이 도착하면 글자 폭을 다시 잰다(`Wiki/edit.page.js`). 어느 글꼴인지는 편집기 자신의 `font-family` 에서 읽는다 — 목록은 스타일시트에만 있다. CodeMirror 5 는 처음에 한 번 재고 다시 재지 않는데, 웹 글꼴은 곧바로 내줘도 그 뒤에 온다. 그대로 두면 Consolas 의 폭(14px 에서 7.7px, Ubuntu Mono 는 7px)을 쥐고 있어서 줄 번호 칸이 2px 넓고 가로 스크롤이 가장 긴 줄보다 10% 남짓 더 갔다. 클릭한 자리는 맞았다 — 글자 자리는 물을 때마다 잰다. `test/manual/editor-font/` 가 지킨다.
+ * '''코드 속 한글은 나눔고딕코딩이다'''(2026-12-21, 소유자가 아래 비교를 보고 골랐다). Ubuntu Mono 에는 한글이 없어서, 그 전에는 목록 끝의 `monospace` 까지 내려가 기기의 고정폭 글꼴로 그려졌다 — 한국어 Windows 의 Chrome 은 굴림체, 다른 기기는 저마다 다른 것. 굴림체는 획이 가늘고 글자가 칸에 비해 작아 옆의 Ubuntu Mono 보다 흐렸다. 나눔고딕코딩은 한글 한 자가 영문 두 자 폭이라 섞인 줄의 칸이 맞고, 굵기가 Ubuntu Mono 와 비슷하다.
+  * 견준 방법: 헤드리스 Chrome 으로 AiAgent 의 프롬프트 코드 블록(16px)과 편집기(14px)를 그리고, 코드 글꼴의 Ubuntu Mono 뒤에 넣는 글꼴만 바꿨다. 영문은 넷 다 Ubuntu Mono 다.
+
+[[[#!Table tsv 1
+	블록의 한글 한 자	영문 두 자와	블록 줄 높이	편집기의 한글 한 자
+굴림체(그 전, 한국어 Windows)	16px	맞음	22px	14px
+나눔고딕코딩	16px	맞음	20px	14px
+Pretendard	13.8px	어긋남	23px	12.1px
+맑은 고딕	16px	맞음	25px	14px
+]]]
+
+  * 빠진 것: Pretendard 는 이미 받은 글꼴이라 더 받을 것이 없지만 고정폭이 아니어서 섞인 줄의 칸이 어긋난다. 맑은 고딕은 기기 글꼴이라 기기마다 다르다. D2Coding 은 Fontsource 꾸러미(`@fontsource/d2coding`)가 있지만 한글이 조각 없이 한 파일(보통 굵기 woff2 1.7MB)이라, 코드에 한글이 한 자만 있어도 그것을 통째로 받는다.
+  * 받는 양(이 위키 137쪽의 원문으로 셈, Ubuntu Mono 가 그리는 글자는 뺌): 보기 화면은 코드 블록과 인라인 코드 속 한글만이다 — 그런 쪽이 71쪽, 쪽 중앙값 38kB, 상위 10% 258kB, 가장 많은 Dev Editor 446kB. 편집기는 원문 전체가 코드 글꼴이라 중앙값 283kB, 제목·굵게의 굵은 글꼴까지 558kB. 조각은 쪽끼리 같이 쓰고 캐시된다. 다른 글꼴처럼 `optional` 이라 첫 방문은 그 전처럼 기기 글꼴이다.
+  * 코드 블록의 줄 높이는 `line-height: normal` 이라 글꼴의 높이를 따른다 — 16px 에서 22px 가 20px 가 됐다. 편집기는 줄 높이가 정해져 있어 그대로다.
+  * 나눔고딕코딩의 조각은 한자도 435자 담는다. 코드 속 그 한자는 이것으로, 나머지와 글의 한자는 전처럼 기기 글꼴로 그려진다.
 
  * 그 전에는 Noto Sans 였다. Noto Sans 에는 한글이 없어서 한글은 기기가 가진 글꼴로 그려졌다 — Windows 는 맑은 고딕, Mac·iPhone 은 Apple SD Gothic Neo. 한 줄 안에서 영문과 한글이 다른 글꼴이었다. 소유자의 PC 는 Noto Sans KR 이 깔려 있어 그것으로 보였다 — 그 PC 의 하네스도 한글을 그것으로 쟀다.
  * 견준 방법: 헤드리스 Chrome 으로 운영 쪽을 열고 스타일시트의 `font-family` 만 바꿨다. 글꼴은 모두 웹 글꼴로 받아 다 온 뒤에 쟀다. 맑은 고딕 칸은 Noto Sans KR 이 없는 Windows 독자의 화면이다. Apple SD Gothic Neo 는 Windows 에서 그릴 수 없어 빠졌다.

@@ -108,11 +108,12 @@ Rules of the copy:
  * d3 and Sortable left the skeleton's list on 2026-12-18. `AhaWiki.D3CanvasControls.js` fetches d3
    for a graph and `AhaWiki.KanbanLoader.js` Sortable for a board, each by the address on its own
    tag. The two form plugins are named by the screens with a form. The wiki page Dev Page has why.
- * Pretendard and Ubuntu Mono, every page's two typefaces, are built from their packages into
-   `fonts/fonts.css` and `fonts/files/`, which both skeletons link before `less.css`: woff2
+ * Pretendard and Ubuntu Mono, every page's two typefaces, and Nanum Gothic Coding, for the
+   Korean in code that Ubuntu Mono has none of (since 2026-12-21), are built from their packages
+   into `fonts/fonts.css` and `fonts/files/`, which both skeletons link before `less.css`: woff2
    slices, each with its `unicode-range`, with `font-display` changed to `optional`. Pretendard
-   is the package's dynamic subset, ninety-two slices where the one-file build is 2 MB; Ubuntu Mono
-   is Fontsource's package of Google Fonts. A page fetches only the slices its text falls in.
+   is the package's dynamic subset, ninety-two slices where the one-file build is 2 MB; the other
+   two are Fontsource's packages of Google Fonts. A page fetches only the slices its text falls in.
    None of it is a remote `@import` in the less: lessc inlines one, and what it inlined from
    Google until 2026-12-20 was one TrueType file per style with Latin-1 only.
  * Until 2026-12-20 the text was Noto Sans, with Hangul in whatever the device had, and only a
@@ -519,9 +520,11 @@ tests (`.github/workflows/ci.yml`). What that took, the day it was added:
    machine draws them in Pretendard. So since 2026-12-21 CI installs no font: on a trial branch,
    with `fc-list` counting no Korean, Japanese or Chinese font on the runner, all twenty-seven
    passed twice. The package had taken ten to twenty seconds a run, and twenty-one minutes once,
-   when the mirror was slow. What Pretendard does not draw — Hanja, and Korean inside code, which
-   is set in Ubuntu Mono and then the system's monospace — comes out as empty boxes on the
-   runner. No harness has either; one that measures them needs `fonts-noto-cjk` back.
+   when the mirror was slow. What the wiki's fonts do not draw — Hanja in the text, and in code
+   all but the 435 Nanum Gothic Coding's slices hold — comes out as empty boxes on the runner;
+   no harness has Hanja, and one that measures it needs `fonts-noto-cjk` back.
+   Korean inside code is Nanum Gothic Coding from the repository since the same day, and
+   `editor-font` measures it; until then it was the system's monospace, empty boxes here too.
  * **A check that failed one run in two.** `vendor-assets` asked dayjs to put ninety minutes
    into words and expected «2 hours». `humanize()` reads the clock twice, and when a millisecond
    passes between the two readings ninety minutes is a hair under an hour and a half, which

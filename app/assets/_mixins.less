@@ -19,8 +19,13 @@
 @lineText: 1.6;
 @lineUi: 1.4;
 
+// Code: Ubuntu Mono, and the Korean in it, which Ubuntu Mono has none of, in Nanum Gothic Coding,
+// whose syllable is as wide as two of Ubuntu Mono's letters, so a line that mixes the two keeps its
+// columns. Both from public/vendor/fonts/fonts.css. Until 2026-12-21 the Korean fell to the
+// device's monospace -- GulimChe on a Korean Windows. The editor, a graph's figures and a kanban
+// card's id use this too, since that day. Wiki page Dev Less, «글꼴».
 .monospace() {
-	font-family: 'Ubuntu Mono', 'Consolas', monospace;
+	font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
 }
 
 // Where a wiki page's text breaks its lines: between words, and inside a word only when the word

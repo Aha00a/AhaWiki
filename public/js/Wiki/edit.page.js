@@ -2198,14 +2198,18 @@ function editText(key) {
                     tabSize: 4
                 });
                 window.AhaWikiCodeMirrorEditor = editor;
-                // The editor's text is in Ubuntu Mono, a web font of this server (edit.less, the
-                // .monospace() mixin), which comes after the editor has measured its letters, and
-                // CodeMirror does not measure them again by itself. Left so, it kept Consolas's
-                // widths: a line-number column too wide and a sideways scroll some 10% past the
-                // longest line. Measured on 2026-12-21, with the font served at once.
+                // The editor's text is in the wiki's code font -- Ubuntu Mono, and Nanum Gothic
+                // Coding for Korean -- web fonts of this server (edit.less, the .monospace()
+                // mixin), which come after the editor has measured its letters, and CodeMirror
+                // does not measure them again by itself. Left so, it kept Consolas's widths: a
+                // line-number column too wide and a sideways scroll some 10% past the longest line.
+                // Measured on 2026-12-21, with the font served at once. Which faces count is read
+                // off the editor's own font-family, so the list stays in the stylesheet alone.
                 if (document.fonts) {
+                    const unquoted = function (name) { return name.trim().replace(/^["']|["']$/g, ''); };
+                    const families = getComputedStyle(editor.getWrapperElement()).fontFamily.split(',').map(unquoted);
                     document.fonts.addEventListener('loadingdone', function (e) {
-                        if (e.fontfaces.some(function (face) { return face.family.replace(/["']/g, '') === 'Ubuntu Mono'; }))
+                        if (e.fontfaces.some(function (face) { return families.indexOf(unquoted(face.family)) >= 0; }))
                             editor.refresh();
                     });
                 }

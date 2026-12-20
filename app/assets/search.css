@@ -77,7 +77,7 @@
 }
 .AhaWiki .hotkeyHelp table th {
   text-align: left;
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
   font-weight: bold;
 }
 .AhaWiki .hotkeyHelp table tr:first-child > * {
@@ -111,7 +111,7 @@
   width: 100%;
 }
 .AhaWiki .searchResult .item table.wikiTableSimple.tableSearchResult td {
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
   white-space: pre-wrap;
   word-break: break-word;
 }

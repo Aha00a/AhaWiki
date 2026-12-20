@@ -14,7 +14,7 @@
 .AhaWiki .blame table.wikiTableSimple.tableBlame th,
 .AhaWiki .blame table.wikiTableSimple.tableBlame td {
   padding: 5px;
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
   white-space: pre-wrap;
   word-break: break-word;
 }

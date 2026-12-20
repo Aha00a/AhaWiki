@@ -312,7 +312,7 @@
   background: var(--color-input-bg);
   color: var(--color-text);
   height: 500px;
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
   font-size: 14px;
   line-height: 1.4;
 }
@@ -384,7 +384,7 @@
 .cm-ahamark-secret {
   border-radius: 5px;
   padding: 3px;
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
 }
 .cm-ahamark-code {
   border: 1px solid var(--color-code-border);

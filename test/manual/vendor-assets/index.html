@@ -107,8 +107,9 @@ text</textarea></div>
             ui.draw();
         } catch (e) { errors.push("diff2html: " + e.message); }
 
-        // Pretendard and Ubuntu Mono, from public/vendor/fonts/ since 2026-12-20: text fetches the
-        // slices of the font its letters fall in. document.fonts.load asks for them whatever
+        // Pretendard and Ubuntu Mono, from public/vendor/fonts/ since 2026-12-20, and Nanum Gothic
+        // Coding, for Korean in code, since 2026-12-21: text fetches the slices of the font its
+        // letters fall in. document.fonts.load asks for them whatever
         // font-display says. Pretendard has no Cyrillic, Vietnamese tone marks or Hanja; those
         // fall to the next font, so they are not asked for here.
         const fontSamples = { latin: "Wiki", hangul: "위키를 고칩니다", "latin-ext": "Łódź", greek: "Βίκι", kana: "ウィキ" };
@@ -118,6 +119,7 @@ text</textarea></div>
             ...Object.values(fontSamples).map((text) => document.fonts.load('16px "Pretendard Variable"', text)),
             document.fonts.load('bold 16px "Pretendard Variable"', "위키"),
             document.fonts.load('16px "Ubuntu Mono"', "code"),
+            document.fonts.load('16px "Nanum Gothic Coding"', "코드"),
         ]).then((loaded) => {
             fontFaces = loaded.map((faces) => faces.length);
             fontsComplete = Object.values(fontSamples).every((text) => document.fonts.check('16px "Pretendard Variable"', text));
@@ -127,6 +129,7 @@ text</textarea></div>
             const external = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => !n.startsWith(location.origin));
             const fontFiles = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => n.includes("/public/vendor/fonts/files/"));
             const pretendardSlices = fontFiles.filter((n) => /\/PretendardVariable\.subset\.\d+\.woff2$/.test(n)).length;
+            const nanumSlices = fontFiles.filter((n) => /\/nanum-gothic-coding-\d+-400-normal\.woff2$/.test(n)).length;
             const mathDone = document.querySelectorAll("#math mjx-container").length >= 3 && !document.querySelector("#math mjx-merror");
             const mathFonts = performance.getEntriesByType("resource").filter((e) => /vendor\/mathjax[^/]*\/.*\.(woff2|js)/.test(e.name)).length;
             const hrefDone = !!document.querySelector("#mathHref mjx-container") && !document.querySelector("#mathHref mjx-merror");
@@ -144,7 +147,7 @@ text</textarea></div>
                 ["no script error", errors.length === 0, errors.join(" | ")],
                 ["nothing fetched off this origin", external.length === 0, external.join(" ")],
                 ["Font Awesome rule applied to .fa-check", faDone, ""],
-                ["Pretendard and Ubuntu Mono loaded from public/vendor/fonts/, the slices each script's text falls in", fontFaces !== null && fontFaces.every((n) => n > 0) && fontsComplete === true && pretendardSlices >= 5 && fontFiles.some((n) => n.includes("ubuntu-mono-latin-400-normal")), `faces ${fontFaces}, every sample drawable ${fontsComplete}, Pretendard slices fetched ${pretendardSlices}`],
+                ["Pretendard, Ubuntu Mono and Nanum Gothic Coding loaded from public/vendor/fonts/, the slices each script's text falls in", fontFaces !== null && fontFaces.every((n) => n > 0) && fontsComplete === true && pretendardSlices >= 5 && fontFiles.some((n) => n.includes("ubuntu-mono-latin-400-normal")) && nanumSlices >= 1, `faces ${fontFaces}, every sample drawable ${fontsComplete}, Pretendard slices fetched ${pretendardSlices}, Nanum Gothic Coding slices fetched ${nanumSlices}`],
                 [`MathJax typeset three formulas from the local tree (${mathFonts} files loaded from it)`, mathDone && mathFonts >= 3, ""],
                 ["MathJax typeset the formula with links, and none goes to javascript: (ui/safe)", hrefDone && hrefs.some((h) => h.startsWith("https:")) && !hrefs.some((h) => /^\s*javascript:/i.test(h)), hrefs.join(" ")],
                 ["mermaid drew the diagram", mermaidDone, ""],

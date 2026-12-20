@@ -129,11 +129,15 @@ for (const entry of manifest) {
   console.log(`font-awesome: ${icons.length} icons the engine uses, in ${faces.filter((face) => byFace[face.file].length).map((face) => `${face.file}.used.woff2`).join(", ")}`);
 }
 
-// The wiki's two typefaces: Pretendard for its text, Ubuntu Mono for code. Pretendard is its
-// package's variable "dynamic subset", ninety-two slices of Unicode; Ubuntu Mono comes from
-// Fontsource's package of Google Fonts, in the slices Google gives a browser. Each slice has its
-// unicode-range, so a page fetches only the slices its text falls in. No character is left out --
-// one that no slice covers falls to the next font in font-family.
+// The wiki's typefaces: Pretendard for its text, Ubuntu Mono for code, and Nanum Gothic Coding for
+// the Korean in code, which Ubuntu Mono has none of. Pretendard is its package's variable "dynamic
+// subset", ninety-two slices of Unicode; the other two come from Fontsource's packages of Google
+// Fonts, in the slices Google gives a browser. Each slice has its unicode-range, so a page fetches
+// only the slices its text falls in. No character is left out -- one that no slice covers falls to
+// the next font in font-family.
+//
+// Korean in code was the device's monospace font until 2026-12-21 -- GulimChe on a Korean Windows
+// -- when the owner chose Nanum Gothic Coding after a comparison (wiki page Dev Less, «글꼴»).
 //
 // The text was Noto Sans until 2026-12-20, with Hangul drawn in whatever the device had, since
 // Noto Sans has none (the owner chose Pretendard after the comparison on wiki page Dev Less,
@@ -141,12 +145,13 @@ for (const entry of manifest) {
 // lessc inlined as one TrueType file per style, Basic Latin and Latin-1 only. A keynote deck
 // linked Pretendard's own stylesheet for itself from 2026-11-18; every page has it now, here.
 //
-// font-display becomes optional (less.less says why). Of Ubuntu Mono the .woff copies are left
-// behind, since a browser that reads the theme's oklch() reads woff2.
+// font-display becomes optional (less.less says why). Of the Fontsource fonts the .woff copies are
+// left behind, since a browser that reads the theme's oklch() reads woff2.
 {
   const families = [
     { pkg: "pretendard", stylesheets: ["dist/web/variable/pretendardvariable-dynamic-subset.css"], license: "dist/LICENSE.txt" },
     { pkg: "@fontsource/ubuntu-mono", stylesheets: ["400.css", "700.css", "400-italic.css", "700-italic.css"], license: "LICENSE" },
+    { pkg: "@fontsource/nanum-gothic-coding", stylesheets: ["400.css", "700.css"], license: "LICENSE" },
   ];
   const fontDir = path.join(outRoot, "fonts");
   mkdirSync(path.join(fontDir, "files"), { recursive: true });
@@ -175,7 +180,7 @@ for (const entry of manifest) {
   }
   if (fileCount !== faceCount) throw new Error(`fonts: ${faceCount} @font-face rules but ${fileCount} woff2 files`);
   writeFileSync(path.join(fontDir, "fonts.css"),
-    `/* Made by scripts/vendor.mjs from ${families.map((family) => `${family.pkg} ${versionOf(family.pkg)}`).join(" and ")}. Do not edit. */\n`
+    `/* Made by scripts/vendor.mjs from ${families.map((family) => `${family.pkg} ${versionOf(family.pkg)}`).join(", ")}. Do not edit. */\n`
     + stylesheets.join("\n\n") + "\n");
   console.log(`fonts: ${faceCount} faces, each a slice of Unicode, in fonts/fonts.css`);
 }

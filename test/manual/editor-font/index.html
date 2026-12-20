@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
 <meta charset="utf-8"/>
 <title>editor font harness</title>
@@ -25,14 +25,18 @@ window.AhaWikiEditConfig = {
 <div class="flash"></div>
 <div class="left"><div class="toolbar"></div>
     <form id="form">
-        <!-- Line 6 is the longest, twice the others: the sideways scroll is measured against it. -->
+        <!-- Line 6 is the longest, 160 columns: the sideways scroll is measured against it. Line 8
+             is Korean, 70 syllables, 140 columns: a longer one would have CodeMirror widen to it
+             as it draws it, and hide a scroll that runs past the line of digits. -->
+
         <textarea name="text" id="text">01234567890123456789012345678901234567890123456789012345678901234567890123456789
 01234567890123456789012345678901234567890123456789012345678901234567890123456789
 01234567890123456789012345678901234567890123456789012345678901234567890123456789
 01234567890123456789012345678901234567890123456789012345678901234567890123456789
 01234567890123456789012345678901234567890123456789012345678901234567890123456789
 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
-01234567890123456789012345678901234567890123456789012345678901234567890123456789</textarea>
+01234567890123456789012345678901234567890123456789012345678901234567890123456789
+가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하</textarea>
         <input type="text" name="comment"/>
     </form>
 </div>
@@ -101,15 +105,26 @@ function drawn(cm, line, ch) {
         'CodeMirror measures a letter as wide as it is drawn',
         'CodeMirror ' + measured.toFixed(2) + 'px, drawn ' + width.toFixed(2) + 'px');
 
+    // Korean is in Nanum Gothic Coding, which Ubuntu Mono is followed by for it, a syllable as wide
+    // as two letters. Until 2026-12-21 it was the device's monospace: GulimChe on a Korean Windows,
+    // and on a machine with no Korean font, such as CI's, empty boxes.
+    const korean = cm.getLine(7);
+    const syllable = (drawn(cm, 7, korean.length - 1).left - drawn(cm, 7, 0).left) / (korean.length - 1);
+    const nanum = [...document.fonts].some(face => /Nanum Gothic Coding/.test(face.family) && face.status === 'loaded');
+    check(nanum && Math.abs(syllable - 2 * width) < 0.05,
+        'Korean is drawn in Nanum Gothic Coding, a syllable as wide as two letters',
+        'a syllable ' + syllable.toFixed(2) + 'px, two letters ' + (2 * width).toFixed(2) + 'px, Nanum Gothic Coding ' + (nanum ? 'loaded' : 'not loaded'));
+
     // The sideways scroll ends at the longest line; with the old width it went some 10% further.
     const sizer = cm.getWrapperElement().querySelector('.CodeMirror-sizer');
-    const lineEnd = drawn(cm, 5, 159).right - sizer.getBoundingClientRect().left;
+    const lineEnd = Math.max(...[...Array(cm.lineCount()).keys()].map(line => drawn(cm, line, cm.getLine(line).length - 1).right))
+        - sizer.getBoundingClientRect().left;
     const scrollEnd = parseFloat(sizer.style.minWidth);
     check(Math.abs(scrollEnd - lineEnd) <= 4,
         'the sideways scroll ends at the longest line',
         'scrolls to ' + scrollEnd.toFixed(1) + 'px, the line ends at ' + lineEnd.toFixed(1) + 'px');
 
-    say(bad === 0 ? 'PASS — 3 checks' : 'FAIL — ' + bad + ' of 3');
+    say(bad === 0 ? 'PASS — 4 checks' : 'FAIL — ' + bad + ' of 4');
     document.title = 'done';
 })();
 </script>

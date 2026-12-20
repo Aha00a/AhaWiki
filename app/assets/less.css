@@ -590,7 +590,7 @@ html.theme-ahawiki-light .footer {
   color: #000000;
 }
 .monospace {
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
 }
 kbd {
   cursor: pointer;
@@ -749,7 +749,7 @@ kbd.MacroKbd {
   background: var(--theme-preview-code-bg);
   color: var(--theme-preview-code-text);
   padding: 3px 6px;
-  font-family: 'Ubuntu Mono', 'Consolas', monospace;
+  font-family: 'Ubuntu Mono', 'Nanum Gothic Coding', 'Consolas', monospace;
 }
 .MacroThemes .MacroThemesContrast {
   margin-top: 8px;
