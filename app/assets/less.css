@@ -1,6 +1,3 @@
-.defaultFont {
-  font-family: 'Noto Sans', sans-serif;
-}
 .hueTrack {
   background: linear-gradient(to right, oklch(70% 0.15 0), oklch(70% 0.15 30), oklch(70% 0.15 60), oklch(70% 0.15 90), oklch(70% 0.15 120), oklch(70% 0.15 150), oklch(70% 0.15 180), oklch(70% 0.15 210), oklch(70% 0.15 240), oklch(70% 0.15 270), oklch(70% 0.15 300), oklch(70% 0.15 330), oklch(70% 0.15 360));
 }
@@ -191,8 +188,8 @@ html,
 body {
   padding: 0;
   margin: 0;
-  font-family: 'Noto Sans', 'Noto Sans KR', sans-serif;
-  font-family: 'Noto Sans', sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  line-height: 1.4;
   background-color: var(--color-bg);
   color: var(--color-text);
 }
@@ -267,8 +264,7 @@ nav.topNavbar a.homeLink svg.homeLogo {
 }
 nav.topNavbar .navDrawerToggle {
   display: none;
-  font-family: 'Noto Sans', 'Noto Sans KR', sans-serif;
-  font-family: 'Noto Sans', sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   border: 0;
   cursor: pointer;
   font-size: 14px;
@@ -298,8 +294,7 @@ nav.topNavbar .hotkeyHint > kbd {
 }
 nav.topNavbar .groupMenu .groupMenuToggle {
   display: none;
-  font-family: 'Noto Sans', 'Noto Sans KR', sans-serif;
-  font-family: 'Noto Sans', sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   border: 0;
   cursor: pointer;
   font-size: 14px;
@@ -337,8 +332,7 @@ nav.topNavbar .actionAuth .authMenu {
   position: relative;
 }
 nav.topNavbar .actionAuth .authMenuToggle {
-  font-family: 'Noto Sans', 'Noto Sans KR', sans-serif;
-  font-family: 'Noto Sans', sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   border: 0;
   display: inline-flex;
   align-items: center;
@@ -464,8 +458,7 @@ nav.topNavbar .themePickerInline .themeOptionLabel {
   display: none;
 }
 nav.topNavbar .themeOption {
-  font-family: 'Noto Sans', 'Noto Sans KR', sans-serif;
-  font-family: 'Noto Sans', sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   justify-content: center;
   gap: 6px;
   width: 100%;

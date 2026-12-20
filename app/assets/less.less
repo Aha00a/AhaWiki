@@ -1,24 +1,18 @@
 @import "_mixins";
 
-// Noto Sans and Ubuntu Mono come from this server since 2026-12-20: public/vendor/fonts/fonts.css,
+// The fonts, Pretendard and Ubuntu Mono, come from this server: public/vendor/fonts/fonts.css,
 // which both page skeletons link before this file, made by scripts/vendor.mjs in slices of Unicode
-// (it says why). Until then they were remote @import url()s here, which lessc inlined as what
-// Google answered it -- Latin only. Noto Sans KR was one of them until 2026-10-04 and never drew a
-// Hangul glyph for the same reason. Hangul is drawn by the system's sans-serif. Wiki page Dev Less.
+// (it says why, and what the text was before). .defaultFont() in _mixins.less names them. Until
+// 2026-12-20 they were remote @import url()s here, which lessc inlined as what Google answered it --
+// Latin only. Wiki page Dev Less, «글꼴».
 //
-// font-display: optional, for both: a font that comes after the text has been shown is kept for
-// the next page. Since 2026-12-18 the text does not wait for the scripts, so on a slow line it is
-// there before the fonts are, and when they came a word at the end of a line went over to the next
-// (a layout shift of 0.28 in three loads of five; none in fifteen with this). What it costs is that
-// a first visit on such a line reads in the device's own font.
-.defaultFont {
-	font-family: 'Noto Sans', sans-serif;
-}
-
-//@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
-//.defaultFont {
-//	font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
-//}
+// font-display: optional: a font that comes after the text has been shown is kept for the next
+// page. Since 2026-12-18 the text does not wait for the scripts, so on a slow line it is there
+// before the fonts are, and when they came a word at the end of a line went over to the next (a
+// layout shift of 0.28 in three loads of five; none in fifteen with this). What it costs is that a
+// first visit reads in the device's own font: measured on 2026-12-20, even a slice that came 30ms
+// after it was asked for was not used on that page, and the same page drawn by swap (with Noto Sans
+// KR, the other candidate) shifted by 0.43.
 
 // The theme's colours are OKLCH, turned by one hue (2026-11-16). They were HSL until then, and
 // HSL's lightness is not what the eye sees: with the hue slider between yellow and cyan the light
@@ -237,6 +231,8 @@ html, body {
 	padding: 0;
 	margin: 0;
 	.defaultFont();
+	// Every bar, button and box took the font's own line height until 2026-12-20 (_mixins.less).
+	line-height: @lineUi;
 	background-color: var(--color-bg);
 	color: var(--color-text);
 }

@@ -1,5 +1,5 @@
 // Copies the third-party files the wiki's pages load -- jQuery and its plugins, MathJax, d3,
-// echarts, mermaid, CodeMirror, diff2html, Font Awesome, Pretendard, Noto Sans and Ubuntu Mono --
+// echarts, mermaid, CodeMirror, diff2html, Font Awesome, Pretendard and Ubuntu Mono --
 // from node_modules into
 // public/vendor/, where the templates name them through PublicAsset.url.
 //
@@ -67,13 +67,6 @@ const manifest = [
   { pkg: "mathjax", from: "ui", to: "mathjax/ui" },
   { pkg: "@mathjax/mathjax-newcm-font", from: "chtml/woff2", to: "mathjax-newcm-font/chtml/woff2" },
   { pkg: "@mathjax/mathjax-newcm-font", from: "chtml/dynamic", to: "mathjax-newcm-font/chtml/dynamic" },
-  // A `keynote` slide deck's type (InterpreterSlide links the CSS on a page that has one). The
-  // dynamic subset: the CSS names ninety-two files, each a slice of Unicode, and a browser fetches
-  // only the slices the deck's text falls in. The CSS names ./woff2-dynamic-subset/, so the files
-  // go beside it; the licence goes with them (SIL OFL 1.1).
-  { pkg: "pretendard", from: "dist/web/variable/pretendardvariable-dynamic-subset.css", to: "pretendard/pretendardvariable-dynamic-subset.css" },
-  { pkg: "pretendard", from: "dist/web/variable/woff2-dynamic-subset", to: "pretendard/woff2-dynamic-subset" },
-  { pkg: "pretendard", from: "dist/LICENSE.txt", to: "pretendard/LICENSE.txt" },
   // The edit page.
   { pkg: "codemirror", from: "lib/codemirror.css", to: "codemirror/codemirror.css" },
   { pkg: "codemirror", from: "lib/codemirror.js", to: "codemirror/codemirror.min.js", minify: true },
@@ -136,20 +129,24 @@ for (const entry of manifest) {
   console.log(`font-awesome: ${icons.length} icons the engine uses, in ${faces.filter((face) => byFace[face.file].length).map((face) => `${face.file}.used.woff2`).join(", ")}`);
 }
 
-// The wiki's two typefaces, Noto Sans and Ubuntu Mono, from Fontsource's packages of Google Fonts.
-// Until 2026-12-20 less.less imported them from fonts.googleapis.com, and lessc inlined what Google
-// answers a client it does not know: one TrueType file per style holding Basic Latin and Latin-1
-// only (232 characters of Noto Sans), so Cyrillic, Greek, Vietnamese and the rest of Latin were
-// drawn in the device's font. These are the slices Google gives a browser, each with its
-// unicode-range: a page fetches only the slices its text falls in, and every script the two faces
-// cover is drawn in them. No character is left out -- one that no slice covers falls to the next
-// font in font-family, as every Hangul syllable always has. font-display stays optional (less.less
-// says why); the .woff copies are left behind, since a browser that reads the theme's oklch()
-// reads woff2.
+// The wiki's two typefaces: Pretendard for its text, Ubuntu Mono for code. Pretendard is its
+// package's variable "dynamic subset", ninety-two slices of Unicode; Ubuntu Mono comes from
+// Fontsource's package of Google Fonts, in the slices Google gives a browser. Each slice has its
+// unicode-range, so a page fetches only the slices its text falls in. No character is left out --
+// one that no slice covers falls to the next font in font-family.
+//
+// The text was Noto Sans until 2026-12-20, with Hangul drawn in whatever the device had, since
+// Noto Sans has none (the owner chose Pretendard after the comparison on wiki page Dev Less,
+// «글꼴»). Until that morning both came from fonts.googleapis.com through a remote @import that
+// lessc inlined as one TrueType file per style, Basic Latin and Latin-1 only. A keynote deck
+// linked Pretendard's own stylesheet for itself from 2026-11-18; every page has it now, here.
+//
+// font-display becomes optional (less.less says why). Of Ubuntu Mono the .woff copies are left
+// behind, since a browser that reads the theme's oklch() reads woff2.
 {
   const families = [
-    { pkg: "@fontsource/noto-sans", styles: ["400", "700", "400-italic", "700-italic"] },
-    { pkg: "@fontsource/ubuntu-mono", styles: ["400", "700", "400-italic", "700-italic"] },
+    { pkg: "pretendard", stylesheets: ["dist/web/variable/pretendardvariable-dynamic-subset.css"], license: "dist/LICENSE.txt" },
+    { pkg: "@fontsource/ubuntu-mono", stylesheets: ["400.css", "700.css", "400-italic.css", "700-italic.css"], license: "LICENSE" },
   ];
   const fontDir = path.join(outRoot, "fonts");
   mkdirSync(path.join(fontDir, "files"), { recursive: true });
@@ -158,20 +155,22 @@ for (const entry of manifest) {
   let fileCount = 0;
   for (const family of families) {
     const root = path.join("node_modules", family.pkg);
-    for (const style of family.styles) {
-      const source = readFileSync(path.join(root, `${style}.css`), "utf8");
+    for (const stylesheet of family.stylesheets) {
+      const source = readFileSync(path.join(root, stylesheet), "utf8");
       faceCount += (source.match(/@font-face/g) || []).length;
+      // Each face's woff2, which goes to files/, and its .woff copy where there is one, which
+      // does not.
       const text = source
         .replace(/font-display: swap;/g, "font-display: optional;")
-        .replace(/src: url\(\.\/files\/([^)]+\.woff2)\) format\('woff2'\), url\(\.\/files\/[^)]+\.woff\) format\('woff'\);/g, (whole, file) => {
-          cpSync(path.join(root, "files", file), path.join(fontDir, "files", file));
+        .replace(/src: url\((?:\.\/)?([^)]+\.woff2)\) format\('(woff2(?:-variations)?)'\)(?:, url\([^)]+\.woff\) format\('woff'\))?;/g, (whole, file, format) => {
+          cpSync(path.join(root, path.dirname(stylesheet), file), path.join(fontDir, "files", path.basename(file)));
           fileCount++;
-          return `src: url(files/${file}) format('woff2');`;
+          return `src: url(files/${path.basename(file)}) format('${format}');`;
         });
-      if (/swap|\.woff\)/.test(text)) throw new Error(`${family.pkg}/${style}.css is no longer written the way this expects; read it and change the two replacements`);
+      if (/swap|\.woff\)/.test(text)) throw new Error(`${family.pkg}/${stylesheet} is no longer written the way this expects; read it and change the two replacements`);
       stylesheets.push(text.trim());
     }
-    cpSync(path.join(root, "LICENSE"), path.join(fontDir, `${family.pkg.split("/")[1]}.LICENSE`));
+    cpSync(path.join(root, family.license), path.join(fontDir, `${family.pkg.split("/").pop()}.LICENSE`));
     versions.set(family.pkg, versionOf(family.pkg));
   }
   if (fileCount !== faceCount) throw new Error(`fonts: ${faceCount} @font-face rules but ${fileCount} woff2 files`);

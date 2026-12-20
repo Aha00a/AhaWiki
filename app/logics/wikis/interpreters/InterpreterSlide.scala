@@ -1,6 +1,5 @@
 package logics.wikis.interpreters
 
-import logics.PublicAsset
 import models.{ContextWikiPage, PageContent}
 import org.jsoup.nodes.{Comment, Document, Element, Node, TextNode}
 import org.jsoup.parser.{ParseSettings, Parser}
@@ -43,11 +42,9 @@ object InterpreterSlide extends TraitInterpreter {
     val cssClass = PageContent.classTokens(pageContent.argument.lift(0).filter(_.nonEmpty)
       .getOrElse(eciv.variables.getOrElse("class", ""))).mkString(" ")
 
-    // Pretendard, for a keynote deck only: a page that has none fetches nothing. A stylesheet may sit
-    // in the body; a second deck on the page names the same address, which the browser fetches once.
-    val fontLink =
-      if (!cssClass.split("""\s+""").contains("keynote")) ""
-      else "<link rel=\"stylesheet\" href=\"" + PublicAsset.url("vendor/pretendard/pretendardvariable-dynamic-subset.css") + "\">\n"
+    // A keynote deck linked Pretendard here from 2026-11-18 to 12-20, for itself only. Pretendard is
+    // every page's type now (public/vendor/fonts/fonts.css, in the page skeleton), so the deck has
+    // nothing to link.
 
     val total = chunks.length
     val slides = chunks.map { c =>
@@ -74,7 +71,7 @@ object InterpreterSlide extends TraitInterpreter {
     // rather than hijacking the arrow keys of the whole page. Without JS the deck degrades to the
     // slides stacked and readable; AhaWiki.Slide.js adds the `presenting` class to switch to one at
     // a time. data-total lets the script show the counter before it has measured anything.
-    s"""$fontLink<div class="slideDeck $cssClass" tabindex="0" data-total="$total">
+    s"""<div class="slideDeck $cssClass" tabindex="0" data-total="$total">
        |${slides.mkString("\n")}
        |  <div class="slideChrome">
        |    <div class="slideChromeGroup">

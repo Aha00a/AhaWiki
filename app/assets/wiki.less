@@ -301,6 +301,15 @@
 		--wiki-contained-indent-list: 10px;
 
 		padding: 0 0 0 0;
+		// A page's text reads at @lineText, 1.6 of its size, since 2026-12-20, when it came to be
+		// Pretendard, whose own 1.19 is too close for Hangul (and for the code chips between
+		// lines). 1.5 was the 24px the owner had read Noto Sans KR at, 1.7 was loose for the many
+		// short lists; Hangul's word processors start at 160% too. Headings, tables and the boxes
+		// that float beside the text keep near what they had (below); a code block keeps the
+		// font's own, as it had. Wiki page Dev Less, «글꼴».
+		line-height: @lineText;
+		pre { line-height: normal; }
+		table { line-height: @lineUi; }
 		// Text breaks between words; a word wider than its line breaks where the line ends.
 		// Until 2026-11-26 this was break-all, which put a break after any letter: «적법하게»
 		// was cut after «적법하», 100,000,000원 before its 원, MEETING after MEETI. It was there
@@ -332,6 +341,7 @@
 
 		h1, h2, h3, h4, h5, h6 {
 			margin: 0;
+			line-height: 1.3;
 			scroll-margin-top: 65px;
 			overflow: hidden;
 			word-break: keep-all;
@@ -630,6 +640,9 @@
 			// and nothing else: the bar at the top is z-index 1 too, and was not to go under them.
 			z-index: 1;
 			float: right;
+			// Data beside the text, as a table is, not text: @lineUi (_mixins.less). At the text's
+			// @lineText a box grows, and a table that begins beside it is narrowed for its whole length.
+			line-height: @lineUi;
 			margin-bottom: 10px;
 			margin-left: 10px;
 			max-width: 50%;
@@ -1083,6 +1096,13 @@
 		color: var(--color-muted-strong);
 		font-style: italic;
 		font-size: 13px;
+		// The font's own, as it had. At the text's @lineText the three lines grew by 16px, and on
+		// aha00a.com's PageList the box, with its margin, then reached past the top of the table
+		// under the title, which stood beside it for all its 6,000 rows, 259px narrower, every date
+		// on two lines (2026-12-20). At @lineUi it still reached 1px past: there had been 6px to
+		// spare. A table beside a float is narrowed for its whole length, however little of it the
+		// float is beside.
+		line-height: normal;
 
 		a {
 			i.fas {

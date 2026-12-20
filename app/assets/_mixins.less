@@ -2,9 +2,22 @@
 @widthTablet: ~"(max-width: 767px)";
 @widthMobile: ~"(max-width: 319px)";
 
+// The wiki's text, Hangul and Latin in one face, since 2026-12-20: Pretendard, from
+// public/vendor/fonts/fonts.css (less.less says how it gets there). What follows it is what a
+// first visit reads in, until the font is there: the system's own interface face, which is what
+// Pretendard was drawn to sit beside. Until then this said 'Noto Sans', 'Noto Sans KR', and a
+// second .defaultFont in less.less said 'Noto Sans' alone and won, since Less writes out every
+// rule a mixin name matches.
 .defaultFont() {
-	font-family: 'Noto Sans', 'Noto Sans KR', sans-serif;
+	font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
+
+// Line heights, since 2026-12-20, when the type became Pretendard, whose own is 1.19 of its size
+// (Noto Sans's was 1.36, and nothing set one before). @lineText is a page's text, which reads in
+// it (.commonAhaWiki() in wiki.less). @lineUi is everything around it -- bars, buttons, boxes, a
+// kanban board -- and tables, and keeps them about as tall as they were. Wiki page Dev Less, «글꼴».
+@lineText: 1.6;
+@lineUi: 1.4;
 
 .monospace() {
 	font-family: 'Ubuntu Mono', 'Consolas', monospace;

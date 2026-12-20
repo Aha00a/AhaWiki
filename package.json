@@ -15,7 +15,6 @@
     "vendor": "node scripts/vendor.mjs"
   },
   "devDependencies": {
-    "@fontsource/noto-sans": "5.3.1",
     "@fontsource/ubuntu-mono": "5.3.1",
     "@fortawesome/fontawesome-free": "6.5.2",
     "@mantine/core": "^9.2.1",

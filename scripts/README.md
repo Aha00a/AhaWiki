@@ -108,18 +108,17 @@ Rules of the copy:
  * d3 and Sortable left the skeleton's list on 2026-12-18. `AhaWiki.D3CanvasControls.js` fetches d3
    for a graph and `AhaWiki.KanbanLoader.js` Sortable for a board, each by the address on its own
    tag. The two form plugins are named by the screens with a form. The wiki page Dev Page has why.
- * Pretendard is not on the skeleton's list either. `InterpreterSlide` links its stylesheet in
-   front of a `keynote` slide deck, the one thing drawn in it, so a page without one fetches
-   nothing. It is the dynamic subset: the stylesheet names ninety-two files, each a slice of
-   Unicode, and a browser fetches the slices the deck's text falls in, where the one-file build is
-   2 MB. It is not a remote `@import` in the less either: lessc inlines one, and the Noto Sans KR
-   it once inlined that way held no Hangul (`app/assets/less.less`).
- * Noto Sans and Ubuntu Mono, every page's two typefaces, are built the same way from Fontsource's
-   packages into `fonts/fonts.css` and `fonts/files/`, which both skeletons link before
-   `less.css`: woff2 slices, each with its `unicode-range`, with `font-display` changed to
-   `optional`. Until 2026-12-20 they were remote `@import`s in `less.less`, and what lessc inlined
-   from Google was one TrueType file per style with Latin-1 only. The wiki page Dev Less has the
-   rest, and why no character is taken out.
+ * Pretendard and Ubuntu Mono, every page's two typefaces, are built from their packages into
+   `fonts/fonts.css` and `fonts/files/`, which both skeletons link before `less.css`: woff2
+   slices, each with its `unicode-range`, with `font-display` changed to `optional`. Pretendard
+   is the package's dynamic subset, ninety-two slices where the one-file build is 2 MB; Ubuntu Mono
+   is Fontsource's package of Google Fonts. A page fetches only the slices its text falls in.
+   None of it is a remote `@import` in the less: lessc inlines one, and what it inlined from
+   Google until 2026-12-20 was one TrueType file per style with Latin-1 only.
+ * Until 2026-12-20 the text was Noto Sans, with Hangul in whatever the device had, and only a
+   `keynote` slide deck was in Pretendard: `InterpreterSlide` linked the stylesheet in front of
+   one. The wiki page Dev Less, «글꼴», has the comparison the owner chose by, and why no
+   character is taken out.
  * Font Awesome is one copy now, 6.5.2, for the pages and the admin UI alike. The admin UI's icon
    names are v5 names, which v6 keeps as aliases.
  * Beside each of its fonts the script writes a small one of just the icons the engine uses
@@ -509,9 +508,14 @@ tests (`.github/workflows/ci.yml`). What that took, the day it was added:
    has no Korean font, and Korean drawn as empty boxes is not as wide as Korean: as the runner
    comes, `paper-contract` fails one check — the label that takes two lines takes one — and
    `word-break` another, a date drawn on two lines. With `fonts-noto-cjk` installed all thirteen
-   pass. That is no accident of two fonts agreeing: the machine these harnesses were written on
-   draws Korean in Noto Sans KR, which it has installed, and the runner's package is the same
+   pass. That was no accident of two fonts agreeing: the machine these harnesses were written on
+   drew Korean in Noto Sans KR, which it has installed, and the runner's package is the same
    letters. A machine that has neither will get other numbers, and has not been tried.
+   Since 2026-12-20 the pages name Pretendard first, from the repository, but a page's first
+   load does not use it (`font-display: optional`, wiki page Dev Less «글꼴»), and a harness is
+   a first load: the text is drawn by the first font of the list the machine has installed. On
+   the machine they were written on that is Pretendard (installed too); on the runner, Noto Sans
+   CJK. The two no longer draw the same letters.
  * **A check that failed one run in two.** `vendor-assets` asked dayjs to put ninety minutes
    into words and expected «2 hours». `humanize()` reads the clock twice, and when a millisecond
    passes between the two readings ninety minutes is a hair under an hour and a half, which
@@ -520,17 +524,19 @@ tests (`.github/workflows/ci.yml`). What that took, the day it was added:
  * **Nothing else.** No packages from npm, and no flag for Chrome: the script is Node's own
    modules, the pages load what the repository commits, and the runner's Chrome starts as it is.
 
-A red run that is not a fault in the code can still come of two things. The pages take Noto
-Sans from Google, as production does, so a run cut off from that host measures another font. And
-a runner slow enough to hold a page quiet for longer than the waits above would have it read
-early — which reads as passing, on fewer checks, not as failing.
+A red run that is not a fault in the code can still come of a runner slow enough to hold a
+page quiet for longer than the waits above would have it read early — which reads as passing,
+on fewer checks, not as failing. (Until 2026-12-20 there was a second: the pages took their
+fonts from Google, as production did, so a run cut off from that host measured another font. They
+come from the repository now.)
 
 What its first run found, on 2026-11-26, in harnesses that had each been passing by hand:
 
  * **`admin-vendor` failed.** «Nothing fetched off this origin» met a font: the wiki's
    stylesheet takes Noto Sans from Google, and the admin page's loading message is drawn in it.
    That harness had been read with `--dump-dom`, which does not paint, so nothing had asked for
-   the font. The check leaves the wiki's fonts out by name now, and says how many it saw.
+   the font. The check left the wiki's fonts out by name until 2026-12-20, when they came to be
+   served from here.
  * **`editor-keys` and `editor-grid` threw on every run.** `edit.page.js` reads
    `AhaWiki.WikipediaToSchema` as soon as the page is ready, and neither harness loaded that
    script, as `edit.scala.html` does. Their checks passed all the same. Both load it now.

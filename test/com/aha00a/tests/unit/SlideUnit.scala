@@ -196,15 +196,14 @@ object SlideUnit {
       assertEquals(Interpreters.toHtmlString("#!Slide\n * 수집\n  * 센서").contains("slideCard"), false)
     }
 
-    // `keynote` is the deck's class, and only a keynote deck links Pretendard.
+    // `keynote` is the deck's class. It links no font: Pretendard has been every page's type since
+    // 2026-12-20 (the page skeleton links it); until then a keynote deck linked it for itself.
     {
       val html = Interpreters.toHtmlString("#!Slide keynote\n#!class cover\n= 제목\n----\n둘")
       assertEquals(html.contains("class=\"slideDeck keynote\""), true)
       assertEquals(sections(html), Seq("slide cover", "slide"))
-      assertEquals(count(html, "vendor/pretendard/pretendardvariable-dynamic-subset.css"), 1)
-      assertEquals(html.indexOf("pretendardvariable") < html.indexOf("class=\"slideDeck"), true)
-      assertEquals(Interpreters.toHtmlString("#!Slide\n#!var class keynote\n= 제목").contains("pretendardvariable"), true)
-      assertEquals(Interpreters.toHtmlString("#!Slide\n= 제목").contains("pretendardvariable"), false)
+      assertEquals(Interpreters.toHtmlString("#!Slide\n#!var class keynote\n= 제목").contains("class=\"slideDeck keynote\""), true)
+      assertEquals(html.contains("<link"), false)
     }
 
     // `backdrop`: the first picture alone in its paragraph leaves the content, without the width it

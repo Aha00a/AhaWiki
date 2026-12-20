@@ -401,9 +401,16 @@
   --wiki-contained-indent-body: 0px;
   --wiki-contained-indent-list: 10px;
   padding: 0 0 0 0;
+  line-height: 1.6;
   word-break: keep-all;
   overflow-wrap: anywhere;
   isolation: isolate;
+}
+.AhaWiki .wikiContent pre {
+  line-height: normal;
+}
+.AhaWiki .wikiContent table {
+  line-height: 1.4;
 }
 .AhaWiki .wikiContent > .limitWidth > div > p,
 .AhaWiki .wikiContent > .limitWidth > div > div > p,
@@ -472,6 +479,7 @@
 .AhaWiki .wikiContent h5,
 .AhaWiki .wikiContent h6 {
   margin: 0;
+  line-height: 1.3;
   scroll-margin-top: 65px;
   overflow: hidden;
   word-break: keep-all;
@@ -779,6 +787,7 @@
   position: relative;
   z-index: 1;
   float: right;
+  line-height: 1.4;
   margin-bottom: 10px;
   margin-left: 10px;
   max-width: 50%;
@@ -1166,6 +1175,7 @@
   color: var(--color-muted-strong);
   font-style: italic;
   font-size: 13px;
+  line-height: normal;
 }
 .AhaWiki .revisionInfo a {
   color: var(--color-muted-strong);
@@ -1358,9 +1368,16 @@
   --wiki-contained-indent-body: 0px;
   --wiki-contained-indent-list: 10px;
   padding: 0 0 0 0;
+  line-height: 1.6;
   word-break: keep-all;
   overflow-wrap: anywhere;
   text-align: justify;
+}
+.AhaWiki .paperContent .page .pageContent pre {
+  line-height: normal;
+}
+.AhaWiki .paperContent .page .pageContent table {
+  line-height: 1.4;
 }
 .AhaWiki .paperContent .page .pageContent > .limitWidth > div > p,
 .AhaWiki .paperContent .page .pageContent > .limitWidth > div > div > p,
@@ -1429,6 +1446,7 @@
 .AhaWiki .paperContent .page .pageContent h5,
 .AhaWiki .paperContent .page .pageContent h6 {
   margin: 0;
+  line-height: 1.3;
   scroll-margin-top: 65px;
   overflow: hidden;
   word-break: keep-all;
@@ -1736,6 +1754,7 @@
   position: relative;
   z-index: 1;
   float: right;
+  line-height: 1.4;
   margin-bottom: 10px;
   margin-left: 10px;
   max-width: 50%;
@@ -2451,7 +2470,6 @@
   --slide-picture-border: rgba(255, 255, 255, 0.1);
   --slide-gradient: linear-gradient(100deg, #64D2FF 0%, #2997FF 45%, #BF5AF2 100%);
   background: radial-gradient(140% 100% at 50% 0%, #1C1C1E 0%, #000 62%);
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   letter-spacing: -0.02em;
   word-break: keep-all;
   -webkit-print-color-adjust: exact;

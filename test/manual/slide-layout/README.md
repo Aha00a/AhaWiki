@@ -15,9 +15,10 @@ few slides would fit, and checks that the rail scrolls and the thumbnails stay 1
 squeezed flat, which is how the EWS deck's 83 drew -- and that moving to the last slide and back
 scrolls the rail to keep the current thumbnail in view, without scrolling the page.
 
-Under it, a `keynote` deck of seven, with the Pretendard stylesheet `InterpreterSlide` links for
-one: a cover with a picture behind it (`backdrop`), cards with arrows, three `big` slides -- a
-short title, a long one that has to wrap between words, one word in an h1 -- a screenshot under
+Under it, a `keynote` deck of seven, in Pretendard -- every page's type since 2026-12-20, from
+`public/vendor/fonts/fonts.css`; until then `InterpreterSlide` linked it for such a deck alone: a
+cover with a picture behind it (`backdrop`), cards with arrows, three `big` slides -- a short
+title, a long one that has to wrap between words, one word in an h1 -- a screenshot under
 a label and a line, and figures. The checks there: the black slide and Pretendard whatever the
 theme, the font arrived, the picture behind the content across the whole slide, the line under the
 screenshot's title in the values the Chrome tab settled, a `big` title at the size the script found,

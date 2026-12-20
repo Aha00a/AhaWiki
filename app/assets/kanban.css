@@ -94,6 +94,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  line-height: 1.4;
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 .InterpreterKanban .kanban-hidden {
@@ -175,6 +176,7 @@
   box-sizing: border-box;
   max-width: 100%;
   box-shadow: var(--kanban-shadow);
+  line-height: 1.4;
   cursor: pointer;
   transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
 }
@@ -500,6 +502,7 @@ body.kanban-list-dragging-global * {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  line-height: 1.4;
   box-shadow: var(--kanban-shadow);
 }
 .kanban-list-drag-preview .kanban-hidden {
@@ -581,6 +584,7 @@ body.kanban-list-dragging-global * {
   box-sizing: border-box;
   max-width: 100%;
   box-shadow: var(--kanban-shadow);
+  line-height: 1.4;
   cursor: pointer;
   transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
 }
@@ -783,6 +787,7 @@ body.kanban-list-dragging-global * {
   box-sizing: border-box;
   max-width: 100%;
   box-shadow: var(--kanban-shadow);
+  line-height: 1.4;
 }
 .kanban-card-drag-preview.kanban-card-assigned-to-me {
   border-color: var(--kanban-primary);

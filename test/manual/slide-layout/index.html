@@ -127,13 +127,12 @@ if (!params.has('stacked')) {
   </div>
 </div>
 </div></div>
-<!-- A `#!Slide keynote` deck, with the stylesheet InterpreterSlide links for one: a cover with a
+<!-- A `#!Slide keynote` deck, in Pretendard, the wiki's own type (fonts.css above): a cover with a
      picture behind it (`backdrop`), cards with arrows, two `big` slides -- a short title and a long
      one that has to wrap between words -- a screen with a label over its title and a line under
      it, figures with
      arrows and a closing line, and a `big` slide that is one word in an h1. -->
 <div class="InterpreterRenderMetaWrapper Slide" style="position: relative;" data-edit-link="/w/Harness?action=edit&amp;revision=1&amp;lineStart=46&amp;lineEnd=90" data-line-start="46" data-line-end="90" data-edit-title="Edit section (r1, L46-L89)"><div class="InterpreterRenderContent">
-<link rel="stylesheet" href="../../../public/vendor/pretendard/pretendardvariable-dynamic-subset.css">
 <div class="slideDeck keynote" tabindex="0" data-total="7">
 <section class="slide cover backdrop" data-index="0">
   <div class="slideNumber">1 / 7</div>
@@ -454,7 +453,7 @@ window.addEventListener('load', async function () {
         check('keynote: no slide number', css(s.querySelector('.slideNumber'), 'display') === 'none');
         check('keynote: printed as shown', css(s, 'print-color-adjust') === 'exact' || css(s, '-webkit-print-color-adjust') === 'exact');
         if (!stacked) check('keynote: the stage is black', css(keynote.querySelector('.slideStage'), 'background-color') === 'rgb(0, 0, 0)');
-        check('keynote: the other deck keeps the wiki\'s type', !css(slides[5], 'font-family').includes('Pretendard'), css(slides[5], 'font-family'));
+        check('keynote: the other deck is in the wiki\'s type too', css(slides[5], 'font-family') === css(document.body, 'font-family'), css(slides[5], 'font-family'));
     }
 
     // A cover with its picture behind it.

@@ -35,6 +35,9 @@
 	padding: 12px;
 	box-sizing: border-box;
 	display: flex; flex-direction: column;
+	// The board is in a page's text, which reads at @lineText; <body>, where the copies are, is at
+	// @lineUi. A list and a card say which they are at, so the two agree (2026-12-20).
+	line-height: @lineUi;
 }
 
 // A card's own box, and the ring of a card assigned to whoever is looking.
@@ -47,6 +50,7 @@
 	box-sizing: border-box;
 	max-width: 100%;
 	box-shadow: var(--kanban-shadow);
+	line-height: @lineUi;
 }
 .kanbanCardAssignedToMe() {
 	border-color: var(--kanban-primary);
