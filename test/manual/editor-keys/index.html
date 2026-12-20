@@ -14,6 +14,8 @@ window.AhaWikiEditConfig = {
         interpreterNames: './empty.json',
         schemaClassNames: './empty.json',
         schemaPropertyNames: './empty.json',
+        // The values a property already has; the harness's own, whatever property is asked for.
+        schemaPropertyValues: './schemaValues.json',
         pageNames: './pageNames.json'
     }
 };
@@ -130,9 +132,29 @@ const EXPECTED = { value: ' * [JIH0]', ch: 8 };
         say('    after  ' + JSON.stringify(got.value) + ' ch=' + got.ch + '  ' + (ok ? 'OK' : 'MISMATCH, expected ' + JSON.stringify(expected.value) + ' ch=' + expected.ch));
     }
 
+    // After a #!Schema property's tab, a value it already has is offered once a letter is typed,
+    // and Tab takes it (since 2026-12-21); on the empty cell nothing is offered, so an Enter there
+    // ends the line.
+    {
+        cm.setValue('[[[#!Schema Movie\ngenre\t');
+        cm.setCursor({ line: 1, ch: 6 });
+        cm.replaceSelection('');
+        await sleep(350);
+        const emptyCell = !!(popup && popup.offsetParent !== null);
+        cm.replaceSelection('Dr');
+        await sleep(450);
+        const offered = popup && popup.offsetParent !== null ? popup.innerText.trim().split('\n').map(t => t.trim()).filter(Boolean) : [];
+        say('--- a Schema value after "genre<Tab>Dr" | empty cell ' + (emptyCell ? 'OFFERED' : 'quiet') + ', offered ' + JSON.stringify(offered));
+        cm.getInputField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true }));
+        await sleep(250);
+        const ok = !emptyCell && offered.length === 1 && offered[0] === 'Drama' && cm.getLine(1) === 'genre\tDrama';
+        if (!ok) bad++;
+        say('    after  ' + JSON.stringify(cm.getLine(1)) + '  ' + (ok ? 'OK' : 'MISMATCH, expected "genre\\tDrama" and Drama alone offered'));
+    }
+
     say(bad === 0
-        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, and only a written quote is closed'
-        : 'FAIL — ' + bad + ' of 5');
+        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, only a written quote is closed, and a Schema value is offered'
+        : 'FAIL — ' + bad + ' of 6');
     document.title = 'done';
 })();
 </script>

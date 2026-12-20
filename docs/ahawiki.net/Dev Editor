@@ -66,6 +66,7 @@ Style class:
  * `[[[#!table ts` - table option. 몇 번째 낱말인지 보고 고른다(`edit.tableOptions.js`): 첫 낱말에는 `tsv`·`csv` 와 첫 줄 통째(`tsv 1 bar=all` 등), 형식 뒤 숫자만 이어지는 동안에는 머리글 수 `1`(둘까지), 그 뒤에는 옵션(목록은 `edit.tableOptions.js` 에만 있다) 가운데 아직 안 적은 것. 2026-11-15 전에는 한 목록을 어느 낱말에서나 내밀어, `tsv 1 ` 뒤에서 고르면 `tsv 1 tsv 1 bar=all` 이 됐다. 옵션 목록이 `InterpreterTable.parseRules` 가 읽는 키를 빠뜨리면 `test/editor.table-options.test.mjs` 가 실패한다.
  * `[[[#!Schema Pe` - schema.org class
  * `[[[#!Schema Person` 블록 내부 property line - schema.org property
+ * `[[[#!Schema Movie` 블록 내부 `genre<Tab>Dr` - 그 property 에 이 위키가 이미 쓴 값(2026-12-21, 소유자 «진행»). 한 줄에 값이 여럿이면 마지막 칸. 한 글자 이상 쓴 뒤에만 띄운다 — 빈 칸에서 띄우면 값 없이 줄을 끝내려는 `Enter` 가 첫 후보를 넣는다. 값은 많이 쓴 순이고(한 페이지는 클래스를 몇 개 적든 한 번), '''읽을 수 있는 페이지의 값만'''이다 — 값은 페이지의 내용이다. 날짜 property 와 `name`·`description`·`url`·`image`·`sameAs` 처럼 페이지마다 제 값을 갖는 것, 80자가 넘는 값은 내지 않는다(`logics.SchemaValueSuggestions`). 그 전에는 값을 늘 끝까지 쳤다.
 
 Source API:
  * `GET /api/macroNames`
@@ -73,6 +74,7 @@ Source API:
  * `GET /api/pageNames`
  * `GET /api/schemaClassNames`
  * `GET /api/schemaPropertyNames`
+ * `GET /api/schemaPropertyValues?property=`
 
 동작:
  * prefix match만 보여주며 최대 30개까지 표시한다.

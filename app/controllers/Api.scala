@@ -330,6 +330,21 @@ class Api @Inject()(
     Ok(orderedClassNames.asJson)
   }
 
+  /** The values a property already has here, for the editor to offer after its tab: logics.SchemaValueSuggestions. */
+  def schemaPropertyValues: Action[AnyContent] = Action { implicit request =>
+    val property: String = request.getQueryString("property").map(_.trim).getOrElse("")
+    database.withConnection { implicit connection =>
+      implicit val site: Site = SiteLogic.get(request.host)
+      implicit val contextSite: ContextSite = ContextSite().holding(connection)
+      implicit val requestWrapper: RequestWrapper = RequestWrapper()
+      val values = if (property.isEmpty) Seq.empty else {
+        val readable = PageLogic.getListPageByPermission().map(_.name).toSet
+        logics.SchemaValueSuggestions.of(property, models.tables.CalculatedSchemaOrg.selectWhereProp(property), readable.contains)
+      }
+      Ok(values.asJson)
+    }
+  }
+
   def schemaPropertyNames: Action[AnyContent] = Action { implicit request =>
     val schemaClass: String = request.getQueryString("schemaClass").map(_.trim).getOrElse("")
     val source: String = request.getQueryString("source").map(_.trim).filter(_.nonEmpty).getOrElse("class-or-recommended")

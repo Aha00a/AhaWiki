@@ -1275,6 +1275,8 @@ function editText(key) {
             let schemaClassNames = [];
             const schemaPropertyNamesByClass = new Map();
             const schemaPropertyLoadingByClass = new Set();
+            const schemaPropertyValuesByProperty = new Map();
+            const schemaPropertyValuesLoading = new Set();
             let pageNames = [];
             let macroSuggestions = [];
             let activeMacroSuggestionIndex = 0;
@@ -1356,7 +1358,9 @@ function editText(key) {
                 };
             }
 
-            function getSchemaPropertyPrefix(value, cursorIndex) {
+            // The line of a #!Schema block's body the cursor is on: the block's class, and the line
+            // up to the cursor. Null on the shebang line, outside a Schema block, or on a comment.
+            function getSchemaBodyLine(value, cursorIndex) {
                 const left = value.slice(0, cursorIndex);
                 const schemaBlockStart = getSchemaBlockStart(left);
                 if (schemaBlockStart == null)
@@ -1369,13 +1373,19 @@ function editText(key) {
                 const schemaClassMatch = schemaShebangLine.match(/^\[\[\[#!\s*Schema(?:\s+([A-Za-z0-9_]+))?$/i);
                 if (!schemaClassMatch)
                     return null;
-                const schemaClass = schemaClassMatch[1] || '';
 
-                const lineStart = left.lastIndexOf('\n') + 1;
-                const lineLeft = left.slice(lineStart);
-                if (lineLeft.includes('\t') || /\s{2,}/.test(lineLeft))
-                    return null;
+                const lineLeft = left.slice(left.lastIndexOf('\n') + 1);
                 if (/^\s*#/.test(lineLeft))
+                    return null;
+                return { schemaClass: schemaClassMatch[1] || '', lineLeft: lineLeft };
+            }
+
+            function getSchemaPropertyPrefix(value, cursorIndex) {
+                const line = getSchemaBodyLine(value, cursorIndex);
+                if (!line)
+                    return null;
+                const lineLeft = line.lineLeft;
+                if (lineLeft.includes('\t') || /\s{2,}/.test(lineLeft))
                     return null;
                 const match = lineLeft.match(/^\s*([A-Za-z0-9_]*)$/);
                 if (!match)
@@ -1385,8 +1395,48 @@ function editText(key) {
                 return {
                     start: cursorIndex - prefix.length,
                     prefix: prefix,
-                    schemaClass: schemaClass
+                    schemaClass: line.schemaClass
                 };
+            }
+
+            // A value after a property's tab -- the last cell, when a line holds several -- with a
+            // letter or more typed: the values that property already has here are offered
+            // (/api/schemaPropertyValues, since 2026-12-21). Not on an empty cell, where an Enter
+            // that ends a line without a value would take the first offer instead.
+            function getSchemaValuePrefix(value, cursorIndex) {
+                const line = getSchemaBodyLine(value, cursorIndex);
+                if (!line)
+                    return null;
+                const match = line.lineLeft.match(/^\s*([A-Za-z0-9_]+)\t(?:[^\t]*\t)*([^\t\[]+)$/);
+                if (!match)
+                    return null;
+                return {
+                    start: cursorIndex - match[2].length,
+                    prefix: match[2],
+                    property: match[1]
+                };
+            }
+
+            function ensureSchemaPropertyValues(property) {
+                if (!AhaWikiEditConfig.api.schemaPropertyValues || schemaPropertyValuesByProperty.has(property) || schemaPropertyValuesLoading.has(property))
+                    return;
+                schemaPropertyValuesLoading.add(property);
+                $.get(AhaWikiEditConfig.api.schemaPropertyValues, { property: property })
+                    .done(function (data) {
+                        schemaPropertyValuesByProperty.set(property, Array.isArray(data) ? data : []);
+                        const cm = getEditor();
+                        if (cm) {
+                            updateMacroAutocompleteForCodeMirror(cm);
+                        } else {
+                            updateMacroAutocompleteForTextarea();
+                        }
+                    })
+                    .fail(function () {
+                        schemaPropertyValuesByProperty.set(property, []);
+                    })
+                    .always(function () {
+                        schemaPropertyValuesLoading.delete(property);
+                    });
             }
 
             function schemaPropertyCacheKey(schemaClass) {
@@ -1546,6 +1596,7 @@ function editText(key) {
                 const tableOptionPrefixInfo = getTableOptionPrefix(context.value, context.cursor);
                 const schemaClassPrefixInfo = getSchemaClassPrefix(context.value, context.cursor);
                 const schemaPropertyPrefixInfo = getSchemaPropertyPrefix(context.value, context.cursor);
+                const schemaValuePrefixInfo = getSchemaValuePrefix(context.value, context.cursor);
                 const autocompleteType = interpreterPrefixInfo
                     ? 'interpreter'
                     : tableOptionPrefixInfo
@@ -1558,10 +1609,14 @@ function editText(key) {
                         ? 'macro'
                         : pagePrefixInfo
                             ? 'page'
+                        : schemaValuePrefixInfo
+                            ? 'schema-value'
                             : null;
-                const prefixInfo = interpreterPrefixInfo || tableOptionPrefixInfo || schemaClassPrefixInfo || schemaPropertyPrefixInfo || macroPrefixInfo || pagePrefixInfo;
+                const prefixInfo = interpreterPrefixInfo || tableOptionPrefixInfo || schemaClassPrefixInfo || schemaPropertyPrefixInfo || macroPrefixInfo || pagePrefixInfo || schemaValuePrefixInfo;
                 if (autocompleteType === 'schema-property')
                     ensureSchemaPropertyNames((prefixInfo && prefixInfo.schemaClass) || '');
+                if (autocompleteType === 'schema-value')
+                    ensureSchemaPropertyValues(prefixInfo.property);
                 const sourceNames = autocompleteType === 'interpreter'
                     ? interpreterNames
                     : autocompleteType === 'table-option'
@@ -1574,6 +1629,8 @@ function editText(key) {
                         ? macroNames
                         : autocompleteType === 'page'
                             ? pageNames
+                        : autocompleteType === 'schema-value'
+                            ? (schemaPropertyValuesByProperty.get(prefixInfo.property) || [])
                             : [];
 
                 if (!prefixInfo || !sourceNames.length) {

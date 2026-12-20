@@ -24,6 +24,12 @@ Until 2026-12-13 the editor guessed `'` from the key's place and closed it at th
 The events are made in the page, so this is CodeMirror reading what a script put in its textarea,
 not an input method; `test/editor.ime-pairs.test.mjs` holds the same cases without a browser.
 
+And it types `genre<Tab>Dr` in a `#!Schema Movie` block: the values a property already has
+are offered after its tab since 2026-12-21 (`/api/schemaPropertyValues`, here `schemaValues.json`),
+so the popup offers `Drama` alone and Tab writes `genre<Tab>Drama` -- and on the empty cell,
+before `Dr`, nothing is offered, so an Enter there ends the line. The editor script from before
+(`git show 7bf721b1:public/js/Wiki/edit.page.js`) says `FAIL — 1 of 6`.
+
 ## Running it
 
 ```bash
