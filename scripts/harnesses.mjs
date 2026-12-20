@@ -24,7 +24,7 @@
 //
 // Exit status 0 when every harness passed, 1 when one failed or printed nothing, 2 when it could
 // not run. See scripts/README.md.
-import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +80,14 @@ const types = {
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8',
 };
+// The wiki's fonts, served with font-display: block instead of optional. A harness is a page's
+// first load, and on a first load an optional font is not used: the text is drawn in the first
+// font of the list the machine has installed. Since 2026-12-20, when the list came to begin with
+// Pretendard, that was Pretendard on the machine the harnesses were written on, which has it
+// installed, and on the CI runner its own system-ui -- wider, so that two checks of where a line
+// breaks failed there and passed here. Blocking, every machine draws in Pretendard, as a reader
+// does from the second page on. A harness opened by hand is served the file as it is.
+const fontsCss = join(root, 'public', 'vendor', 'fonts', 'fonts.css');
 // The repository root, read only, to this machine only.
 const server = createServer((request, response) => {
   let path;
@@ -92,6 +100,10 @@ const server = createServer((request, response) => {
     return;
   }
   response.writeHead(200, { 'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  if (file === fontsCss) {
+    response.end(readFileSync(file, 'utf8').replace(/font-display: optional;/g, 'font-display: block;'));
+    return;
+  }
   createReadStream(file).pipe(response);
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));

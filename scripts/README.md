@@ -511,11 +511,13 @@ tests (`.github/workflows/ci.yml`). What that took, the day it was added:
    pass. That was no accident of two fonts agreeing: the machine these harnesses were written on
    drew Korean in Noto Sans KR, which it has installed, and the runner's package is the same
    letters. A machine that has neither will get other numbers, and has not been tried.
-   Since 2026-12-20 the pages name Pretendard first, from the repository, but a page's first
-   load does not use it (`font-display: optional`, wiki page Dev Less «글꼴»), and a harness is
-   a first load: the text is drawn by the first font of the list the machine has installed. On
-   the machine they were written on that is Pretendard (installed too); on the runner, Noto Sans
-   CJK. The two no longer draw the same letters.
+   Since 2026-12-20 the pages name Pretendard first, from the repository. A harness is a page's
+   first load, which does not use an optional font (wiki page Dev Less «글꼴»), so the first run
+   drew the harnesses in Pretendard here, where it is installed, and in the runner's own
+   system-ui there, and two checks of where a line breaks failed on the runner alone. The runner
+   serves `fonts.css` with `font-display: block` now (`scripts/harnesses.mjs` says why), and every
+   machine draws them in Pretendard. The runner still needs its Korean font for what Pretendard
+   has not: Hanja, and Korean in code.
  * **A check that failed one run in two.** `vendor-assets` asked dayjs to put ninety minutes
    into words and expected «2 hours». `humanize()` reads the clock twice, and when a millisecond
    passes between the two readings ninety minutes is a hair under an hour and a half, which

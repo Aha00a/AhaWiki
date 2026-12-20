@@ -7,7 +7,7 @@ CI 는 `prd` 로의 push 와 PR 마다 `.github/workflows/ci.yml` 로 JDK 17 의
 
 브라우저가 있어야 하는 확인은 `test/manual/` 아래의 브라우저 하네스들이 한다. 서버도 로그인도 없이 실제 스타일시트와 스크립트로 화면을 그려서 재고 눌러 보는 페이지들이고, 하나하나가 무엇을 보는지는 `AGENTS.md` 의 표와 각 폴더의 README 에 있다. `npm run harnesses` 가 전부를 헤드리스 Chrome 으로 열어 어느 것이 통과했는지 말한다(1분쯤 걸린다. `scripts/README.md` 의 «Running every browser harness»). 2026-11-26 전에는 하나씩 손으로 열었고, 열지 않은 하네스는 아무것도 잡지 못했다. 처음 한꺼번에 돌린 날, 손으로는 통과하던 하네스 다섯에서 고칠 것이 나왔다 — 같은 곳에 적혀 있다.
 
-CI 도 같은 날부터 이것을 돈다(`harnesses` 작업). 러너에는 한글 글꼴이 없어서 `fonts-noto-cjk` 를 깔고 돌린다 — 글꼴 없이는 한글이 빈 상자로 그려져 글자 폭이 달라지고, 줄이 어디서 바뀌는지를 재는 검사 둘이 실패한다(`paper-contract`, `word-break`). 하네스의 숫자는 이 하네스들을 쓴 기계가 한글을 그리던 Noto Sans KR 의 것이었고, 러너의 꾸러미는 같은 글자였다. 2026-12-20 에 위키의 글꼴이 Pretendard 가 된 뒤로는 두 기계가 다른 글자로 그린다 — 첫 로드는 웹 글꼴을 쓰지 않아서, 그 기계는 깔린 Pretendard 로, 러너는 Noto Sans CJK 로 그린다(`scripts/README.md` 같은 절). CI 에 처음 올린 실행에서는 한 번은 통과하고 한 번은 실패하는 검사도 하나 나왔다 — `vendor-assets` 가 dayjs 에게 «90분» 을 말로 바꾸라고 했는데, 반올림 경계라 시계가 1ms 넘어가는 순간에는 다른 답이 나왔다. 무엇이 필요했고 빨간 실행이 코드 탓이 아닐 수 있는 경우는 `scripts/README.md` 의 같은 절에 있다.
+CI 도 같은 날부터 이것을 돈다(`harnesses` 작업). 러너에는 한글 글꼴이 없어서 `fonts-noto-cjk` 를 깔고 돌린다 — 글꼴 없이는 한글이 빈 상자로 그려져 글자 폭이 달라지고, 줄이 어디서 바뀌는지를 재는 검사 둘이 실패한다(`paper-contract`, `word-break`). 하네스의 숫자는 이 하네스들을 쓴 기계가 한글을 그리던 Noto Sans KR 의 것이었고, 러너의 꾸러미는 같은 글자였다. 2026-12-20 에 위키의 글꼴이 Pretendard 가 된 뒤로는 하네스 실행기가 `fonts.css` 를 `font-display: block` 으로 내줘서, 어느 기계에서나 Pretendard 로 그린다 — 그날 첫 CI 실행에서 러너만 제 기본 글꼴로 그려 줄바꿈 검사 둘(`phone-layout` 320px, `slide-layout` stats)이 실패했다(`scripts/README.md` 같은 절). CI 에 처음 올린 실행에서는 한 번은 통과하고 한 번은 실패하는 검사도 하나 나왔다 — `vendor-assets` 가 dayjs 에게 «90분» 을 말로 바꾸라고 했는데, 반올림 경계라 시계가 1ms 넘어가는 순간에는 다른 답이 나왔다. 무엇이 필요했고 빨간 실행이 코드 탓이 아닐 수 있는 경우는 `scripts/README.md` 의 같은 절에 있다.
 
 == 공용 하네스
 
