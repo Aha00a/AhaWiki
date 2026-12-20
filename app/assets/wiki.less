@@ -405,7 +405,12 @@
 			overflow-wrap: normal;
 		}
 
+		// A block of code, of whatever kind -- #!Vim, #!Text, the Raw side of a WikiSyntaxPreview --
+		// at 14px where the text is 16px: the editor's size, which the owner chose for Vim blocks on
+		// 2026-12-21 over 13px and 16px, and gave every block the same day. Inline code keeps the
+		// text's size. Wiki page Dev Less, «글꼴».
 		pre {
+			font-size: 0.875em;
 			margin-top: 0;
 			margin-bottom: 0;
 			overflow: hidden;

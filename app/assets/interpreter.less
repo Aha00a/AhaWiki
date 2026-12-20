@@ -391,17 +391,16 @@
 			&[data-lang=lua] {.borderAndBeforeBackground(#2C2D72);}
 			&[data-lang=r] {.borderAndBeforeBackground(#276DC3);}
 
-			// The code in the wiki's code font, a little under the text's size. Vim writes its own
-			// `font-family: monospace` into the block's style, which InterpreterVim scopes as
-			// `.AhaWiki .wikiContent .class_<md5> pre` -- three classes, more than the page's rule
-			// for pre -- and a monospace alone also has the browser draw it at 13px. So until
-			// 2026-12-21 a Vim block was the device's monospace at 13px, Latin and Korean alike --
-			// GulimChe on a Korean Windows -- while inline code was Ubuntu Mono. This is four,
-			// [data-md5] being on every block Vim drew. The owner chose 14px, the editor's size,
-			// over 13px and 16px; wiki page Dev Less, «글꼴».
+			// The code in the wiki's code font. Vim writes its own `font-family: monospace` into the
+			// block's style, which InterpreterVim scopes as `.AhaWiki .wikiContent .class_<md5> pre`
+			// -- three classes, more than the page's rule for pre -- and a monospace alone also has
+			// the browser draw it at 13px. So until 2026-12-21 a Vim block was the device's monospace
+			// at 13px, Latin and Korean alike -- GulimChe on a Korean Windows -- while inline code was
+			// Ubuntu Mono. This is four, [data-md5] being on every block Vim drew. Its size, a
+			// block's like every other, is the page's rule for pre (.commonAhaWiki() in wiki.less),
+			// which Vim's style does not name. Wiki page Dev Less, «글꼴».
 			&[data-md5] > pre {
 				.monospace();
-				font-size: 0.875em;
 			}
 
 			&::before {

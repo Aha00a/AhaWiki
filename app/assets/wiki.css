@@ -576,6 +576,7 @@
   overflow-wrap: normal;
 }
 .AhaWiki .wikiContent pre {
+  font-size: 0.875em;
   margin-top: 0;
   margin-bottom: 0;
   overflow: hidden;
@@ -1573,6 +1574,7 @@
   overflow-wrap: normal;
 }
 .AhaWiki .paperContent .page .pageContent pre {
+  font-size: 0.875em;
   margin-top: 0;
   margin-bottom: 0;
   overflow: hidden;
