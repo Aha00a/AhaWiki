@@ -211,7 +211,7 @@
   font-size: 11px;
 }
 .AhaWiki .adjacentPagesHud .row.metric {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-family: 'Ubuntu Mono', 'Consolas', monospace;
 }
 .AhaWiki .adjacentPagesHud .row + .row {
   margin-top: 6px;

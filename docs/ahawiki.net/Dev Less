@@ -31,7 +31,10 @@ lessc --source-map wiki.less wiki.css
 
 === 글꼴
 
-2026-12-20 부터 위키의 글은 '''Pretendard''' 다. 소유자가 아래 비교를 보고 골랐다. 코드는 전처럼 Ubuntu Mono 다. 둘 다 `fonts.css`(위 절)가 내고, `_mixins.less` 의 `.defaultFont()` 하나가 이름을 댄다.
+2026-12-20 부터 위키의 글은 '''Pretendard''' 다. 소유자가 아래 비교를 보고 골랐다. 코드는 전처럼 Ubuntu Mono 다. 둘 다 `fonts.css`(위 절)가 내고, 이름은 `_mixins.less` 의 믹스인 하나씩이 댄다 — 글은 `.defaultFont()`, 코드는 `.monospace()`.
+
+ * 2026-12-21 부터는 편집기 본문(CodeMirror), 그래프의 수치, 칸반 카드의 번호도 `.monospace()` 다. 소유자가 «위키 글의 코드처럼» 맞추자고 했다. 그 전에는 셋이 제 글꼴을 따로 적었다 — 편집기는 Consolas, 그래프는 `ui-monospace`, 칸반은 기기의 `monospace`. 편집기의 글자 크기 14px 는 그대로 두었다.
+ * 편집기는 Ubuntu Mono 가 도착하면 글자 폭을 다시 잰다(`Wiki/edit.page.js`). CodeMirror 5 는 처음에 한 번 재고 다시 재지 않는데, 웹 글꼴은 곧바로 내줘도 그 뒤에 온다. 그대로 두면 Consolas 의 폭(14px 에서 7.7px, Ubuntu Mono 는 7px)을 쥐고 있어서 줄 번호 칸이 2px 넓고 가로 스크롤이 가장 긴 줄보다 10% 남짓 더 갔다. 클릭한 자리는 맞았다 — 글자 자리는 물을 때마다 잰다. `test/manual/editor-font/` 가 지킨다.
 
  * 그 전에는 Noto Sans 였다. Noto Sans 에는 한글이 없어서 한글은 기기가 가진 글꼴로 그려졌다 — Windows 는 맑은 고딕, Mac·iPhone 은 Apple SD Gothic Neo. 한 줄 안에서 영문과 한글이 다른 글꼴이었다. 소유자의 PC 는 Noto Sans KR 이 깔려 있어 그것으로 보였다 — 그 PC 의 하네스도 한글을 그것으로 쟀다.
  * 견준 방법: 헤드리스 Chrome 으로 운영 쪽을 열고 스타일시트의 `font-family` 만 바꿨다. 글꼴은 모두 웹 글꼴로 받아 다 온 뒤에 쟀다. 맑은 고딕 칸은 Noto Sans KR 이 없는 Windows 독자의 화면이다. Apple SD Gothic Neo 는 Windows 에서 그릴 수 없어 빠졌다.

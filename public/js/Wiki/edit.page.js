@@ -2198,6 +2198,17 @@ function editText(key) {
                     tabSize: 4
                 });
                 window.AhaWikiCodeMirrorEditor = editor;
+                // The editor's text is in Ubuntu Mono, a web font of this server (edit.less, the
+                // .monospace() mixin), which comes after the editor has measured its letters, and
+                // CodeMirror does not measure them again by itself. Left so, it kept Consolas's
+                // widths: a line-number column too wide and a sideways scroll some 10% past the
+                // longest line. Measured on 2026-12-21, with the font served at once.
+                if (document.fonts) {
+                    document.fonts.addEventListener('loadingdone', function (e) {
+                        if (e.fontfaces.some(function (face) { return face.family.replace(/["']/g, '') === 'Ubuntu Mono'; }))
+                            editor.refresh();
+                    });
+                }
                 editor.on('cursorActivity', markEditHelpRowForCursor);
                 editor.on('change', function (cm) {
                     cm.save();

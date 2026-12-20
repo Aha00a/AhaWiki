@@ -1033,7 +1033,7 @@ body.kanban-list-dragging-global * {
   display: inline-block;
   margin-top: 6px;
   font-size: 12px;
-  font-family: monospace;
+  font-family: 'Ubuntu Mono', 'Consolas', monospace;
   background: var(--kanban-border);
   color: var(--kanban-muted);
   padding: 2px 8px;
@@ -1288,7 +1288,7 @@ body.kanban-list-dragging-global * {
 }
 .kanban-property-chip-id {
   color: var(--kanban-muted);
-  font-family: monospace;
+  font-family: 'Ubuntu Mono', 'Consolas', monospace;
   font-size: 11px;
   flex: 0 0 auto;
 }
