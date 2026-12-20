@@ -8,7 +8,7 @@
 // checks fail (README). ?theme=dark draws it in the dark theme; nothing is stored.
 var params = new URLSearchParams(location.search);
 document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-ahawiki-dark' : 'theme-ahawiki-light');
-document.write('<link rel="stylesheet" href="../../../app/assets/less.css">');
+document.write('<link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css"><link rel="stylesheet" href="../../../app/assets/less.css">');
 document.write('<link rel="stylesheet" href="' + (params.get('css') || '../../../app/assets/wiki.css').replace(/"/g, '&quot;') + '">');
 document.write('<link rel="stylesheet" href="../../../app/assets/interpreter.css">');
 </script>

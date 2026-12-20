@@ -16,7 +16,7 @@ var quoted = function (url) { return url.replace(/"/g, '&quot;'); };
 document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-ahawiki-dark' : 'theme-ahawiki-light');
 // The stylesheets a page loads, in the order it loads them (_baseSkeleton.scala.html): of two rules
 // as specific as each other the later one wins, and three sheets come after the board's.
-['public/vendor/font-awesome/css/all.min.css', 'app/assets/less.css', 'app/assets/wiki.css', 'app/assets/search.css', 'app/assets/kanban.css',
+['public/vendor/font-awesome/css/all.min.css', 'public/vendor/fonts/fonts.css', 'app/assets/less.css', 'app/assets/wiki.css', 'app/assets/search.css', 'app/assets/kanban.css',
     'app/assets/gantt.css', 'app/assets/interpreter.css', 'app/assets/adjacent.css'].forEach(function (path) {
     document.write('<link rel="stylesheet" href="' + quoted(path === 'app/assets/kanban.css' ? fileOf('css', path) : '../../../' + path) + '">');
 });

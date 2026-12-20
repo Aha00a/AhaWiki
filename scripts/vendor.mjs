@@ -1,5 +1,6 @@
 // Copies the third-party files the wiki's pages load -- jQuery and its plugins, MathJax, d3,
-// echarts, mermaid, CodeMirror, diff2html, Font Awesome, Pretendard -- from node_modules into
+// echarts, mermaid, CodeMirror, diff2html, Font Awesome, Pretendard, Noto Sans and Ubuntu Mono --
+// from node_modules into
 // public/vendor/, where the templates name them through PublicAsset.url.
 //
 //   npm run vendor
@@ -8,8 +9,9 @@
 // combined configuration pulled one more file from cdn.mathjax.org on every view. The admin
 // screen had the same shape with esm.sh and stopped for a day when esm.sh ran out of disk
 // (scripts/README.md, "Front-end admin build"); the pages were one CDN incident away from the
-// same. Now the only addresses off this host are Google's services (Maps, Fonts, reCAPTCHA on
-// the edit page) and profile pictures. AdSense was one of them until 2026-12-19.
+// same. Now the only addresses off this host are Google's services (Maps, reCAPTCHA on the edit
+// page) and profile pictures. AdSense was one of them until 2026-12-19, Google Fonts until
+// 2026-12-20.
 //
 // The manifest below is the one list. The versions come from package.json; a version is raised
 // by changing it there and running this again. The output directory is emptied first, so a
@@ -132,6 +134,51 @@ for (const entry of manifest) {
   writeFileSync(path.join(faDir, "css", "used.css"), usedStylesheet(byFace));
   writeFileSync(path.join(faDir, "used.json"), JSON.stringify({ faces: byFace, icons: Object.fromEntries(icons.map((icon) => [icon.name, icon.unicode])) }, null, 1) + "\n");
   console.log(`font-awesome: ${icons.length} icons the engine uses, in ${faces.filter((face) => byFace[face.file].length).map((face) => `${face.file}.used.woff2`).join(", ")}`);
+}
+
+// The wiki's two typefaces, Noto Sans and Ubuntu Mono, from Fontsource's packages of Google Fonts.
+// Until 2026-12-20 less.less imported them from fonts.googleapis.com, and lessc inlined what Google
+// answers a client it does not know: one TrueType file per style holding Basic Latin and Latin-1
+// only (232 characters of Noto Sans), so Cyrillic, Greek, Vietnamese and the rest of Latin were
+// drawn in the device's font. These are the slices Google gives a browser, each with its
+// unicode-range: a page fetches only the slices its text falls in, and every script the two faces
+// cover is drawn in them. No character is left out -- one that no slice covers falls to the next
+// font in font-family, as every Hangul syllable always has. font-display stays optional (less.less
+// says why); the .woff copies are left behind, since a browser that reads the theme's oklch()
+// reads woff2.
+{
+  const families = [
+    { pkg: "@fontsource/noto-sans", styles: ["400", "700", "400-italic", "700-italic"] },
+    { pkg: "@fontsource/ubuntu-mono", styles: ["400", "700", "400-italic", "700-italic"] },
+  ];
+  const fontDir = path.join(outRoot, "fonts");
+  mkdirSync(path.join(fontDir, "files"), { recursive: true });
+  const stylesheets = [];
+  let faceCount = 0;
+  let fileCount = 0;
+  for (const family of families) {
+    const root = path.join("node_modules", family.pkg);
+    for (const style of family.styles) {
+      const source = readFileSync(path.join(root, `${style}.css`), "utf8");
+      faceCount += (source.match(/@font-face/g) || []).length;
+      const text = source
+        .replace(/font-display: swap;/g, "font-display: optional;")
+        .replace(/src: url\(\.\/files\/([^)]+\.woff2)\) format\('woff2'\), url\(\.\/files\/[^)]+\.woff\) format\('woff'\);/g, (whole, file) => {
+          cpSync(path.join(root, "files", file), path.join(fontDir, "files", file));
+          fileCount++;
+          return `src: url(files/${file}) format('woff2');`;
+        });
+      if (/swap|\.woff\)/.test(text)) throw new Error(`${family.pkg}/${style}.css is no longer written the way this expects; read it and change the two replacements`);
+      stylesheets.push(text.trim());
+    }
+    cpSync(path.join(root, "LICENSE"), path.join(fontDir, `${family.pkg.split("/")[1]}.LICENSE`));
+    versions.set(family.pkg, versionOf(family.pkg));
+  }
+  if (fileCount !== faceCount) throw new Error(`fonts: ${faceCount} @font-face rules but ${fileCount} woff2 files`);
+  writeFileSync(path.join(fontDir, "fonts.css"),
+    `/* Made by scripts/vendor.mjs from ${families.map((family) => `${family.pkg} ${versionOf(family.pkg)}`).join(" and ")}. Do not edit. */\n`
+    + stylesheets.join("\n\n") + "\n");
+  console.log(`fonts: ${faceCount} faces, each a slice of Unicode, in fonts/fonts.css`);
 }
 
 // What was copied, in the tree itself, so a reader of public/vendor/ sees the versions

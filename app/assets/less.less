@@ -1,15 +1,16 @@
 @import "_mixins";
 
-// Noto Sans KR was imported here until 2026-10-04 and never drew a Hangul glyph: lessc inlines a
-// remote @import url(), and what Google answered it held no Hangul. The .defaultFont below
-// overrode it anyway. Hangul is drawn by the system's sans-serif. Wiki page Dev Less.
+// Noto Sans and Ubuntu Mono come from this server since 2026-12-20: public/vendor/fonts/fonts.css,
+// which both page skeletons link before this file, made by scripts/vendor.mjs in slices of Unicode
+// (it says why). Until then they were remote @import url()s here, which lessc inlined as what
+// Google answered it -- Latin only. Noto Sans KR was one of them until 2026-10-04 and never drew a
+// Hangul glyph for the same reason. Hangul is drawn by the system's sans-serif. Wiki page Dev Less.
 //
-// display=optional, here and for Ubuntu Mono below: a font that comes after the text has been shown
-// is kept for the next page. Since 2026-12-18 the text does not wait for the scripts, so on a slow
-// line it is there before the fonts are, and when they came a word at the end of a line went over
-// to the next (a layout shift of 0.28 in three loads of five; none in fifteen with this). What it
-// costs is that a first visit on such a line reads in the device's own font.
-@import url(https://fonts.googleapis.com/css?family=Noto+Sans:400,700,400italic,700italic&display=optional);
+// font-display: optional, for both: a font that comes after the text has been shown is kept for
+// the next page. Since 2026-12-18 the text does not wait for the scripts, so on a slow line it is
+// there before the fonts are, and when they came a word at the end of a line went over to the next
+// (a layout shift of 0.28 in three loads of five; none in fifteen with this). What it costs is that
+// a first visit on such a line reads in the device's own font.
 .defaultFont {
 	font-family: 'Noto Sans', sans-serif;
 }
@@ -18,8 +19,6 @@
 //.defaultFont {
 //	font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
 //}
-
-@import url(https://fonts.googleapis.com/css?family=Ubuntu+Mono:400,700,400italic,700italic&display=optional);
 
 // The theme's colours are OKLCH, turned by one hue (2026-11-16). They were HSL until then, and
 // HSL's lightness is not what the eye sees: with the hue slider between yellow and cyan the light

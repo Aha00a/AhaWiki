@@ -84,8 +84,8 @@ Until 2026-10-31 every page loaded these from cdnjs, jsdelivr and unpkg, and Mat
 configuration fetched one more file from cdn.mathjax.org on every view. The admin screen had the
 same shape with esm.sh and stopped for a day when esm.sh ran out of disk (above); the pages were
 one incident away from the same. Now the only addresses a page goes off this host for are
-Google's services (Maps, Fonts, reCAPTCHA on the edit page) and profile pictures; AdSense was one
-until 2026-12-19.
+Google's services (Maps, reCAPTCHA on the edit page) and profile pictures; AdSense was one until
+2026-12-19, Google Fonts until 2026-12-20.
 
 Rules of the copy:
 
@@ -114,6 +114,12 @@ Rules of the copy:
    Unicode, and a browser fetches the slices the deck's text falls in, where the one-file build is
    2 MB. It is not a remote `@import` in the less either: lessc inlines one, and the Noto Sans KR
    it once inlined that way held no Hangul (`app/assets/less.less`).
+ * Noto Sans and Ubuntu Mono, every page's two typefaces, are built the same way from Fontsource's
+   packages into `fonts/fonts.css` and `fonts/files/`, which both skeletons link before
+   `less.css`: woff2 slices, each with its `unicode-range`, with `font-display` changed to
+   `optional`. Until 2026-12-20 they were remote `@import`s in `less.less`, and what lessc inlined
+   from Google was one TrueType file per style with Latin-1 only. The wiki page Dev Less has the
+   rest, and why no character is taken out.
  * Font Awesome is one copy now, 6.5.2, for the pages and the admin UI alike. The admin UI's icon
    names are v5 names, which v6 keeps as aliases.
  * Beside each of its fonts the script writes a small one of just the icons the engine uses
@@ -156,9 +162,9 @@ the wiki page Dev Less has why no other option will do).
 npm run less
 ```
 
-`less.less` is left out: it holds remote `@import url()` lines for Google Fonts, and lessc bakes
-the response of the day into the output. The script names the exclusion and the reason, and
-`test/less.compiled.test.mjs` fails when a stylesheet is neither listed nor excused, or when a
+`test/less.compiled.test.mjs` fails when a stylesheet is not listed, when one has a remote
+`@import url()` -- lessc fetches it and bakes the response of the day into the output, which kept
+`less.less` out of the list until its Google Fonts imports went on 2026-12-20 -- or when a
 committed `.css`/`.css.map` differs from what its `.less` compiles to. That check exists because
 the only guard before it was a measurement written on the wiki, and by the time it was written
 down as a test two stylesheets had already drifted by hand.

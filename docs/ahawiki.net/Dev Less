@@ -13,16 +13,19 @@ IntelliJ 없이 손으로 컴파일할 때는 `app/assets` 에서:
 lessc --source-map wiki.less wiki.css
 ]]]
 
-커밋돼 있는 `.css`·`.css.map` 과 바이트 단위로 같은 결과가 나온다. 2026-11-03 부터는 `test/less.compiled.test.mjs` 가 `npm test` 마다 `less.less` 를 뺀 아홉 파일을 그 명령으로 임시 디렉터리에 다시 컴파일해 커밋된 것과 비교한다 — `lessc` 는 `package.json` 이 고정한 버전이고, `npm run less` 가 같은 명령으로 전부 제자리에 다시 만든다(`scripts/less.mjs`). 그 전에는 2026-08-19 의 실측 한 번이 유일한 보증이었고, 그 사이 `kanban.css` 는 소스맵 주석을, `adjacent.css` 는 규칙 하나의 자리를 lessc 와 다르게 가진 채 커밋돼 있었다 — 둘 다 손으로 고친 것이고, 효과는 맞았지만 다음 컴파일 때 diff 로 나올 것들이었다. 다른 옵션을 쓰면 소스맵이 달라져 고치지 않은 파일이 diff 에 나타난다. `less.less` 를 빼는 까닭은 바로 아래 절이다 — 그것만은 IntelliJ 가 컴파일한다.
+커밋돼 있는 `.css`·`.css.map` 과 바이트 단위로 같은 결과가 나온다. 2026-11-03 부터는 `test/less.compiled.test.mjs` 가 `npm test` 마다 모든 `.less`(2026-12-20 까지는 `less.less` 를 뺀 아홉)를 그 명령으로 임시 디렉터리에 다시 컴파일해 커밋된 것과 비교한다 — `lessc` 는 `package.json` 이 고정한 버전이고, `npm run less` 가 같은 명령으로 전부 제자리에 다시 만든다(`scripts/less.mjs`). 그 전에는 2026-08-19 의 실측 한 번이 유일한 보증이었고, 그 사이 `kanban.css` 는 소스맵 주석을, `adjacent.css` 는 규칙 하나의 자리를 lessc 와 다르게 가진 채 커밋돼 있었다 — 둘 다 손으로 고친 것이고, 효과는 맞았지만 다음 컴파일 때 diff 로 나올 것들이었다. 다른 옵션을 쓰면 소스맵이 달라져 고치지 않은 파일이 diff 에 나타난다. `less.less` 를 뺐던 까닭은 바로 아래 절이다 — 그때는 그것만 IntelliJ 가 컴파일했다.
 
 === 원격 `@import url()` 은 컴파일하던 날의 응답이 박힌다
 `lessc` 는 `@import url(https://…)` 를 만나면 그 주소를 받아 응답을 `.css` 에 그대로 붙인다. 브라우저가 받는 것은 Google 의 CSS 가 아니라 컴파일하던 날 `lessc` 가 받은 응답이다. Google Fonts 는 요청한 User-Agent 를 보고 답을 고르는데, `lessc` 에게는 `unicode-range` 로 나눈 woff2 대신 굵기마다 TTF 하나를 줬다.
 
  * `less.less` 는 2026-10-04 까지 `Noto Sans KR` 을 import 했다. `lessc` 가 받은 그 TTF 에는 한글 글리프가 하나도 없었다(라틴 218자). 게다가 바로 아래 `.defaultFont` 규칙이 `'Noto Sans', sans-serif` 로 덮어써서 쓰인 적도 없다. 그래서 뺐다 — 운영 페이지 6개를 지금 CSS 와 뺀 CSS 로 그려 픽셀을 비교해 차이가 없음을 봤다. 한글은 시스템의 sans-serif 로 그려진다.
  * 진짜 한글 웹폰트를 쓰려면 `@import (css) url(…)` 로 브라우저가 직접 받게 해야 한다. 모든 사이트의 한글 모양이 바뀌므로 하지 않았다.
- * `npm run less` 는 `less.less` 를 건너뛴다(아래 까닭). 고쳤으면 `app/assets` 에서 `node ../../node_modules/less/bin/lessc --source-map less.less less.css` 로 직접 컴파일하고, 바뀐 줄이 뜻한 것뿐인지 본다. 2026-11-02 의 `display=swap` 은 이것을 하지 않아서 운영에 닿은 적이 없었다.
- * 두 글꼴의 주소에 `display=optional` 이 붙어 있다(2026-12-18). 글이 보인 뒤에 온 글꼴은 그 화면에서 쓰지 않는다. 까닭은 [Dev Page] «글은 스크립트를 기다리지 않는다».
- * 같은 이유로, 손대지 않은 `.less` 를 다시 컴파일해도 Google 이 그 사이 올린 폰트 버전이 들어온다. 2026-10-04 에 `less.less` 를 그대로 다시 컴파일하니 `notosanskr/v39` 가 `v40` 이 됐다. 커밋된 `.css` 와 다른 줄이 그런 주소뿐이면 정상이다.
+ * 2026-11-02 의 `display=swap` 은 `less.less` 를 다시 컴파일하지 않아서 운영에 닿은 적이 없었다 — 그때 `npm run less` 는 `less.less` 를 건너뛰었다.
+ * 같은 이유로, 손대지 않은 `.less` 를 다시 컴파일해도 Google 이 그 사이 올린 폰트 버전이 들어왔다. 2026-10-04 에 `less.less` 를 그대로 다시 컴파일하니 `notosanskr/v39` 가 `v40` 이 됐다.
+ * '''2026-12-20 부터 원격 `@import` 는 없다.''' Noto Sans 와 Ubuntu Mono 는 이 서버의 `public/vendor/fonts/fonts.css` 가 내준다 — `scripts/vendor.mjs` 가 Fontsource 패키지(`@fontsource/noto-sans`·`@fontsource/ubuntu-mono`, 버전은 `package.json`)에서 만든다. 두 뼈대(`_baseSkeleton`·`_baseAdmin`)가 `less.css` 앞에 링크한다. 그래서 `less.less` 도 `npm run less` 와 `test/less.compiled.test.mjs` 의 목록에 들어갔고, 그 테스트는 목록의 어느 `.less` 에든 원격 `@import` 가 생기면 실패한다.
+  * 그 전에 `lessc` 가 박아 넣은 것은 스타일마다 TTF 하나, 기본 라틴과 Latin-1 뿐이었다(Noto Sans 232자, Ubuntu Mono 221자). 키릴·그리스·베트남어·Latin 확장 글자는 기기 글꼴로 그려졌다. 지금 것은 Google 이 브라우저에게 주는 모양 그대로 글자 범위마다 나눈 woff2 조각(`unicode-range`)이다 — 쪽은 그 글이 들어 있는 조각만 받고, 두 글꼴이 가진 글자는 모두 그 글꼴로 그려진다. 어느 조각에도 없는 글자(한글 등)는 전처럼 `font-family` 의 다음 글꼴로 간다. '''글자를 빼는 것이 아니다'''(2026-12-19 소유자 «이건 위키라서 언제 어떤 글자가 나올지 몰라» — 영구히 잘라낸 부분집합은 하지 않는다).
+  * `font-display: optional` 은 그대로다(2026-12-18). 글이 보인 뒤에 온 글꼴은 그 화면에서 쓰지 않는다. 까닭은 [Dev Page] «글은 스크립트를 기다리지 않는다». `.woff` 사본은 가져오지 않았다 — `oklch()` 를 읽는 브라우저는 모두 woff2 를 읽는다.
+  * 바깥으로 나가던 요청이 하나 줄었다. 쪽마다 `fonts.gstatic.com` 에 가던 것이 이 서버로 왔다.
 
 `.defaultFont()` 를 부르면 그 이름을 가진 것이 '''모두''' 적용된다 — `_mixins.less` 의 믹스인과 `less.less` 의 `.defaultFont` 규칙이 차례로 `font-family` 를 한 줄씩 내놓고, 마지막 줄이 이긴다. 글꼴 순서를 바꾸려면 마지막에 오는 것을 고쳐야 한다.
 
@@ -132,13 +135,14 @@ lessc --source-map wiki.less wiki.css
  * '''접기 단추와 목차 단추는 누르는 자리만 넓다.''' 접기 단추는 제목의 반 높이라 10~14px, 목차 단추는 15×14px 이었다. 휴대폰에서는 보이지 않는 `::after` 가 누르는 자리를 위아래로 6px 씩 넓혀, 12px 단추에서 24px 이 된다(WCAG 2.2 의 표적 최소 크기). 모양은 그대로다. 접기 단추는 위아래로만 넓힌다 — 오른쪽에 제목 번호(링크)가 붙어 있다. `#!Schema` 상자의 h5 는 단추가 10px 이라 22px 인데, 둘레가 그 상자를 같이 접는 제목이라 WCAG 의 간격 예외로 통과한다(`--measure` 가 그렇게 센다). 목차 단추의 15×14px 은 이제 목차를 펼쳤을 때의 화살표다 — 접혀 있을 때는 아래 항목의 30px 높이 단추다.
  * '''제목 위는 한 줄이다(2026-12-19 소유자 결정).''' 누가 마지막으로 언제 고쳤고 몇째 리비전인지를 한 줄로 쓰고, 쪽에 목차가 있으면 같은 줄 오른쪽 끝에 목차 단추(목록 아이콘과 «목차»)를 둔다. 누르면 그 줄 아래에 목차 상자가 펼쳐지고, 줄은 다시 폭을 다 쓴다. 그 전에는 세 줄짜리 작성 정보 상자와 접힌 목차 상자가 있어, 360px 휴대폰에서 제목이 228px 아래에서 시작했다(바 55px 포함). 안 셋을 그려 보였고 소유자가 «한 줄 + 목차 단추» 를 골랐다. 그때 «last modified by» 글자도 빼자고 해서 줄이 한 줄이 됐다. 이제 제목은 118px 쯤에서 시작한다. 만든 사람과 날짜는 휴대폰에서 보이지 않는다 — 이력에 있다.
   * 줄은 왼쪽으로, 단추는 오른쪽으로 뜬다(float). 줄의 최대 폭은 단추 자리를 뺀 것이다. 단추의 폭은 낱말이 독자의 언어라 다르므로(«Contents» 는 «목차» 보다 30px 넓다), `AhaWiki.PageView.js` 가 단추를 그린 뒤 재어 `--tocButtonRoom` 으로 준다. 그 전까지는 7em 이다. 영어는 320px 에서 단추 옆에서 두 줄로 접힌다. 어림으로 잡은 한 값으로는 영어 단추가 줄 아래로 밀렸다.
+  * 단추의 안쪽 여백·아이콘 간격·바깥 여백은 10px·4px·6px 이다(2026-12-20, 그 전에는 12·6·8). 320px 에서 «Aha00a · 2026-12-19 · 리비전: 22» 가 Noto Sans 로는 4px 모자라 두 줄이 됐다. 그날까지는 아무도 못 봤다 — 하네스에서는 Google 에서 오던 글꼴이 늦어 더 좁은 sans-serif 로 그려졌고, 운영에서도 첫 쪽은 대개 그랬다. 글꼴이 이 서버에서 오게 되며(위 «원격 `@import url()`») 하네스가 Noto Sans 로 재게 되어 드러났다. 별명이 긴 사람의 줄은 이것으로도 단추 옆에서 두 줄로 접힌다 — 그렇게 되도록 한 설계다.
   * 낱말은 `logics.FrameText` 의 `js.contents` 이고, 템플릿(`Wiki/action.scala.html`)은 «created by»·«last modified by» 를 `.revisionInfoLabel` 로 싸서 휴대폰이 뺄 수 있게 한다.
   * 스크립트가 목차를 접기 전에도 단추 모양으로 그린다 — 쪽이 뛰지 않게. 그때는 화살표만 있고, 낱말은 스크립트가 넣는다.
   * 확인: `test/manual/phone-layout/`(한국어·영어, 360·320px — 한 줄, 단추가 옆에, 제목이 바로 아래, 펼치고 접기, 목차 없는 쪽).
  * '''본문의 그림은 본문보다 넓지 않다(모든 화면).''' 그 전에는 그림을 본문 폭에 묶는 규칙이 없어서, 632px 짜리 스크린숏이 aha00a.com 의 한 쪽을 360px 휴대폰에서 674px 로 넓혀 쪽 전체가 옆으로 밀렸다. 빼는 것 셋: 높이를 적은 그림(묶으면 찌그러진다), 표 안의 그림(표는 필요한 만큼 넓고 제 상자에서 옆으로 넘긴다), 칸반 보드의 그림(보드가 제 그림을 놓고, 끌려가는 사본은 본문 밖에 그려져 이 규칙이 닿지 않는다 — 위 절).
  * '''`#!WikiSyntaxPreview` 는 휴대폰에서 Raw 위에 Preview 를 놓는다.''' 나란히 두면 306px 의 반씩이라 Raw 칸의 코드가 한 줄에 두세 글자였다. 머리 줄(Raw, Preview)은 감춘다 — 쌓아 두면 코드가 원문인 것이 보인다.
  * '''문서 이력 표는 칸을 끊지 않는다.''' 날짜(`2026-12-19T18:56:15`)가 휴대폰에서 다섯 줄로 끊겨 줄마다 170px 이었다. 이제 칸은 통째이고 표는 그만큼 넓으며, `js.js` 가 모든 `wikiTableSimple` 에 씌우는 상자(`.wikiTableSimpleScroll`)에서 옆으로 넘긴다 — 넓은 `#!Table` 과 같다(2026-11-18 소유자 결정). 설명 칸만 넓은 표의 칸처럼 `min(40em, 80vw)` 에서 꺾는다. 처음에는 상자를 템플릿에 하나 더 씌웠는데, `js.js` 의 상자가 그 안에 또 생겨 표가 안쪽 상자에 눌렸다.
- * '''쪽의 무게.''' 처음 여는 쪽이 약 800kB 였고 위키 자신의 것은 작았다. 가운데 약 280kB 는 AdSense 였는데, 소유자가 쓰지 않은 지 오래였고 운영 설정에 `adClient` 만 남아 모든 쪽이 불러오고 있었다 — 같은 날 템플릿에서 뺐다(`_baseSkeleton.scala.html`). 남은 큰 것은 Font Awesome 의 solid 글꼴 전부(153kB)와 Google 글꼴(Noto Sans, Ubuntu Mono, 약 130kB)이었다. Font Awesome 은 같은 날 엔진이 쓰는 아이콘만 담은 작은 글꼴(solid 8kB)을 앞에 세웠고, 다른 아이콘은 그것을 그리는 쪽에서만 원래 글꼴을 받는다 — 어떻게 만드는지는 `scripts/README.md` «Vendored page assets». 아이콘을 코드 점(`content: "\f35d"`)으로 그리는 규칙은 `"Font Awesome 6 Free"` 를 써야 작은 글꼴에 닿는다. 그 CSS(`all.min.css`, gzip 약 22kB)는 엔진이 쓰는 클래스만 남기지 않고 통째로 둔다(2026-12-19 소유자 결정) — 줄어드는 것이 약 21kB 인데, 본문이 쓰는 다른 아이콘이 빈칸이 되지 않게 원래 CSS 를 마저 받는 장치가 따로 있어야 해서다.
+ * '''쪽의 무게.''' 처음 여는 쪽이 약 800kB 였고 위키 자신의 것은 작았다. 가운데 약 280kB 는 AdSense 였는데, 소유자가 쓰지 않은 지 오래였고 운영 설정에 `adClient` 만 남아 모든 쪽이 불러오고 있었다 — 같은 날 템플릿에서 뺐다(`_baseSkeleton.scala.html`). 남은 큰 것은 Font Awesome 의 solid 글꼴 전부(153kB)와 Google 글꼴(Noto Sans, Ubuntu Mono, 약 130kB)이었다. Google 글꼴은 2026-12-20 에 이 서버가 내주는 글자 범위별 조각이 됐다(위 «원격 `@import url()`»). Font Awesome 은 같은 날 엔진이 쓰는 아이콘만 담은 작은 글꼴(solid 8kB)을 앞에 세웠고, 다른 아이콘은 그것을 그리는 쪽에서만 원래 글꼴을 받는다 — 어떻게 만드는지는 `scripts/README.md` «Vendored page assets». 아이콘을 코드 점(`content: "\f35d"`)으로 그리는 규칙은 `"Font Awesome 6 Free"` 를 써야 작은 글꼴에 닿는다. 그 CSS(`all.min.css`, gzip 약 22kB)는 엔진이 쓰는 클래스만 남기지 않고 통째로 둔다(2026-12-19 소유자 결정) — 줄어드는 것이 약 21kB 인데, 본문이 쓰는 다른 아이콘이 빈칸이 되지 않게 원래 CSS 를 마저 받는 장치가 따로 있어야 해서다.
  * '''고치지 않은 것(내 판단, 소유자가 정할 것):''' `<small>` 과 `.trivial` 의 11px 글자(꾸밈과 덜 중요한 숫자).
 
 === 칸반에서 끌려가는 사본은 보드와 같은 규칙으로 그린다

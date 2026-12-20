@@ -17,7 +17,7 @@ var fileOf = function (name, path) { return params.get(name) || '../../../' + pa
 var quoted = function (url) { return url.replace(/"/g, '&quot;'); };
 document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-ahawiki-dark' : 'theme-ahawiki-light');
 document.write('<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">');
-document.write('<link rel="stylesheet" href="../../../app/assets/less.css">');
+document.write('<link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css"><link rel="stylesheet" href="../../../app/assets/less.css">');
 document.write('<link rel="stylesheet" href="../../../app/assets/wiki.css">');
 document.write('<link rel="stylesheet" href="' + quoted(fileOf('css', 'app/assets/adjacent.css')) + '">');
 </script>

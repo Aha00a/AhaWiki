@@ -7,6 +7,7 @@
          diff.scala.html name them -- at their bare addresses, since the digest is the server's. -->
     <link rel="stylesheet" href="/public/vendor/font-awesome/css/all.min.css">
     <link rel="stylesheet" href="/public/vendor/font-awesome/css/used.css">
+    <link rel="stylesheet" href="/public/vendor/fonts/fonts.css">
     <link rel="stylesheet" href="/public/vendor/codemirror/codemirror.css">
     <link rel="stylesheet" href="/public/vendor/diff2html/diff2html.min.css">
     <style>
@@ -106,8 +107,21 @@ text</textarea></div>
             ui.draw();
         } catch (e) { errors.push("diff2html: " + e.message); }
 
+        // Noto Sans and Ubuntu Mono, from public/vendor/fonts/ since 2026-12-20: text in each script
+        // fetches that script's slice of the font. document.fonts.load asks for them whatever
+        // font-display says.
+        const fontSamples = { latin: "Wiki", "latin-ext": "Łódź", cyrillic: "Вики", greek: "Βίκι", vietnamese: "Tiếng Việt" };
+        let fontFaces = null;
+        Promise.all([
+            ...Object.values(fontSamples).map((text) => document.fonts.load('16px "Noto Sans"', text)),
+            document.fonts.load('bold italic 16px "Noto Sans"', "Wiki"),
+            document.fonts.load('16px "Ubuntu Mono"', "code"),
+        ]).then((loaded) => { fontFaces = loaded.map((faces) => faces.length); }, (e) => errors.push("fonts: " + e.message));
+
         function report() {
             const external = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => !n.startsWith(location.origin));
+            const fontFiles = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => n.includes("/public/vendor/fonts/files/"));
+            const missingSlices = Object.keys(fontSamples).filter((subset) => !fontFiles.some((n) => n.endsWith(`/noto-sans-${subset}-400-normal.woff2`)));
             const mathDone = document.querySelectorAll("#math mjx-container").length >= 3 && !document.querySelector("#math mjx-merror");
             const mathFonts = performance.getEntriesByType("resource").filter((e) => /vendor\/mathjax[^/]*\/.*\.(woff2|js)/.test(e.name)).length;
             const hrefDone = !!document.querySelector("#mathHref mjx-container") && !document.querySelector("#mathHref mjx-merror");
@@ -125,6 +139,7 @@ text</textarea></div>
                 ["no script error", errors.length === 0, errors.join(" | ")],
                 ["nothing fetched off this origin", external.length === 0, external.join(" ")],
                 ["Font Awesome rule applied to .fa-check", faDone, ""],
+                ["Noto Sans and Ubuntu Mono loaded from public/vendor/fonts/, a slice for each script's text", fontFaces !== null && fontFaces.every((n) => n > 0) && missingSlices.length === 0 && fontFiles.some((n) => n.includes("ubuntu-mono-latin-400-normal")), `faces ${fontFaces}, slices not fetched: ${missingSlices.join(" ") || "none"}`],
                 [`MathJax typeset three formulas from the local tree (${mathFonts} files loaded from it)`, mathDone && mathFonts >= 3, ""],
                 ["MathJax typeset the formula with links, and none goes to javascript: (ui/safe)", hrefDone && hrefs.some((h) => h.startsWith("https:")) && !hrefs.some((h) => /^\s*javascript:/i.test(h)), hrefs.join(" ")],
                 ["mermaid drew the diagram", mermaidDone, ""],

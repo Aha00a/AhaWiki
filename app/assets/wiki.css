@@ -3563,7 +3563,7 @@
   .AhaWiki .wikiContent div.toc:not(.tocReady) {
     float: right;
     clear: none;
-    margin: 6px 0 10px 8px;
+    margin: 6px 0 10px 6px;
     padding: 0;
     border-radius: 16px;
   }
@@ -3576,11 +3576,11 @@
     float: none;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     box-sizing: border-box;
     min-height: 30px;
     margin: 0;
-    padding: 0 12px;
+    padding: 0 10px;
     font-size: 14px;
     line-height: 1;
     color: var(--color-muted-strong);

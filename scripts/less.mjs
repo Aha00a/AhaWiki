@@ -6,9 +6,10 @@
 //
 //   node scripts/less.mjs        # recompile every listed stylesheet in place
 //
-// less.less is left out on purpose: it holds remote `@import url()` lines for Google Fonts, and
-// lessc bakes the day's answer into the output, so a recompile changes font URLs nobody touched.
-// The owner's editor compiles that one on save.
+// less.less was left out until 2026-12-20: it held remote `@import url()` lines for Google Fonts,
+// lessc baked the day's answer into the output, and the owner's editor compiled it on save. The
+// fonts come from public/vendor/fonts/ since (scripts/vendor.mjs), so it is listed like the rest,
+// and the test below refuses a remote @import in any listed stylesheet.
 //
 // test/less.compiled.test.mjs compiles the same list into a temporary directory and fails when a
 // committed .css or .css.map differs from what the .less makes. Until 2026-11-03 the only guard
@@ -22,10 +23,8 @@ import { fileURLToPath } from 'node:url';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const assetsDir = path.join(rootDir, 'app', 'assets');
 
-/** The stylesheets whose output is deterministic: every `*.less` not named `_*` or `less.less`. */
-export const stylesheets = ['adjacent', 'blame', 'diff', 'edit', 'gantt', 'interpreter', 'kanban', 'search', 'wiki'];
-
-export const remoteImportOnly = { 'less': 'remote @import url() of Google Fonts; lessc bakes the response of the day into the output' };
+/** The stylesheets: every `*.less` not named `_*`. */
+export const stylesheets = ['adjacent', 'blame', 'diff', 'edit', 'gantt', 'interpreter', 'kanban', 'less', 'search', 'wiki'];
 
 const lessc = path.join(rootDir, 'node_modules', 'less', 'bin', 'lessc');
 
