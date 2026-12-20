@@ -90,6 +90,12 @@ if (!new URLSearchParams(location.search).has('unescaped')) document.write('<scr
 <tr><td>C</td><td>Cafe &amp; Bar</td></tr>
 <tr><td>D</td><td>see &lt;b&gt;bold&lt;/b&gt;</td></tr></tbody></table>
 
+<h2>A #!Query table, sorted by the server</h2>
+<p>What InterpreterQuery writes for `sort contentReferenceTime desc`: the rows come sorted, and the table says by which column. That column's heading shows one arrow, downwards; the others show both, faint. Its first click turns the order round.</p>
+<table id="query" class="wikiTableSimple tablesorter" data-sorted-column="2" data-sorted-order="1"><thead><tr><th>Name</th><th class="ratingHeading" title="ratingValue" aria-label="ratingValue">★</th><th>contentReferenceTime</th></tr></thead><tbody><tr><td><strong>C</strong></td><td>8.0</td><td>1987-06</td></tr>
+<tr><td><strong>A</strong></td><td>9.0</td><td>1980-05-18</td></tr>
+<tr><td><strong>B</strong></td><td>7.5</td><td>1979-12-12</td></tr></tbody></table>
+
 </div>
 </div>
 </div>
@@ -242,6 +248,23 @@ async function check() {
         expect(`drop-down: ${label} finds its row`, option ? column(select, 0) : 'no such choice', [row]);
         if (option) await choose('');
     }
+
+    // A #!Query table: what AhaWiki.PageView.js does after setting a table up. Until 2026-12-20 no
+    // column of one was marked, and every heading showed the grey downward arrow of a column not
+    // sorted. ?unescaped leaves AhaWiki.Tablesorter.js out, and these fail with it.
+    const query = document.getElementById('query');
+    if (window.AhaWiki.Tablesorter) window.AhaWiki.Tablesorter.markServerSort(query);
+    const state = th => th.classList.contains('tablesorter-headerDesc') ? 'desc' : th.classList.contains('tablesorter-headerAsc') ? 'asc' : th.classList.contains('tablesorter-headerUnSorted') ? 'none' : '?';
+    const queryHeads = [...query.tHead.rows[0].cells];
+    expect('query: the server\'s column is marked downwards, the others not sorted', queryHeads.map(state), ['none', 'none', 'desc']);
+    expect('query: marking it does not sort again', column(query, 0), ['C', 'A', 'B']);
+    const arrows = th => ['::before', '::after'].map(p => getComputedStyle(th, p).display !== 'none' && getComputedStyle(th, p).content !== 'none');
+    expect('query: a column not sorted shows both arrows', arrows(queryHeads[0]), [true, true]);
+    expect('query: the downward column shows the lower one only', arrows(queryHeads[2]), [false, true]);
+    expect('query: the two ways are told apart by colour too', getComputedStyle(queryHeads[2], '::after').borderTopColor !== getComputedStyle(queryHeads[0], '::after').borderTopColor, true);
+    await new Promise(resolve => { $(query).one('sortEnd', () => resolve()); $(queryHeads[2]).trigger('sort'); });
+    expect('query: its first click turns the order round', [state(queryHeads[2]), column(query, 0)], ['asc', ['B', 'A', 'C']]);
+    expect('query: the upward column shows the upper one only', arrows(queryHeads[2]), [true, false]);
 
     document.getElementById('result').textContent = out.join('\n');
     console.log(out.join('\n'));

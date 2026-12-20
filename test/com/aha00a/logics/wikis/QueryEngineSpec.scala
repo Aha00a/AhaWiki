@@ -263,4 +263,24 @@ class QueryEngineSpec extends AnyFreeSpec {
       assert(QueryEngine.parse(Seq.empty, Seq(Seq("where", "score", "has"))).isRight)
     }
   }
+
+  // The column a table marks as the one its rows are sorted by (InterpreterQuery.renderTable).
+  "sortedColumn" - {
+    "is the name, upwards, when no sort is named" in {
+      assert(spec(Seq("show", "score")).sortedColumn === Some((0, false)))
+    }
+
+    "is the shown column of the sort, after the name, and its way" in {
+      assert(spec(Seq("show", "score", "birthDate"), Seq("sort", "birthDate", "desc")).sortedColumn === Some((2, true)))
+      assert(spec(Seq("show", "score", "birthDate"), Seq("sort", "score")).sortedColumn === Some((1, false)))
+    }
+
+    "is none for a sort by a column not shown" in {
+      assert(spec(Seq("show", "score"), Seq("sort", "birthDate")).sortedColumn === None)
+    }
+
+    "is none with groups: the rows are ordered by group first" in {
+      assert(spec(Seq("show", "score"), Seq("sort", "score"), Seq("group", "birthPlace")).sortedColumn === None)
+    }
+  }
 }

@@ -478,6 +478,11 @@
         // filter for each column (Tag, Category, Score).
         $('.tablesorter').not('[id^="mapTable"]').tablesorter({ widgets: ["filter"] });
 
+        // A #!Query table comes sorted by the server; its column is marked so.
+        $('.tablesorter[data-sorted-column]').each(function () {
+            window.AhaWiki.Tablesorter.markServerSort(this);
+        });
+
         // A sorted table's headings stay in view: AhaWiki.StickyHeadings.js says how. The same
         // tables the line above sets up, after it, so the filter row it adds is measured too.
         $('.tablesorter').not('[id^="mapTable"]').each(function () {

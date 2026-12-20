@@ -271,24 +271,52 @@
 		padding-right: 30px;
 		cursor: pointer;
 
+		// A column not sorted shows both ways, faint; a sorted one only its way, in the link's
+		// colour. Until 2026-12-20 a column not sorted showed the downward one alone, grey, and a
+		// table no click had sorted read as sorted downwards by every column.
+		&::before,
 		&::after {
 			content: "";
 			position: absolute;
 			top: 50%;
 			right: 10px;
-			margin-top: -2px;
 			border-left: 4px solid transparent;
 			border-right: 4px solid transparent;
+			opacity: 0.5;
+		}
+		&::before {
+			margin-top: -6px;
+			border-bottom: 5px solid var(--color-muted);
+		}
+		&::after {
+			margin-top: 1px;
 			border-top: 5px solid var(--color-muted);
-			opacity: 0.75;
 		}
 	}
-	.tablesorter-headerAsc::after {
-		border-top: 0;
-		border-bottom: 5px solid var(--color-link);
+	.tablesorter-headerAsc,
+	.tablesorter-headerDesc {
+		&::before,
+		&::after {
+			opacity: 1;
+		}
 	}
-	.tablesorter-headerDesc::after {
-		border-top-color: var(--color-link);
+	.tablesorter-headerAsc {
+		&::before {
+			margin-top: -4px;
+			border-bottom-color: var(--color-link);
+		}
+		&::after {
+			display: none;
+		}
+	}
+	.tablesorter-headerDesc {
+		&::before {
+			display: none;
+		}
+		&::after {
+			margin-top: -2px;
+			border-top-color: var(--color-link);
+		}
 	}
 	thead td {
 		padding: 1px 4px 4px 4px;
@@ -317,6 +345,7 @@
 	.tablesorter .tablesorter-header {
 		padding-right: 0;
 		cursor: default;
+		&::before,
 		&::after {
 			display: none;
 		}

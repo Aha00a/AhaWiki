@@ -3202,22 +3202,42 @@
   padding-right: 30px;
   cursor: pointer;
 }
+.AhaWiki .tablesorter .tablesorter-header::before,
 .AhaWiki .tablesorter .tablesorter-header::after {
   content: "";
   position: absolute;
   top: 50%;
   right: 10px;
-  margin-top: -2px;
   border-left: 4px solid transparent;
   border-right: 4px solid transparent;
+  opacity: 0.5;
+}
+.AhaWiki .tablesorter .tablesorter-header::before {
+  margin-top: -6px;
+  border-bottom: 5px solid var(--color-muted);
+}
+.AhaWiki .tablesorter .tablesorter-header::after {
+  margin-top: 1px;
   border-top: 5px solid var(--color-muted);
-  opacity: 0.75;
+}
+.AhaWiki .tablesorter .tablesorter-headerAsc::before,
+.AhaWiki .tablesorter .tablesorter-headerDesc::before,
+.AhaWiki .tablesorter .tablesorter-headerAsc::after,
+.AhaWiki .tablesorter .tablesorter-headerDesc::after {
+  opacity: 1;
+}
+.AhaWiki .tablesorter .tablesorter-headerAsc::before {
+  margin-top: -4px;
+  border-bottom-color: var(--color-link);
 }
 .AhaWiki .tablesorter .tablesorter-headerAsc::after {
-  border-top: 0;
-  border-bottom: 5px solid var(--color-link);
+  display: none;
+}
+.AhaWiki .tablesorter .tablesorter-headerDesc::before {
+  display: none;
 }
 .AhaWiki .tablesorter .tablesorter-headerDesc::after {
+  margin-top: -2px;
   border-top-color: var(--color-link);
 }
 .AhaWiki .tablesorter thead td {
@@ -3244,6 +3264,7 @@
     padding-right: 0;
     cursor: default;
   }
+  .AhaWiki .tablesorter .tablesorter-header::before,
   .AhaWiki .tablesorter .tablesorter-header::after {
     display: none;
   }

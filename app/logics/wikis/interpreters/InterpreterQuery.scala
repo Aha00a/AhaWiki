@@ -122,8 +122,14 @@ object InterpreterQuery extends TraitInterpreter {
   private def renderTable(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
     val head = ("Name" +: spec.show).map(heading).mkString
     val columns = 1 + spec.show.size
+    // Which column the rows come sorted by, for AhaWiki.PageView.js to mark. tablesorter knows only
+    // the sorts it did itself, so until 2026-12-20 a query's table marked none, and every heading
+    // showed the mark of a column not sorted -- which looked like «downwards» on all of them.
+    // Not tablesorter's own data-sortlist: that sorts again in the browser, which orders a
+    // missing value, a date and Hangul otherwise than QueryEngine does.
+    val sorted = spec.sortedColumn.map { case (i, descending) => s""" data-sorted-column="$i" data-sorted-order="${if (descending) 1 else 0}"""" }.getOrElse("")
     val sb = new StringBuilder
-    sb.append(s"""<table class="wikiTableSimple tablesorter"><thead><tr>$head</tr></thead><tbody>""")
+    sb.append(s"""<table class="wikiTableSimple tablesorter"$sorted><thead><tr>$head</tr></thead><tbody>""")
     var previousGroup: Option[Option[String]] = None
     rows.foreach { row =>
       spec.group.foreach { prop =>

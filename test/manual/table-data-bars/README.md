@@ -24,6 +24,13 @@ argued from tablesorter's minified source when the numeric columns went in, by r
    room for the sort arrow and the filter row its own padding. Those two are what setting the
    padding with a selector instead of `--table-cell-padding` would take away.
 
+ * **A `#!Query` table sorted by the server:** the column it names (`data-sorted-column`,
+   `data-sorted-order`) is marked downwards by `AhaWiki.Tablesorter.markServerSort` without the
+   rows moving, the other headings show both arrows, faint, and the first click on the marked
+   one turns the order round. Until 2026-12-20 no column was marked, and the mark of a column not
+   sorted was the downward arrow alone, so every heading read as sorted downwards. `?unescaped`
+   leaves the script out, and these fail with it.
+
 That every number spelling reads to tablesorter as the value the server gives it is
 `test/table.number-contract.test.mjs`, under `npm test`; this page is for what needs a browser.
 

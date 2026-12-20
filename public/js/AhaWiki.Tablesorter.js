@@ -21,4 +21,19 @@
             return window.AhaWiki.DomUtil.escapeHtml(option);
         });
     };
+
+    window.AhaWiki = window.AhaWiki || {};
+    window.AhaWiki.Tablesorter = {
+        // A #!Query table comes sorted by the server, which says by which column in
+        // data-sorted-column and data-sorted-order (InterpreterQuery.renderTable). tablesorter
+        // knows only the sorts it did itself, so it is told this one without sorting again: the
+        // column is marked, and its first click turns the order round. Call it once the table is
+        // set up. Until 2026-12-20 no column of a query's table was marked.
+        markServerSort: function (table) {
+            var config = table.config;
+            if (!config || !table.hasAttribute('data-sorted-column')) return;
+            config.sortList = [[+table.getAttribute('data-sorted-column'), +table.getAttribute('data-sorted-order')]];
+            $.tablesorter.setHeadersCss(config);
+        }
+    };
 })();

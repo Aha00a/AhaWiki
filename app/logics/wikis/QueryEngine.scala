@@ -33,6 +33,21 @@ object QueryEngine {
   ) {
     /** Every property the query reads — what the database has to be asked for. */
     def props: Seq[String] = (conditions.map(_.prop) ++ show ++ sortBy.map(_._1) ++ group).distinct
+
+    /**
+     * The column of a table (the page's name, then `show`) the rows come sorted by, and whether
+     * downwards -- for the table to mark it. None when no column says the order: a sort by a
+     * property the table does not show, or groups, whose rows are ordered by group first.
+     */
+    def sortedColumn: Option[(Int, Boolean)] =
+      if (group.isDefined) None
+      else sortBy match {
+        case None => Some((0, false))
+        case Some((prop, descending)) => show.indexOf(prop) match {
+          case -1 => None
+          case i => Some((i + 1, descending))
+        }
+      }
   }
 
   /** One page that answered, with the values of the properties the query read. */
