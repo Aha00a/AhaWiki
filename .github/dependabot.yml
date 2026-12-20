@@ -1,0 +1,19 @@
+# Version updates for the actions CI runs (.github/workflows/ci.yml), once a month, in one pull
+# request. Until 2026-12-21 nothing raised them: checkout, setup-node and setup-java stood at v4
+# three majors behind, and every job warned that their Node 20 was deprecated (b02a6517).
+#
+# Only the actions. npm's security updates come already, from the repository's settings
+# (Dependabot alerts and security updates are on; #42 was one). Version updates for npm are left
+# out on purpose: the pages' third-party files and the admin bundle are built from node_modules
+# and committed (scripts/vendor.mjs, npm run admin:vendor), and CI fails a change whose built files
+# do not match package-lock.json -- a bot's pull request that raises one of those packages cannot
+# rebuild them, and would come red. sbt has no Dependabot ecosystem.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
