@@ -145,6 +145,40 @@ class ApiV1 @Inject()(
    * what that user would see searching in a browser. `limit` is cut at 100: this is for finding the
    * page to open, not for exporting the wiki, and `/api/v1/pages` already lists by prefix.
    */
+  /**
+   * A #!Query's answer as data, since 2026-12-21: `q` is the block's text -- its classes on the
+   * first line, `#!Query` before them or not, then its `where` / `show` / `sort` / `group` / `limit`
+   * lines, tab-separated -- and the answer is the pages it lists, of those the key's user may read,
+   * each with the values the query named. The same answer a block draws (InterpreterQuery.answer),
+   * so an agent need not read a table off a page to ask «the Korean films rated 8 or more».
+   */
+  def query(q: String): Action[AnyContent] = Action { implicit request =>
+    withApiUser(request) { user =>
+      if (q.trim.isEmpty) {
+        JsonError(BadRequest, "q is required: a #!Query block's text, its classes on the first line.")
+      } else {
+        logics.wikis.interpreters.InterpreterQuery.specOf(q.replace("\r\n", "\n")) match {
+          case Left(error) => JsonError(BadRequest, error)
+          case Right(spec) =>
+            database.withConnection { implicit connection =>
+              implicit val site: Site = SiteLogic.get(request.host)
+              implicit val requestWrapper: RequestWrapper = RequestWrapper.forUser(user)
+              implicit val contextWikiPage: ContextWikiPage = new ContextWikiPage(Seq(""), RenderingMode.Normal).holding(connection)
+              val result = logics.wikis.interpreters.InterpreterQuery.answer(spec)
+              Ok(Json.obj(
+                "total" -> Json.fromInt(result.total),
+                "show" -> Json.fromValues(spec.show.map(Json.fromString)),
+                "pages" -> Json.fromValues(result.rows.map(row => Json.obj(
+                  "name" -> Json.fromString(row.page),
+                  "values" -> Json.fromFields(row.values.toSeq.sortBy(_._1).map { case (prop, values) => prop -> Json.fromValues(values.map(Json.fromString)) }),
+                ))),
+              ))
+            }
+        }
+      }
+    }
+  }
+
   def search(q: String, limit: Int): Action[AnyContent] = Action { implicit request =>
     withApiUser(request) { user =>
       if (q.trim.isEmpty) {

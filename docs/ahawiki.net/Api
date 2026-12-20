@@ -125,6 +125,35 @@ curl "https://ahawiki.net/api/v1/search?q=OnThisDay&limit=20" \
  * `q` 가 비어 있으면 `400` 입니다.
  * 전문 검색 색인이 아니라 `LIKE` 검색입니다. 페이지가 아주 많은 위키에서 느려지면 그때 색인을 봅니다.
 
+== 질의
+
+`#!Query` 블록이 그리는 목록을 데이터로 받습니다(2026-12-21). `q` 는 블록의 글 그대로입니다 — 첫 줄에 클래스(앞에 `#!Query` 를 붙여도 되고 빼도 됩니다), 다음 줄부터 `where`·`show`·`sort`·`group`·`limit` 줄, 칸은 탭으로 나눕니다. 문법은 [InterpreterQuery].
+
+[[[#!Vim sh
+curl -G "https://aha00a.com/api/v1/query" \
+  --data-urlencode $'q=Movie\nwhere\tcountryOfOrigin\t=\tKR\nwhere\tratingValue\t>=\t8\nshow\tratingValue\nsort\tratingValue\tdesc' \
+  -H "Authorization: Bearer <api-key>"
+]]]
+
+응답:
+
+[[[#!Vim json
+{
+  "total": 2,
+  "show": ["ratingValue"],
+  "pages": [
+    { "name": "기생충", "values": { "countryOfOrigin": ["KR"], "ratingValue": ["9.0"] } },
+    { "name": "올드보이", "values": { "countryOfOrigin": ["KR"], "ratingValue": ["8.5"] } }
+  ]
+}
+]]]
+
+ * 블록과 같은 답입니다(`InterpreterQuery.answer`). API Key 소유자가 읽을 수 없는 페이지는 목록에서도 수에서도 빠집니다.
+ * `values` 에는 질의가 이름 댄 속성(`where`·`show`·`sort`·`group`)의 값이 다 들어 있습니다. `show` 는 블록이 칸으로 그릴 속성입니다.
+ * `limit` 줄이 없으면 블록과 같은 기본 개수까지입니다. `total` 이 `pages` 보다 크면 잘린 것입니다.
+ * 질의를 읽지 못하면 `400` 과 무엇이 틀렸는지가 옵니다(블록이 그리는 오류 상자와 같은 말). `q` 가 비어도 `400` 입니다.
+ * MCP 의 `ahawiki_query` 가 이것을 씁니다([Dev Mcp]).
+
 == 백링크 조회
 
 [[[#!Vim sh

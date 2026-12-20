@@ -31,32 +31,48 @@ import models.tables.Site
  */
 object InterpreterQuery extends TraitInterpreter {
 
-  override def toHtmlString(content: String)(implicit wikiContext: ContextWikiPage): String = {
-    val pageContent = PageContent(content)
-    val parsed = InterpreterSchema.parse(pageContent)
-    QueryEngine.parse(parsed.schemaClasses, parsed.seqSeqField) match {
+  override def toHtmlString(content: String)(implicit wikiContext: ContextWikiPage): String =
+    specOf(content) match {
       case Left(error) => MacroError.toHtmlString(s"Query - $error")
       case Right(spec) => render(spec)
     }
+
+  /**
+   * The query a block's text says: its first line's classes after `#!Query`, then its lines. The
+   * API (`GET /api/v1/query`) is handed the same text, and there the `#!Query` may be left out --
+   * a first line without it is the classes alone.
+   */
+  def specOf(content: String): Either[String, QueryEngine.Spec] = {
+    val text = if (content.startsWith("#!")) content else "#!Query " + content
+    val parsed = InterpreterSchema.parse(PageContent(text))
+    QueryEngine.parse(parsed.schemaClasses, parsed.seqSeqField)
+  }
+
+  /**
+   * The pages a query answers, of those the reader may see: what a block draws and what the API
+   * gives back (since 2026-12-21).
+   *
+   * A page the reader may not see is not listed, and is not counted either. It is taken out here,
+   * before the engine counts and cuts. Until 2026-11-21 it was taken out of the rows the engine
+   * gave back, which is too late three ways: the total still counted it («2 page(s) (showing 1)»),
+   * it took a place under `limit` that a page the reader could see then lost, and `where` was
+   * answered about it -- two queries whose counts differed told the asker one thing about a page
+   * they may not read, and a preview renders a query for anyone. Both inputs are filtered: with a
+   * class named the engine's candidates are `inClass`, and without one they are the keys of `facts`.
+   */
+  def answer(spec: QueryEngine.Spec)(implicit wikiContext: ContextWikiPage, connection: java.sql.Connection): QueryEngine.Result = {
+    implicit val site: Site = wikiContext.site
+    val inClass = if (spec.classes.isEmpty) None else Some(CalculatedSchemaOrg.selectPagesOfClasses(spec.classes).filter(wikiContext.pageCanSee))
+    val facts = CalculatedSchemaOrg.selectFacts(spec.props, spec.classes)
+      .filter { case (page, _, _) => wikiContext.pageCanSee(page) }
+      .groupBy(_._1)
+      .map { case (page, rows) => page -> rows.groupBy(_._2).map { case (prop, vs) => prop -> vs.map(_._3).sorted } }
+    QueryEngine.run(spec, facts, inClass, wikiContext.localDateNow)
   }
 
   private def render(spec: QueryEngine.Spec)(implicit wikiContext: ContextWikiPage): String = {
-    // A page the reader may not see is not listed, and is not counted either. It is taken out
-    // here, before the engine counts and cuts. Until 2026-11-21 it was taken out of the rows the
-    // engine gave back, which is too late three ways: the total still counted it («2 page(s)
-    // (showing 1)»), it took a place under `limit` that a page the reader could see then lost,
-    // and `where` was answered about it -- two queries whose counts differed told the asker one
-    // thing about a page they may not read, and a preview renders a query for anyone.
-    // Both inputs are filtered: with a class named the engine's candidates are `inClass`, and
-    // without one they are the keys of `facts`.
     val (result, rateable) = wikiContext.withConnection { implicit connection =>
-      implicit val site: Site = wikiContext.site
-      val inClass = if (spec.classes.isEmpty) None else Some(CalculatedSchemaOrg.selectPagesOfClasses(spec.classes).filter(wikiContext.pageCanSee))
-      val facts = CalculatedSchemaOrg.selectFacts(spec.props, spec.classes)
-        .filter { case (page, _, _) => wikiContext.pageCanSee(page) }
-        .groupBy(_._1)
-        .map { case (page, rows) => page -> rows.groupBy(_._2).map { case (prop, vs) => prop -> vs.map(_._3).sorted } }
-      val result = QueryEngine.run(spec, facts, inClass, wikiContext.localDateNow)
+      val result = answer(spec)
       // The pages whose rating the reader may set from the list. Asked only when the list shows a
       // rating, and of the rows it shows: the answer is about each page, not about this one.
       val rateable =

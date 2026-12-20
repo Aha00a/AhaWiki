@@ -213,6 +213,56 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
     }
   }
 
+  "GET /api/v1/query" should {
+    def fact(page: String, prop: String, value: String): Unit = db.withConnection { implicit connection =>
+      SQL"INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (1, $page, 'QMovie', $prop, $value)".executeUpdate()
+    }
+    def query(text: String, key: String) =
+      route(app, apiV1Request(GET, "/api/v1/query?q=" + java.net.URLEncoder.encode(text, "UTF-8"), key)).get
+
+    "answer a #!Query's text with the readable pages it lists and the values it names, the #!Query left out or not" in {
+      val created = createApiKey()
+      // The facts come from saved pages, and a name that is no page counts as one anyone may see
+      // (ContextSite.pageCanSee), so each page is saved too, with the PageMeta row the list of
+      // pages is read from -- which a save's calculation writes, and this writes by hand.
+      Seq("QFilmA" -> ("KR", "8.5"), "QFilmB" -> ("KR", "7.0"), "QFilmC" -> ("JP", "9.0"), "QSecretD" -> ("KR", "9.5")).foreach {
+        case (page, (country, rating)) =>
+          insertPage(page, 1, s"[[[#!Schema QMovie\ncountryOfOrigin\t$country\nratingValue\t$rating\n]]]")
+          db.withConnection { implicit connection => models.tables.PageMeta.upsert(page, 1, None, None, 0) }
+          fact(page, "countryOfOrigin", country); fact(page, "ratingValue", rating)
+      }
+      app.injector.instanceOf[SyncCacheApi].asInstanceOf[TestApplication.TestSyncCacheApi].clear()
+      db.withConnection { implicit connection =>
+        SQL"""
+          INSERT INTO Permission (site, target, targetType, actor, actorType, action)
+          VALUES (1, 'QSecret.*', 'RegularExpression', '', 'Login', 0)
+        """.executeUpdate()
+      }
+      AhaWikiCacheMemoryPermission.clear()
+      try {
+        for (text <- Seq("QMovie\nwhere\tcountryOfOrigin\t=\tKR\nshow\tratingValue\nsort\tratingValue\tdesc",
+                         "#!Query QMovie\nwhere\tcountryOfOrigin\t=\tKR\nshow\tratingValue\nsort\tratingValue\tdesc")) {
+          val result = query(text, created.rawKey)
+          status(result) mustBe OK
+          (contentAsJson(result) \ "total").as[Int] mustBe 2
+          (contentAsJson(result) \ "show").as[Seq[String]] mustBe Seq("ratingValue")
+          (contentAsJson(result) \ "pages" \\ "name").map(_.as[String]) mustBe Seq("QFilmA", "QFilmB")
+          ((contentAsJson(result) \ "pages")(0) \ "values" \ "ratingValue").as[Seq[String]] mustBe Seq("8.5")
+        }
+      } finally {
+        replaceLoginPermission(255)
+      }
+    }
+
+    "say what is wrong with a query it cannot read, and ask for one when there is none" in {
+      val created = createApiKey()
+      val wrong = query("QMovie\nfrobnicate\tx", created.rawKey)
+      status(wrong) mustBe BAD_REQUEST
+      contentAsString(wrong) must include("Not a line a query knows")
+      status(query("  ", created.rawKey)) mustBe BAD_REQUEST
+    }
+  }
+
   "GET /api/v1/pages" should {
     "return readable page metadata with content hashes" in {
       val created = createApiKey()

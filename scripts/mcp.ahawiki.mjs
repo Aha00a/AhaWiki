@@ -75,6 +75,25 @@ export function wikiTools({ call, write, read = readFile }) {
       },
     },
     {
+      name: "ahawiki_query",
+      description: "Ask what a #!Query block would list, as data: the pages of a class whose #!Schema values meet conditions, with the values asked for -- e.g. the Korean films rated 8 or more. `query` is the block's text, tab-separated: the class on the first line, then `where<TAB>prop<TAB>op<TAB>value` (op: = != ~ !~ < <= > >= md, or `where<TAB>prop<TAB>has|none`), `show<TAB>prop...`, `sort<TAB>prop[<TAB>desc]`, `limit<TAB>n`. Only pages you may read are listed or counted. The full grammar is the wiki page InterpreterQuery.",
+      inputSchema: {
+        type: "object",
+        properties: { query: { type: "string", description: "The block's text: class on the first line, then its lines, cells separated by tabs." } },
+        required: ["query"],
+      },
+      async run({ query }) {
+        const found = await call("GET", `/api/v1/query?q=${encodeURIComponent(query ?? "")}`);
+        if (found.pages.length === 0) return "No page matches.";
+        const lines = found.pages.map((page) => {
+          const values = Object.entries(page.values).map(([prop, vs]) => `${prop}: ${vs.join(", ")}`).join("; ");
+          return `- ${page.name}${values ? ` -- ${values}` : ""}`;
+        });
+        const more = found.total > found.pages.length ? `\n(${found.total} pages match; ${found.pages.length} shown -- raise limit for more)` : "";
+        return `${lines.join("\n")}${more}`;
+      },
+    },
+    {
       name: "ahawiki_list_pages",
       description: "List pages whose name starts with a prefix, in name order, with revision, size and last change. At most `limit` (default 50), and it does not say when it stopped there. Not a search: it matches names from the start. For what changed lately, use ahawiki_recent_changes.",
       inputSchema: {

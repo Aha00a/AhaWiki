@@ -70,6 +70,19 @@ test('search says so when nothing matches, and when the limit cut the list', asy
     assert.match((await cut.rpc('tools/call', { name: 'ahawiki_search', arguments: { q: 'a' } })).result.content[0].text, /more pages match/);
 });
 
+test('query hands the block text to the API, encoded, and lists each page with its values and what the limit left out', async () => {
+    const text = 'Movie\nwhere\tcountryOfOrigin\t=\tKR\nshow\tratingValue\nlimit\t1';
+    const { rpc, calls } = serverWith({
+        answers: { 'GET /api/v1/query': { total: 2, show: ['ratingValue'], pages: [{ name: '기생충', values: { countryOfOrigin: ['KR'], ratingValue: ['9.0'] } }] } },
+    });
+    const { result } = await rpc('tools/call', { name: 'ahawiki_query', arguments: { query: text } });
+    assert.equal(calls[0].path, `/api/v1/query?q=${encodeURIComponent(text)}`);
+    assert.equal(result.content[0].text, '- 기생충 -- countryOfOrigin: KR; ratingValue: 9.0\n(2 pages match; 1 shown -- raise limit for more)');
+    const none = serverWith({ answers: { 'GET /api/v1/query': { total: 0, show: [], pages: [] } } });
+    assert.equal((await none.rpc('tools/call', { name: 'ahawiki_query', arguments: { query: 'Movie' } })).result.content[0].text, 'No page matches.');
+    assert.ok(!(await serverWith().rpc('tools/list')).result.tools.every(t => t.name !== 'ahawiki_query'), 'a read tool, there without the write switch');
+});
+
 test('reading a page reports the revision a later save needs, and encodes the name', async () => {
     const { rpc, calls } = serverWith({ answers: { 'GET /api/v1/page/Dev%20Less%2FA': { revision: 12, content: '= Less' } } });
     const { result } = await rpc('tools/call', { name: 'ahawiki_read_page', arguments: { name: 'Dev Less/A' } });

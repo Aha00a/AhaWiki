@@ -18,6 +18,7 @@ Claude Code 에서는 이 명령을 MCP 서버로 등록합니다(`claude mcp ad
 `ahawiki_search`	이름·본문 검색. 맞은 곳 앞뒤 글과 함께	아니오
 `ahawiki_read_page`	페이지 원문과 현재 revision	아니오
 `ahawiki_backlinks`	이 페이지를 가리키는 페이지 목록. 없는 페이지에도 답한다	아니오
+`ahawiki_query`	`#!Query` 블록이 그릴 목록을 데이터로 — 페이지와 그 값	아니오
 `ahawiki_list_pages`	이름 접두사로 목록	아니오
 `ahawiki_recent_changes`	최근 변경	아니오
 `ahawiki_save_page`	페이지 전체를 바꿔 저장	예 — `AHAWIKI_MCP_WRITE=1` 일 때만 보입니다
@@ -44,6 +45,9 @@ Claude Code 에서는 이 명령을 MCP 서버로 등록합니다(`claude mcp ad
 
 == 서버 쪽에 더한 것: `GET /api/v1/backlinks/*name`
 지우기 전에 «아직 이 페이지를 가리키는 곳이 있나» 를 보려면, 전에는 본문에서 이름을 검색할 수밖에 없었습니다 — 다르게 쓴 링크는 놓치고 링크가 아닌 언급은 잡습니다. `[[Backlinks]]` 가 읽는 `CalculatedLink` 를 그대로 JSON 으로 내주고(2026-11-21), 그 위에 `ahawiki_backlinks` 를 얹었습니다. 없는 페이지에도 답하는 것이 요점입니다. 응답 모양은 [Api] «백링크 조회».
+
+== 서버 쪽에 더한 것: `GET /api/v1/query`
+«평점 8 이상인 한국 영화» 같은 물음에 에이전트는 `#!Query` 블록이 든 페이지를 찾아 표를 읽거나, 블록을 새로 써서 미리보기를 받아야 했습니다. 2026-12-21 소유자 «진행» 으로 블록의 글을 그대로 받아 같은 답을 JSON 으로 내주고(`InterpreterQuery.answer` — 블록과 API 가 한 함수), 그 위에 `ahawiki_query` 를 얹었습니다. 읽기 도구라 쓰기 스위치 없이 보입니다. 응답 모양은 [Api] «질의».
 
 == 확인한 것과 못 한 것
  * `test/mcp.ahawiki.test.mjs` — 프로토콜(초기화·알림·없는 메서드), 쓰기 도구가 스위치 없이는 안 보이는 것, revision·comment 없는 저장이 서버에 닿기 전에 거절되는 것, 오류가 `isError` 로 돌아오는 것, 베어러 키와 상태 코드 오류를 가짜 위키로 확인합니다.
