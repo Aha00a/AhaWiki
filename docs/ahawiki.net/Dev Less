@@ -49,7 +49,19 @@ AiAgent	Noto Sans + 맑은 고딕	Noto Sans + Noto Sans KR	Noto Sans KR 만	Pret
   * 처음 여는 쪽이 받는 글꼴이 늘었다. Pretendard 조각만 AiAgent 397kB, 타락천사(aha00a.com) 338kB, Dev Less 627kB. 그 쪽들이 글꼴 없이 받던 것이 700~1,000kB 이다. 다른 쪽으로 가면 캐시에 없는 조각만 받는다.
   * 이탤릭이 없다. 기울인 글은 브라우저가 기울여 흉내 낸다.
   * 키릴 문자·베트남어 성조 글자·한자가 없다. 그 글자는 다음 글꼴로 그려진다.
-  * `font-display: optional`(위 절)이라 '''처음 여는 쪽은 기기 글꼴로 보인다.''' 조각이 요청 뒤 30ms 에 와도 그 쪽에서는 쓰이지 않았다. `swap` 이면 처음부터 보이지만 글꼴이 오면서 쪽이 밀렸다 — AiAgent 0.43, Dev Less 0.46, 타락천사 0.27(Noto Sans KR 로 잰 CLS, `optional` 은 0.01~0.08). 그래서 `optional` 그대로다. 캐시가 찬 뒤 다른 쪽으로 가면 그 쪽에서 처음 쓰는 조각의 글자만 기기 글꼴로 섞일 수 있다(Dev Less 다음 Dev Page 에서 3~9자).
+  * `font-display: optional`(위 절)이라 '''처음 여는 쪽은 기기 글꼴로 보인다.''' 조각이 요청 뒤 30ms 에 와도 그 쪽에서는 쓰이지 않았다. `swap` 이면 처음부터 보이지만 글꼴이 오면서 쪽이 밀린다. 그래서 `optional` 그대로다. 2026-12-21 에 Pretendard 로 쟀다(CLS, 첫 방문, 아래 표). 캐시가 찬 뒤 다른 쪽으로 가면 그 쪽에서 처음 쓰는 조각의 글자만 기기 글꼴로 섞일 수 있다(Dev Less 다음 Dev Page 에서 3~9자).
+[[[#!Table tsv 1
+쪽	1280px optional	1280px swap	1280px swap, 글꼴 1초 늦게	360px swap, 글꼴 1초 늦게
+AiAgent	0.145	0.52	0.59	0.12
+Dev Less	0.006	0.61	0.93	0.46
+AhaWiki	0.010	0.43~0.57	0.42	0
+aha00a.com FrontPage	0.005	0.16	0.04	0.01
+타락천사(aha00a.com)	0.05~0.08	0.10	0.08	0
+]]]
+
+  * 잰 법: 운영 쪽을 헤드리스 Chrome 으로 처음 열고(새 프로필), 스타일시트만 바꿨다 — `fonts.css` 의 `font-display` 와, 뒤 글꼴을 Pretendard 가 없는 Windows 독자의 것(Segoe UI, 맑은 고딕)으로. 웹 글꼴의 이름도 바꿔야 했다: 잰 PC 에 `Pretendard Variable` 이 깔려 있어서, 웹 글꼴이 아직 없을 때 Chrome 이 그 깔린 글꼴로 그렸고 처음 숫자가 섞였다. «1초 늦게» 는 글꼴 조각만 1초 붙잡아 둔 것 — 느린 회선에서 글이 먼저 보이는 경우다. 360px 에서 바로 오는 경우는 글꼴이 첫 화면보다 먼저 와서 모두 0 이었다.
+  * Google 기준은 0.1 이하가 «좋음», 0.25 를 넘으면 «나쁨» 이다. 글이 많은 쪽은 swap 이면 «나쁨» 이다.
+  * AiAgent 의 optional 0.145 중 0.143 은 글꼴이 아니다 — 표의 tablesorter 가 필터 칸 줄을 나중에 끼워 그 아래가 30px 내려간다. 글꼴과 상관없이 지금 있는 밀림이다.
  * 뒤 글꼴은 `-apple-system, BlinkMacSystemFont, system-ui, sans-serif` 다. 첫 방문에 보이는 것이고, Pretendard 가 곁에 두려고 그린 시스템 UI 글꼴이다. 소유자 PC 의 Noto Sans KR 처럼 깔린 글꼴을 이름으로 부르지 않는다.
  * '''줄 간격.''' 그때까지 아무 데도 정하지 않아 글꼴의 기본값을 썼다 — Noto Sans 는 글자 크기의 1.36, Pretendard 는 1.19 로 한글에는 빽빽하다.
   * 값은 `_mixins.less` 의 변수 둘이다 — `@lineText`, `@lineUi`.
