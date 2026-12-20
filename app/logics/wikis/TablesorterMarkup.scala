@@ -2,7 +2,7 @@ package logics.wikis
 
 /**
  * What a sortable table -- class `tablesorter`: a `#!Table` with a header row, a `#!Query` table,
- * `[[PageList]]` -- carries for the filter row the page's scripts give it.
+ * `[[PageList]]`, a `#!Map`'s table -- carries for the filter row the page's scripts give it.
  *
  * tablesorter's filter widget adds a row of inputs under the headings when the page's scripts set
  * the table up, which is after the page has been drawn: until 2026-12-21 everything under such a

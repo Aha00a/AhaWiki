@@ -106,7 +106,11 @@
             }
         </div>
         <div class="tableArea">
-            <table id="mapTable@id" class="wikiTableSimple">
+            @* `tablesorter` from the server, as the other sortable tables have it, so that the rules
+               for its filter row hold before the table is set up as well as after: the row in its
+               place (logics.wikis.TablesorterMarkup) is as tall as the row that takes it. *@
+            @defining(seqLocationWithCalculatedField.exists(_.dstMaxMinCount != null)) { visited =>
+            <table id="mapTable@id" class="wikiTableSimple tablesorter">
                 <thead>
                     <tr>
                         @for(headerName <- seqHeader) {
@@ -117,17 +121,18 @@
                             }
                         }
                         <th rowspan="2" class="Distance">Distance</th>
-                        @if(seqLocationWithCalculatedField.exists(_.dstMaxMinCount != null)) {
+                        @if(visited) {
                             <th colspan="3" class="Visited">Visited</th>
                         }
                     </tr>
                     <tr>
-                        @if(seqLocationWithCalculatedField.exists(_.dstMaxMinCount != null)) {
+                        @if(visited) {
                             <th class="VisitedLast">Last</th>
                             <th class="VisitedFirst">First</th>
                             <th class="VisitedCount">Count</th>
                         }
                     </tr>
+                    @Html(logics.wikis.TablesorterMarkup.filterRowPlaceholder(seqHeader.size + 1 + (if (visited) 3 else 0)))
                 </thead>
                 <tbody>
                     @for((locationLastVisited, i) <- seqLocationWithCalculatedField.filter(!_.latLng.lat.isNaN).zipWithIndex) {
@@ -213,6 +218,7 @@
                     }
                 </tbody>
             </table>
+            }
         </div>
     </div>
     <script type="text/javascript">
@@ -233,53 +239,45 @@
             return meters;
         }
 
-        arrayOnGoogleMapLoaded.push(function () {
+        (function () {
             var id = '@id';
-            var map = new google.maps.Map(document.getElementById(id), {
-                styles: [
-                    {
-                        featureType: "poi.business",
-                        stylers: [{ visibility: "off" }],
-                    }
-                ],
-            });
-
-
             var mapTableId = 'mapTable@(id)';
-            var $mapTable = $('#' + mapTableId);
-            $mapTable
-                    .tablesorter({
-                        widthFixed : true,
-                        widgets: ["filter"],
-                        widgetOptions : {
-                            filter_onlyAvail : 'Category',
-                            filter_matchType : { 'input': 'match', 'select': 'exact' },
-                            filter_functions : {
-                                ".Tag" : true,
-                                ".Category" : true,
-                                ".Score" : {
-                                    @for(i <- 9 to 1 by -1) {
-                                    ">=@i" : function(e, n, f, i, $r, c, data) { return n >= @i; },
-                                    }
-                                },
-                                ".Distance" : {
-                                    @for(i <- Seq(100, 200, 300, 400, 500, 1000, 2000, 3000, 5000, 10000)) {
-                                    "<=@i" : function(e, n, f, i, $r, c, data) { return n <= @i; },
-                                    }
-                                },
-                                ".VisitedLast": false,
-                                ".VisitedFirst": false,
-                                ".VisitedCount": false,
-                            }
-                        },
-                    })
+            // The markers drawn again from the rows a filter leaves: the map's, once it is there.
+            var redrawMap = function () {};
+
+            // The table is set up when the page is, as the other sortable tables are, with this
+            // table's filters. Until 2026-12-21 it was set up in the map's callback: its filter row
+            // came in after Google had answered, last of all, and pushed what was under it down; and
+            // a table whose map did not load had no sorting or filter at all.
+            $(function () {
+                window.AhaWiki.Tablesorter.setUp($('#' + mapTableId), {
+                    widthFixed : true,
+                    widgetOptions : {
+                        filter_onlyAvail : 'Category',
+                        filter_matchType : { 'input': 'match', 'select': 'exact' },
+                        filter_functions : {
+                            ".Tag" : true,
+                            ".Category" : true,
+                            ".Score" : {
+                                @for(i <- 9 to 1 by -1) {
+                                ">=@i" : function(e, n, f, i, $r, c, data) { return n >= @i; },
+                                }
+                            },
+                            ".Distance" : {
+                                @for(i <- Seq(100, 200, 300, 400, 500, 1000, 2000, 3000, 5000, 10000)) {
+                                "<=@i" : function(e, n, f, i, $r, c, data) { return n <= @i; },
+                                }
+                            },
+                            ".VisitedLast": false,
+                            ".VisitedFirst": false,
+                            ".VisitedCount": false,
+                        }
+                    },
+                })
                     .bind("filterInit", function (e, t) {
                         redrawMap();
                     })
-                    .bind("filterStart", function (e, t) {
-                    })
                     .bind("filterEnd", function (e, t) {
-                        console.log(e, t);
                         var arrayName = $.map(t.$headerIndexed, function (v) {
                             return $(v).text()
                         });
@@ -296,6 +294,23 @@
                         location.params(o, true);
                         redrawMap();
                     });
+            });
+
+            // No map without the site's key for Google's API: _baseSkeleton.scala.html then defines
+            // no callbacks, and the table is all there is.
+            if (typeof arrayOnGoogleMapLoaded === 'undefined') return;
+            arrayOnGoogleMapLoaded.push(function () {
+            var map = new google.maps.Map(document.getElementById(id), {
+                styles: [
+                    {
+                        featureType: "poi.business",
+                        stylers: [{ visibility: "off" }],
+                    }
+                ],
+            });
+
+
+            var $mapTable = $('#' + mapTableId);
 
             $mapTable.find('tr[data-position]').click(function () {
                 var position = JSON.parse($(this).attr('data-position'));
@@ -304,7 +319,7 @@
             });
 
             var markers = [];
-            function redrawMap() {
+            redrawMap = function () {
                 $.each(markers, function (i, v) {
                     v.setMap(null)
                 });
@@ -335,7 +350,9 @@
                     markers.push(marker);
                 });
                 fitBounds()
-            }
+            };
+            // The rows as they are: the table may have been set up and filtered before Google answered.
+            redrawMap();
 
             if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(function (position) {
@@ -388,6 +405,7 @@
                 map: map,
             };
         });
+        })();
     </script>
     @for((locationLastVisited, i) <- seqLocationWithCalculatedField.filter(!_.latLng.lat.isNaN).zipWithIndex) {
         <script type="text/html" id="@(id)_@i">

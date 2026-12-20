@@ -28,10 +28,11 @@
         // (logics.wikis.TablesorterMarkup), which goes here, in the same task as the widget adds
         // its own -- it does so inside the .tablesorter() call -- so nothing is drawn between and
         // nothing under the table moves. Until 2026-12-21 the row came in after the page had been
-        // drawn, and moved what was under the table down by its height.
-        setUp: function ($tables) {
+        // drawn, and moved what was under the table down by its height. `options` are a table's
+        // own, over the filter widget: a map's table (Wiki/map.scala.html) has filters of its own.
+        setUp: function ($tables, options) {
             $tables.children('thead').children('tr.filterRowPlaceholder').remove();
-            return $tables.tablesorter({ widgets: ['filter'] });
+            return $tables.tablesorter($.extend(true, { widgets: ['filter'] }, options));
         },
         // A #!Query table comes sorted by the server, which says by which column in
         // data-sorted-column and data-sorted-order (InterpreterQuery.renderTable). tablesorter
