@@ -25,31 +25,46 @@ object MacroOnThisDay extends TraitMacro {
   /** A page, the property that put it on this day, and the full date — absent when the date had no year. */
   case class Entry(date: Option[String], prop: String, page: String)
 
-  override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String =
-    monthDay(argument) match {
-      case None => argumentError(argument)
-      case Some((month, day)) =>
-        val entries = wikiContext.withConnection { implicit connection =>
-          implicit val site: Site = wikiContext.site
-          toEntries(CalculatedSchemaOrg.selectWhereDateOn(month, day))
-        }.filter(e => wikiContext.pageCanSee(e.page))
+  /**
+   * A day a call lists: its month and day, as two-digit strings, and -- when the call is about
+   * today -- which of the days around today it is.
+   */
+  case class Day(month: String, day: String, relative: Option[String] = None)
 
-        if (entries.isEmpty) ""
-        else entries.map(toListItem).mkString("<ul class=\"OnThisDay\">", "", "</ul>")
+  override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String =
+    days(argument) match {
+      case None => argumentError(argument)
+      case Some(days) =>
+        val rows = wikiContext.withConnection { implicit connection =>
+          implicit val site: Site = wikiContext.site
+          days.map(d => d -> CalculatedSchemaOrg.selectWhereDateOn(d.month, d.day))
+        }
+        val lists = rows.map { case (d, r) => d -> toEntries(r).filter(e => wikiContext.pageCanSee(e.page)) }
+        lists match {
+          case Seq((_, entries)) => toList(entries)
+          case _ => lists.filter(_._2.nonEmpty).map { case (d, entries) => toDay(d, entries) }.mkString
+        }
     }
 
   /**
-   * The month and day this call is about, as two-digit strings.
+   * The days this call is about.
    *
    * With no argument it is the page's own day when the page is named for one — `2026-10-24` or
    * `--10-24` — and today otherwise, so the same line placed on a day page, on a `--MM-DD` page
-   * and on the front page each says what is natural there. A full date is accepted and its year
-   * ignored, which lets a day page pass its own name along.
+   * and on the front page each says what is natural there. Today comes with the day before and the
+   * day after since 2026-12-21, at the owner's word. A full date is accepted and its year ignored,
+   * which lets a day page pass its own name along.
    */
-  def monthDay(argument: String)(implicit wikiContext: ContextWikiPage): Option[(String, String)] =
+  def days(argument: String)(implicit wikiContext: ContextWikiPage): Option[Seq[Day]] =
     argument match {
-      case "" | null => parse(wikiContext.name).orElse(Some(f"${wikiContext.localDateNow.getMonthValue}%02d" -> f"${wikiContext.localDateNow.getDayOfMonth}%02d"))
-      case _ => parse(argument)
+      case "" | null => parse(wikiContext.name) match {
+        case Some((m, d)) => Some(Seq(Day(m, d)))
+        case None => Some(Seq(-1 -> "yesterday", 0 -> "today", 1 -> "tomorrow").map { case (offset, word) =>
+          val date = wikiContext.localDateNow.plusDays(offset)
+          Day(f"${date.getMonthValue}%02d", f"${date.getDayOfMonth}%02d", Some(word))
+        })
+      }
+      case _ => parse(argument).map { case (m, d) => Seq(Day(m, d)) }
     }
 
   private def parse(s: String): Option[(String, String)] = s match {
@@ -79,6 +94,16 @@ object MacroOnThisDay extends TraitMacro {
   private def dateOf(value: String): Option[String] = value match {
     case DateTimeUtil.regexIsoLocalDate(_, _, _) => Some(value)
     case _ => None
+  }
+
+  private def toList(entries: Seq[Entry])(implicit wikiContext: ContextWikiPage): String =
+    if (entries.isEmpty) ""
+    else entries.map(toListItem).mkString("<ul class=\"OnThisDay\">", "", "</ul>")
+
+  /** One of the days around today, under a line that says which; a day with nothing on it is left out. */
+  private def toDay(d: Day, entries: Seq[Entry])(implicit wikiContext: ContextWikiPage): String = {
+    val word = d.relative.getOrElse("")
+    s"""<div class="OnThisDayDay $word"><div class="OnThisDayCaption"><span class="monthDay">${d.month}-${d.day}</span> <span class="relative">$word</span></div>${toList(entries)}</div>"""
   }
 
   private def toListItem(e: Entry)(implicit wikiContext: ContextWikiPage): String = {

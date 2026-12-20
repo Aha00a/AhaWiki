@@ -855,8 +855,30 @@
 		// No `clear`: the front page has a Schema box floated right, and clearing it pushed this card
 		// below the box and left a gap under the heading. The list is overflow:hidden, so it forms
 		// its own block context and sits beside a float, narrower, instead.
+		// The date column is as wide as the widest date in the card, and the rows share it: the card
+		// is the grid and each row a subgrid of it. Until 2026-12-21 it was 6em, which a bold
+		// 2022-12-21 fitted in Noto Sans and not in Pretendard: the day the type changed, the front
+		// page's dates broke after their second hyphen. A browser without subgrid keeps a fixed column,
+		// wide enough for Pretendard's. Rows of data, as a table's: @lineUi (_mixins.less).
 		div.Macro.OnThisDay {
 			margin: 12px 0;
+
+			// Today and the days around it (MacroOnThisDay.days), each under a line saying which.
+			.OnThisDayDay + .OnThisDayDay {
+				margin-top: 10px;
+			}
+			.OnThisDayCaption {
+				margin: 0 0 4px 2px;
+				font-size: 0.85em;
+				color: var(--color-muted);
+				.monthDay {
+					.tabularFigures();
+					font-weight: bold;
+				}
+			}
+			.OnThisDayDay.today .OnThisDayCaption {
+				color: var(--color-muted-strong);
+			}
 
 			ul.OnThisDay {
 				list-style: none;
@@ -866,10 +888,16 @@
 				border-radius: 8px;
 				background: var(--color-surface-panel-frosted);
 				overflow: hidden;
+				line-height: @lineUi;
+				display: grid;
+				grid-template-columns: max-content auto 1fr;
+				column-gap: 12px;
 
 				li {
+					grid-column: 1 / -1;
 					display: grid;
-					grid-template-columns: 6em auto 1fr;
+					grid-template-columns: 7em auto 1fr;
+					grid-template-columns: subgrid;
 					column-gap: 12px;
 					align-items: baseline;
 					padding: 6px 14px;
@@ -882,6 +910,7 @@
 				.date {
 					.tabularFigures();
 					font-weight: bold;
+					white-space: nowrap;
 					color: var(--color-muted-strong);
 
 					&:empty:before {
@@ -902,8 +931,11 @@
 				}
 
 				@media screen and @widthTablet {
+					grid-template-columns: max-content 1fr;
+
 					li {
-						grid-template-columns: 6em auto;
+						grid-template-columns: 7em auto;
+						grid-template-columns: subgrid;
 						row-gap: 2px;
 
 						a {

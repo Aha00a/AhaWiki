@@ -4,6 +4,7 @@ import com.aha00a.tests.provider.EmptyContextWikiPage
 import logics.wikis.ExtractConvertInjectMacro
 import logics.wikis.RenderingMode
 import logics.wikis.macros.MacroOnThisDay
+import logics.wikis.macros.MacroOnThisDay.Day
 import logics.wikis.macros.MacroOnThisDay.Entry
 import models.ContextWikiPage
 import models.tables.CalculatedSchemaOrg
@@ -22,33 +23,43 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
 
   "which day" - {
     "an explicit --MM-DD is that day" in {
-      assert(MacroOnThisDay.monthDay("--10-23")(on("Anything")) === Some("10" -> "23"))
+      assert(MacroOnThisDay.days("--10-23")(on("Anything")) === Some(Seq(Day("10", "23"))))
     }
 
     "an explicit full date is its month and day, the year ignored" in {
-      assert(MacroOnThisDay.monthDay("1815-12-10")(on("Anything")) === Some("12" -> "10"))
+      assert(MacroOnThisDay.days("1815-12-10")(on("Anything")) === Some(Seq(Day("12", "10"))))
     }
 
     "no argument on a --MM-DD page is that page's day" in {
-      assert(MacroOnThisDay.monthDay("")(on("--03-01")) === Some("03" -> "01"))
+      assert(MacroOnThisDay.days("")(on("--03-01")) === Some(Seq(Day("03", "01"))))
     }
 
     "no argument on a day page is that page's day, not today" in {
-      assert(MacroOnThisDay.monthDay("")(on("2020-01-04")) === Some("01" -> "04"))
+      assert(MacroOnThisDay.days("")(on("2020-01-04")) === Some(Seq(Day("01", "04"))))
     }
 
-    "no argument on any other page is today, zero-padded" in {
-      assert(MacroOnThisDay.monthDay("")(on("FrontPage", LocalDate.of(2026, 3, 5))) === Some("03" -> "05"))
+    "no argument on any other page is today, with the day before and the day after, zero-padded" in {
+      assert(MacroOnThisDay.days("")(on("FrontPage", LocalDate.of(2026, 3, 5))) ===
+        Some(Seq(Day("03", "04", Some("yesterday")), Day("03", "05", Some("today")), Day("03", "06", Some("tomorrow")))))
+    }
+
+    "the days around today run across a month's end, by the calendar of today's year" in {
+      assert(MacroOnThisDay.days("")(on("FrontPage", LocalDate.of(2026, 3, 1))).map(_.map(d => d.month + "-" + d.day)) ===
+        Some(Seq("02-28", "03-01", "03-02")))
+      assert(MacroOnThisDay.days("")(on("FrontPage", LocalDate.of(2028, 3, 1))).map(_.map(d => d.month + "-" + d.day)) ===
+        Some(Seq("02-29", "03-01", "03-02")))
+      assert(MacroOnThisDay.days("")(on("FrontPage", LocalDate.of(2026, 12, 31))).map(_.map(d => d.month + "-" + d.day)) ===
+        Some(Seq("12-30", "12-31", "01-01")))
     }
 
     "[[OnThisDay]] without parentheses reads as an empty argument" in {
-      assert(MacroOnThisDay.monthDay(null)(on("--03-01")) === Some("03" -> "01"))
+      assert(MacroOnThisDay.days(null)(on("--03-01")) === Some(Seq(Day("03", "01"))))
     }
 
     "an impossible month or day is not a day" in {
-      assert(MacroOnThisDay.monthDay("--13-01")(on("Anything")) === None)
-      assert(MacroOnThisDay.monthDay("--10-32")(on("Anything")) === None)
-      assert(MacroOnThisDay.monthDay("October 23")(on("Anything")) === None)
+      assert(MacroOnThisDay.days("--13-01")(on("Anything")) === None)
+      assert(MacroOnThisDay.days("--10-32")(on("Anything")) === None)
+      assert(MacroOnThisDay.days("October 23")(on("Anything")) === None)
     }
 
     "a bad argument is an argument error rather than today" in {

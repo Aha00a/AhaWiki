@@ -960,6 +960,22 @@
 .AhaWiki .wikiContent div.Macro.OnThisDay {
   margin: 12px 0;
 }
+.AhaWiki .wikiContent div.Macro.OnThisDay .OnThisDayDay + .OnThisDayDay {
+  margin-top: 10px;
+}
+.AhaWiki .wikiContent div.Macro.OnThisDay .OnThisDayCaption {
+  margin: 0 0 4px 2px;
+  font-size: 0.85em;
+  color: var(--color-muted);
+}
+.AhaWiki .wikiContent div.Macro.OnThisDay .OnThisDayCaption .monthDay {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+}
+.AhaWiki .wikiContent div.Macro.OnThisDay .OnThisDayDay.today .OnThisDayCaption {
+  color: var(--color-muted-strong);
+}
 .AhaWiki .wikiContent div.Macro.OnThisDay ul.OnThisDay {
   list-style: none;
   margin: 0;
@@ -968,10 +984,16 @@
   border-radius: 8px;
   background: var(--color-surface-panel-frosted);
   overflow: hidden;
+  line-height: 1.4;
+  display: grid;
+  grid-template-columns: max-content auto 1fr;
+  column-gap: 12px;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay ul.OnThisDay li {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 6em auto 1fr;
+  grid-template-columns: 7em auto 1fr;
+  grid-template-columns: subgrid;
   column-gap: 12px;
   align-items: baseline;
   padding: 6px 14px;
@@ -983,6 +1005,7 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: bold;
+  white-space: nowrap;
   color: var(--color-muted-strong);
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay ul.OnThisDay .date:empty:before {
@@ -1000,8 +1023,12 @@
   white-space: nowrap;
 }
 @media screen and (max-width: 767px) {
+  .AhaWiki .wikiContent div.Macro.OnThisDay ul.OnThisDay {
+    grid-template-columns: max-content 1fr;
+  }
   .AhaWiki .wikiContent div.Macro.OnThisDay ul.OnThisDay li {
-    grid-template-columns: 6em auto;
+    grid-template-columns: 7em auto;
+    grid-template-columns: subgrid;
     row-gap: 2px;
   }
   .AhaWiki .wikiContent div.Macro.OnThisDay ul.OnThisDay li a {
@@ -1927,6 +1954,22 @@
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay {
   margin: 12px 0;
 }
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .OnThisDayDay + .OnThisDayDay {
+  margin-top: 10px;
+}
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .OnThisDayCaption {
+  margin: 0 0 4px 2px;
+  font-size: 0.85em;
+  color: var(--color-muted);
+}
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .OnThisDayCaption .monthDay {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+}
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .OnThisDayDay.today .OnThisDayCaption {
+  color: var(--color-muted-strong);
+}
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul.OnThisDay {
   list-style: none;
   margin: 0;
@@ -1935,10 +1978,16 @@
   border-radius: 8px;
   background: var(--color-surface-panel-frosted);
   overflow: hidden;
+  line-height: 1.4;
+  display: grid;
+  grid-template-columns: max-content auto 1fr;
+  column-gap: 12px;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul.OnThisDay li {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 6em auto 1fr;
+  grid-template-columns: 7em auto 1fr;
+  grid-template-columns: subgrid;
   column-gap: 12px;
   align-items: baseline;
   padding: 6px 14px;
@@ -1950,6 +1999,7 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: bold;
+  white-space: nowrap;
   color: var(--color-muted-strong);
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul.OnThisDay .date:empty:before {
@@ -1967,8 +2017,12 @@
   white-space: nowrap;
 }
 @media screen and (max-width: 767px) {
+  .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul.OnThisDay {
+    grid-template-columns: max-content 1fr;
+  }
   .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul.OnThisDay li {
-    grid-template-columns: 6em auto;
+    grid-template-columns: 7em auto;
+    grid-template-columns: subgrid;
     row-gap: 2px;
   }
   .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul.OnThisDay li a {
