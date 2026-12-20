@@ -158,8 +158,9 @@ class FilterAccessLog @Inject()(
         // left nothing in the access log or in AccessLog: the 78 500s of 2026-12-07 04:10-04:12,
         // while the database was down for a patch, were in neither (wiki page Dev Logs). It is
         // written down as a request that fails further in is, and the exception goes on to the
-        // error handler as it was: whether a request should be let through when its address cannot
-        // be looked up is a question of its own, not settled here.
+        // error handler as it was. It is not let through as an address with no IpDeny: a page needs
+        // the database right after this anyway (Wiki.renderView reads it from Page, and nothing
+        // serves a page without it), so that would only move the same 500 one step in.
         case NonFatal(e) =>
           written(INTERNAL_SERVER_ERROR)
           throw e
