@@ -111,7 +111,7 @@
                for its filter row hold before the table is set up as well as after: the row in its
                place (logics.wikis.TablesorterMarkup) is as tall as the row that takes it. *@
             @defining(seqLocationWithCalculatedField.exists(_.dstMaxMinCount != null)) { visited =>
-            <table id="mapTable@id" class="wikiTableSimple tablesorter">
+            <table id="mapTable@id" class="wikiTableSimple tablesorter"@Html(columns.sorted.map { case (i, descending) => s""" data-sorted-column="$i" data-sorted-order="${if (descending) 1 else 0}"""" }.getOrElse(""))>
                 <thead>
                     <tr>
                         @for(headerName <- seqHeader) {
@@ -313,6 +313,10 @@
                         location.params(o, true);
                         redrawMap();
                     });
+                // A #!Query map comes sorted by the server (data-sorted-column); its column is
+                // marked so, as a #!Query table's is by AhaWiki.PageView.js, which leaves a map's
+                // table to this script.
+                window.AhaWiki.Tablesorter.markServerSort(document.getElementById(mapTableId));
             });
 
             // No map without the site's key for Google's API: _baseSkeleton.scala.html then defines

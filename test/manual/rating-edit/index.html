@@ -179,21 +179,29 @@ window.fetch = function (url, options) {
         'an open field has a − at its left and a + at its right, on its line, each wide enough to press (' + around.map(function (r) { return Math.round(r.width) + '×' + Math.round(r.height); }).join(', ') + ')');
     sent = window.requests.length;
     var kept = plus() ? tap(plus()) : false;
-    check(field() && field().value === '8.5' && kept && document.activeElement === field() && window.requests.length === sent, '+ raises it by half a point, and the field keeps the cursor and stays open (' + (field() ? field().value : 'no field') + ')');
-    if (plus()) { tap(plus()); tap(plus()); tap(plus()); tap(plus()); }
+    check(field() && field().value === '8.1' && kept && document.activeElement === field() && window.requests.length === sent, '+ raises it by a tenth of a point, and the field keeps the cursor and stays open (' + (field() ? field().value : 'no field') + ')');
+    type('9.8');
+    if (plus()) { tap(plus()); tap(plus()); tap(plus()); }
     check(field() && field().value === '10.0', 'it stops at 10 (' + (field() ? field().value : 'no field') + ')');
     if (minus()) { tap(minus()); }
-    check(field() && field().value === '9.5', '− lowers it by half a point (' + (field() ? field().value : 'no field') + ')');
+    check(field() && field().value === '9.9', '− lowers it by a tenth of a point (' + (field() ? field().value : 'no field') + ')');
+    // A tenth is not exact in binary: counted as 7.3 / 0.1 and floored, 7.3 stayed where it was.
     type('7.3');
     if (plus()) { tap(plus()); }
-    var up = field() ? field().value : '';
+    var upFromTenth = field() ? field().value : '';
     type('7.3');
     if (minus()) { tap(minus()); }
-    check(up === '7.5' && field() && field().value === '7.0', 'from a rating between two steps it goes to the nearest one that way (7.3: ' + up + ' and ' + (field() ? field().value : '') + ')');
+    check(upFromTenth === '7.4' && field() && field().value === '7.2', 'from 7.3 it goes to 7.4 and 7.2 (' + upFromTenth + ' and ' + (field() ? field().value : '') + ')');
+    type('7.35');
+    if (plus()) { tap(plus()); }
+    var up = field() ? field().value : '';
+    type('7.35');
+    if (minus()) { tap(minus()); }
+    check(up === '7.4' && field() && field().value === '7.3', 'from a rating between two steps it goes to the nearest one that way (7.35: ' + up + ' and ' + (field() ? field().value : '') + ')');
     type('');
     if (minus()) { tap(minus()); }
     var fromNothing = field() ? field().value : '';
-    type('0.5');
+    type('0.1');
     if (minus()) { tap(minus()); tap(minus()); }
     check(fromNothing === '7.0' && field() && field().value === '0.0', 'with nothing in the field the first press gives 7.0, and it stops at 0 (' + fromNothing + ', ' + (field() ? field().value : '') + ')');
     type('11');
@@ -205,7 +213,7 @@ window.fetch = function (url, options) {
     press('Enter');
     await settle();
     last = window.requests[window.requests.length - 1];
-    check(last.page === 'Film' && last.value === '9.0' && film.textContent === '9.0', 'what the presses left in the field is saved like what is typed (' + last.value + ')');
+    check(last.page === 'Film' && last.value === '9.8' && film.textContent === '9.8', 'what the presses left in the field is saved like what is typed (' + last.value + ')');
     check(!field() && document.querySelectorAll('button.ratingStep, .ratingField').length === 0, 'a closed field takes its − and + with it');
     check(names() === 'Rated,Film,Busy,Locked,Plain' && list.querySelectorAll('button.ratingEdit').length === 4 && document.getElementById('own').matches('button.ratingEdit'), 'and the rows and their ratings are as they were');
     // As the checks below found them, before the presses.

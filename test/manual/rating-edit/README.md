@@ -11,7 +11,9 @@ setting a rating from where it is shown is for:
    then shows the rating as the server wrote it (`9` becomes `9.0`) and has the cursor. No other
    row's field opens, with Shift held or without. A rating left as it is sends nothing.
  * **Leaving the field** saves; **Escape** leaves the rating as it was; **an emptied field** takes it out.
- * **− and + at the field's sides** change what it holds by half a point, to the nearest step that
+ * **− and + at the field's sides** change what it holds by a tenth of a point (half a point until
+   2026-12-22), counted in tenths -- from 7.3 to 7.4, where 7.3 / 0.1 floored had stayed on 7.3 --
+   to the nearest step that
    way, between 0 and 10, and from nothing give 7.0. A press keeps the field open with the cursor in
    it, sends nothing, and takes a refusal's message away. They go when the field does.
  * **A 409** — the page saved by someone else in between — is answered by asking again.

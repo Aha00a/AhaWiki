@@ -8,7 +8,7 @@
 //   leaving it   saves
 //   Escape       leaves it as it was
 //   empty        takes the rating out
-//   − and +      at its sides, change what the field holds by half a point; it is saved as above
+//   − and +      at its sides, change what the field holds by a tenth of a point; it is saved as above
 //
 // What is typed is not judged here. POST /actions/rating (Wiki.rating) says whether it is a rating
 // and how it is written -- `9` comes back as `9.0` -- and its words are shown when it is not one.
@@ -24,21 +24,24 @@
     var Selector = 'button.ratingEdit';
     var Attempts = 3;
 
-    // What − and + do. Half a point, because that is the least by which the ratings written so far
-    // differ: with a whole point 7.5 could be left and not come back to. From nothing the first
-    // press gives Start, which is where most ratings are near. The ends are a rating's own (0, and
-    // PageRating's defaultBestRating); a page whose block says another best is told so by the
-    // server, as for a number typed.
-    var Step = 0.5;
+    // What − and + do. A tenth of a point, the least a rating is written in, since 2026-12-22 (the
+    // owner's word); aha00a.com's restaurants are rated so, 6.2 and 5.4. Until then half a point,
+    // the least by which the films' ratings differ, and 6.2 could be left and not come back to.
+    // From nothing the first press gives Start, which is where most ratings are near. The ends are
+    // a rating's own (0, and PageRating's defaultBestRating); a page whose block says another best
+    // is told so by the server, as for a number typed.
     var Start = 7;
     var Lowest = 0;
     var Highest = 10;
-    // The next step that way: from 7.5 it is 8.0 or 7.0, and from 7.3, which is on none, 7.5 or 7.0.
+    // The next tenth that way: from 7.3 it is 7.4 or 7.2, and from 7.35, which is on none, 7.4 or
+    // 7.3. Counted in tenths, as a rating is written: a tenth is not exact in binary, and 7.3 / 0.1
+    // is 72.99999…, which floored stays on 7.3.
     var stepped = function (text, direction) {
         var held = parseFloat(text);
         if (isNaN(held)) { return Start.toFixed(1); }
-        var steps = direction > 0 ? Math.floor(held / Step + 1e-9) + 1 : Math.ceil(held / Step - 1e-9) - 1;
-        return Math.min(Highest, Math.max(Lowest, steps * Step)).toFixed(1);
+        var tenths = held * 10;
+        var next = direction > 0 ? Math.floor(tenths + 1e-6) + 1 : Math.ceil(tenths - 1e-6) - 1;
+        return (Math.min(Highest * 10, Math.max(Lowest * 10, next)) / 10).toFixed(1);
     };
 
     // Fetched here in its own few lines, as the account page does: one write at a time, on a key.

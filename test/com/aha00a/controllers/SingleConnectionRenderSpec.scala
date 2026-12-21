@@ -99,6 +99,7 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
   private val eateriesContent = Seq(
     "[[[#!Query Restaurant",
     "show\tratingValue\tkeywords\treviewBody",
+    "sort\tratingValue\tdesc",
     "view\tmap",
     "]]]",
   ).mkString("\n")
@@ -216,6 +217,8 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
         html must include("\".keywords\" : {")
         html must include("\"dinner\" : function")
         html must include("1 page(s)")
+        // Sorted by the rating, downwards: the table says so, for its column to be marked.
+        html must include("""data-sorted-column="1" data-sorted-order="1"""")
       }
     }
 

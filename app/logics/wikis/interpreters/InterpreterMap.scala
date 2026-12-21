@@ -78,6 +78,9 @@ object InterpreterMap extends TraitInterpreter {
    *
    * `rateable` are the rows whose rating the reader may set from the table, as from a #!Query
    * table (PageRating.control); a `#!Map`'s rows are not pages' ratings and have none.
+   *
+   * `sorted` is the column the rows come sorted by and whether downwards, for the table to mark as
+   * a #!Query table's is (QueryEngine.Spec.sortedColumn); a `#!Map`'s rows are in the order written.
    */
   case class Columns(
     name: String = "Name",
@@ -87,6 +90,7 @@ object InterpreterMap extends TraitInterpreter {
     onlyAvailable: Seq[String] = Seq("Category"),
     anyOf: Seq[(String, Seq[String])] = Seq.empty,
     rateable: Set[String] = Set.empty,
+    sorted: Option[(Int, Boolean)] = None,
   )
 
   /** Why there is no map, or None when the site has the keys for Google's APIs. */

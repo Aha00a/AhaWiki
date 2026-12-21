@@ -240,6 +240,7 @@ object InterpreterQuery extends TraitInterpreter {
           onlyAvailable = Seq.empty,
           anyOf = dropDowns,
           rateable = rateable,
+          sorted = spec.sortedColumn,
         ))
     }
 
