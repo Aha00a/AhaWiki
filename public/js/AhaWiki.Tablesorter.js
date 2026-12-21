@@ -15,9 +15,17 @@
 // (AhaWiki.PageView.js) and a map's (Wiki/map.scala.html) both take it. Not on
 // $.tablesorter.defaults.widgetOptions: setting up a table copies each widget's own defaults over
 // that, and every table after the first went back to `null` -- table-data-bars' harness found it.
+//
+// A column whose table gives it choices of its own (filter_functions: a map's `>=9` ratings and
+// `<=100` distances, a #!Query map's values one by one) keeps them. The widget asks this source
+// for every drop-down once it is set, and takes its answer over those choices: from 2026-12-01 to
+// 2026-12-22 a map's rating filter listed the ratings, its distance filter nothing, and a cell of
+// two values was one choice.
 (function () {
     $.tablesorter.getWidgetById('filter').options.filter_selectSource = function (table, column, onlyAvail) {
-        return $.map($.tablesorter.filter.getOptions(table, column, onlyAvail), function (option) {
+        var own = $.tablesorter.getColumnData(table, table.config.widgetOptions.filter_functions, column);
+        var options = own && typeof own === 'object' ? Object.keys(own) : $.tablesorter.filter.getOptions(table, column, onlyAvail);
+        return $.map(options, function (option) {
             return window.AhaWiki.DomUtil.escapeHtml(option);
         });
     };

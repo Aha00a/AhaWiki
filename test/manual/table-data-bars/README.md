@@ -31,6 +31,13 @@ argued from tablesorter's minified source when the numeric columns went in, by r
    sorted was the downward arrow alone, so every heading read as sorted downwards. `?unescaped`
    leaves the script out, and these fail with it.
 
+ * **A drop-down whose choices the table gives itself** keeps them. A map's table is set up with
+   `filter_functions` -- `>=9` for ratings, `<=100` for distances, and since 2026-12-22 a
+   `#!Query` map's values one by one (`InterpreterQuery`, `view map`) -- and the drop-down source
+   `AhaWiki.Tablesorter.js` sets for escaping took those over from 2026-12-01: the rating filter
+   listed the ratings, and a cell of two values was one choice. The table here is set up the way
+   a map's is; with the file as it was before 2026-12-22 its four checks fail.
+
  * **Setting the tables up moves nothing under them.** Each table carries the row the server
    draws in the filter row's place (`logics.wikis.TablesorterMarkup`), and
    `AhaWiki.Tablesorter.setUp` -- what a page calls -- takes it away as the widget puts its own in.

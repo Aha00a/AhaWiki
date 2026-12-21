@@ -16,6 +16,8 @@ Hapjeong Station	서울 마포구 합정동 420	Subway Station	the Nearest	7
 
 `Category`·`Tag` 열의 거르개는 그 열의 글을 모은 목록입니다. 목록은 칸의 글을 글자로 보여줍니다 — 2026-12-01 전에는 tablesorter 가 칸의 글로 HTML 을 다시 지어서, `<script>` 라고 적힌 칸이 페이지를 연 사람의 브라우저에서 돌았습니다(`public/js/AhaWiki.Tablesorter.js`).
 
+`Score` 와 `Distance` 의 거르개는 칸의 글이 아니라 정해 둔 단계(`>=9` … `>=1`, `<=100` … `<=10000`)입니다. 2026-12-01 의 고침이 모든 드롭다운의 목록을 칸의 글로 만들면서 이 단계도 덮었습니다. 그래서 2026-12-22 까지는 평점 거르개에 평점 값들이 나오고, 거리 거르개는 비어 있었습니다. 이제 표가 스스로 정한 선택지가 있는 열은 그것을 씁니다. 검사는 `test/manual/table-data-bars/` 입니다.
+
 == 페이지에서 그리기
 장소를 블록 안의 표가 아니라 각 장소의 페이지(`#!Schema` 의 `address`·`ratingValue` …)에 적었다면, 같은 지도와 표를 `#!Query … view map` 으로 그립니다(2026-12-22). 쓰는 법과 다른 점은 [InterpreterQuery] «지도». 그리는 쪽은 하나입니다(`InterpreterMap.draw`) — 무엇을 어느 열에서 읽는지만 `InterpreterMap.Columns` 로 다르게 알려 줍니다. `#!Map` 의 열은 `Name`·`Score`·`Address` 이고, 드롭다운은 `Tag`·`Category` 입니다.
 
