@@ -93,10 +93,38 @@ class AhaWikiCacheSpec extends AnyFreeSpec {
     assert(e.get() === Seq("kept"))
   }
 
-  "when Redis fails and nothing was decoded, the failure is thrown" in {
+  "when Redis fails and nothing was decoded, the value is computed, once while it stays away" in {
     val redis = new CountingCache
+    val source = new Origin(Seq("x"))
+    val e = entity(instance(redis), source)
     redis.failing = true
-    assertThrows[RuntimeException](entity(instance(redis), new Origin(Seq("x"))).get())
+    assert(e.get() === Seq("x"))
+    assert(e.get() === Seq("x"))
+    assert(source.computed === 1)
+  }
+
+  "what was computed without Redis is not taken for current once Redis is back" in {
+    val redis = new CountingCache
+    val source = new Origin(Seq("old"))
+    val e = entity(instance(redis), source)
+    redis.failing = true
+    assert(e.get() === Seq("old"))
+    redis.failing = false
+    source.value = Seq("new")
+    assert(e.get() === Seq("new"))
+    assert(redis.get[String](key).contains("""["new"]"""))
+  }
+
+  "a failure of the computation itself is thrown, and not computed a second time" in {
+    val redis = new CountingCache
+    var calls = 0
+    val cache = instance(redis)
+    val e = new cache.CacheEntity[Seq[String], Int] {
+      override def key()(implicit i: Int): String = AhaWikiCacheSpec.this.key
+      override def orElse()(implicit i: Int): Seq[String] = { calls += 1; throw new IllegalStateException("db down") }
+    }
+    assertThrows[IllegalStateException](e.get())
+    assert(calls === 1)
   }
 
   // The page calculation calls this once it has written the PageMeta row; see the method for why.

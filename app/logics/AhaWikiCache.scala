@@ -37,6 +37,8 @@ import java.util.concurrent.ConcurrentHashMap
  */
 @Singleton
 class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environment) extends Logging {
+  import AhaWikiCache.RedisUnavailable
+
   private val cacheKeyLocks = new ConcurrentHashMap[String, AnyRef]()
   private val decodedEntries = new ConcurrentHashMap[String, Decoded]()
 
@@ -76,6 +78,10 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
     }
   }
 
+  private def redis[R](call: => R): R =
+    try call
+    catch { case e: Exception => throw new RedisUnavailable(e) }
+
   private def withSingleFlight[R](cacheKey: String)(f: => R): R = {
     val lock = cacheKeyLocks.computeIfAbsent(cacheKey, _ => new AnyRef)
     lock.synchronized {
@@ -106,7 +112,7 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
       if (scala.util.Random.nextInt(500) == 0) cleanupDecodedEntries()
 
       try {
-        currentDecoded(cacheKey, syncCacheApi.get[String](cacheKey + VersionKeySuffix))
+        currentDecoded(cacheKey, redis(syncCacheApi.get[String](cacheKey + VersionKeySuffix)))
           .getOrElse(withSingleFlight(cacheKey)(fetch(cacheKey)))
           .value.asInstanceOf[T]
       } catch {
@@ -116,9 +122,34 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
               logger.warn(s"Cache\tError\t${cacheKey}\tServing stale cache", e)
               stale.value.asInstanceOf[T]
             case None =>
-              throw e
+              e match {
+                case unavailable: RedisUnavailable => computeWithoutRedis(cacheKey, unavailable)
+                case _ => throw e
+              }
           }
       }
+    }
+
+    /**
+     * Redis did not answer and there is nothing to serve in its place, so the value is computed
+     * here, as a miss would compute it, and not written anywhere but this process. Until
+     * 2026-12-21 this request got a 500 instead: Redis is a snap on the production box, and each
+     * automatic refresh of it drops connections for a few seconds (wiki page Dev Logs, «2026-12-05
+     * 에 나온 것»).
+     *
+     * What is computed is kept as the stale value, so for as long as Redis stays away the next
+     * requests are served from it rather than each computing again -- for the page list of the
+     * largest site, a page view each. Its version is None, which no version matches: the first
+     * read once Redis is back fetches as usual. The value has not been through JSON, but every
+     * cached type is immutable (see the class) and is the same value a decode would give.
+     *
+     * Only a Redis failure is caught here: one thrown by `orElse` has already had its chance.
+     */
+    private def computeWithoutRedis(cacheKey: String, unavailable: RedisUnavailable)(implicit i: I): T = {
+      logger.warn(s"Cache\tError\t${cacheKey}\tComputing without cache", unavailable.getCause)
+      val value = wrapOrElse()
+      rememberDecoded(cacheKey, new Decoded(None, value))
+      value
     }
 
     private def currentDecoded(cacheKey: String, version: Option[String]): Option[Decoded] =
@@ -133,9 +164,9 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
      * pairs the old version with the new value, which the next read corrects.
      */
     private def fetch(cacheKey: String)(implicit i: I, encoder: JsonEncoder[T], decoder: JsonDecoder[T]): Decoded = {
-      val version = syncCacheApi.get[String](cacheKey + VersionKeySuffix)
+      val version = redis(syncCacheApi.get[String](cacheKey + VersionKeySuffix))
       currentDecoded(cacheKey, version).getOrElse {
-        val decoded = syncCacheApi.get[String](cacheKey) match {
+        val decoded = redis(syncCacheApi.get[String](cacheKey)) match {
           case Some(json) =>
             new Decoded(version, decode(json))
           case None =>
@@ -144,8 +175,8 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
             // Once, because some entities draw a random duration per call. The value is written
             // first so that whoever sees the new version can also see the value.
             val expire = durationExpire
-            syncCacheApi.set(cacheKey, json, expire)
-            syncCacheApi.set(cacheKey + VersionKeySuffix, newVersion, expire)
+            redis(syncCacheApi.set(cacheKey, json, expire))
+            redis(syncCacheApi.set(cacheKey + VersionKeySuffix, newVersion, expire))
             new Decoded(Some(newVersion), decode(json))
         }
         rememberDecoded(cacheKey, decoded)
@@ -290,4 +321,9 @@ class AhaWikiCache @Inject()(syncCacheApi: SyncCacheApi, environment: Environmen
       }
     }
   }
+}
+
+object AhaWikiCache {
+  /** A call to Redis that failed, told apart from a failure of the code that computes a value. */
+  private final class RedisUnavailable(cause: Exception) extends RuntimeException(cause)
 }
