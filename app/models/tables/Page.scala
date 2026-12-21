@@ -290,6 +290,6 @@ SELECT P.name, P.dateTime, P.content
          )
      ORDER BY CASE WHEN P.name = $q THEN 0 ELSE 1 END, P.dateTime DESC
      LIMIT $limit"""
-      .as(rowParserSearchResult *).map(flatten).map(SearchResult.tupled)
+      .as(rowParserSearchResult *).map(flatten).map((SearchResult.apply _).tupled)
   }
 }

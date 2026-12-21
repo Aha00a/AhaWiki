@@ -97,7 +97,7 @@ object PaperSlideCore {
       Chunk(index, index + 1, chunks.length, isLandscape, isPortrait, InterpreterWiki.toHtmlString(paddedResolved), notesHtml, classes)
     }
 
-    (eciv, rendered)
+    (eciv, rendered.toSeq)
   }
 
   def toSeqLink(content: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = {
