@@ -250,6 +250,12 @@ aha00a.com (3,983, in four parts at once) again had no uncaught exception, no `c
 and no 5xx. What aha00a.com did report was two things from outside: Google's maps embedded in
 105 pages, and one Wikipedia logo -- the first and third bullets below.
 
+On 2026-12-21, after three weeks of changes to the page scripts and the fonts, the 4,081 pages
+aha00a.com lists (the 295 changed in the two days before first, the rest in four parts at once)
+again had no uncaught exception, no `console.error` and no failed request. The 143 pages it
+reported were private ones, 403 to a browser that is not logged in. The `schema:` pages the
+engine makes up are not in that list and were not opened.
+
 A cheaper check — collect the image and link addresses out of every page's source through the
 API and fetch each one — flags things that are fine in a browser: example addresses written in
 a document, Google Docs iframes, source links, `http` addresses the browser upgrades to `https`,
