@@ -139,13 +139,6 @@ class ApiV1 @Inject()(
   }
 
   /**
-   * Pages whose name or text contains `q`, newest first, each with the words around the hit.
-   *
-   * The same query as the search page, and the same readability filter, so what an API key sees is
-   * what that user would see searching in a browser. `limit` is cut at 100: this is for finding the
-   * page to open, not for exporting the wiki, and `/api/v1/pages` already lists by prefix.
-   */
-  /**
    * A #!Query's answer as data, since 2026-12-21: `q` is the block's text -- its classes on the
    * first line, `#!Query` before them or not, then its `where` / `show` / `sort` / `group` / `limit`
    * lines, tab-separated -- and the answer is the pages it lists, of those the key's user may read,
@@ -179,6 +172,13 @@ class ApiV1 @Inject()(
     }
   }
 
+  /**
+   * Pages whose name or text contains `q`, newest first, each with the words around the hit.
+   *
+   * The same query as the search page, and the same readability filter, so what an API key sees is
+   * what that user would see searching in a browser. `limit` is cut at 100: this is for finding the
+   * page to open, not for exporting the wiki, and `/api/v1/pages` already lists by prefix.
+   */
   def search(q: String, limit: Int): Action[AnyContent] = Action { implicit request =>
     withApiUser(request) { user =>
       if (q.trim.isEmpty) {
