@@ -91,6 +91,8 @@ JSON을 직접 쓰게 되면 "key": "value"와 같이 따옴표가 귀찮다..
 
 Interpreter 인자로 JSON 을 받는 안은 아무것도 하지 않았다. 위에서 스스로 짚은 따옴표 문제도 그대로다. --[2026-08-31]
 
+남은 둘(보관과 표시)은 이렇게 나누기로 했다. 데이터는 페이지의 `#!Schema` 에 두고, 고르기는 `#!Query`, 그리기는 지금의 지도와 표가 한다(`view map`). 첫 쓰임은 aha00a.com 의 Restaurants 다. 정한 것과 할 일은 [ToDo InterpreterQuery Map]. --[2026-12-22]
+
 === InterpreterTable 발전 방향
 숫자 열 인식과 엑셀식 데이터 바(`bar=`)는 2026-11-02 에 들어갔다. 그 뒤에 무엇을 어떤 순서로 할지, 무엇을 왜 버렸는지는 [ToDo InterpreterTable]. --[2026-11-03]
 
