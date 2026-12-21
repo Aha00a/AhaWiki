@@ -5,7 +5,10 @@ version := "1.0-SNAPSHOT"
 
 lazy val root = (project in file(".")).enablePlugins(PlayScala)
 
-scalaVersion := "2.13.16"
+// No older than the scala-library the dependencies pull in (`evicted` shows which): since sbt 1.11
+// the build stops otherwise (SIP-51). Under sbt 1.9 the compiler sat at 2.13.16 against a 2.13.18
+// library without a word.
+scalaVersion := "2.13.18"
 scalacOptions ++= Seq("-feature", "-language:implicitConversions", "-language:reflectiveCalls", "-language:postfixOps", "-release:11")
 javacOptions ++= Seq("--release", "11")
 
@@ -19,7 +22,7 @@ libraryDependencies += filters
 libraryDependencies += evolutions
 libraryDependencies += "org.playframework.anorm" %% "anorm" % "2.7.0"
 libraryDependencies += "com.h2database" % "h2" % "2.3.232"
-libraryDependencies += "com.mysql" % "mysql-connector-j" % "8.0.33"
+libraryDependencies += "com.mysql" % "mysql-connector-j" % "8.4.0"
 libraryDependencies += "net.sf.supercsv" % "super-csv" % "2.3.1"
 libraryDependencies += "com.github.rjeschke" % "txtmark" % "0.13"
 libraryDependencies += "io.github.java-diff-utils" % "java-diff-utils" % "4.15"

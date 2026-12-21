@@ -72,11 +72,11 @@ object RobotsTxt {
    * 2.2.2). /robots.txt itself is always allowed.
    */
   def refuses(userAgent: String, uri: String): Boolean = {
-    val given = names(userAgent)
-    val named = Groups.filter(_.agents.exists(agent => agent != "*" && given.exists(_.equalsIgnoreCase(agent))))
+    val claimed = names(userAgent)
+    val named = Groups.filter(_.agents.exists(agent => agent != "*" && claimed.exists(_.equalsIgnoreCase(agent))))
     val rules =
       if (named.nonEmpty) named.flatMap(_.rules)
-      else if (given.exists(isCrawlerName)) Groups.filter(_.agents.contains("*")).flatMap(_.rules)
+      else if (claimed.exists(isCrawlerName)) Groups.filter(_.agents.contains("*")).flatMap(_.rules)
       else Nil
     uri != "/robots.txt" && disallows(rules, uri)
   }
