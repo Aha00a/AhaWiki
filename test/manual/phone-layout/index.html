@@ -53,6 +53,10 @@ const page = '<div role="main" class="wikiContent"><div class="limitWidth">'
     + '<div class="Macro BlockMacro RecentChanges"><div class="macroRecentChanges"><form class="macro-recent-changes-form"><div class="macro-recent-changes-form-controls">'
     + '<label class="macro-recent-changes-form-control"><span class="label-text">Limit</span><input type="number" id="limit" name="limit" min="1" max="1000" value="100"></label></div></form></div></div>'
     + '<p><span class="MacroCopyable"><input class="auto resizeInputToContent" id="copyable" value="{{name}}" readonly="readonly"></span></p>'
+    // A Copyable longer than the page, in a numbered list, as aha00a.com's uBlock Origin writes
+    // ``chrome://flags/#…``: MacroCopyable's markup, the field sized to its text by AhaWiki.DomUtil.js.
+    + '<ol><li><span class="MacroCopyable" id="longCopyable"><input class="auto resizeInputToContent" value="chrome://flags/#extension-manifest-v2-deprecation-unsupported" readonly="readonly"/>'
+    + '<button type="button" aria-label="Copy"><i class="far fa-copy" aria-hidden="true"></i></button><span class="tooltip">Copied!!</span></span> - Extension Manifest V2 Deprecation Unsupported Stage</li></ol>'
     // A #!WikiSyntaxPreview: the source beside what it draws.
     + '<table class="wikiTableSimple wikiSyntax" id="syntax"><thead><tr><th>Raw</th><th>Preview</th></tr></thead><tbody><tr>'
     + '<td class="raw"><pre class="Interpreter Text text">[[[#!Table tsv\na\tb\tc\td\n]]]</pre></td>'
@@ -123,7 +127,8 @@ const pressedAt = (win, element, dy) => win.pressedAt(element, dy);
 
 (async () => {
     for (const width of [360, 320]) {
-        const { doc, win } = await drawn(width);
+        // AhaWiki.DomUtil.js sizes a Copyable's field to its text, as on every page.
+        const { doc, win } = await drawn(width, page, '<script src="../../../public/js/AhaWiki.DomUtil.js"><\/script>');
         const at = width + 'px: ';
         check(win.matchMedia('(max-width: 767px)').matches && !!doc.querySelector('.InterpreterRenderFoldToggle'), at + 'the frame is a phone to the stylesheet, and js.js has drawn the buttons');
 
@@ -154,6 +159,18 @@ const pressedAt = (win, element, dy) => win.pressedAt(element, dy);
         const embed = doc.getElementById('embed').getBoundingClientRect();
         check(embed.width <= article.width + 1 && Math.round(embed.height) === 141 && doc.documentElement.scrollWidth <= width, at + 'an embedded page wider than the page is drawn as wide as the page, as high as it was',
             `embed ${Math.round(embed.width)}x${Math.round(embed.height)}px, page ${Math.round(article.width)}px, document ${doc.documentElement.scrollWidth}px`);
+
+        // So is a Copyable: its field shows as much of the value as fits, and its copy button is
+        // in the page, where it can be pressed. Until 2026-12-21 the field was as wide as its text
+        // and the box held nothing back: three on aha00a.com's uBlock Origin made that page 606px
+        // wide on a 360px phone (scripts/click-sweep.mjs --phone --measure).
+        const longCopyable = doc.getElementById('longCopyable');
+        const copyBox = longCopyable.getBoundingClientRect();
+        const copyButton = longCopyable.querySelector('button');
+        check(copyBox.right <= article.right + 1 && doc.documentElement.scrollWidth <= width && pressedAt(win, copyButton, 0)
+            && longCopyable.querySelector('input').scrollWidth > longCopyable.querySelector('input').clientWidth,
+            at + 'a Copyable longer than the page ends inside it, its field cut, its copy button in reach',
+            `box ${Math.round(copyBox.left)}..${Math.round(copyBox.right)}px, page ..${Math.round(article.right)}px, document ${doc.documentElement.scrollWidth}px`);
 
         // The source and what it draws, one above the other, each as wide as the table.
         const raw = doc.querySelector('#syntax td.raw').getBoundingClientRect();
