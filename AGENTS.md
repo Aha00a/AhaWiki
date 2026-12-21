@@ -175,15 +175,16 @@ A sync — after a commit, or when the user asks for `AhaWikiDoc sync` — uploa
 
 ```bash
 npm run sync:ahawiki.net                                          # report, changes nothing
-npm run sync:ahawiki.net -- --apply --comment="what changed"      # upload the local-ahead pages
+npm run sync:ahawiki.net -- --apply --minor --comment="what changed"   # upload the local-ahead pages
 ```
 
 It reads committed content only, compares by the page list's `contentHash` without downloading, re-reads each page immediately before saving so a concurrent browser edit is rejected rather than overwritten, and re-reads again afterwards to confirm the wiki holds what the file holds. The API paths it uses are routes in `conf/routes` under `controllers.ApiV1`; an endpoint rename breaks the script, and `conf/routes` is where the truth is.
 
-Two things it will not decide for you:
+Three things it will not decide for you:
 
  * A **diverged** page holds content that was never committed here — someone edited it in the browser. Read it, merge it into the local file, commit, then sync. Never overwrite either side blindly.
  * The save `comment` is required, and it should say what actually changed. The script only checks that you wrote one.
+ * `--minor` or `--major`, exactly one: `--major` when what the pages now say is new to a reader -- an owner's decision, a new section -- and `--minor` when the upload only keeps the wiki in step with a change made for something else. There is no default since 2026-12-22: under the old one, minor, two owner decisions went up folded away, and a revision's flag cannot be changed once saved. `scripts/README.md` has the rest.
 
 ### Sweep every page, not only the ones the change touched
 

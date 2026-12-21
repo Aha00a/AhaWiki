@@ -591,17 +591,22 @@ Upload the pages the local side is ahead on. The comment is required — it land
 history, so it should say what actually changed:
 
 ```bash
-npm run sync:ahawiki.net -- --apply --comment="Dev Testing: record what the H2 schema misses"
+npm run sync:ahawiki.net -- --apply --major --comment="Dev Testing: record what the H2 schema misses"
 ```
 
 Restrict to named pages by repeating `--only`.
 
-Uploads are **minor edits by default**, so the recent-changes list can fold them away: the
-mirror catching up is the tool keeping itself in step, and `viaApi` already says it was a tool.
-Pass `--major` when the upload is the point of the change rather than a consequence of it.
+Every upload says whether it is a minor edit, which decides whether the recent-changes list may
+fold it away: `--minor` when the upload only keeps the wiki in step with a change made for
+something else, `--major` when what it says is new to a reader. Exactly one is required; with
+neither, or both, `--apply` saves nothing. `viaApi` already says a tool uploaded it either way.
+
+There is no default since 2026-12-22 (owner's decision). Minor was the default from 2026-09-25,
+and major before that; each was wrong the time it was forgotten, and a revision's flag cannot be
+changed once it is saved. `editIsMinor` is the rule, and `test/ahawiki.sync.test.mjs` keeps it.
 
 ```bash
-npm run sync:ahawiki.net -- --apply --comment="fix a stale path" --only="Dev Testing"
+npm run sync:ahawiki.net -- --apply --minor --comment="fix a stale path" --only="Dev Testing"
 npm run sync:ahawiki.net -- --apply --comment="AccessControl: the new permission model" --major
 ```
 

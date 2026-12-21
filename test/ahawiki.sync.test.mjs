@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
   classify,
+  editIsMinor,
   hashMatches,
   readCommittedPages,
   remoteIsOlderLocalVersion,
@@ -178,4 +179,11 @@ test('a new page is created only when it is named, and only if it is local-only'
 
 test('asking to create nothing creates nothing, however many pages are local-only', () => {
   assert.deepEqual(selectCreations(['DeletedInTheBrowser'], []).creatable, []);
+});
+
+test('editIsMinor wants exactly one of --minor and --major, with no default', () => {
+  assert.equal(editIsMinor(['--apply', '--minor']), true);
+  assert.equal(editIsMinor(['--apply', '--major']), false);
+  assert.equal(editIsMinor(['--apply']), null);
+  assert.equal(editIsMinor(['--apply', '--minor', '--major']), null);
 });

@@ -189,15 +189,27 @@ function argValues(argv, flag) {
   return found.length > 0 ? found : null;
 }
 
+/**
+ * Whether the saves are minor edits: true for `--minor`, false for `--major`, null for neither or
+ * both. `minorEdit` answers "may the recent-changes list fold this away"; `viaApi` already says a
+ * tool uploaded it.
+ *
+ * There is no default, since 2026-12-22 (owner's decision). From 2026-09-25 the saves were minor
+ * unless `--major` was given, on the owner's instruction of 2026-09-19 that a mirror catching up is
+ * the tool keeping itself in step; before that, major unless `--minor`. Either default was wrong
+ * the time it was forgotten: on 2026-12-22 two owner decisions went up as minor edits because
+ * `--major` was left off, and a revision's flag cannot be changed after it is saved.
+ */
+export function editIsMinor(argv) {
+  const minor = argv.includes('--minor');
+  const major = argv.includes('--major');
+  return minor === major ? null : minor;
+}
+
 async function main(argv) {
   const apiKey = process.env.AHAWIKI_API_KEY;
   const apply = argv.includes('--apply');
-  // Minor by default, on the owner's instruction (2026-09-19): a page the wiki's own mirror
-  // uploaded is the tool keeping itself in step, not somebody writing. `viaApi` already answers
-  // "who uploaded this"; `minorEdit` answers "may the recent-changes list fold it away", and
-  // these may be folded. `--major` is for the sync that is the point of the change rather than
-  // a consequence of it. Until 2026-09-25 this was the other way round: major unless --minor.
-  const minorEdit = !argv.includes('--major');
+  const minorEdit = editIsMinor(argv);
   const only = argValues(argv, '--only');
   const create = argValues(argv, '--create') ?? [];
   const comment = argValue(argv, '--comment');
@@ -209,6 +221,12 @@ async function main(argv) {
 
   if (apply && !comment) {
     console.error('--apply needs --comment="..." summarizing the actual content change.');
+    return 1;
+  }
+
+  if (apply && minorEdit === null) {
+    console.error('--apply needs --minor or --major, exactly one: --minor when the upload only keeps the'
+      + ' wiki in step with a change made for something else, --major when what it says is new to a reader.');
     return 1;
   }
 
