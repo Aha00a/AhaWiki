@@ -41,7 +41,7 @@ libraryDependencies += "org.scalaz" %% "scalaz-core" % "7.3.3"
 val awsSdkVersion = "2.55.11"
 libraryDependencies += ("software.amazon.awssdk" % "s3" % awsSdkVersion).exclude("software.amazon.awssdk", "netty-nio-client")
 libraryDependencies += "software.amazon.awssdk" % "apache5-client" % awsSdkVersion
-libraryDependencies += "com.github.karelcemus" %% "play-redis" % "5.4.0"
+libraryDependencies += "com.github.karelcemus" %% "play-redis" % "5.5.0"
 // Redis pub/sub for cross-instance page.updated (CrossInstanceBus). play-redis is the cache and
 // does not expose SUBSCRIBE/PUBLISH, so a dedicated client is used on the same shared Redis.
 libraryDependencies += "redis.clients" % "jedis" % "5.2.0"
