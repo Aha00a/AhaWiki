@@ -29,8 +29,6 @@ Video	`subjectOf`
   * Tag 를 클래스로 나누는 안(`술` → `BarOrPub`)은 고르지 않았다. «술» 집 대부분이 고깃집이라 뜻이 맞지 않는다.
 
 == 할 일
- * [ ] 페이지에서 그린 지도를 어디에 둘지 소유자와 정한다 — Restaurants 의 `#!Map` 옆, 또는 따로 둔 페이지.
- * [ ] 브라우저 하네스: `view map` 표의 드롭다운(값이 여럿인 칸을 값 하나로 거르기)과 평점 단추.
  * [ ] 가 본 곳 가운데 아직 페이지가 없는 곳을 언제, 얼마나 옮길지 소유자가 정한다. 옮길 때는 2026-12-22 에 만든 21곳과 같은 모양이다. 죽은 링크는 웹 아카이브 사본으로 바꾸고, 사본이 없으면 넣지 않는다.
   * [ ] 이미 만든 21곳에 `keywords` 를 넣고, «Related Web Pages» 블로그 링크를 `subjectOf` 로 옮긴다.
 
@@ -38,3 +36,5 @@ Video	`subjectOf`
  * [[CB(x)]] 2026-12-22 — 방문 수가 10을 넘는 21곳을 `Restaurant` 페이지로 만들었다(평점과 코멘트 포함).
  * [[CB(x)]] 2026-12-22 — `Rating` 블록의 `reviewBody` 를 글로 그리고, `Review` 의 글로 내보내게 했다(70590d68).
  * [[CB(x)]] 2026-12-22 — `#!Query … view map`. 그리기는 `#!Map` 과 하나(`InterpreterMap.draw`)이고, 열 제목은 속성 이름, 점의 색은 `ratingValue`, 한글 주소는 가장 긴 값이다. 평점은 표에서 고친다. 쓰는 법은 [InterpreterQuery] «지도».
+ * [[CB(x)]] 2026-12-22 — 페이지에서 그린 지도는 따로 둔 페이지 [https://aha00a.com/w/Restaurants%20(Schema) Restaurants (Schema)] 다(소유자가 고름). Restaurants 첫머리에서 그리로 가는 줄을 두었다.
+ * [[CB(x)]] 2026-12-22 — 드롭다운: 표가 스스로 정한 선택지(평점 `>=9`, 값 하나씩)를 2026-12-01 부터 칸의 글이 덮고 있던 것을 고쳤다([InterpreterMap]). 검사는 `test/manual/table-data-bars/`. 평점 단추는 표 보기와 같은 단추와 스크립트라 `test/manual/rating-edit/` 가 보고, 운영의 새 지도에서 열고 Escape 로 닫아 보았다.
