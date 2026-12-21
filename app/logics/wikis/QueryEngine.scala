@@ -18,7 +18,12 @@ import scala.util.Try
 object QueryEngine {
   val DefaultLimit = 100
   val MaxLimit = 500
-  val Views: Set[String] = Set("table", "list")
+  // map: the pages on a map, with a table under it (InterpreterQuery, since 2026-12-22).
+  val Views: Set[String] = Set("table", "list", "map")
+  /** The property a map places a page by. */
+  val AddressProp: String = "address"
+  /** What a map reads of each page whether it shows it or not: where to put it, and its colour. */
+  val MapProps: Seq[String] = Seq(AddressProp, PageRating.RatingValue)
 
   case class Condition(prop: String, op: String, value: String)
 
@@ -31,8 +36,11 @@ object QueryEngine {
     limit: Int,
     view: String,
   ) {
-    /** Every property the query reads — what the database has to be asked for. */
-    def props: Seq[String] = (conditions.map(_.prop) ++ show ++ sortBy.map(_._1) ++ group).distinct
+    /**
+     * Every property the query reads — what the database has to be asked for. A map reads where each
+     * page is and its rating even when it does not show them (MapProps).
+     */
+    def props: Seq[String] = (conditions.map(_.prop) ++ show ++ sortBy.map(_._1) ++ group ++ (if (view == "map") MapProps else Nil)).distinct
 
     /**
      * The column of a table (the page's name, then `show`) the rows come sorted by, and whether

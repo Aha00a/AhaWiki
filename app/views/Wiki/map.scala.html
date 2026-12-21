@@ -6,7 +6,8 @@
         sheetName: String,
         seqHeader: Seq[String],
         seqLocationWithCalculatedField: Seq[InterpreterMap.LocationLatLngDstMaxMinCount],
-        query: Map[String, String]
+        query: Map[String, String],
+        columns: InterpreterMap.Columns
 )(implicit wikiContext: ContextWikiPage)
 @for(id <- Seq(com.aha00a.commons.utils.UuidUtil.newString)) {
     <div class="interpreterMap">
@@ -114,10 +115,12 @@
                 <thead>
                     <tr>
                         @for(headerName <- seqHeader) {
+                            @defining(if (columns.onlyAvailable.contains(headerName)) s"$headerName onlyAvail" else headerName) { headerClass =>
                             @if(query.isDefinedAt(headerName)) {
-                                <th rowspan="2" class="@headerName" data-value="@(query(headerName))">@headerName</th>
+                                <th rowspan="2" class="@headerClass" data-value="@(query(headerName))">@headerName</th>
                             } else {
-                                <th rowspan="2" class="@headerName">@headerName</th>
+                                <th rowspan="2" class="@headerClass">@headerName</th>
+                            }
                             }
                         }
                         <th rowspan="2" class="Distance">Distance</th>
@@ -165,9 +168,16 @@
                                 @{
                                     if(false) {
                                         <td></td>
+                                    } else if(seqHeader(i) == columns.score && columns.rateable(locationLastVisited.location.name)) {
+                                        // A page's rating, set from here as from a #!Query table (PageRating.control);
+                                        // with none yet, the button is empty and the stylesheet draws a `+`.
+                                        <td>
+                                            {if (s.isNotNullOrEmpty) <span class="circle" style={s"background-color: ${locationLastVisited.location.fillColor};"}></span> else scala.xml.NodeSeq.Empty}
+                                            {scala.xml.Unparsed(logics.wikis.PageRating.control(locationLastVisited.location.name, Option(s).filter(_.isNotNullOrEmpty)))}
+                                        </td>
                                     } else if(s.isNullOrEmpty) {
                                         <td></td>
-                                    } else if(seqHeader(i) == "Name") {
+                                    } else if(seqHeader(i) == columns.name) {
                                         // The page's address, not its name: a name written as an address --
                                         // `javascript:...` is a name a page can have -- was followed as one
                                         // until 2026-12-01.
@@ -176,12 +186,12 @@
                                         } else {
                                             <td>{locationLastVisited.location.name}</td>
                                         }
-                                    } else if(seqHeader(i) == "Score") {
+                                    } else if(seqHeader(i) == columns.score) {
                                         <td>
                                             <span class="circle" style={s"background-color: ${locationLastVisited.location.fillColor};"}></span>
                                             {s}
                                         </td>
-                                    } else if(seqHeader(i) == "Address") {
+                                    } else if(seqHeader(i) == columns.address) {
                                             <td><a href={locationLastVisited.location.urlMap} target="_blank" rel="noopener">{locationLastVisited.location.address}</a></td>
                                     } else if(s.startsWith("http")){
                                         // Only the words that are web addresses: the cell starting with one
@@ -253,12 +263,21 @@
                 window.AhaWiki.Tablesorter.setUp($('#' + mapTableId), {
                     widthFixed : true,
                     widgetOptions : {
-                        filter_onlyAvail : 'Category',
+                        filter_onlyAvail : 'onlyAvail',
                         filter_matchType : { 'input': 'match', 'select': 'exact' },
                         filter_functions : {
-                            ".Tag" : true,
-                            ".Category" : true,
-                            ".Score" : {
+                            @for(select <- columns.selects) {
+                            @Html(logics.HtmlJson.string("." + select)) : true,
+                            }
+                            @* A cell of several values, joined with ", ", is picked by any one of them. *@
+                            @for((column, options) <- columns.anyOf) {
+                            @Html(logics.HtmlJson.string("." + column)) : {
+                                @for(option <- options) {
+                                @Html(logics.HtmlJson.string(option)) : function(e, n, f, i, $r, c, data) { return (', ' + e + ', ').indexOf(@Html(logics.HtmlJson.string(", " + option + ", "))) >= 0; },
+                                }
+                            },
+                            }
+                            @Html(logics.HtmlJson.string("." + columns.score)) : {
                                 @for(i <- 9 to 1 by -1) {
                                 ">=@i" : function(e, n, f, i, $r, c, data) { return n >= @i; },
                                 }

@@ -86,6 +86,7 @@ object InterpreterQuery extends TraitInterpreter {
     } else {
       val body = spec.view match {
         case "list" => renderList(spec, result.rows, rateable)
+        case "map" => renderMap(spec, result.rows, rateable)
         case _ => renderTable(spec, result.rows, rateable)
       }
       // Only `limit` makes the rows fewer than the total now.
@@ -189,6 +190,58 @@ object InterpreterQuery extends TraitInterpreter {
     if (open) sb.append("</ul>")
     sb.result()
   }
+
+  private val WebAddress = """(?i)^https?://\S+$""".r
+
+  /**
+   * The rows on a map, with the table a `#!Map` has under it (InterpreterMap.draw), since 2026-12-22:
+   * each page at its `address`, coloured by its `ratingValue`, and its rating set from the table as
+   * from a table view. The columns are the page's name and what `show` names, under those names;
+   * the map's filter links (`?ratingValue=>=6&keywords=술`) use them as well.
+   *
+   * A Korean address is stored as itself and as each step up to it (`서울특별시`, `서울특별시 마포구`
+   * …, InterpreterSchema), so the map takes the longest. A cell of web addresses is written with
+   * spaces between them, which the map draws as numbered links; other values with commas.
+   *
+   * A column whose values are all short words -- `keywords`, `servesCuisine`, the days of
+   * `openingHours` -- gets a drop-down of them, and a row is picked by any one of its values. The
+   * rest get the field for typing in, as a `#!Map`'s `Comment` does.
+   */
+  private def renderMap(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String =
+    InterpreterMap.missingKeys match {
+      case Some(why) => MacroError.toHtmlString(s"Query - $why")
+      case None =>
+        val header = "Name" +: spec.show
+        def address(row: Row): String = shown(row, QueryEngine.AddressProp).maxByOption(_.length).getOrElse("")
+        def text(row: Row, prop: String): String = prop match {
+          case QueryEngine.AddressProp => address(row)
+          case _ =>
+            val values = shown(row, prop)
+            values.mkString(if (values.nonEmpty && values.forall(WebAddress.matches)) " " else ", ")
+        }
+        val locations = rows.map(row => InterpreterMap.Location(
+          name = row.page,
+          exists = true,
+          address = address(row),
+          scoreRaw = row.first(PageRating.RatingValue).getOrElse(""),
+          raw = row.page +: spec.show.map(prop => text(row, prop)),
+        ))
+        val dropDowns = spec.show.filterNot(prop => prop == PageRating.RatingValue || prop == QueryEngine.AddressProp).flatMap { prop =>
+          val values = rows.flatMap(row => shown(row, prop))
+          if (values.nonEmpty && values.forall(v => v.length <= 20 && !WebAddress.matches(v))) Some(prop -> values.distinct.sorted)
+          else None
+        }
+        val query = header.flatMap(h => wikiContext.requestWrapper.getQueryString(h).filter(_.nonEmpty).map(h -> _)).toMap
+        InterpreterMap.draw("", "", header, locations, query, InterpreterMap.Columns(
+          name = "Name",
+          score = PageRating.RatingValue,
+          address = QueryEngine.AddressProp,
+          selects = Seq.empty,
+          onlyAvailable = Seq.empty,
+          anyOf = dropDowns,
+          rateable = rateable,
+        ))
+    }
 
   override def toSeqLink(content: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = Seq()
 }

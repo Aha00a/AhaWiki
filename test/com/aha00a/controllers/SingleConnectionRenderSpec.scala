@@ -84,6 +84,25 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
     Seq("Pool", "Somewhere 1", "Place", "map-marker", "10").mkString("\t"),
   ).mkString("\n")
 
+  // A #!Query drawn as a map (view map, 2026-12-22): it reads the pages' facts and then draws as a
+  // #!Map does, two uses of the connection one after the other.
+  private val eateryContent = Seq(
+    "[[[#!Schema Restaurant",
+    "address\tSomewhere 1",
+    "keywords\tlunch\tdinner",
+    "]]]",
+    "[[[#!Schema Rating",
+    "ratingValue\t7.5",
+    "reviewBody\tquery-map-marker",
+    "]]]",
+  ).mkString("\n")
+  private val eateriesContent = Seq(
+    "[[[#!Query Restaurant",
+    "show\tratingValue\tkeywords\treviewBody",
+    "view\tmap",
+    "]]]",
+  ).mkString("\n")
+
   override def beforeAll(): Unit = {
     super.beforeAll()
     app.injector.instanceOf[play.api.db.Database].withConnection { implicit connection =>
@@ -106,6 +125,11 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
         .on("content" -> mapContent).execute()
       SQL("INSERT INTO PageMeta (site, name, revision) VALUES (61, 'Places', 1)").execute()
       SQL("INSERT INTO GeocodeCache (address, lat, lng) VALUES ('Somewhere 1', 37.55, 126.92)").execute()
+      Seq("Eatery" -> eateryContent, "Eateries" -> eateriesContent).foreach { case (name, content) =>
+        SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (61, {name}, 1, NOW(), 61, '127.0.0.1', '', {content})")
+          .on("name" -> name, "content" -> content).execute()
+        SQL("INSERT INTO PageMeta (site, name, revision) VALUES (61, {name}, 1)").on("name" -> name).execute()
+      }
     }
     TestApplication.resetMemoryCaches()
     // In production the access-log filter resolves the site before the action opens its
@@ -120,7 +144,7 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
     implicit val wikiActors: models.WikiActors = app.injector.instanceOf[models.WikiActors]
     val calculator = app.injector.instanceOf[services.ServicePageCalculator]
     val site = models.tables.Site(61, "SingleConnection", "SingleConnection", host)
-    Seq("Other", "Pool", "Places").foreach(name => calculator.calculate(site, name))
+    Seq("Other", "Pool", "Places", "Eatery", "Eateries").foreach(name => calculator.calculate(site, name))
   }
 
   override def afterAll(): Unit = {
@@ -171,6 +195,27 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
         val html = contentAsString(result)
         html must include("map-marker")
         mustNotHaveStarved(html)
+      }
+    }
+
+    "draw a #!Query as a map on the one connection too, its pages placed and their values in the table" in {
+      for (loggedIn <- Seq(false, true)) withClue(s"loggedIn=$loggedIn: ") {
+        val result = get("/w/Eateries", loggedIn)
+        status(result) mustBe OK
+        val html = contentAsString(result)
+        mustNotHaveStarved(html)
+        html must include("query-map-marker")
+        html must include("""<a href="/w/Eatery">Eatery</a>""")
+        // Placed by the stored coordinates of its address (nudged a few metres either way), and
+        // coloured by its rating.
+        html must include("\"lat\": 37.5")
+        html must include("7.5")
+        // Its values, joined in the order a #!Query has them (sorted), and a drop-down whose
+        // options are each value by itself.
+        html must include("dinner, lunch")
+        html must include("\".keywords\" : {")
+        html must include("\"dinner\" : function")
+        html must include("1 page(s)")
       }
     }
 

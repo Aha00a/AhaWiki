@@ -66,12 +66,41 @@ object InterpreterMap extends TraitInterpreter {
     }
   }
 
-  override def toHtmlString(content: String)(implicit wikiContext: ContextWikiPage): String = {
-    val pageContent: PageContent = PageContent(content)
+  /**
+   * Which of a map's columns the drawing reads for what, and which get a drop-down filter.
+   *
+   * A `#!Map` names its columns itself (`Name`, `Score`, `Address`, `Tag`, `Category`), and those
+   * are the defaults. A `#!Query` drawn as a map (InterpreterQuery, `view map`, since 2026-12-22)
+   * names them by the properties it shows -- `ratingValue`, `address`, `keywords` -- and its cells
+   * may hold several values each, so its drop-downs are given their options and pick a row when any
+   * one of its values is the one chosen (`anyOf`). A `Tag` cell holds one value, and tablesorter
+   * gathers the options from the cells (`selects`).
+   *
+   * `rateable` are the rows whose rating the reader may set from the table, as from a #!Query
+   * table (PageRating.control); a `#!Map`'s rows are not pages' ratings and have none.
+   */
+  case class Columns(
+    name: String = "Name",
+    score: String = "Score",
+    address: String = "Address",
+    selects: Seq[String] = Seq("Tag", "Category"),
+    onlyAvailable: Seq[String] = Seq("Category"),
+    anyOf: Seq[(String, Seq[String])] = Seq.empty,
+    rateable: Set[String] = Set.empty,
+  )
+
+  /** Why there is no map, or None when the site has the keys for Google's APIs. */
+  def missingKeys(implicit wikiContext: ContextWikiPage): Option[String] = {
     val geocodingKey = wikiContext.applicationConf.AhaWiki.google.credentials.api.Geocoding.key()
     val mapJavaScriptApiKey = wikiContext.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key()
-    if(geocodingKey.isNullOrEmpty || mapJavaScriptApiKey.isNullOrEmpty){
-      return MacroError.toHtmlString(s"[[[#!Map Error - Please setup Geocoding and MapsJavaScriptAPI key in your application.conf]]]")
+    if (geocodingKey.isNullOrEmpty || mapJavaScriptApiKey.isNullOrEmpty) Some("Please setup Geocoding and MapsJavaScriptAPI key in your application.conf")
+    else None
+  }
+
+  override def toHtmlString(content: String)(implicit wikiContext: ContextWikiPage): String = {
+    val pageContent: PageContent = PageContent(content)
+    if (missingKeys.isDefined) {
+      return MacroError.toHtmlString(s"[[[#!Map Error - ${missingKeys.get}]]]")
     }
 
     val (seqHeader, seqLocation) = parse(pageContent)
@@ -82,6 +111,25 @@ object InterpreterMap extends TraitInterpreter {
       return MacroError.toHtmlString("[[[#!Map Error - The first line has to name the columns, and needs at least Name or Address.]]]")
     }
 
+    val query: Map[String, String] = "Name,Score,Tag,Category,Comment,Address".split(",")
+      .map(q => (q, wikiContext.requestWrapper.getQueryString(q).getOrElse(""))).filter(_._2.isNotNullOrEmpty).toMap
+    draw(pageContent.argument.getOrElse(0, ""), pageContent.argument.getOrElse(1, ""), seqHeader, seqLocation, query, Columns())
+  }
+
+  /**
+   * The map and its table, for the locations given: each one's point from the stored coordinates of
+   * its address (asked of Google when there are none yet), and its visits from the date pages that
+   * link to its name. A `#!Map` and a `#!Query` drawn as a map both come here.
+   */
+  def draw(
+    url: String,
+    sheetName: String,
+    seqHeader: Seq[String],
+    seqLocation: Seq[Location],
+    query: Map[String, String],
+    columns: Columns,
+  )(implicit wikiContext: ContextWikiPage): String = {
+    val mapJavaScriptApiKey = wikiContext.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key()
     wikiContext.withConnection { implicit connection =>
       implicit val site: Site = wikiContext.site
 
@@ -102,15 +150,14 @@ object InterpreterMap extends TraitInterpreter {
 
         LocationLatLngDstMaxMinCount(location, latLng, mapDstMaxMinCount.getOrElse(location.name, null))
       })
-      val query: Map[String, String] = "Name,Score,Tag,Category,Comment,Address".split(",")
-        .map(q => (q, wikiContext.requestWrapper.getQueryString(q).getOrElse(""))).filter(_._2.isNotNullOrEmpty).toMap
       views.html.Wiki.map(
         mapJavaScriptApiKey,
-        pageContent.argument.getOrElse(0, ""),
-        pageContent.argument.getOrElse(1, ""),
+        url,
+        sheetName,
         seqHeader,
         seqLocationWithCalculatedField,
-        query
+        query,
+        columns,
       ).toString()
     }
   }

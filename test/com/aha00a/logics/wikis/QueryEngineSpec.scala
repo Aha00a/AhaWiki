@@ -210,6 +210,14 @@ class QueryEngineSpec extends AnyFreeSpec {
     assert(s.props === Seq("score", "birthPlace", "birthDate"))
   }
 
+  "a map reads where each page is and its rating, shown or not" in {
+    val map = QueryEngine.parse(Seq("Restaurant"), Seq(Seq("show", "keywords"), Seq("view", "map"))).toOption.get
+    assert(map.view === "map")
+    assert(map.props === Seq("keywords", "address", "ratingValue"))
+    val shown = QueryEngine.parse(Seq("Restaurant"), Seq(Seq("show", "ratingValue", "address"), Seq("view", "map"))).toOption.get
+    assert(shown.props === Seq("ratingValue", "address"))
+  }
+
   "displayValues" - {
     "drops a year-month that is only the start of a full date of the same property" in {
       assert(QueryEngine.displayValues(Seq("1972-10", "1972-10-17")) === Seq("1972-10-17"))
