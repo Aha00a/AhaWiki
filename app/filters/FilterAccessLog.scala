@@ -12,6 +12,7 @@ import logics.ApplicationConf
 import logics.SessionLogic
 import logics.SiteLogic
 import logics.security.IpRateLimiter
+import logics.security.RobotsTxt
 import logics.security.UriAttackDetector
 import models.tables.IpDeny
 import models.tables.Site
@@ -49,21 +50,24 @@ class FilterAccessLog @Inject()(
   private val accessLogSampleRate = applicationConf.AhaWiki.accessLog.sampleRate().max(0.0).min(1.0)
 
   private def logRequest(method: String, status: Int, duration: Long, remoteAddress: String, uri: String, url: String, userAgent: String): Unit = {
-    if (shouldLogAccessLog(status, uri)) {
-      logger.info(Seq(f"${duration}%,12dms", method.padRight(7), status, remoteAddress.padRight(15), url, userAgent).mkString("\t"))
-    }
+    if (shouldLogAccessLog(status, uri)) logLine(method, status, duration, remoteAddress, url, userAgent)
   }
+
+  private def logLine(method: String, status: Int, duration: Long, remoteAddress: String, url: String, userAgent: String): Unit =
+    logger.info(Seq(f"${duration}%,12dms", method.padRight(7), status, remoteAddress.padRight(15), url, userAgent).mkString("\t"))
 
   private def shouldSkipAccessLogUri(uri: String): Boolean =
     uri.startsWith("/public/") || uri.startsWith("/assets/")
 
+  private def sampled(): Boolean = Random.nextDouble() <= accessLogSampleRate
+
   private def shouldLogAccessLog(status: Int, uri: String): Boolean =
-    !shouldSkipAccessLogUri(uri) && (status >= 400 || Random.nextDouble() <= accessLogSampleRate)
+    !shouldSkipAccessLogUri(uri) && (status >= 400 || sampled())
 
   private def shouldInsertAccessLog(status: Int): Boolean =
     if (300 <= status && status < 400) false
     else if (400 <= status)            true
-    else                               Random.nextDouble() <= accessLogSampleRate
+    else                               sampled()
 
   private def makeInsert(status: Int, duration: Int, ipDenySeq: Option[Long] = None)
                         (implicit site: Site, rh: RequestHeader): ActorAccessLog.Insert =
@@ -109,6 +113,21 @@ class FilterAccessLog @Inject()(
     logRequest(rh.method, FORBIDDEN, duration, rh.remoteAddressWithXRealIp, rh.uri, url, rh.userAgent.getOrElse(""))
     if (!shouldSkipAccessLogUri(rh.uri)) onLog(duration)
     Future.successful(Results.Forbidden)
+  }
+
+  // What robots.txt asks a crawler not to fetch, asked for by one that names itself. Written down at
+  // the sample rate, as a page read is, and with no WARN: some 20,000 to 60,000 a day in December
+  // 2026, each the expected answer to a known crawler. Written in full, as every other 403 is, they
+  // would have been most of the access log and of AccessLog. The address is not banned: the same
+  // crawlers fetch what robots.txt allows from the same addresses.
+  private def refuseAsRobotsTxtAsks(startTime: Long)(implicit site: Site, rh: RequestHeader): Future[Result] = {
+    if (!shouldSkipAccessLogUri(rh.uri) && sampled()) {
+      val duration = (System.currentTimeMillis - startTime).toInt
+      val url = s"${rh.scheme}://${rh.host}${FilterAccessLog.loggable(rh.uri)}"
+      logLine(rh.method, FORBIDDEN, duration, rh.remoteAddressWithXRealIp, url, rh.userAgent.getOrElse(""))
+      enqueue(makeInsert(FORBIDDEN, duration))
+    }
+    Future.successful(Results.Forbidden(FilterAccessLog.RobotsTxtRefusal))
   }
 
   override def apply(nextFilter: RequestHeader => Future[Result])(requestHeader: RequestHeader): Future[Result] = {
@@ -176,6 +195,10 @@ class FilterAccessLog @Inject()(
       rejectWithTarpit("UriAttack", startTime) { duration =>
         enqueueAndDeny(makeInsert(FORBIDDEN, duration), url)
       }
+    } else if (!isWhitelisted && RobotsTxt.refuses(rh.userAgent.getOrElse(""), uri)) {
+      // Before the rate limiter, so that a request answered at no cost does not count towards
+      // banning the address: the ban is for what costs.
+      refuseAsRobotsTxtAsks(startTime)
     } else if (!isWhitelisted && ipRateLimiter.recordAndCheck(remoteAddress, uri)) {
       rejectImmediately("RateLimit", startTime) { duration =>
         enqueueAndDeny(makeInsert(FORBIDDEN, duration), s"RateLimit:$remoteAddress")
@@ -203,6 +226,9 @@ object FilterAccessLog {
    */
   def loggable(uri: String): String =
     if (uri.startsWith("/google/oauth/")) uri.takeWhile(_ != '?') else uri
+
+  /** The body of the 403 a crawler gets for what robots.txt disallows, for whoever runs it to read. */
+  val RobotsTxtRefusal: String = "Disallowed by /robots.txt\n"
 
   // A tarpit has to answer before anything between it and the bot gives up on the connection.
   // Until 2026-10-02 it held for 1 to 6 or 11 minutes, and the server closes a connection idle for

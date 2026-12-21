@@ -200,5 +200,56 @@ class FilterAccessLogRequestSpec extends PlaySpec with GuiceOneAppPerSuite with 
       result.header.headers.get("Request-Time") mustBe defined
       nothingWasWrittenFor("/w/Read", after = "/w/AfterRead")
     }
+
+    // Some 20,000 to 60,000 a day in December 2026; written in full they would have been most of
+    // the log (FilterAccessLog.refuseAsRobotsTxtAsks).
+    "be a crawler's request that robots.txt disallows, when the sample rate is 0" in {
+      val reached = reaches("/w/Sampled?action=history", "203.0.113.31", Crawler)
+
+      reached mustBe false
+      nothingWasWrittenFor("/w/Sampled?action=history", after = "/w/AfterSampled")
+    }
+  }
+
+  // RobotsTxtSpec holds which User-Agents and addresses; here, what the filter does with them. Each
+  // from an address of its own that is not whitelisted -- the loopback always is -- so that none
+  // counts towards another's rate limit.
+  private val Crawler = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))"
+  private val Browser = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+
+  /** Whether the request got as far as the application; the filter's own answer is kept in `answer`. */
+  private var answer: Option[Result] = None
+  private def reaches(uri: String, address: String, userAgent: String): Boolean = {
+    var reached = false
+    val result = await(through(
+      request(uri, "X-Real-IP" -> address, USER_AGENT -> userAgent),
+      _ => { reached = true; Future.successful(Results.Ok) },
+    ))
+    answer = Some(result)
+    reached
+  }
+
+  "a crawler that names itself" should {
+    "be answered 403 by the filter for what robots.txt disallows, and say why" in {
+      reaches("/w/Page?action=history", "203.0.113.32", Crawler) mustBe false
+      answer.map(_.header.status) mustBe Some(FORBIDDEN)
+      answer.map(result => contentAsString(Future.successful(result))) mustBe Some(FilterAccessLog.RobotsTxtRefusal)
+    }
+
+    "reach the application for what it allows" in {
+      reaches("/w/Page", "203.0.113.33", Crawler) mustBe true
+    }
+
+    "reach it from a whitelisted address, which skips every refusal of the filter" in {
+      var reached = false
+      await(through(request("/w/Page?action=history", USER_AGENT -> Crawler), _ => { reached = true; Future.successful(Results.Ok) }))
+      reached mustBe true
+    }
+  }
+
+  "a browser" should {
+    "reach the application for what robots.txt disallows: it asks crawlers, not readers" in {
+      reaches("/w/Page?action=history", "203.0.113.34", Browser) mustBe true
+    }
   }
 }

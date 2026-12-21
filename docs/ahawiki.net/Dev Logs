@@ -39,7 +39,7 @@ sudo awk '/Unexpected exception\[NoSuchElementException/{f=1;next}
 
 === 접근 로그의 상태 칸으로 세기
 
-애플리케이션까지 간 요청은 `FilterAccessLog` 가 한 줄씩 적는다 — 걸린 시간, 메서드, 상태, 주소, URL, 브라우저를 탭으로 나눠서. 400 이상은 전부, 그 밖은 표본만(`AhaWiki.accessLog.sampleRate`) 적고, `/public/`·`/assets/` 는 적지 않는다. 같은 것이 `AccessLog` 표에도 한 행씩 들어가고(3xx 는 넣지 않는다), 관리 화면의 AccessLog 가 그 표를 읽는다.
+애플리케이션까지 간 요청은 `FilterAccessLog` 가 한 줄씩 적는다 — 걸린 시간, 메서드, 상태, 주소, URL, 브라우저를 탭으로 나눠서. 400 이상은 전부, 그 밖은 표본만(`AhaWiki.accessLog.sampleRate`) 적고, `/public/`·`/assets/` 는 적지 않는다. 400 이상 가운데 하나만 표본으로 적는다 — 스스로 크롤러라 밝힌 User-Agent 가 robots.txt 가 막은 주소를 요청해 받은 403 이다(2026-12-21, [Dev BotDetection] «robots.txt»). 같은 것이 `AccessLog` 표에도 한 행씩 들어가고(3xx 는 넣지 않는다), 관리 화면의 AccessLog 가 그 표를 읽는다.
 
 '''예외로 끝난 요청은 2026-12-05 부터 500 으로 적는다.''' 그 전에는 아무것도 적지 않았다. 필터는 응답에서 상태를 읽는데, 예외로 끝난 요청에는 필터가 볼 응답이 없다 — 500 은 필터 바깥의 오류 처리기가 만든다. 그래서 500 이 난 날에도 접근 로그와 표의 5xx 는 0건이었다(아래 12-05 절에서 그렇게 잘못 셌다). 그날 뒤의 로그는 이렇게도 센다.
 

@@ -70,38 +70,9 @@ class Home @Inject() (
     Redirect(AhaWikiConfig().site.favicon(), FOUND).withHeaders(CACHE_CONTROL -> "public, max-age=3600")
   }
 
-  // `/*?action=` is the history, blame, raw, diff and edit screens of every page. They were already
-  // noindex and linked nofollow; this is for a crawler that reads robots.txt before fetching. A `?`
-  // inside a page name is %3F in its address, so no page is left out with them.
+  // The rules are logics.security.RobotsTxt's, which FilterAccessLog holds a crawler to as well.
   def robotsTxt: Action[AnyContent] = Action { implicit request =>
-    val robots =
-      s"""User-agent: Linguee
-         |Disallow: /
-         |
-         |User-agent: SemrushBot
-         |Disallow: /
-         |
-         |User-agent: SemrushBot-SA
-         |Disallow: /
-         |
-         |User-agent: *
-         |Allow: /
-         |Disallow: /Admin
-         |Disallow: /api/
-         |Disallow: /actions/
-         |Disallow: /account
-         |Disallow: /login
-         |Disallow: /logout
-         |Disallow: /ws/
-         |Disallow: /dev/
-         |Disallow: /preview
-         |Disallow: /search
-         |Disallow: /*?action=
-         |
-         |Sitemap: https://${request.host}/sitemap.xml
-         |""".stripMargin
-
-    Ok(robots).as("text/plain; charset=utf-8")
+    Ok(logics.security.RobotsTxt.text(request.host)).as("text/plain; charset=utf-8")
   }
 
   def sitemapXml: Action[AnyContent] = Action { implicit request =>

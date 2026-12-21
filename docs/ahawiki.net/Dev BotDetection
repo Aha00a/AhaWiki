@@ -21,20 +21,24 @@
   │
   ├─[3] UriAttackDetector.isAttack? ─YES─► ban() + IpDeny 등록(async) + tarpit(20~55초) + 403
   │
-  ├─[4] IpRateLimiter.recordAndCheck? YES─► ban() + IpDeny 등록(async) + 즉시 403
+  ├─[4] RobotsTxt.refuses? ───────────YES─► 즉시 403 (차단 없음, 표본만 기록)
+  │         (스스로 크롤러라 밝힌 User-Agent 가 robots.txt 가 막은 주소를 요청)
   │
-  └─[5] 정상 처리
+  ├─[5] IpRateLimiter.recordAndCheck? YES─► ban() + IpDeny 등록(async) + 즉시 403
+  │
+  └─[6] 정상 처리
 ]]]
 
 === 단계별 설명
 
- * '''`[0]` 화이트리스트''': `AhaWiki.ipWhitelist` 에 있는 주소는 `[1]`~`[4]` 를 모두 건너뛴다. '''`IpDeny` 행이 남아 있어도 그렇다''' — 그래서 차단을 푸는 가장 빠른 방법은 행을 지우는 것이 아니라 여기에 넣는 것이다. 예전에는 `[2]` 가 이 검사보다 먼저라 한 번 등록된 주소는 화이트리스트로도 풀 수 없었고, 서버 자신의 EIP 가 두 달 막혀 있었다. 루프백 세 주소는 설정이 아니라 `logics.ApplicationConf.AlwaysWhitelisted` 에 있어서 사이트 conf 가 지울 수 없다.
- * '''`[1]` 인메모리 ban 확인''': `IpRateLimiter.knownBanned` 셋을 조회한다. DB 없음. `[2]`~`[4]`에서 차단된 IP가 재요청하면 여기서 바로 잡힌다.
+ * '''`[0]` 화이트리스트''': `AhaWiki.ipWhitelist` 에 있는 주소는 `[1]`~`[5]` 를 모두 건너뛴다. '''`IpDeny` 행이 남아 있어도 그렇다''' — 그래서 차단을 푸는 가장 빠른 방법은 행을 지우는 것이 아니라 여기에 넣는 것이다. 예전에는 `[2]` 가 이 검사보다 먼저라 한 번 등록된 주소는 화이트리스트로도 풀 수 없었고, 서버 자신의 EIP 가 두 달 막혀 있었다. 루프백 세 주소는 설정이 아니라 `logics.ApplicationConf.AlwaysWhitelisted` 에 있어서 사이트 conf 가 지울 수 없다.
+ * '''`[1]` 인메모리 ban 확인''': `IpRateLimiter.knownBanned` 셋을 조회한다. DB 없음. `[2]`·`[3]`·`[5]` 에서 차단된 IP가 재요청하면 여기서 바로 잡힌다.
  * '''`[·]` 인메모리 clean 캐시''': `knownClean` 에 있으면 `[2]` 의 DB 조회를 건너뛴다. TTL 은 `cleanTtlMs`(현재 60초). 정상 방문자가 매 요청마다 `IpDeny` 를 조회하지 않게 하는 것이 목적이다.
  * '''`[2]` IpDeny DB 조회''': 서버 재시작 전에 등록된 차단 IP를 처리한다. 행은 `IpDeny.Retention` 이 지나면 지워지므로 영구 차단은 아니다. 조회 결과가 있으면 `ban()`을 호출해 이후 요청은 `[1]`에서 처리되도록 캐시한다. 결과가 없으면 `markClean()` 으로 60초 동안 `knownClean` 에 넣는다 — `[·]` 는 여기서만 채워진다.
  * '''`[3]` UriAttackDetector''': WordPress·phpinfo 등 알려진 공격 URI를 차단한다. 탐지 즉시 `ban()`을 호출해 actor가 DB에 쓰기 전 같은 IP의 재요청을 `[1]`에서 막는다. `IpDeny` 등록 메시지는 tarpit 이 끝난 뒤(20~55초 뒤)에야 actor 로 간다 — 그 사이 재시작하면 행이 남지 않는다. `/public/`·`/assets/` 요청에서 잡힌 경우는 AccessLog 와 함께 IpDeny 등록도 건너뛴다(`shouldSkipAccessLogUri`).
- * '''`[4]` IpRateLimiter.recordAndCheck''': 고속 요청 또는 페이지만 긁는 패턴을 탐지한다. tarpit 없이 즉시 응답한다(고볼륨 봇에 tarpit을 걸면 서버 커넥션이 쌓임). 등록 메시지의 조건은 `[3]` 과 같다.
- * '''tarpit''': `after(delay, scheduler)` + 지연 응답. 스레드는 잡히지 않지만 TCP 커넥션은 열려 있다. `[1]``[2]` 와 `[3]` 에 쓰고, `[4]` 만 tarpit 없이 바로 403 이다.
+ * '''`[4]` robots.txt''': 스스로 크롤러라고 밝힌 User-Agent 가 robots.txt 가 막은 주소를 요청하면 바로 403 이다(2026-12-21). 주소는 차단하지 않는다. 아래 «robots.txt» 절.
+ * '''`[5]` IpRateLimiter.recordAndCheck''': 고속 요청 또는 페이지만 긁는 패턴을 탐지한다. tarpit 없이 즉시 응답한다(고볼륨 봇에 tarpit을 걸면 서버 커넥션이 쌓임). 등록 메시지의 조건은 `[3]` 과 같다.
+ * '''tarpit''': `after(delay, scheduler)` + 지연 응답. 스레드는 잡히지 않지만 TCP 커넥션은 열려 있다. `[1]``[2]` 와 `[3]` 에 쓰고, `[4]`·`[5]` 는 tarpit 없이 바로 403 이다.
   * '''시간은 20~55초다(`FilterAccessLog.TarpitMax`).''' 서버가 연결을 끊는 유휴 시간(`play.server.http.idleTimeout`, 기본 75초)과 nginx 의 기본 `proxy_read_timeout`(60초) 아래여야 한다. 2026-10-02 까지는 1~6분(공격 URI 는 1~11분)이었고, 그래서 거의 모든 tarpit 이 403 이 아니라 75초째의 연결 리셋으로 끝났다. 프록시는 리셋을 그 인스턴스의 장애로 세어 잠시 빼고, 요청을 다른 인스턴스로 다시 보낸다 — 거기서도 tarpit 에 걸려 75초 뒤 리셋된다. 차단된 봇 하나로 두 대가 다 빠졌고, 그동안 일반 독자도 502 를 받았다. 2026-10-01 하루에 75초짜리 502 가 360건, "no live upstreams" 가 248건이었다. 이 상한이 유휴 시간 아래인지는 `FilterAccessLogSpec` 이 실제 설정을 읽어 확인한다.
   * 바꾼 뒤 하루 넘게 지나 다시 셌다(2026-10-03 14:25, nginx 로그에서 위키 호스트만). 배포한 10-02 05:45 를 기준으로 그 전 다섯 시간 남짓에 75초짜리 502 151건과 "no live upstreams" 71건, 그 뒤 32시간에 둘 다 0건이다. 그 뒤에 위키 upstream 이 낸 오류는 배포 재시작 순간의 `connect() failed`(프록시가 다른 대로 넘긴다)와 WebSocket 끊김뿐이다.
 
@@ -83,6 +87,44 @@
  * `contains` 목록: `/wp-admin`, `/wp-login.php`, `/phpinfo.php`, `/xmlrpc.php` 등
  * 정규식: `.php` 파일 경로 전반 (`(?i)^/[a-z0-9._=-]{1,64}\.php...`)
 
+== robots.txt
+
+규칙은 `logics.security.RobotsTxt` 한 곳에 있다. `/robots.txt` 는 그것을 글로 내보내고(`Home.robotsTxt`), `[4]` 는 같은 규칙으로 요청을 거른다(2026-12-21). 그 전에는 규칙이 robots.txt 의 글에만 있어서, 그 파일을 읽는 수집기에게만 닿았다.
+
+=== 왜 넣었나
+
+ * '''`meta-webindexer` 는 robots.txt 를 읽지 않는다.''' 2026-12-14~21 접근 로그에서, 스스로 크롤러라 밝힌 User-Agent 가 robots.txt 가 막은 주소를 요청한 것이 하루 2만~6만 건이었고(2xx 는 표본을 표본율로 되돌려 센 값), 거의 전부 `meta-webindexer` 였다. 나머지는 `meta-externalagent`·`ClaudeBot` 과 Googlebot 몇 건.
+ * 요청한 것: 모든 페이지의 편집 화면(로그인이 없어 앱이 403 으로 답하던 것), history·diff·raw·blame, 그리고 `/api/` — 스크립트를 돌리는 수집기가 페이지를 그리면 페이지의 스크립트가 부르는 것이다.
+ * 서버가 한가할 때 넣었다(load 0.3). 급해서가 아니라, 아무도 읽지 않을 화면을 그리는 일을 덜고 접근 로그를 그 소음에서 건지려고.
+
+=== 누구를 붙잡나
+
+ * '''이름으로만 가린다. 주소로 가리지 않는다.''' 같은 주소들이 robots.txt 가 허락한 페이지도 가져가고, 2026-11-08 의 수집기는 약 2,000 개 /16 대역에서 왔다([Dev Page]). 그래서 이 403 은 주소를 차단하지 않고 `IpDeny` 에도 쓰지 않는다.
+ * 크롤러인지는 User-Agent 가 스스로 대는 이름(`RobotsTxt.names`)으로 본다 — 괄호 밖의 낱말, 괄호 안의 `이름/버전`, `compatible` 이라고 적은 괄호 안의 낱말. 그 이름의 한 마디가 `bot`·`crawler`·`spider`·`indexer` 로 끝나면 크롤러다(`Googlebot`, `meta-webindexer`, `Slackbot-LinkExpanding`). 이름이 그렇게 끝나지 않는 크롤러는 막힌 주소를 요청한 것이 로그에 보였을 때만 `KnownCrawlers` 에 넣는다 — 지금은 `meta-externalagent` 하나.
+  * 주소의 낱말은 이름이 아니다. `+https://openai.com/bot`·`+claudebot@anthropic.com` 같은 연락처를 먼저 지운다.
+  * 기계를 설명하는 괄호의 낱말도 이름이 아니다. `(Linux; Android 10; CUBOT X30)` 은 휴대폰이고, 제조사 이름이 bot 으로 끝난다.
+ * '''사람을 대신해 가져오는 에이전트는 크롤러가 아니다.''' `ChatGPT-User`·`Claude-User`·`Perplexity-User` 는 robots.txt 가 묶지 않는다 — RFC 9309 는 크롤러의 규칙이다. [AiAgent] 가 알려 주는 대로 에이전트가 `/api/v1/` 을 부르는 길이 이것으로 막히면 안 된다. 동기화·MCP 스크립트(`node`)와 `curl` 도 이름을 대지 않으니 걸리지 않는다.
+ * robots.txt 가 이름으로 부르는 수집기(`Linguee`·`SemrushBot`·`SemrushBot-SA`)는 그 묶음의 규칙을 따른다. 셋 다 `Disallow: /` 라 모든 주소가 403 이다. `/robots.txt` 자체는 늘 허락한다.
+ * 규칙은 RFC 9309 대로 읽는다. 맞는 규칙 가운데 가장 긴 것이 정하고, 길이가 같으면 Allow 가 이긴다. `*` 는 아무 글자열, 끝의 `$` 는 주소의 끝이다. 경로와 질의(`?` 뒤)를 함께 맞춘다 — `/*?action=` 이 그래야 맞는다.
+ * 화이트리스트(`[0]`)의 주소는 걸리지 않는다. 다른 단계와 같다.
+ * 어떤 User-Agent 가 걸리고 어떤 것이 안 걸리는지는 운영 로그의 실제 User-Agent 로 `RobotsTxtSpec` 이 확인한다. 필터가 그것으로 무엇을 하는지는 `FilterAccessLogRequestSpec`.
+
+=== 치르는 것
+
+ * '''링크 미리보기.''' 메신저의 미리보기 봇(`TelegramBot`·`Slackbot-LinkExpanding`·`Twitterbot`·`Discordbot`)도 이름이 bot 이라, 누가 `?action=history` 나 `/search?q=…` 주소를 붙여 넣으면 미리보기 카드가 나오지 않는다. 주소는 그대로 열린다. 8일 동안 `TelegramBot` 의 그런 요청이 8건이었다. 페이지 주소(`/w/…`)의 미리보기는 그대로이고, og:image 도 막힌 주소를 가리키지 않는다(바깥 주소나 `/public/`). `facebookexternalhit` 은 이름이 bot 이 아니어서 걸리지 않는다.
+
+=== 기록
+
+ * '''표본만 적는다.''' 다른 403 은 모두 적지만([Dev Logs]), 이것은 2xx 처럼 `AhaWiki.accessLog.sampleRate` 만큼만 로그와 `AccessLog` 에 적고 WARN 줄도 남기지 않는다(`FilterAccessLog.refuseAsRobotsTxtAsks`). 하루 수만 건이 모두 아는 수집기에 대한 예상된 답이라, 다 적으면 접근 로그의 대부분이 된다 — 12-20 의 로그 줄 62,649 개 가운데 14,763 개가 이미 이 요청들이었다(그때는 2xx 표본과 앱이 낸 403).
+ * '''`[5]` 앞에 둔다.''' 비용 없이 답한 요청은 그 주소의 요청 빈도에 세지 않는다. 차단은 비용이 드는 요청을 위한 것이다.
+ * 응답 본문은 `Disallowed by /robots.txt` 한 줄이다(`FilterAccessLog.RobotsTxtRefusal`). 수집기를 돌리는 쪽이 읽으라고.
+
+=== 하지 않은 것
+
+ * '''주소 차단.''' 위 «이름으로만 가린다».
+ * '''tarpit.''' `[5]` 와 같은 이유다 — 많이 오는 수집기를 붙잡아 두면 연결이 쌓인다.
+ * '''익명의 history·blame 막기.''' 2026-11-08 소유자가 두기로 했다([Dev Page]). 이것은 사람이 아니라 스스로 크롤러라 밝힌 것만 붙잡는다.
+
 == IpDeny (DB)
 
 `models.tables.IpDeny`
@@ -98,7 +140,7 @@
 2026-10-11 부터 운영은 평소 한 대이고, 둘째 인스턴스는 배포 동안만 뜬다([Dev Deploying] «평소에는 한 대, 배포 때만 두 대»). 그 전에는 둘이 동시에 요청을 받았다. `IpRateLimiter` 의 창·`knownBanned`·`knownClean` 은 인스턴스마다 따로라서, 이 페이지의 흐름은 인스턴스 하나가 보는 것이다. 아래는 둘이 함께 받는 동안의 이야기다 — 지금은 배포 중 받는 쪽이 바뀌는 순간뿐이다.
 
  * '''임계값은 인스턴스마다 센다.''' 프록시가 요청을 나눠 보내면 한 인스턴스가 보는 것은 그 주소 요청의 일부다. 두 인스턴스에 고르게 가면 위 탐지 패턴의 수보다 대략 두 배를 보내야 걸린다 — 2026-10-11 까지 그랬다. 한 대가 받는 지금은 위 수 그대로 걸린다.
- * '''한쪽이 잡은 주소를 다른 쪽이 아는 길은 `IpDeny` 행뿐이다.''' `[4]` 는 곧바로 행을 쓰지만(actor, 비동기), 다른 인스턴스가 그 주소를 `knownClean` 에 넣어 두었다면 그것이 끝날 때까지(`cleanTtlMs`) DB 를 다시 보지 않는다. `[3]` 은 tarpit 이 끝난 뒤에야 행을 쓰므로, 그 1분이 안 되는 동안 다른 인스턴스는 그 주소의 공격 URI 가 아닌 요청을 정상으로 처리한다.
+ * '''한쪽이 잡은 주소를 다른 쪽이 아는 길은 `IpDeny` 행뿐이다.''' `[5]` 는 곧바로 행을 쓰지만(actor, 비동기), 다른 인스턴스가 그 주소를 `knownClean` 에 넣어 두었다면 그것이 끝날 때까지(`cleanTtlMs`) DB 를 다시 보지 않는다. `[3]` 은 tarpit 이 끝난 뒤에야 행을 쓰므로, 그 1분이 안 되는 동안 다른 인스턴스는 그 주소의 공격 URI 가 아닌 요청을 정상으로 처리한다.
 
 행이 쓰이고 나면 양쪽이 모두 막으므로, 이 틈은 1분 남짓이다(`cleanTtlMs` 60초와 tarpit 중 긴 쪽). 차단 기간과 견줄 크기는 아니다.
 
@@ -106,6 +148,7 @@
 
  * `app/filters/FilterAccessLog.scala`
  * `app/logics/security/IpRateLimiter.scala`
+ * `app/logics/security/RobotsTxt.scala`
  * `app/logics/security/UriAttackDetector.scala`
  * `app/models/tables/IpDeny.scala`
  * `app/actors/ActorAccessLog.scala`
