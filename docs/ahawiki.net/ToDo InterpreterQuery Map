@@ -30,7 +30,7 @@ Video	`subjectOf`
 
 == 할 일
  * [ ] 가 본 곳 가운데 아직 페이지가 없는 곳을 언제, 얼마나 옮길지 소유자가 정한다. 옮길 때는 2026-12-22 에 만든 21곳과 같은 모양이다. 죽은 링크는 웹 아카이브 사본으로 바꾸고, 사본이 없으면 넣지 않는다.
-  * [ ] 이미 만든 21곳에 `keywords` 를 넣고, «Related Web Pages» 블로그 링크를 `subjectOf` 로 옮긴다.
+  * [ ] 이미 만든 21곳의 «Related Web Pages» 블로그 링크를 `subjectOf` 로 옮긴다.
 
 == 한 것
  * [[CB(x)]] 2026-12-22 — 방문 수가 10을 넘는 21곳을 `Restaurant` 페이지로 만들었다(평점과 코멘트 포함).
@@ -38,3 +38,4 @@ Video	`subjectOf`
  * [[CB(x)]] 2026-12-22 — `#!Query … view map`. 그리기는 `#!Map` 과 하나(`InterpreterMap.draw`)이고, 열 제목은 속성 이름, 점의 색은 `ratingValue`, 한글 주소는 가장 긴 값이다. 평점은 표에서 고친다. 쓰는 법은 [InterpreterQuery] «지도».
  * [[CB(x)]] 2026-12-22 — 페이지에서 그린 지도는 따로 둔 페이지 [https://aha00a.com/w/Restaurants%20(Schema) Restaurants (Schema)] 다(소유자가 고름). Restaurants 첫머리에서 그리로 가는 줄을 두었다.
  * [[CB(x)]] 2026-12-22 — 드롭다운: 표가 스스로 정한 선택지(평점 `>=9`, 값 하나씩)를 2026-12-01 부터 칸의 글이 덮고 있던 것을 고쳤다([InterpreterMap]). 검사는 `test/manual/table-data-bars/`. 평점 단추는 표 보기와 같은 단추와 스크립트라 `test/manual/rating-edit/` 가 보고, 운영의 새 지도에서 열고 Escape 로 닫아 보았다.
+ * [[CB(x)]] 2026-12-22 — 시트의 Tag 를 `keywords` 로 넣었다. 시트에 있는 식당 페이지 22곳(만든 21곳과 원래 있던 한 곳)이고, Restaurant 블록의 `servesCuisine` 다음 줄이다. Restaurants (Schema) 는 `keywords` 열과 그 드롭다운을 보인다(소유자 «keywords 열도 보이게»). 시트에 없는 식당 페이지 셋은 그 칸이 비어 있다.
