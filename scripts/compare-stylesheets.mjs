@@ -143,6 +143,10 @@ async function compare(path, index) {
   if (after.error) return after;
 
   const { worse, moved } = verdict({ before, after });
+  // Taken now, while the checkout's stylesheets are in: the third measurement below puts the site's
+  // back. From 2026-12-19 (1b5038bf) to 12-21 it was taken after that, and every `after` picture
+  // was the page as it was before -- the same file, byte for byte, as its `before`.
+  const pictureAfter = pictureBefore && (worse.length || moved.length) ? await picture(after.height) : null;
   // A page that moved is measured a third time, with the site's own stylesheets back in place.
   // If it does not measure as it did at first, it is not the stylesheet that moved it: the page
   // changes by itself, or was not done when it was first measured -- which is what a computer
@@ -158,7 +162,6 @@ async function compare(path, index) {
     unsteady = [...differently.worse, ...differently.moved];
   }
   if (pictureBefore && (worse.length || moved.length)) {
-    const pictureAfter = await picture(after.height);
     const stem = join(shots, `${String(index + 1).padStart(4, '0')}-${readable(path).replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 80)}`);
     writeFileSync(`${stem}.before.png`, pictureBefore);
     if (pictureAfter) writeFileSync(`${stem}.after.png`, pictureAfter);
