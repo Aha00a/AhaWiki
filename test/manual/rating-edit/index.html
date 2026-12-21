@@ -11,6 +11,7 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
 <link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css">
 <link rel="stylesheet" href="../../../app/assets/less.css">
 <link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/interpreter.css">
 <script src="../../../public/vendor/jquery/jquery.min.js"></script>
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"></script>
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
@@ -74,6 +75,17 @@ window.fetch = function (url, options) {
 <tr><td><strong><a href="#latin">Oldboy (Movie 2003)</a></strong></td><td><button type="button" class="ratingEdit" title="Set the rating" data-page="Latin" data-rating="9.0">9.0</button></td><td class="several" id="dates"><a href="#d2">2003-11-21</a>, <a href="#d3">2013-11-21</a>, <a href="#d4">2023-08-16</a></td><td>박찬욱</td></tr>
 <tr><td><strong><a href="#short">기생충</a></strong></td><td><button type="button" class="ratingEdit" title="Set the rating" data-page="Short" data-rating="" aria-label="Set the rating of Short"></button></td><td><a href="#d5">2019-05-30</a></td><td>봉준호</td></tr>
 </tbody></table></div><div class="queryCount">3 page(s)</div></div></div>
+
+<!-- The table under a #!Query map (`view map`), as Wiki/map.scala.html writes a rating it can set:
+     the dot of the rating's colour, then PageRating.control, in a cell of its own class. The cells
+     around it are cut to what the check needs; nothing checks this copy against the template, so
+     change both together. In a box as narrow as the phone's text, so the column is squeezed. -->
+<div style="width: 266px"><div class="interpreterMap"><div class="tableArea"><table id="mapList" class="wikiTableSimple tablesorter"><thead><tr><th>Name</th><th>ratingValue</th><th>servesCuisine</th><th>address</th></tr></thead><tbody>
+<tr><td><a href="#mapped">고기쟁이</a></td><td class="ratingCell">
+    <span class="circle" style="background-color: #ff2500;"></span>
+    <button type="button" class="ratingEdit" title="Set the rating" data-page="Mapped" data-rating="9.4">9.4</button>
+</td><td>한우구이</td><td><a href="#where">서울특별시 마포구 망원동 473-5</a></td></tr>
+</tbody></table></div></div></div>
 </div>
 <pre id="result">running…</pre>
 <script>
@@ -305,6 +317,24 @@ window.fetch = function (url, options) {
     // desktop's table, it took 19px off the name column and put one name onto a second line.
     var roomy = getComputedStyle(document.getElementById('dates')).minWidth;
     check(roomy === 'auto' || roomy === '0px', 'in a window with room such a cell has no floor (' + roomy + ')');
+
+    // A #!Query map's rating stands beside its dot. Until 2026-12-22 the rule that makes a rating
+    // the whole cell to press made it a block, and the number went to the line under the dot.
+    var mapped = button('Mapped');
+    var dot = mapped.closest('td').querySelector('.circle');
+    var besideDot = function (el) {
+        var a = dot.getBoundingClientRect(), b = el.getBoundingClientRect();
+        return b.left >= a.right && b.top < a.bottom && b.bottom > a.top;
+    };
+    var where = function (el) { var r = el.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); };
+    check(besideDot(mapped), "in a map's table the rating is on its dot's line, after it (dot " + where(dot) + ', rating ' + where(mapped) + ')');
+    mapped.click();
+    var mappedField = field() && field().closest('.ratingField');
+    check(mappedField && owner() === mapped && besideDot(mappedField), 'and so is its field with its − and +, in a column as narrow as a phone gives (' + (mappedField ? where(mappedField) : 'no field') + ')');
+    var mappedSent = window.requests.length;
+    press('Escape');
+    await settle();
+    check(!field() && besideDot(mapped) && mapped.textContent === '9.4' && window.requests.length === mappedSent, 'Escape puts the rating back beside its dot, unchanged, and sends nothing');
 
     var failed = out.filter(function (line) { return line.indexOf('FAIL') === 0; }).length;
     out.push(failed ? 'FAIL — ' + failed + ' of ' + out.length : 'PASS — ' + out.length + ' checks');

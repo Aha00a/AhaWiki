@@ -171,7 +171,8 @@
                                     } else if(seqHeader(i) == columns.score && columns.rateable(locationLastVisited.location.name)) {
                                         // A page's rating, set from here as from a #!Query table (PageRating.control);
                                         // with none yet, the button is empty and the stylesheet draws a `+`.
-                                        <td>
+                                        // ratingCell keeps it on its dot's line (interpreter.less).
+                                        <td class="ratingCell">
                                             {if (s.isNotNullOrEmpty) <span class="circle" style={s"background-color: ${locationLastVisited.location.fillColor};"}></span> else scala.xml.NodeSeq.Empty}
                                             {scala.xml.Unparsed(logics.wikis.PageRating.control(locationLastVisited.location.name, Option(s).filter(_.isNotNullOrEmpty)))}
                                         </td>

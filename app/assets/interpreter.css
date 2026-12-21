@@ -64,6 +64,13 @@
   height: 10px;
   border-radius: 100%;
 }
+.AhaWiki .interpreterMap > .tableArea td.ratingCell {
+  white-space: nowrap;
+}
+.AhaWiki .interpreterMap > .tableArea td.ratingCell > button.ratingEdit:not([hidden]) {
+  display: inline-block;
+  width: auto;
+}
 .AhaWiki .interpreterMap > .tableArea .distance,
 .AhaWiki .interpreterMap > .tableArea .count {
   text-align: right;

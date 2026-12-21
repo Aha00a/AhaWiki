@@ -1,7 +1,7 @@
 # Rating edit harness
 
 Presses the ratings of a `#!Query` list and of a page's own Rating block with the real
-`AhaWiki.Rating.js`, `wiki.css` and tablesorter, without a server or a login, and checks what
+`AhaWiki.Rating.js`, `wiki.css`, `interpreter.css` and tablesorter, without a server or a login, and checks what
 setting a rating from where it is shown is for:
 
  * **How it stands**: drawn as the number it holds; with no rating an empty button whose `+` is the
@@ -28,6 +28,9 @@ setting a rating from where it is shown is for:
  * **A cell of several values**, in a frame 320px wide, since its rule asks about the window: five
    makers' names are five lines at the most, a column of one maker to a row stays as narrow as it
    was, and in the page's own wide window such a cell has no floor.
+ * **In a `#!Query` map's table** (`view map`) a rating stands on its dot's line, after the dot, and
+   so does its field with its − and +, in a column squeezed as narrow as a phone's; Escape puts it
+   back there.
 
 The phone came on 2026-12-19. A table is laid out as narrow as its words allow before its box
 scrolls, and a name's words are short: the name column was as wide as its heading, 89px, with a
@@ -41,11 +44,17 @@ page says `FAIL — 1 of 42`, the five names on 17 lines in a column 79px wide. 
 several values the server says (`InterpreterQuery`, class `several`), and `RatingSpec` pins that;
 the frame's markup is a copy, as the rest is.
 
+The map's rating came on 2026-12-22. In a table the button is a block the cell's width, to be
+pressed anywhere in the cell; the map's cell begins with the dot of the rating's colour, and the
+block put the number on the line under it. With `interpreter.css` as it was before the cell got
+its class (`td.ratingCell`, `interpreter.less`) the page says `FAIL — 3 of 46`, the dot at 761px
+and the number at 778px.
+
 The server is answered here by a few lines that stand in for `Wiki.rating`: `Locked` may not be
 edited, `Busy` is in conflict twice, everything else is rated as the server would. What the server
 really does is `RatingSpec`'s and `PageRatingSpec`'s.
 
-The markup is what `InterpreterQuery` and `InterpreterSchema` write for a reader who may edit,
+The markup is what `InterpreterQuery`, `InterpreterSchema` and `Wiki/map.scala.html` write for a reader who may edit,
 copied in. `RatingSpec` pins what they write; nothing checks that this copy matches it, so change
 both together.
 

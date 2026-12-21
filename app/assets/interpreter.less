@@ -67,6 +67,17 @@
 				height: 10px;
 				border-radius: 100%;
 			}
+			// A rating set from here (PageRating.control in Wiki/map.scala.html) stands beside its
+			// dot, and so does its field while open. wiki.less makes a rating in a cell a block the
+			// cell's width, to be pressed anywhere in it, and until 2026-12-22 that put the number on
+			// the line under the dot. Not when hidden: the field is in its place then.
+			td.ratingCell {
+				white-space: nowrap;
+				> button.ratingEdit:not([hidden]) {
+					display: inline-block;
+					width: auto;
+				}
+			}
 			.distance, .count {
 				text-align: right;
 			}
