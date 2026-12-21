@@ -40,16 +40,32 @@ object PageRating {
    */
   def toReviewJsonLd(parseResult: InterpreterSchema.ParseResult, pageUrl: Option[String], host: Option[String]): Option[JsObject] =
     InterpreterSchema.toJsonLdObject(parseResult).map { rating =>
-      val reviewRating = (rating - "@context") ++
-        (if ((rating \ "bestRating").isDefined) Json.obj() else Json.obj("bestRating" -> defaultBestRating))
+      // The block's lines are the Rating's, except those that say something of the Review itself.
+      val ofTheReview = JsObject(reviewKeys.toSeq.flatMap(key => (rating \ key).toOption.map(key -> _)))
+      val ofTheRating = reviewKeys.foldLeft(rating - "@context")(_ - _)
+      // A block may hold a review and no rating: its rating taken out from where it is shown (rate).
+      val reviewRating =
+        if ((ofTheRating \ RatingValue).toOption.isEmpty) Json.obj()
+        else Json.obj("reviewRating" -> (ofTheRating ++
+          (if ((ofTheRating \ BestRating).isDefined) Json.obj() else Json.obj(BestRating -> defaultBestRating))))
       Json.obj("@context" -> "https://schema.org", "@type" -> "Review") ++
         JsObject(Seq(
           pageUrl.map(url => "@id" -> JsString(s"$url#review")),
           pageUrl.map(url => "itemReviewed" -> Json.obj("@id" -> url)),
           host.map(h => "author" -> Json.obj("@id" -> JsonLdId.organization(h))),
         ).flatten) ++
-        Json.obj("reviewRating" -> reviewRating)
+        ofTheReview ++
+        reviewRating
     }
+
+  /**
+   * A Rating block's lines that belong to the Review rather than to its Rating: what the site wrote
+   * of the thing. aha00a.com's restaurants carry the comment of the Restaurants table so (2026-12-22),
+   * for that table to be made from their pages one day; the reviews written under a work's block, as
+   * the page's own text, are not moved into it.
+   */
+  val ReviewBody: String = "reviewBody"
+  val reviewKeys: Set[String] = Set(ReviewBody)
 
   val RatingValue: String = "ratingValue"
   private val BestRating = "bestRating"
@@ -152,7 +168,14 @@ object PageRating {
       rating match {
         case None => Right(Rated(text, None))
         case Some(found) => onLinesOfItsOwn(found).map { block =>
-          Rated((lines.take(block.lineStart - 1) ++ lines.drop(block.lineEnd)).mkString, None)
+          // A block that also holds a review keeps it, with the rating's line gone; one that holds
+          // only the rating goes whole. Until 2026-12-22 every block went, and a review with it.
+          if (found.parsed.seqSeqField.exists(_.headOption.exists(reviewKeys.contains)))
+            Rated(lines.zipWithIndex.collect {
+              case (line, i) if !(i >= block.lineStart && i < block.lineEnd - 1 && isRatingValueLine(line)) => line
+            }.mkString, None)
+          else
+            Rated((lines.take(block.lineStart - 1) ++ lines.drop(block.lineEnd)).mkString, None)
         }
       }
     } else {

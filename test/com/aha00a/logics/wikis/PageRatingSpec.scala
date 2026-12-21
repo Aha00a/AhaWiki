@@ -52,6 +52,12 @@ class PageRatingSpec extends AnyFreeSpec {
     assert(PageRating.rate(movie, "  ") === Right(Rated(movie, None)))
   }
 
+  "an empty rating keeps a block that holds a review, without the rating's line" in {
+    val reviewed = rated.replace("ratingValue\t9.0\n", "ratingValue\t9.0\nreviewBody\tWorth a second look\n")
+    assert(PageRating.rate(reviewed, "") === Right(Rated(reviewed.replace("ratingValue\t9.0\n", ""), None)))
+    assert(text(PageRating.rate(reviewed.replace("ratingValue\t9.0\n", ""), "7")) === reviewed.replace("ratingValue\t9.0\nreviewBody\tWorth a second look\n", "reviewBody\tWorth a second look\nratingValue\t7.0\n"))
+  }
+
   "the rest of a Rating block is kept" in {
     val withBest = rated.replace("ratingValue\t9.0", "# out of five\nbestRating\t5\nratingValue\t4.0")
     assert(text(PageRating.rate(withBest, "3.5")) === withBest.replace("ratingValue\t4.0", "ratingValue\t3.5"))

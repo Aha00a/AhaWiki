@@ -321,6 +321,10 @@ object InterpreterSchema extends TraitInterpreter {
                           <dd class="schemaFieldValue" property={property}>{
                             if (canRate) scala.xml.Unparsed(logics.wikis.PageRating.control(wikiContext.name, Some(v))) else scala.xml.Text(v)
                           }</dd>
+                        // A review's words are read, not followed: as a link each went to a list of the
+                        // one page that holds those words. Since 2026-12-22 (PageRating.reviewKeys).
+                        case v if logics.wikis.PageRating.reviewKeys.contains(key) =>
+                          <dd class="schemaFieldValue schemaFieldText" property={property}>{v}</dd>
                         case v if isDateKey(key) =>
                           <dd class="schemaFieldValue" property={property}>
                             {XML.loadString(AhaMarkLink(v).toHtmlString(pageNameSet))}

@@ -651,6 +651,15 @@ object InterpreterBlockUnit {
         assertEquals(markup.contains("<b>&lt;i&gt;Markup&lt;/i&gt;</b></p>"), true)
       }
 
+      // A review's words are drawn as words. As a link, as every other value is, each went to a
+      // list of the one page holding those words (2026-12-22, PageRating.reviewKeys).
+      {
+        val drawn = Interpreters.toHtmlString("[[[#!Schema Rating\nreviewBody\tSoup & dumplings\n]]]")(contextWikiPage)
+        assertEquals(drawn.contains("failed"), false)
+        assertEquals(drawn.contains("""<dd class="schemaFieldValue schemaFieldText" property="reviewBody">Soup &amp; dumplings</dd>"""), true)
+        assertEquals(drawn.contains("\"reviewBody\":\"Soup \\u0026 dumplings\""), true)
+      }
+
 
       assertEquals(
         InterpreterSchema.toSeqSchemaOrg(

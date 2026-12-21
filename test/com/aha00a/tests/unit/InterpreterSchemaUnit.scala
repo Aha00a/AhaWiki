@@ -176,6 +176,16 @@ object InterpreterSchemaUnit {
       val outOfFive = PageRating.toReviewJsonLd(ParseResult("Rating", Seq(Seq("ratingValue", "4"), Seq("bestRating", "5"))), None, None).get
       assertEquals((outOfFive \ "reviewRating" \ "bestRating").as[String], "5")
       assertEquals((outOfFive \ "itemReviewed").toOption, None)
+
+      // The block's reviewBody is the Review's words, not its Rating's (2026-12-22).
+      val commented = PageRating.toReviewJsonLd(ParseResult("Rating", Seq(Seq("ratingValue", "6.0"), Seq("reviewBody", "점점 맛이 없어져간다"))), None, None).get
+      assertEquals((commented \ "reviewBody").as[String], "점점 맛이 없어져간다")
+      assertEquals((commented \ "reviewRating" \ "reviewBody").toOption, None)
+      assertEquals((commented \ "reviewRating" \ "ratingValue").as[String], "6.0")
+      // A review whose rating was taken out where it is shown has words and no Rating.
+      val unrated = PageRating.toReviewJsonLd(ParseResult("Rating", Seq(Seq("reviewBody", "점점 맛이 없어져간다"))), None, None).get
+      assertEquals((unrated \ "reviewBody").as[String], "점점 맛이 없어져간다")
+      assertEquals((unrated \ "reviewRating").toOption, None)
     }
 
     {
