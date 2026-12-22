@@ -76,6 +76,10 @@ object InterpreterMap extends TraitInterpreter {
    * one of its values is the one chosen (`anyOf`). A `Tag` cell holds one value, and tablesorter
    * gathers the options from the cells (`selects`).
    *
+   * `openingHours` are the columns of opening hours, each cell the values with tabs between them:
+   * drawn read (OpeningHours) and filtered by the day of the week (InterpreterQuery, since 2026-12-23).
+   * A `#!Map`'s `영업시간` is the owner's own shorthand and stays text.
+   *
    * `rateable` are the rows whose rating the reader may set from the table, as from a #!Query
    * table (PageRating.control); a `#!Map`'s rows are not pages' ratings and have none.
    *
@@ -89,6 +93,7 @@ object InterpreterMap extends TraitInterpreter {
     selects: Seq[String] = Seq("Tag", "Category"),
     onlyAvailable: Seq[String] = Seq("Category"),
     anyOf: Seq[(String, Seq[String])] = Seq.empty,
+    openingHours: Seq[String] = Seq.empty,
     rateable: Set[String] = Set.empty,
     sorted: Option[(Int, Boolean)] = None,
   )

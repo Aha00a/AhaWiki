@@ -21,7 +21,7 @@ Score	`Rating` 블록의 `ratingValue`
 Comment	`Rating` 블록의 `reviewBody`	[InterpreterSchema] «Rating 블록»
 Category	`servesCuisine`	쉼표로 이은 값은 칸으로 나눈다
 Address	`address`	시·도부터 쓴 지번 주소
-영업시간	`openingHours`
+영업시간	`openingHours`	schema.org 의 꼴로 바꿔 쓴다. `화수목금토일 12~15.5, 17~20.5` 는 `Tu-Su 12:00-15:30` 과 `Tu-Su 17:00-20:30` 두 값이다. `.5` 는 30분, 24를 넘는 시각은 다음 날이다(`26` → `02:00`). 라스트 오더·격주 휴무처럼 그 꼴에 없는 것은 본문에 글로. [InterpreterSchema] «영업시간 (openingHours)»
 Tag	`keywords`	`밥`·`술`·`디저트`·`포장`·`빵`·`문`
 Web	`url` 또는 본문	공식 사이트·인스타그램은 `url`, 블로그 글·기사는 본문 `== Related Web Pages` 절에 `[주소 글쓴이 - 제목]` 줄로
 Video	본문	Web 의 블로그 글과 같은 절. `Restaurant` 에는 `video` 속성이 없다
@@ -40,3 +40,4 @@ Video	본문	Web 의 블로그 글과 같은 절. `Restaurant` 에는 `video` �
  * [[CB(x)]] 2026-12-22 — 페이지에서 그린 지도는 따로 둔 페이지 [https://aha00a.com/w/Restaurants%20(Schema) Restaurants (Schema)] 다(소유자가 고름). Restaurants 첫머리에서 그리로 가는 줄을 두었다.
  * [[CB(x)]] 2026-12-22 — 드롭다운: 표가 스스로 정한 선택지(평점 `>=9`, 값 하나씩)를 2026-12-01 부터 칸의 글이 덮고 있던 것을 고쳤다([InterpreterMap]). 검사는 `test/manual/table-data-bars/`. 평점 단추는 표 보기와 같은 단추와 스크립트라 `test/manual/rating-edit/` 가 보고, 운영의 새 지도에서 열고 Escape 로 닫아 보았다.
  * [[CB(x)]] 2026-12-22 — 시트의 Tag 를 `keywords` 로 넣었다. 시트에 있는 식당 페이지 22곳(만든 21곳과 원래 있던 한 곳)이고, Restaurant 블록의 `servesCuisine` 다음 줄이다. Restaurants (Schema) 는 `keywords` 열과 그 드롭다운을 보인다(소유자 «keywords 열도 보이게»). 시트에 없는 식당 페이지 셋은 그 칸이 비어 있다.
+ * [[CB(x)]] 2026-12-23 — `openingHours` 를 schema.org 의 꼴(`Mo-Sa 17:00-24:00`)로 쓰고, 엔진이 그 꼴을 읽어 한글로 그리게 했다(소유자가 고름). 지도의 표는 요일로 거른다. 값이 있던 식당 페이지 6곳을 그 꼴로 바꾸었고, 시트에는 영업시간이 있는데 페이지에는 없던 한 곳에 시트의 값을 넣었다. 시트의 영업시간 75칸 가운데 73칸은 이 꼴로 옮겨진다. 비정기 휴무인 한 칸은 옮길 수 없다. 요일만 있고 시간이 없는 한 칸은 시간을 알아야 한다(요일만 쓰면 하루 종일이 된다). 라스트 오더 둘과 격주 휴무 하나는 본문에 글로 써야 한다.

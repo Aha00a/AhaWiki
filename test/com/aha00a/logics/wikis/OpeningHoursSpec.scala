@@ -1,0 +1,78 @@
+package com.aha00a.logics.wikis
+
+import logics.wikis.OpeningHours
+import logics.wikis.OpeningHours.Line
+import logics.wikis.OpeningHours.Rule
+import org.scalatest.freespec.AnyFreeSpec
+
+/**
+ * How `openingHours` is read (`OpeningHours`): schema.org's form, a value at a time, and the lines
+ * a page and a #!Query draw from them. The values are those aha00a.com's restaurant pages and the
+ * Restaurants sheet hold, written in that form.
+ */
+class OpeningHoursSpec extends AnyFreeSpec {
+  private def shown(values: String*): Seq[String] = OpeningHours.lines(values).map(OpeningHours.text)
+
+  "a value of days and hours" - {
+    "reads its days as ISO counts them, Monday 1, and its hours in minutes" in {
+      assert(OpeningHours.parse("Mo-Sa 17:00-24:00") === Some(Rule(1 to 6, Seq(1020 -> 1440))))
+    }
+    "takes several hours, with or without a space after the comma" in {
+      assert(OpeningHours.parse("Mo-Fr 08:00-12:00,13:00-17:30") === Some(Rule(1 to 5, Seq(480 -> 720, 780 -> 1050))))
+      assert(OpeningHours.parse("Mo-Fr 08:00-12:00, 13:00-17:30") === OpeningHours.parse("Mo-Fr 08:00-12:00,13:00-17:30"))
+    }
+    "takes days one by one and in runs" in {
+      assert(OpeningHours.parse("Mo,Tu,Th-Su 15:00-23:00").map(_.days) === Some(Seq(1, 2, 4, 5, 6, 7)))
+    }
+    "takes a run round the end of the week" in {
+      assert(OpeningHours.parse("Fr-Mo 18:00-02:00").map(_.days) === Some(Seq(1, 5, 6, 7)))
+    }
+    "keeps hours that close the next day as written" in {
+      assert(OpeningHours.parse("Mo-Su 17:00-02:00") === Some(Rule(1 to 7, Seq(1020 -> 120))))
+    }
+  }
+
+  "a value of days alone is open all day on them, and one of hours alone on every day" in {
+    assert(OpeningHours.parse("Mo-Su") === Some(Rule(1 to 7, Seq.empty)))
+    assert(OpeningHours.parse("17:00-22:00") === Some(Rule(1 to 7, Seq(1020 -> 1320))))
+  }
+
+  "what the restaurant pages wrote before is not read" in {
+    Seq("T17:00/T24:00", "일요일 휴무", "월요일", "W-1", "09:00-21:30 LO", "Mo-Sa 25:00-26:00", "mo-sa 10:00-20:00", "")
+      .foreach(v => withClue(v)(assert(OpeningHours.parse(v) === None)))
+  }
+
+  "the days are named in the site's language, Monday first" in {
+    assert(OpeningHours.weekdays.map(_._1) === Seq("월", "화", "수", "목", "금", "토", "일"))
+  }
+
+  "the lines" - {
+    "name a run of three days or more by its ends" in {
+      assert(shown("Mo-Sa 17:00-24:00") === Seq("월–토 17:00–24:00"))
+      assert(shown("Mo-Su 10:00-21:00") === Seq("월–일 10:00–21:00"))
+    }
+    "name shorter runs day by day" in {
+      assert(shown("Sa,Su 12:00-23:00") === Seq("토·일 12:00–23:00"))
+      assert(shown("Mo,Tu,Th-Su 15:00-23:00") === Seq("월·화·목–일 15:00–23:00"))
+    }
+    "put the values of the same days on one line, earliest hours first" in {
+      assert(shown("Tu-Su 17:00-20:30", "Tu-Su 12:00-15:30") === Seq("화–일 12:00–15:30, 17:00–20:30"))
+      assert(OpeningHours.lines(Seq("Tu-Su 17:00-20:30", "Tu-Su 12:00-15:30")) ===
+        Seq(Right(Line("화–일", Seq("Tu-Su 12:00-15:30" -> "12:00–15:30", "Tu-Su 17:00-20:30" -> "17:00–20:30")))))
+    }
+    "come Monday's first" in {
+      assert(shown("Sa,Su 12:00-23:00", "Mo-Fr 17:00-23:00") === Seq("월–금 17:00–23:00", "토·일 12:00–23:00"))
+    }
+    "give days alone with no hours" in {
+      assert(shown("Fr,Sa") === Seq("금·토"))
+    }
+    "give a value that does not read as written, after the rest" in {
+      assert(shown("연중무휴", "Mo-Su 10:00-21:00") === Seq("월–일 10:00–21:00", "연중무휴"))
+    }
+  }
+
+  "the days open are those any value that reads says" in {
+    assert(OpeningHours.openDays(Seq("Mo-Fr 17:00-23:00", "Sa 12:00-23:00", "둘째 일요일 휴무")) === Seq(1, 2, 3, 4, 5, 6))
+    assert(OpeningHours.openDays(Seq("T17:00/T24:00")) === Seq.empty)
+  }
+}

@@ -90,6 +90,7 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
     "[[[#!Schema Restaurant",
     "address\tSomewhere 1",
     "keywords\tlunch\tdinner",
+    "openingHours\tSa,Su 12:00-23:00\tMo-Fr 17:00-23:00\tirregular",
     "]]]",
     "[[[#!Schema Rating",
     "ratingValue\t7.5",
@@ -98,7 +99,7 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
   ).mkString("\n")
   private val eateriesContent = Seq(
     "[[[#!Query Restaurant",
-    "show\tratingValue\tkeywords\treviewBody",
+    "show\tratingValue\tkeywords\treviewBody\topeningHours",
     "sort\tratingValue\tdesc",
     "view\tmap",
     "]]]",
@@ -216,10 +217,33 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
         html must include("dinner, lunch")
         html must include("\".keywords\" : {")
         html must include("\"dinner\" : function")
+        // Opening hours read (OpeningHours): a line for each set of days, Monday's first, what does
+        // not read as written; the days it opens for the filter, whose options are the week's days
+        // in its order.
+        html must include("""<td class="openingHours" data-days="1 2 3 4 5 6 7">월–금 17:00–23:00<br/>토·일 12:00–23:00<br/>irregular</td>""")
+        html must include("\".openingHours\" : {")
+        html must include("\"월\" : function")
+        html must include("openingHours filter-select-nosort")
+        html must not include "\"Mo-Fr 17:00-23:00\" : function"
         html must include("1 page(s)")
         // Sorted by the rating, downwards: the table says so, for its column to be marked.
         html must include("""data-sorted-column="1" data-sorted-order="1"""")
       }
+    }
+
+    "draw a place's opening hours read, each hours the value it came from for RDFa" in {
+      val html = contentAsString(get("/w/Eatery", loggedIn = false))
+      html must include("월–금 <span")
+      html must include("""content="Mo-Fr 17:00-23:00"""")
+      html must include(">17:00–23:00</span></dd>")
+      html must include("토·일 <span")
+      html must include("""content="Sa,Su 12:00-23:00"""")
+      // What does not read is shown as written, and is not a link to a page of that name.
+      html must include(">irregular</dd>")
+      html must not include "/w/irregular"
+      html must not include "/w/Mo-Fr"
+      // The JSON-LD has the values as written: they are schema.org's own form.
+      html must include("\"openingHours\":[\"Sa,Su 12:00-23:00\",\"Mo-Fr 17:00-23:00\",\"irregular\"]")
     }
 
     // scripts/compare-instances.sh sets aside a page that differs from itself, so until 2026-10-03,

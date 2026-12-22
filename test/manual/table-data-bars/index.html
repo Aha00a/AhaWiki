@@ -92,10 +92,10 @@ if (!new URLSearchParams(location.search).has('unescaped')) document.write('<scr
 
 <h2>A drop-down whose choices the table gives itself</h2>
 <p>A map's ratings and distances (Wiki/map.scala.html), and a #!Query map's columns of several values: the table is set up with filter_functions, and its drop-downs offer those choices, not the cells' text. From 2026-12-01 to 12-22 the drop-down source above took over these too, and a map's «>=9» was a list of ratings.</p>
-<table id="functions" class="wikiTableSimple"><thead><tr><th class="Name">Name</th><th class="Score">Score</th><th class="servesCuisine">servesCuisine</th></tr></thead><tbody>
-<tr><td>A</td><td>9.4</td><td>한우구이</td></tr>
-<tr><td>B</td><td>8.0</td><td>김치찌개, 삼겹살</td></tr>
-<tr><td>C</td><td>5.4</td><td>분식</td></tr></tbody></table>
+<table id="functions" class="wikiTableSimple"><thead><tr><th class="Name">Name</th><th class="Score">Score</th><th class="servesCuisine">servesCuisine</th><th class="openingHours filter-select-nosort">openingHours</th></tr></thead><tbody>
+<tr><td>A</td><td>9.4</td><td>한우구이</td><td class="openingHours" data-days="1 2 3 4 5 6">월–토 17:00–24:00</td></tr>
+<tr><td>B</td><td>8.0</td><td>김치찌개, 삼겹살</td><td class="openingHours" data-days="2 3 4 5 6 7">화–일 12:00–15:30, 17:00–20:30</td></tr>
+<tr><td>C</td><td>5.4</td><td>분식</td><td class="openingHours" data-days="1 2 3 4 5 6 7">월–일 10:00–21:00</td></tr></tbody></table>
 
 <h2>A #!Query table, sorted by the server</h2>
 <p>What InterpreterQuery writes for `sort contentReferenceTime desc`: the rows come sorted, and the table says by which column. That column's heading shows one arrow, downwards; the others show both, faint. Its first click turns the order round.</p>
@@ -271,9 +271,14 @@ async function check() {
     // A cell of several values is picked by any one of them, as InterpreterQuery's map writes it.
     const functions = document.getElementById('functions');
     const anyOf = value => e => (', ' + e + ', ').indexOf(', ' + value + ', ') >= 0;
+    // A column of opening hours is picked by a day, by the days its cell holds (1 is Monday), and
+    // offers the days in the week's order: its heading says filter-select-nosort.
+    const week = ['월', '화', '수', '목', '금', '토', '일'];
+    const opensOn = day => (e, n, f, i, $r) => (' ' + $r.children().eq(i).attr('data-days') + ' ').indexOf(' ' + day + ' ') >= 0;
     const own = { widgetOptions: { filter_matchType: { input: 'match', select: 'exact' }, filter_functions: {
         '.Score': { '>=9': (e, n) => n >= 9, '>=5': (e, n) => n >= 5 },
         '.servesCuisine': Object.fromEntries(['김치찌개', '분식', '삼겹살', '한우구이'].map(v => [v, anyOf(v)])),
+        '.openingHours': Object.fromEntries(week.map((name, k) => [name, opensOn(k + 1)])),
     } } };
     await new Promise(resolve => {
         $(functions).one('filterInit', resolve);
@@ -284,6 +289,7 @@ async function check() {
     const choices = select => [...select.options].map(o => o.text).filter(Boolean).sort();
     expect('own choices: the rating column offers >=9 and >=5', choices(ownDropDowns[0]), ['>=5', '>=9']);
     expect('own choices: a column of several values offers each value by itself', choices(ownDropDowns[1]), ['김치찌개', '분식', '삼겹살', '한우구이']);
+    expect('own choices: a column of opening hours offers the days in the week\'s order', [...ownDropDowns[2].options].map(o => o.text).filter(Boolean), week);
     const chooseOwn = (dropDown, value) => new Promise(resolve => {
         $(functions).one('filterEnd', () => resolve());
         dropDown.value = value;
@@ -293,6 +299,8 @@ async function check() {
     for (const [label, dropDown, value, rows] of [
         ['>=9 keeps the rows rated 9 or more', ownDropDowns[0], '>=9', ['A']],
         ['one value of two finds its row', ownDropDowns[1], '삼겹살', ['B']],
+        ['a day keeps the places open that day', ownDropDowns[2], '월', ['A', 'C']],
+        ['and another day others', ownDropDowns[2], '일', ['B', 'C']],
     ]) {
         const has = [...dropDown.options].some(o => o.value === value);
         if (has) await chooseOwn(dropDown, value);

@@ -1,0 +1,117 @@
+package logics.wikis
+
+import logics.AhaWikiConfig
+
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
+
+/**
+ * A place's `openingHours`, read as schema.org writes it: the days, then the hours on them.
+ *
+ *   openingHours	Tu-Su 12:00-15:30	Tu-Su 17:00-20:30
+ *
+ * Days are `Mo` `Tu` `We` `Th` `Fr` `Sa` `Su`, a run of them with `-` and several with `,`; hours
+ * are `HH:MM-HH:MM`, several with `,`. A value of days alone is open all day on them, and one of
+ * hours alone is open on every day. Hours that close earlier than they open close the next day
+ * (`Mo-Sa 18:00-02:00`), as Google reads them.
+ *
+ * Since 2026-12-23. Until then the property was words the engine did not read -- aha00a.com's
+ * restaurant pages wrote `T17:00/T24:00`, `일요일 휴무` and each open day, or `W-1`…`W-6` -- so a
+ * #!Query listed them as page links in the order of the alphabet, and the JSON-LD handed them to
+ * search engines as they were. The owner chose schema.org's own form over Korean shorthand the
+ * engine would have to define (`월화수목금토 17~24`, which the Restaurants sheet uses) and over
+ * `openingHoursSpecification` blocks, a block for every hours: the stored text is then what
+ * schema.org says it is, and the JSON-LD needs no converting.
+ *
+ * What the form cannot say -- a last order, a day off on the second and third Sunday, «irregular,
+ * call first» -- is written elsewhere on the page. A value that does not read is shown as written.
+ */
+object OpeningHours {
+  val Key = "openingHours"
+
+  private val Codes: Seq[String] = Seq("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
+  private val Day = Codes.mkString("(?:", "|", ")")
+  private val DayItem = s"""$Day(?:-$Day)?"""
+  private val Days = s"""$DayItem(?:,$DayItem)*""".r
+  private val Time = """(?:(?:[01]?\d|2[0-3]):[0-5]\d|24:00)"""
+  private val Hours = s"""($Time)-($Time)""".r
+  private val HoursList = s"""$Time-$Time(?:\\s*,\\s*$Time-$Time)*""".r
+
+  /** One value: its days (1 is Monday, 7 Sunday, as ISO counts them) and its hours on them, in minutes from midnight; none is all day. */
+  case class Rule(days: Seq[Int], hours: Seq[(Int, Int)])
+
+  def parse(value: String): Option[Rule] = {
+    // `Fr-Mo` goes round the end of the week.
+    def days(text: String): Seq[Int] = text.split(",").toSeq.flatMap { item =>
+      item.split("-").map(code => Codes.indexOf(code) + 1) match {
+        case Array(from, to) => (0 to (to - from + 7) % 7).map(step => (from - 1 + step) % 7 + 1)
+        case Array(only) => Seq(only)
+      }
+    }.distinct.sorted
+    def minutes(time: String): Int = time.split(":") match { case Array(h, m) => h.toInt * 60 + m.toInt }
+    def hours(text: String): Seq[(Int, Int)] =
+      Hours.findAllMatchIn(text).map(m => minutes(m.group(1)) -> minutes(m.group(2))).toSeq.sortBy(_._1)
+    val trimmed = value.trim
+    trimmed.split("""\s+""", 2).toSeq match {
+      case Seq(d @ Days(), h @ HoursList()) => Some(Rule(days(d), hours(h)))
+      case Seq(d @ Days()) => Some(Rule(days(d), Seq.empty))
+      case _ if HoursList.matches(trimmed) => Some(Rule(1 to 7, hours(trimmed)))
+      case _ => None
+    }
+  }
+
+  private val locale: Locale = Locale.forLanguageTag(AhaWikiConfig.ContentLanguage)
+
+  /** A day's short name in the site's language: `월`. The days are page content, so not the reader's language. */
+  def dayName(day: Int): String = DayOfWeek.of(day).getDisplayName(TextStyle.SHORT, locale)
+
+  /** The week's days, Monday first, with their names: a column of opening hours is filtered by them. */
+  val weekdays: Seq[(String, Int)] = (1 to 7).map(day => dayName(day) -> day)
+
+  /** `월–토`, `토·일`, `월·화·목–일`: a run of three days or more as its ends, the rest one by one. */
+  def daysLabel(days: Seq[Int]): String = {
+    val runs = days.foldLeft(Seq.empty[(Int, Int)]) {
+      case (init :+ ((from, to)), day) if day == to + 1 => init :+ (from -> day)
+      case (acc, day) => acc :+ (day -> day)
+    }
+    runs.flatMap {
+      case (from, to) if to - from >= 2 => Seq(s"${dayName(from)}–${dayName(to)}")
+      case (from, to) => (from to to).map(dayName)
+    }.mkString("·")
+  }
+
+  private def time(minutes: Int): String = f"${minutes / 60}%02d:${minutes % 60}%02d"
+
+  def hoursLabel(hours: Seq[(Int, Int)]): String = hours.map { case (from, to) => s"${time(from)}–${time(to)}" }.mkString(", ")
+
+  /**
+   * How the values read, a line for each set of days, Monday's first: `화–일` with the values that
+   * hold those days and the hours each says (`12:00–15:30`, `17:00–20:30`). A value of days alone
+   * has a line of its own with no hours. A value that does not read is a line of its own, `Left`.
+   */
+  case class Line(days: String, values: Seq[(String, String)])
+
+  def lines(values: Seq[String]): Seq[Either[String, Line]] = {
+    val parsed = values.map(v => v -> parse(v))
+    val read = parsed.collect { case (v, Some(rule)) => (v, rule) }
+      .groupBy { case (_, rule) => (rule.days, rule.hours.isEmpty) }
+      .toSeq
+      .sortBy { case ((days, allDay), _) => (days.headOption.getOrElse(8), allDay, days.size, days.mkString(",")) }
+      .map { case ((days, _), group) =>
+        Right(Line(daysLabel(days), group.sortBy(_._2.hours.headOption.map(_._1).getOrElse(0)).map { case (v, rule) => v -> hoursLabel(rule.hours) }))
+      }
+    read ++ parsed.collect { case (v, None) => Left(v) }
+  }
+
+  /** A line as text: `화–일 12:00–15:30, 17:00–20:30`. */
+  def text(line: Either[String, Line]): String = line match {
+    case Left(v) => v
+    case Right(Line(days, values)) =>
+      val hours = values.map(_._2).filter(_.nonEmpty).mkString(", ")
+      if (hours.isEmpty) days else s"$days $hours"
+  }
+
+  /** The days the values say the place is open on, for a filter that asks for a day. */
+  def openDays(values: Seq[String]): Seq[Int] = values.flatMap(parse).flatMap(_.days).distinct.sorted
+}

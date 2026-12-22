@@ -115,7 +115,8 @@
                 <thead>
                     <tr>
                         @for(headerName <- seqHeader) {
-                            @defining(if (columns.onlyAvailable.contains(headerName)) s"$headerName onlyAvail" else headerName) { headerClass =>
+                            @* A column of opening hours offers the days in the week's order, not the alphabet's. *@
+                            @defining(Seq(Some(headerName), Some("onlyAvail").filter(_ => columns.onlyAvailable.contains(headerName)), Some("filter-select-nosort").filter(_ => columns.openingHours.contains(headerName))).flatten.mkString(" ")) { headerClass =>
                             @if(query.isDefinedAt(headerName)) {
                                 <th rowspan="2" class="@headerClass" data-value="@(query(headerName))">@headerName</th>
                             } else {
@@ -178,6 +179,17 @@
                                         </td>
                                     } else if(s.isNullOrEmpty) {
                                         <td></td>
+                                    } else if(columns.openingHours.contains(seqHeader(i))) {
+                                        // Opening hours, read (logics.wikis.OpeningHours): a line for each set of
+                                        // days, and the days the place opens for the filter to ask. The values come
+                                        // with tabs between them (InterpreterQuery.renderMap).
+                                        val values = s.split("\t").toSeq
+                                        <td class="openingHours" data-days={logics.wikis.OpeningHours.openDays(values).mkString(" ")}>{
+                                            logics.wikis.OpeningHours.lines(values).map(logics.wikis.OpeningHours.text).zipWithIndex.flatMap {
+                                                case (line, 0) => Seq(scala.xml.Text(line))
+                                                case (line, _) => Seq(<br/>, scala.xml.Text(line))
+                                            }
+                                        }</td>
                                     } else if(seqHeader(i) == columns.name) {
                                         // The page's address, not its name: a name written as an address --
                                         // `javascript:...` is a name a page can have -- was followed as one
@@ -275,6 +287,15 @@
                             @Html(logics.HtmlJson.string("." + column)) : {
                                 @for(option <- options) {
                                 @Html(logics.HtmlJson.string(option)) : function(e, n, f, i, $r, c, data) { return (', ' + e + ', ').indexOf(@Html(logics.HtmlJson.string(", " + option + ", "))) >= 0; },
+                                }
+                            },
+                            }
+                            @* A column of opening hours is picked by a day of the week: a row whose place opens that
+                               day, by the days its cell holds in data-days (1 is Monday). *@
+                            @for(column <- columns.openingHours) {
+                            @Html(logics.HtmlJson.string("." + column)) : {
+                                @for((dayName, day) <- logics.wikis.OpeningHours.weekdays) {
+                                @Html(logics.HtmlJson.string(dayName)) : function(e, n, f, i, $r, c, data) { return (' ' + $r.children().eq(i).attr('data-days') + ' ').indexOf(' @day ') >= 0; },
                                 }
                             },
                             }

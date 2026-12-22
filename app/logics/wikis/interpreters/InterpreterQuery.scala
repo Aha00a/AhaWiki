@@ -1,6 +1,7 @@
 package logics.wikis.interpreters
 
 import com.aha00a.commons.Implicits._
+import logics.wikis.OpeningHours
 import logics.wikis.PageRating
 import logics.wikis.QueryEngine
 import logics.wikis.QueryEngine.Row
@@ -105,10 +106,14 @@ object InterpreterQuery extends TraitInterpreter {
   /** What a row shows for a property. */
   private def shown(row: Row, prop: String): Seq[String] = QueryEngine.displayValues(row.values.getOrElse(prop, Seq.empty))
 
-  /** A rating on a page the reader may edit is set from here, if it is one rating or none yet (PageRating.control). */
-  private def cell(row: Row, prop: String, rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
+  /**
+   * A rating on a page the reader may edit is set from here, if it is one rating or none yet (PageRating.control).
+   * Opening hours are read, a line for each set of days (OpeningHours), `lineBreak` between them.
+   */
+  private def cell(row: Row, prop: String, rateable: Set[String], lineBreak: String = "<br>")(implicit wikiContext: ContextWikiPage): String = {
     val values = shown(row, prop)
     if (prop == PageRating.RatingValue && values.size <= 1 && rateable(row.page)) PageRating.control(row.page, values.headOption)
+    else if (prop == OpeningHours.Key) OpeningHours.lines(values).map(line => OpeningHours.text(line).escapeHtml()).mkString(lineBreak)
     else values.map(value).mkString(", ")
   }
 
@@ -180,7 +185,7 @@ object InterpreterQuery extends TraitInterpreter {
       }
       if (!open) { sb.append("<ul>"); open = true }
       val extra = spec.show.flatMap { prop =>
-        val values = cell(row, prop, rateable)
+        val values = cell(row, prop, rateable, lineBreak = " / ")
         if (values.isEmpty) None else Some(s"""<span class="queryProp">${prop.escapeHtml()}</span> $values""")
       }
       sb.append("<li>").append(link(row.page))
@@ -203,9 +208,15 @@ object InterpreterQuery extends TraitInterpreter {
    * …, InterpreterSchema), so the map takes the longest. A cell of web addresses is written with
    * spaces between them, which the map draws as numbered links; other values with commas.
    *
-   * A column whose values are all short words -- `keywords`, `servesCuisine`, the days of
-   * `openingHours` -- gets a drop-down of them, and a row is picked by any one of its values. The
-   * rest get the field for typing in, as a `#!Map`'s `Comment` does.
+   * A column whose values are all short words -- `keywords`, `servesCuisine` -- gets a drop-down
+   * of them, and a row is picked by any one of its values. The rest get the field for typing in,
+   * as a `#!Map`'s `Comment` does.
+   *
+   * `openingHours` is read (OpeningHours), and its drop-down is the days of the week: a row is
+   * picked when its place opens on the day chosen. Its cell is handed to the map as the values with
+   * tabs between them, which no value holds, for the map to read them again: a value holds commas
+   * (`Sa,Su 12:00-23:00`). Until 2026-12-23 its drop-down was its values one by one, the days as
+   * words and `T17:00/T24:00`.
    */
   private def renderMap(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String =
     InterpreterMap.missingKeys match {
@@ -215,6 +226,7 @@ object InterpreterQuery extends TraitInterpreter {
         def address(row: Row): String = shown(row, QueryEngine.AddressProp).maxByOption(_.length).getOrElse("")
         def text(row: Row, prop: String): String = prop match {
           case QueryEngine.AddressProp => address(row)
+          case OpeningHours.Key => shown(row, prop).mkString("\t")
           case _ =>
             val values = shown(row, prop)
             values.mkString(if (values.nonEmpty && values.forall(WebAddress.matches)) " " else ", ")
@@ -226,7 +238,7 @@ object InterpreterQuery extends TraitInterpreter {
           scoreRaw = row.first(PageRating.RatingValue).getOrElse(""),
           raw = row.page +: spec.show.map(prop => text(row, prop)),
         ))
-        val dropDowns = spec.show.filterNot(prop => prop == PageRating.RatingValue || prop == QueryEngine.AddressProp).flatMap { prop =>
+        val dropDowns = spec.show.filterNot(prop => Set(PageRating.RatingValue, QueryEngine.AddressProp, OpeningHours.Key)(prop)).flatMap { prop =>
           val values = rows.flatMap(row => shown(row, prop))
           if (values.nonEmpty && values.forall(v => v.length <= 20 && !WebAddress.matches(v))) Some(prop -> values.distinct.sorted)
           else None
@@ -239,6 +251,7 @@ object InterpreterQuery extends TraitInterpreter {
           selects = Seq.empty,
           onlyAvailable = Seq.empty,
           anyOf = dropDowns,
+          openingHours = spec.show.filter(_ == OpeningHours.Key),
           rateable = rateable,
           sorted = spec.sortedColumn,
         ))

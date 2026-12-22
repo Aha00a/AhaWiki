@@ -37,6 +37,11 @@ argued from tablesorter's minified source when the numeric columns went in, by r
    `AhaWiki.Tablesorter.js` sets for escaping took those over from 2026-12-01: the rating filter
    listed the ratings, and a cell of two values was one choice. The table here is set up the way
    a map's is; with the file as it was before 2026-12-22 its four checks fail.
+   Since 2026-12-23 it also has a column of opening hours, as a `#!Query` map draws `openingHours`
+   (`logics.wikis.OpeningHours`): its drop-down offers the days of the week in the week's order --
+   its heading says `filter-select-nosort`, or tablesorter would sort them as text -- and a day
+   keeps the rows whose cell's `data-days` hold it. The filter functions here are written out as
+   `Wiki/map.scala.html` writes them; when that changes, change them here too.
 
  * **Setting the tables up moves nothing under them.** Each table carries the row the server
    draws in the filter row's place (`logics.wikis.TablesorterMarkup`), and

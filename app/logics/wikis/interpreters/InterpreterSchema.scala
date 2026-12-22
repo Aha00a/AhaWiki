@@ -250,6 +250,26 @@ object InterpreterSchema extends TraitInterpreter {
       .map(argument => scala.xml.Unparsed(MacroAttachment.toHtmlString(argument)))
       .getOrElse(scala.xml.NodeSeq.Empty)
 
+  /**
+   * A place's hours, read (OpeningHours): a line for each set of days -- `화–일 12:00–15:30,
+   * 17:00–20:30` -- where each hours is the value it came from for RDFa. Until 2026-12-23 each
+   * value was a link, and `T17:00/T24:00`, `일요일 휴무` and every open day were pages nobody wrote.
+   * A value that does not read is shown as written, and not as a link either.
+   */
+  private def renderOpeningHours(values: Seq[String], property: String): scala.xml.NodeSeq =
+    logics.wikis.OpeningHours.lines(values).flatMap {
+      case Left(v) =>
+        <dd class="schemaFieldValue" property={property}>{v}</dd>
+      case Right(line) if line.values.forall(_._2.isEmpty) =>
+        // Days alone, open all day on them: the days are the value.
+        <dd class="schemaFieldValue">{line.values.zipWithIndex.map { case ((v, _), i) =>
+          <span property={property} content={v}>{if (i == 0) line.days else ""}</span>
+        }}</dd>
+      case Right(line) =>
+        val hours = line.values.map { case (v, label) => <span property={property} content={v}>{label}</span> }
+        <dd class="schemaFieldValue">{scala.xml.Text(line.days + " ")}{hours.head}{hours.tail.flatMap(span => scala.xml.Text(", ") ++ span)}</dd>
+    }
+
   override def toHtmlString(content: String)(implicit wikiContext: ContextWikiPage): String = {
     import models.tables.Site
     implicit val site: Site = wikiContext.site
@@ -299,6 +319,8 @@ object InterpreterSchema extends TraitInterpreter {
                             <span property={pairKey}>{XML.loadString(AhaMarkLink(v2).toHtmlString(pageNameSet))}</span>
                           </dd>
                       }
+                    case None if key == logics.wikis.OpeningHours.Key =>
+                      renderOpeningHours(tail, property)
                     case None =>
                       tail.map {
                         case v if key == logics.PageColor.Key =>
