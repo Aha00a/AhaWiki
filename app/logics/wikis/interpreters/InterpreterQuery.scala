@@ -113,7 +113,7 @@ object InterpreterQuery extends TraitInterpreter {
   private def cell(row: Row, prop: String, rateable: Set[String], lineBreak: String = "<br>")(implicit wikiContext: ContextWikiPage): String = {
     val values = shown(row, prop)
     if (prop == PageRating.RatingValue && values.size <= 1 && rateable(row.page)) PageRating.control(row.page, values.headOption)
-    else if (prop == OpeningHours.Key) OpeningHours.lines(values).map(line => OpeningHours.text(line).escapeHtml()).mkString(lineBreak)
+    else if (prop == OpeningHours.Key) OpeningHours.lines(values).map(OpeningHours.html).mkString(lineBreak)
     else values.map(value).mkString(", ")
   }
 

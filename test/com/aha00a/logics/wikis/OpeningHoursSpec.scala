@@ -58,7 +58,15 @@ class OpeningHoursSpec extends AnyFreeSpec {
     "put the values of the same days on one line, earliest hours first" in {
       assert(shown("Tu-Su 17:00-20:30", "Tu-Su 12:00-15:30") === Seq("화–일 12:00–15:30, 17:00–20:30"))
       assert(OpeningHours.lines(Seq("Tu-Su 17:00-20:30", "Tu-Su 12:00-15:30")) ===
-        Seq(Right(Line("화–일", Seq("Tu-Su 12:00-15:30" -> "12:00–15:30", "Tu-Su 17:00-20:30" -> "17:00–20:30")))))
+        Seq(Right(Line("화–일", Seq("Tu-Su 12:00-15:30" -> Seq("12:00–15:30"), "Tu-Su 17:00-20:30" -> Seq("17:00–20:30"))))))
+    }
+    "keep each part whole in HTML: the days and each hours, a line breaking only between them" in {
+      assert(OpeningHours.lines(Seq("Mo-Fr 08:00-12:00,13:00-17:30")).map(OpeningHours.html) === Seq(
+        """<span class="openingHoursPart">월–금</span> <span class="openingHoursPart">08:00–12:00,</span> <span class="openingHoursPart">13:00–17:30</span>"""))
+      // The comma goes with the hours before it: a comma of its own was a line of its own.
+      assert(OpeningHours.lines(Seq("Tu-Su 17:00-20:30", "Tu-Su 12:00-15:30")).collect { case Right(line) => OpeningHours.drawn(line) } ===
+        Seq(Seq("Tu-Su 12:00-15:30" -> Seq("12:00–15:30,"), "Tu-Su 17:00-20:30" -> Seq("17:00–20:30"))))
+      assert(OpeningHours.lines(Seq("<b>irregular</b>")).map(OpeningHours.html) === Seq("&lt;b&gt;irregular&lt;/b&gt;"))
     }
     "come Monday's first" in {
       assert(shown("Sa,Su 12:00-23:00", "Mo-Fr 17:00-23:00") === Seq("월–금 17:00–23:00", "토·일 12:00–23:00"))

@@ -263,11 +263,15 @@ object InterpreterSchema extends TraitInterpreter {
       case Right(line) if line.values.forall(_._2.isEmpty) =>
         // Days alone, open all day on them: the days are the value.
         <dd class="schemaFieldValue">{line.values.zipWithIndex.map { case ((v, _), i) =>
-          <span property={property} content={v}>{if (i == 0) line.days else ""}</span>
+          <span class={logics.wikis.OpeningHours.PartClass} property={property} content={v}>{if (i == 0) line.days else ""}</span>
         }}</dd>
       case Right(line) =>
-        val hours = line.values.map { case (v, label) => <span property={property} content={v}>{label}</span> }
-        <dd class="schemaFieldValue">{scala.xml.Text(line.days + " ")}{hours.head}{hours.tail.flatMap(span => scala.xml.Text(", ") ++ span)}</dd>
+        // Each part kept whole, a line breaking only between them (OpeningHours.PartClass).
+        def part(text: String): scala.xml.Elem = <span class={logics.wikis.OpeningHours.PartClass}>{text}</span>
+        def spaced(nodes: Seq[scala.xml.NodeSeq]): scala.xml.NodeSeq =
+          nodes.zipWithIndex.flatMap { case (node, 0) => node; case (node, _) => scala.xml.Text(" ") ++ node }
+        val hours = logics.wikis.OpeningHours.drawn(line).map { case (v, labels) => <span property={property} content={v}>{spaced(labels.map(part))}</span>: scala.xml.NodeSeq }
+        <dd class="schemaFieldValue">{spaced(part(line.days) +: hours)}</dd>
     }
 
   override def toHtmlString(content: String)(implicit wikiContext: ContextWikiPage): String = {

@@ -871,6 +871,9 @@
 .AhaWiki .wikiContent div.InterpreterQuery.empty {
   color: var(--color-muted);
 }
+.AhaWiki .wikiContent .openingHoursPart {
+  white-space: nowrap;
+}
 .AhaWiki .wikiContent button.ratingEdit {
   margin: 0;
   padding: 0;
@@ -1870,6 +1873,9 @@
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery.empty {
   color: var(--color-muted);
+}
+.AhaWiki .paperContent .page .pageContent .openingHoursPart {
+  white-space: nowrap;
 }
 .AhaWiki .paperContent .page .pageContent button.ratingEdit {
   margin: 0;

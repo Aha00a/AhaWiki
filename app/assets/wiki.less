@@ -752,6 +752,14 @@
 			}
 		}
 
+		// Opening hours read (logics.wikis.OpeningHours): the days and each hours are kept whole, and
+		// a line breaks only between them -- after `화–일`, after a comma. Until 2026-12-23 a line
+		// broke after any dash, and a #!Query map's table at a desktop's width had `17:00–` above
+		// `24:00`. Both the page's block and a #!Query's cells draw them so.
+		.openingHoursPart {
+			white-space: nowrap;
+		}
+
 		// A rating that is set where it is shown (PageRating.control, AhaWiki.Rating.js): in a #!Query
 		// list and in a page's own Rating block, for a reader who may edit the page. The button is
 		// drawn as the number it holds, with a dotted line under the number to say it can be pressed.

@@ -185,10 +185,7 @@
                                         // with tabs between them (InterpreterQuery.renderMap).
                                         val values = s.split("\t").toSeq
                                         <td class="openingHours" data-days={logics.wikis.OpeningHours.openDays(values).mkString(" ")}>{
-                                            logics.wikis.OpeningHours.lines(values).map(logics.wikis.OpeningHours.text).zipWithIndex.flatMap {
-                                                case (line, 0) => Seq(scala.xml.Text(line))
-                                                case (line, _) => Seq(<br/>, scala.xml.Text(line))
-                                            }
+                                            scala.xml.Unparsed(logics.wikis.OpeningHours.lines(values).map(logics.wikis.OpeningHours.html).mkString("<br>"))
                                         }</td>
                                     } else if(seqHeader(i) == columns.name) {
                                         // The page's address, not its name: a name written as an address --

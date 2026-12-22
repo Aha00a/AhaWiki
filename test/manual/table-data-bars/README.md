@@ -43,6 +43,12 @@ argued from tablesorter's minified source when the numeric columns went in, by r
    keeps the rows whose cell's `data-days` hold it. The filter functions here are written out as
    `Wiki/map.scala.html` writes them; when that changes, change them here too.
 
+ * **Opening hours in a narrow column** keep their days and each hours whole, the comma with the
+   hours before it: a cell 90px wide breaks only between them (`.openingHoursPart`, `wiki.less`).
+   The day the hours were first drawn, a map's table at a desktop's width had `17:00–` above
+   `24:00`, and a comma between two parts stood on a line of its own. Without the rule each part
+   breaks onto two to four lines; the last check makes sure the box is narrow enough to show that.
+
  * **Setting the tables up moves nothing under them.** Each table carries the row the server
    draws in the filter row's place (`logics.wikis.TablesorterMarkup`), and
    `AhaWiki.Tablesorter.setUp` -- what a page calls -- takes it away as the widget puts its own in.

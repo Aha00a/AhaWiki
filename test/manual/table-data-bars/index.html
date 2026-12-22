@@ -93,9 +93,13 @@ if (!new URLSearchParams(location.search).has('unescaped')) document.write('<scr
 <h2>A drop-down whose choices the table gives itself</h2>
 <p>A map's ratings and distances (Wiki/map.scala.html), and a #!Query map's columns of several values: the table is set up with filter_functions, and its drop-downs offer those choices, not the cells' text. From 2026-12-01 to 12-22 the drop-down source above took over these too, and a map's «>=9» was a list of ratings.</p>
 <table id="functions" class="wikiTableSimple"><thead><tr><th class="Name">Name</th><th class="Score">Score</th><th class="servesCuisine">servesCuisine</th><th class="openingHours filter-select-nosort">openingHours</th></tr></thead><tbody>
-<tr><td>A</td><td>9.4</td><td>한우구이</td><td class="openingHours" data-days="1 2 3 4 5 6">월–토 17:00–24:00</td></tr>
-<tr><td>B</td><td>8.0</td><td>김치찌개, 삼겹살</td><td class="openingHours" data-days="2 3 4 5 6 7">화–일 12:00–15:30, 17:00–20:30</td></tr>
-<tr><td>C</td><td>5.4</td><td>분식</td><td class="openingHours" data-days="1 2 3 4 5 6 7">월–일 10:00–21:00</td></tr></tbody></table>
+<tr><td>A</td><td>9.4</td><td>한우구이</td><td class="openingHours" data-days="1 2 3 4 5 6"><span class="openingHoursPart">월–토</span> <span class="openingHoursPart">17:00–24:00</span></td></tr>
+<tr><td>B</td><td>8.0</td><td>김치찌개, 삼겹살</td><td class="openingHours" data-days="2 3 4 5 6 7"><span class="openingHoursPart">화–일</span> <span class="openingHoursPart">12:00–15:30,</span> <span class="openingHoursPart">17:00–20:30</span></td></tr>
+<tr><td>C</td><td>5.4</td><td>분식</td><td class="openingHours" data-days="1 2 3 4 5 6 7"><span class="openingHoursPart">월–일</span> <span class="openingHoursPart">10:00–21:00</span></td></tr></tbody></table>
+
+<h2>Opening hours in a narrow column</h2>
+<p>A #!Query map's cell of opening hours (logics.wikis.OpeningHours.html) in a box 90px wide: the days and each hours stay whole, and the line breaks only between them. Until 2026-12-23 it broke after any dash, and a map's table at a desktop's width had «17:00–» above «24:00».</p>
+<div style="width: 90px"><table id="hoursNarrow" class="wikiTableSimple"><tbody><tr><td class="openingHours" data-days="2 3 4 5 6 7"><span class="openingHoursPart">화–일</span> <span class="openingHoursPart">12:00–15:30,</span> <span class="openingHoursPart">17:00–20:30</span><br><span class="openingHoursPart">월·화·목–일</span> <span class="openingHoursPart">18:00–02:00</span></td></tr></tbody></table></div>
 
 <h2>A #!Query table, sorted by the server</h2>
 <p>What InterpreterQuery writes for `sort contentReferenceTime desc`: the rows come sorted, and the table says by which column. That column's heading shows one arrow, downwards; the others show both, faint. Its first click turns the order round.</p>
@@ -307,6 +311,16 @@ async function check() {
         expect(`own choices: ${label}`, has ? column(functions, 0) : 'no such choice', rows);
         if (has) await chooseOwn(dropDown, '');
     }
+
+    // Opening hours in a narrow column: each part on one line, the cell on several.
+    const hoursCell = document.querySelector('#hoursNarrow td');
+    const lineBoxes = el => new Set([...el.getClientRects()].map(r => Math.round(r.top))).size;
+    expect('opening hours: each part stays on one line', [...hoursCell.querySelectorAll('.openingHoursPart')].map(lineBoxes), [1, 1, 1, 1, 1]);
+    // A comma between two parts, outside both, was a line of its own: it goes with the hours before it.
+    expect('opening hours: no text between the parts but spaces', [...hoursCell.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).map(n => n.textContent), []);
+    // Else the box was wide enough for whole lines, and the check above proved nothing.
+    const partTops = new Set([...hoursCell.querySelectorAll('.openingHoursPart')].flatMap(p => [...p.getClientRects()].map(r => Math.round(r.top))));
+    expect('opening hours: the box is narrow enough that lines break between the parts', partTops.size >= 4, true);
 
     // A #!Query table: what AhaWiki.PageView.js does after setting a table up. Until 2026-12-20 no
     // column of one was marked, and every heading showed the grey downward arrow of a column not

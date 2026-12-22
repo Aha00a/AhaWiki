@@ -1,5 +1,6 @@
 package logics.wikis
 
+import com.aha00a.commons.Implicits._
 import logics.AhaWikiConfig
 
 import java.time.DayOfWeek
@@ -83,14 +84,15 @@ object OpeningHours {
 
   private def time(minutes: Int): String = f"${minutes / 60}%02d:${minutes % 60}%02d"
 
-  def hoursLabel(hours: Seq[(Int, Int)]): String = hours.map { case (from, to) => s"${time(from)}–${time(to)}" }.mkString(", ")
+  /** `12:00–15:30`: each of a value's hours. */
+  def hoursLabels(hours: Seq[(Int, Int)]): Seq[String] = hours.map { case (from, to) => s"${time(from)}–${time(to)}" }
 
   /**
    * How the values read, a line for each set of days, Monday's first: `화–일` with the values that
    * hold those days and the hours each says (`12:00–15:30`, `17:00–20:30`). A value of days alone
    * has a line of its own with no hours. A value that does not read is a line of its own, `Left`.
    */
-  case class Line(days: String, values: Seq[(String, String)])
+  case class Line(days: String, values: Seq[(String, Seq[String])])
 
   def lines(values: Seq[String]): Seq[Either[String, Line]] = {
     val parsed = values.map(v => v -> parse(v))
@@ -99,17 +101,41 @@ object OpeningHours {
       .toSeq
       .sortBy { case ((days, allDay), _) => (days.headOption.getOrElse(8), allDay, days.size, days.mkString(",")) }
       .map { case ((days, _), group) =>
-        Right(Line(daysLabel(days), group.sortBy(_._2.hours.headOption.map(_._1).getOrElse(0)).map { case (v, rule) => v -> hoursLabel(rule.hours) }))
+        Right(Line(daysLabel(days), group.sortBy(_._2.hours.headOption.map(_._1).getOrElse(0)).map { case (v, rule) => v -> hoursLabels(rule.hours) }))
       }
     read ++ parsed.collect { case (v, None) => Left(v) }
+  }
+
+  /**
+   * The line's values with each hours as drawn: a comma after every one but the last, as part of
+   * it. Drawn kept whole (PartClass), a comma of its own between two was a line of its own.
+   */
+  def drawn(line: Line): Seq[(String, Seq[String])] = {
+    val count = line.values.map(_._2.size).sum
+    line.values.foldLeft((Seq.empty[(String, Seq[String])], 0)) { case ((acc, before), (v, labels)) =>
+      (acc :+ (v -> labels.zipWithIndex.map { case (label, i) => if (before + i + 1 < count) s"$label," else label }), before + labels.size)
+    }._1
   }
 
   /** A line as text: `화–일 12:00–15:30, 17:00–20:30`. */
   def text(line: Either[String, Line]): String = line match {
     case Left(v) => v
-    case Right(Line(days, values)) =>
-      val hours = values.map(_._2).filter(_.nonEmpty).mkString(", ")
-      if (hours.isEmpty) days else s"$days $hours"
+    case Right(l) => (l.days +: drawn(l).flatMap(_._2)).mkString(" ")
+  }
+
+  /**
+   * The class a line's parts are drawn in -- the days, each hours -- which keeps each on one line
+   * (wiki.less): a line breaks only between them. Until 2026-12-23 it broke after any dash, and a
+   * map's table at a desktop's width had `17:00–` above `24:00`.
+   */
+  val PartClass = "openingHoursPart"
+
+  def part(text: String): String = s"""<span class="$PartClass">${text.escapeHtml()}</span>"""
+
+  /** A line as HTML, each of its parts kept whole. A value that does not read is its text. */
+  def html(line: Either[String, Line]): String = line match {
+    case Left(v) => v.escapeHtml()
+    case Right(l) => (l.days +: drawn(l).flatMap(_._2)).map(part).mkString(" ")
   }
 
   /** The days the values say the place is open on, for a filter that asks for a day. */

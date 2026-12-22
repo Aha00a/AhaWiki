@@ -220,7 +220,7 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
         // Opening hours read (OpeningHours): a line for each set of days, Monday's first, what does
         // not read as written; the days it opens for the filter, whose options are the week's days
         // in its order.
-        html must include("""<td class="openingHours" data-days="1 2 3 4 5 6 7">월–금 17:00–23:00<br/>토·일 12:00–23:00<br/>irregular</td>""")
+        html must include("""<td class="openingHours" data-days="1 2 3 4 5 6 7"><span class="openingHoursPart">월–금</span> <span class="openingHoursPart">17:00–23:00</span><br><span class="openingHoursPart">토·일</span> <span class="openingHoursPart">12:00–23:00</span><br>irregular</td>""")
         html must include("\".openingHours\" : {")
         html must include("\"월\" : function")
         html must include("openingHours filter-select-nosort")
@@ -233,10 +233,10 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
 
     "draw a place's opening hours read, each hours the value it came from for RDFa" in {
       val html = contentAsString(get("/w/Eatery", loggedIn = false))
-      html must include("월–금 <span")
+      html must include("""<span class="openingHoursPart">월–금</span> <span""")
       html must include("""content="Mo-Fr 17:00-23:00"""")
-      html must include(">17:00–23:00</span></dd>")
-      html must include("토·일 <span")
+      html must include("""<span class="openingHoursPart">17:00–23:00</span></span></dd>""")
+      html must include("""<span class="openingHoursPart">토·일</span> <span""")
       html must include("""content="Sa,Su 12:00-23:00"""")
       // What does not read is shown as written, and is not a link to a page of that name.
       html must include(">irregular</dd>")
