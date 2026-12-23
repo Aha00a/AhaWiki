@@ -303,6 +303,25 @@ PHP	#4f5d95	6.30	2.74
 
 '''`<meta name="theme-color">` 는 했습니다'''(2026-11-17, 위 «그 색은 네 곳에 쓰입니다»). '''하지 않은 것:''' `media="(prefers-color-scheme: dark)"` 로 테마마다 따로 주는 것. 주소창은 페이지 배경 위가 아니라 글자를 얹는 면이라, 한다면 위의 3:1 보정과는 다른 기준(글자가 읽히는지)을 써야 합니다.
 
+== 이 페이지를 가리키는 페이지
+
+다른 페이지의 `#!Schema` 블록이 값에 이 페이지의 이름을 적었으면, 이 페이지 아래 See Also 의 Schema 에 그 페이지가 나옵니다. 그 페이지의 클래스마다 제목이 있고, 한 줄에 속성 하나와 페이지 하나가 나옵니다.
+
+[[[#!Table tsv 1
+가리키는 페이지의 블록	이 페이지의 See Also 에 나오는 줄
+`중경삼림` 의 `isPartOf` 줄에 `중경삼림 (MovieSeries)`	`중경삼림 (MovieSeries)` 에 «hasPart 중경삼림»
+`XXX (MovieSeries)` 의 `hasPart` 줄에 `XXX: State of the Union`	`XXX: State of the Union` 에 «isPartOf XXX (MovieSeries)»
+`중경삼림` 의 `director` 줄에 `왕가위`	`왕가위` 에 «director of 중경삼림»
+]]]
+
+ * '''schema.org 가 그 속성을 반대쪽에서 부르는 이름을 정해 두었으면(`inverseOf`), 그 이름으로 적습니다(2026-12-24).''' 이 페이지 쪽에서 읽히는 말입니다. `isPartOf`↔`hasPart`, `about`↔`subjectOf`, `memberOf`↔`member`, `alumniOf`↔`alumni`, `containedInPlace`↔`containsPlace`, `parentOrganization`↔`subOrganization`, `owns`↔`owner` 같은 짝입니다.
+ * '''짝이 없으면 «속성 of 페이지» 로 적습니다.''' `director`·`countryOfOrigin` 처럼 이름 같은 속성은 이대로 읽힙니다. `isBasedOn`·`inLanguage` 처럼 동사 같은 속성은 «isBasedOn of …» 로 남습니다.
+ * 그 전에는 모든 줄이 «속성 of 페이지» 였습니다. 시리즈 페이지에 «isPartOf of 중경삼림», 영화 페이지에 «hasPart of XXX (MovieSeries)» 가 나왔습니다. 그날 aha00a.com 에서 짝이 있는 속성의 줄은 225줄이었습니다.
+ * '''하지 않은 것: 페이지를 앞에 적기(«중경삼림 isPartOf»).''' 짝이 없는 속성까지 한 어순으로 맞고 속성마다 정할 것도 없습니다. 그러나 가리키는 페이지가 이미 한 말을 그 페이지 쪽에서 되풀이하는 것이라, 이 페이지 쪽에서 읽히는 반대 이름을 골랐습니다. 짝이 없는 속성만 페이지를 앞에 적는 것도 하지 않았습니다 — 한 목록에 두 어순이 섞입니다(소유자 결정).
+ * '''자기 자신은 나오지 않습니다(2026-12-24).''' 블록은 대개 `name` 에 제 페이지 이름을 적어서, 그 전에는 페이지마다 «name of <그 페이지>» 가 나왔습니다. 2026-12-20 의 aha00a.com 에서 `#!Schema` 페이지 773개 가운데 350개가 그랬습니다. 페이지 위의 상자가 이미 보여 주는 값입니다.
+ * 읽을 권한이 없는 페이지는 나오지 않습니다.
+ * 구현은 `Wiki.getMarkupSchema` 이고, 반대 이름은 `CalculatedSchemaOrg.inverseOf` 가 어휘의 `inverseOf` 로 찾습니다. 검사는 `SeeAlsoSchemaSpec` 입니다.
+
 == Preview
 
 preview 렌더링에서는 추천 property, schema 계층, 사용 가능한 property 목록을 함께 보여줍니다. 클래스를 여럿 적었으면 '''전부'''에 대해 보여주고, 추천 property 는 합쳐서 한 번씩만 셉니다.

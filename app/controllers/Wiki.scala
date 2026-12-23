@@ -492,7 +492,10 @@ controllerComponents: ControllerComponents,
 
   private def getMarkupSchema(name: String)(implicit wikiContext: ContextWikiPage, connection: Connection, site: Site) = {
     import models.tables.CalculatedSchemaOrg
-    val listSchemaOrg = CalculatedSchemaOrg.selectWhereValue(name).filter(s => s.and(wikiContext.pageCanSee))
+    // Not the page itself. A block names its own page -- `name` above all, on 350 of aha00a.com's
+    // 773 #!Schema pages -- and until 2026-12-24 every one of them listed `name of <itself>` here,
+    // which the box at the top of the page already shows.
+    val listSchemaOrg = CalculatedSchemaOrg.selectWhereValue(name).filter(s => s.page != name && s.and(wikiContext.pageCanSee))
     val mapClsList = listSchemaOrg.groupBy(_.cls)
     // A class or property that neither schema.org nor public/schema.org/custom.jsonld defines -- a
     // label copied from an infobox, as `Services` on aha00a.com's Microsoft -- has no schema: page,
@@ -501,10 +504,20 @@ controllerComponents: ControllerComponents,
     // (InterpreterSchema.renderPropertyTitle). The other one found, `designer`, was given a page
     // the same day, in custom.jsonld.
     def term(t: String): String = if (logics.DefaultPageLogic.isDefined(s"schema:$t")) s"[schema:$t $t]" else t
+    // A page that points here, read from here: by the name schema.org gives the property from this
+    // end where it gives one, so the series a film says it `isPartOf` lists it as `hasPart <film>`.
+    // Otherwise `director of <film>`, which reads well for a property that is a noun. Until
+    // 2026-12-24 every line was the second kind, and the series read `isPartOf of <film>`.
+    // A verb with no inverse (`isBasedOn`, `inLanguage`) still reads `of`: putting the page first
+    // for those alone would put two word orders in one list, and the owner chose not to.
+    def line(t: CalculatedSchemaOrg): String = logics.CalculatedSchemaOrg.inverseOf(t.prop) match {
+      case Some(inverse) => s"""${term(inverse)} ["${t.page}"]"""
+      case None => s"""${term(t.prop)} of ["${t.page}"]"""
+    }
     mapClsList.keys.toSeq.sorted.map(k => {
       s"""==== ${term(k)} ==== #$k-Generated.generated
          |<Columns count="3" gap="16" minWidth="220">
-         |${mapClsList(k).map(t => s""" 1. ${term(t.prop)} of ["${t.page}"]""").mkString("\n")}
+         |${mapClsList(k).map(t => s" 1. ${line(t)}").mkString("\n")}
          |</Columns>
          |""".stripMargin
     }).mkString("\n")

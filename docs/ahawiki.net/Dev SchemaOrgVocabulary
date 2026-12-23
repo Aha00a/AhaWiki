@@ -53,6 +53,8 @@
 
 그래서 `keptOnly` 가 `subClassOf` 와 `domainIncludes` 에서 namespace 붙은 것을 빼낸다. '''10개 모두 schema.org 부모를 함께 갖고 있어서 고아가 되는 class 는 없다.''' `domainIncludes` 는 지금 그런 참조가 없지만 같은 규칙으로 덮어 뒀다 — 다음 릴리스가 조용히 하나 넣는 것을 막는다.
 
+2026-12-24 부터 property 의 `inverseOf` 도 읽는다(See Also 가 가리키는 페이지를 반대쪽 이름으로 적는 데 쓴다 — [InterpreterSchema] «이 페이지를 가리키는 페이지»). 같은 `keptOnly` 를 거치고, `mapInverseOf` 는 거기에 더해 `mapProperty` 에 있는 property 끼리만 짝짓는다.
+
 `getClassHierarchy` 는 원래 안전했다. `mapClass.get` 이 None 이면 `Seq()` 로 끝나서 외부 이름이 결과에 끼지 않는다. 문제는 그것을 거치지 않는 `getParents` 쪽이었다.
 
 == schema.org 에 없는 class·property 를 직접 정의한다

@@ -23,7 +23,8 @@ object CalculatedSchemaOrg {
                          subClassOf: Seq[String],
                          domainIncludes: Seq[String],
                          comment: String,
-                         supersededBy: Seq[String]
+                         supersededBy: Seq[String],
+                         inverseOf: Seq[String] = Seq()
                        ) {
     def toXmlSpan(toTitleCase: Boolean = true, classes: Seq[String] = Seq()): Elem = {
       val (title, seqClass) = if (supersededBy.nonEmpty) (
@@ -200,7 +201,7 @@ object CalculatedSchemaOrg {
       Option.when(isSchemaOrgTerm(id, comment)) {
         val typeStr: String = getSeqString(v \ "type").find(v => v == "Class" || v == "Property").getOrElse("")
         val supersededBy: Seq[String] = getSeqString(v \ "supersededBy")
-        SchemaType(id, typeStr, keptOnly(v \ "subClassOf"), keptOnly(v \ "domainIncludes"), comment.get, supersededBy)
+        SchemaType(id, typeStr, keptOnly(v \ "subClassOf"), keptOnly(v \ "domainIncludes"), comment.get, supersededBy, keptOnly(v \ "inverseOf"))
       }
     })
   }
@@ -250,6 +251,22 @@ object CalculatedSchemaOrg {
   lazy val mapAll: Map[String, SchemaType] = seqAll.map(n => (n.id, n)).toMap
   lazy val mapClass: Map[String, SchemaType] = seqClass.map(n => (n.id, n)).toMap
   lazy val mapProperty: Map[String, SchemaType] = seqProperty.map(n => (n.id, n)).toMap
+
+  /**
+   * A property's name from the other end, where schema.org gives one: `hasPart` for `isPartOf`,
+   * `subjectOf` for `about`, `member` for `memberOf`.
+   *
+   * The vocabulary writes `inverseOf` on both properties of a pair, but this reads either side, so
+   * a pair a later release declares on one side only still works both ways. Only properties the
+   * vocabulary keeps are paired: a bundled foreign term is in no map to link to.
+   *
+   * See Also uses it to list a page that points here by the name the property has from here
+   * (Wiki.getMarkupSchema).
+   */
+  lazy val mapInverseOf: Map[String, String] =
+    seqProperty.flatMap(p => p.inverseOf.filter(mapProperty.isDefinedAt).flatMap(i => Seq(p.id -> i, i -> p.id))).toMap
+
+  def inverseOf(property: String): Option[String] = mapInverseOf.get(property)
 
   def getHtmlProperties(schema:String, seqPropertyUsed:Seq[String]): Elem = {
     val seqClass = getClassHierarchy(schema)
