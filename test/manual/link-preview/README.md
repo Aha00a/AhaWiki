@@ -16,6 +16,10 @@ What is checked:
    the text takes its place in the same card.
  * **An answer that comes after the pointer has left** draws nothing, and is there at once, unasked,
    when the pointer comes back.
+ * **A link whose address is written escaped is its page.** The server writes a link's address with
+   its letters outside ASCII and its spaces escaped since 2026-12-25, and wrote the name as it is
+   until then. The page has one link each way to a page named in Korean: the first is asked about by
+   the page's name, and the second shows the same card without asking again.
  * **The rest of a card**, as before: a picture and the page's colour when it has them, nothing
    asked for a link to a page that does not exist, a link out of the wiki drawn the same way, and
    no card left behind.

@@ -36,13 +36,43 @@ class AhaMarkLinkSpec extends AnyFreeSpec with EmptyContextWikiPage {
     "is escaped in the address, so the browser does not read the rest as a query" in {
       val html = AhaMarkLink("What If...?: Season One").toHtmlString(pages)
 
-      assert(html.contains("""href="/w/What If...%3F: Season One""""))
+      assert(html.contains("""href="/w/What%20If...%3F:%20Season%20One""""))
     }
 
     "finds the page, so the link is not drawn as missing" in {
       val html = AhaMarkLink("What If...?: Season One").toHtmlString(pages)
 
       assert(!html.contains("missing"))
+    }
+  }
+
+  // A browser escapes an address's letters outside ASCII and its spaces before it asks for it, so
+  // the address is written escaped and a reader goes where the name written out took them. Until
+  // 2026-12-25 it was written as the name, and a client that asks for an address as it finds it --
+  // one of the ways Meta's crawlers fetch -- sent the letters as they were and was refused with 400.
+  "an address inside the wiki" - {
+    val pages = Set("화려한 휴가")
+
+    "is asked for with its letters outside ASCII and its spaces escaped" in {
+      assert(AhaMarkLink("화려한 휴가").toHtmlString(pages).contains("""href="/w/%ED%99%94%EB%A0%A4%ED%95%9C%20%ED%9C%B4%EA%B0%80""""))
+    }
+
+    "is shown as it was written, and found" in {
+      val html = AhaMarkLink("화려한 휴가").toHtmlString(pages)
+
+      assert(html.contains(">화려한 휴가</a>"))
+      assert(!html.contains("missing"))
+    }
+
+    "keeps every other character: a schema page's colons, and an escape already there" in {
+      assert(AhaMarkLink("schema:Movie:about:론스타 게이트").toHtmlString().contains("""href="/w/schema:Movie:about:%EB%A1%A0%EC%8A%A4%ED%83%80%20%EA%B2%8C%EC%9D%B4%ED%8A%B8""""))
+      assert(AhaMarkLink("A%20B").toHtmlString(Set("A%20B")).contains("""href="/w/A%20B""""))
+    }
+
+    "is escaped after the name too, and when it is a place on its own page" in {
+      assert(AhaMarkLink("끄적끄적201008#한글 절", "절").toHtmlString().contains("""href="/w/%EB%81%84%EC%A0%81%EB%81%84%EC%A0%81201008#%ED%95%9C%EA%B8%80%20%EC%A0%88""""))
+      assert(AhaMarkLink("#한글").toHtmlString().contains("""href="#%ED%95%9C%EA%B8%80""""))
+      assert(AhaMarkLink("?q=한글").toHtmlString().contains("""href="?q=%ED%95%9C%EA%B8%80""""))
     }
   }
 

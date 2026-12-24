@@ -122,7 +122,7 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(html.contains("""<span class="date"><a href="/w/2017-12-20" rel="nofollow">2017-12-20</a></span>"""))
       assert(html.contains("""<a href="/w/schema:datePublished" title=""""))
       assert(html.contains(""">datePublished</a></span>"""))
-      assert(html.contains("""<a href="/w/Some Film" rel="nofollow">Some Film</a>"""))
+      assert(html.contains("""<a href="/w/Some%20Film" rel="nofollow">Some Film</a>"""))
     }
 
     "an entry without a year leaves its date empty, for the stylesheet's dash" in {

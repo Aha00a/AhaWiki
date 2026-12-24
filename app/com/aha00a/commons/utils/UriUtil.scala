@@ -29,6 +29,14 @@ object UriUtil {
     builder.toString
   }
 
+  /**
+   * The address a browser asks for when the address holds a page's name: `encodeNonAscii`, and the
+   * spaces a name may hold as `%20`. These two are all a browser escapes in `/w/화려한 휴가`, so a
+   * link written with the result takes a reader where the link written with the name did. Every
+   * other character stays as written, the colons of `schema:Movie` and an escape already there.
+   */
+  def encodeNonAsciiAndSpaces(s: String): String = encodeNonAscii(s).replace(" ", "%20")
+
   private val regexEscapes = """(?:%[0-9A-Fa-f]{2})+""".r
 
   private def decodeEscapeRun(run: String): String = {

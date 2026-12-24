@@ -339,12 +339,12 @@ object InterpreterBlockUnit {
       assertEquals(InterpreterWiki.inlineToHtmlString("""[http://a.com a com]"""), """<a href="http://a.com" target="_blank" rel="noopener">a com</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""[FrontPage]"""), """<a href="/w/FrontPage">FrontPage</a>""")
       // Since 2026-09-14 the space is part of the name, and a label comes after a pipe.
-      assertEquals(InterpreterWiki.inlineToHtmlString("""[FrontPage Alias]"""), """<a href="/w/FrontPage Alias" class="missing" rel="nofollow">FrontPage Alias</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[FrontPage Alias]"""), """<a href="/w/FrontPage%20Alias" class="missing" rel="nofollow">FrontPage Alias</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""[FrontPage|Alias]"""), """<a href="/w/FrontPage">Alias</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""[wiki:FrontPage]"""), """<a href="/w/FrontPage">FrontPage</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""[wiki:FrontPage Alias]"""), """<a href="/w/FrontPage">Alias</a>""")
-      assertEquals(InterpreterWiki.inlineToHtmlString("""["Some Page"]"""), """<a href="/w/Some Page" class="missing" rel="nofollow">Some Page</a>""")
-      assertEquals(InterpreterWiki.inlineToHtmlString("""["Some Page" Alias]"""), """<a href="/w/Some Page" class="missing" rel="nofollow">Alias</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""["Some Page"]"""), """<a href="/w/Some%20Page" class="missing" rel="nofollow">Some Page</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""["Some Page" Alias]"""), """<a href="/w/Some%20Page" class="missing" rel="nofollow">Alias</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""[schema:Schema]"""), """<a href="/w/schema:Schema" class="schema schema-link schema-schema">Schema</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""[schema:Movie]"""), """<a href="/w/schema:Movie" class="schema schema-link schema-movie">Movie</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""[schema:Schema Alias]"""), """<a href="/w/schema:Schema" class="schema schema-link schema-schema">Alias</a>""")
@@ -372,11 +372,11 @@ object InterpreterBlockUnit {
       assertEquals(InterpreterWiki.inlineToHtmlString("""\\[http://a.com]"""), """\\<a href="http://a.com" target="_blank" rel="noopener">http://a.com</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""\\[http://a.com a com]"""), """\\<a href="http://a.com" target="_blank" rel="noopener">a com</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""\\[FrontPage]"""), """\\<a href="/w/FrontPage">FrontPage</a>""")
-      assertEquals(InterpreterWiki.inlineToHtmlString("""\\[FrontPage Alias]"""), """\\<a href="/w/FrontPage Alias" class="missing" rel="nofollow">FrontPage Alias</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""\\[FrontPage Alias]"""), """\\<a href="/w/FrontPage%20Alias" class="missing" rel="nofollow">FrontPage Alias</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""\\[wiki:FrontPage]"""), """\\<a href="/w/FrontPage">FrontPage</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""\\[wiki:FrontPage Alias]"""), """\\<a href="/w/FrontPage">Alias</a>""")
-      assertEquals(InterpreterWiki.inlineToHtmlString("""\\["Some Page"]"""), """\\<a href="/w/Some Page" class="missing" rel="nofollow">Some Page</a>""")
-      assertEquals(InterpreterWiki.inlineToHtmlString("""\\["Some Page" Alias]"""), """\\<a href="/w/Some Page" class="missing" rel="nofollow">Alias</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""\\["Some Page"]"""), """\\<a href="/w/Some%20Page" class="missing" rel="nofollow">Some Page</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""\\["Some Page" Alias]"""), """\\<a href="/w/Some%20Page" class="missing" rel="nofollow">Alias</a>""")
 
       // A link is read from the line as it was written, before the line's `<` is escaped and its
       // bold, italic, underline and strike are drawn. Until 2026-12-05 it was read after them, from
@@ -426,7 +426,7 @@ object InterpreterBlockUnit {
       assertEquals(AhaMarkLink("""#AhaWiki""").toHtmlString(), """<a href="#AhaWiki">#AhaWiki</a>""")
       assertEquals(AhaMarkLink("""?q=1""").toHtmlString(), """<a href="?q=1">?q=1</a>""")
       assertEquals(AhaMarkLink("""With:Colon""").toHtmlString(), """<a href="/w/With:Colon">With:Colon</a>""")
-      assertEquals(AhaMarkLink("""With: Colon""").toHtmlString(), """<a href="/w/With: Colon">With: Colon</a>""")
+      assertEquals(AhaMarkLink("""With: Colon""").toHtmlString(), """<a href="/w/With:%20Colon">With: Colon</a>""")
 
 
       assertEquals(InterpreterWiki.extractLinkMarkup("""http://a.com""").toList, Seq(AhaMarkLink("""http://a.com""")))
@@ -559,7 +559,7 @@ object InterpreterBlockUnit {
              |                <dt class="schemaFieldKey">
              |                  <a href="/w/schema:name" title="The name of the item." class="">Name</a>
              |                </dt>
-             |                <dd class="schemaFieldValue" property="name"><a href="/w/KIM, Aha" class="missing" rel="nofollow">KIM, Aha</a></dd>
+             |                <dd class="schemaFieldValue" property="name"><a href="/w/KIM,%20Aha" class="missing" rel="nofollow">KIM, Aha</a></dd>
              |              </div><div class="schemaFieldRow">
              |                <dt class="schemaFieldKey">
              |                  <a href="/w/schema:url" title="URL of the item." class="">Url</a>

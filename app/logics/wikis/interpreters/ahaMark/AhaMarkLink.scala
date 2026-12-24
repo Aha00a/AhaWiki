@@ -52,6 +52,7 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       s"""<b>${aliasWithDefault.escapeHtml()}</b>"""
     } else {
       import com.aha00a.commons.utils.DateTimeUtil
+      import com.aha00a.commons.utils.UriUtil
       import logics.DefaultPageLogic
       import logics.wikis.PageNameLogic
       val external: Boolean = PageNameLogic.isExternal(uri)
@@ -76,7 +77,15 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       // letters outside ASCII escaped, and shown as a reader reads it (below): written either way,
       // `https://ko.wikipedia.org/wiki/화이트_칼라` and its escaped form are one link. Until 2026-12-20
       // it went out as written, and most were written escaped -- `%ED%99%94…` was what a reader saw.
-      val href: String = if (external) com.aha00a.commons.utils.UriUtil.encodeNonAscii(uriNormalized) else if (staysOnPage) uriNormalized else s"/w/${pageName.replace("?", "%3F")}$suffix"
+      // An address inside the wiki is written so too, since 2026-12-25: its letters outside ASCII and
+      // its spaces escaped. That is what a browser made of `/w/화려한 휴가` anyway, so a browser asks
+      // for what it did before. Until then it went out as written, and a client that asks for an
+      // address as it found it sent the letters as they were, which the server refuses with 400
+      // before the wiki sees the request: one of the two ways Meta's crawlers fetch, 7,899
+      // requests in five days (wiki page Dev Logs, «2026-12-25 에 나온 것»).
+      val href: String =
+        if (external) UriUtil.encodeNonAscii(uriNormalized)
+        else UriUtil.encodeNonAsciiAndSpaces(if (staysOnPage) uriNormalized else s"/w/${pageName.replace("?", "%3F")}$suffix")
       val attrTarget: String = if (external) """ target="_blank" rel="noopener"""" else ""
       // The page set is asked first: most links name a page that exists. `Regex.matches` is the
       // whole-string match `String.matches` was, without compiling the pattern again per link.
@@ -111,7 +120,7 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
         } else if (isSchema && (alias == null || alias.isEmpty)) {
           uriNormalized.stripPrefix("schema:").trim
         } else if (external && (alias == null || alias.isEmpty)) {
-          com.aha00a.commons.utils.UriUtil.decodeNonAscii(uriNormalized)
+          UriUtil.decodeNonAscii(uriNormalized)
         } else {
           aliasWithDefault
         }

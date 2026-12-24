@@ -34,4 +34,16 @@ class UriUtilSpec extends AnyFreeSpec {
     assert(encodeNonAscii("😀") === "%F0%9F%98%80")
     assert(encodeNonAscii(decodeNonAscii("%ED%99%94%3F")) === "%ED%99%94%3F")
   }
+
+  // What a browser makes of an address written with a page's name, and nothing more.
+  "encodeNonAsciiAndSpaces" in {
+    import com.aha00a.commons.utils.UriUtil.encodeNonAsciiAndSpaces
+
+    assert(encodeNonAsciiAndSpaces("/w/화려한 휴가") === "/w/%ED%99%94%EB%A0%A4%ED%95%9C%20%ED%9C%B4%EA%B0%80")
+    assert(encodeNonAsciiAndSpaces("/w/schema:Movie:about:청주") === "/w/schema:Movie:about:%EC%B2%AD%EC%A3%BC")
+    // Every other character is as written: an escape is not escaped again, and a query and an anchor stay one.
+    assert(encodeNonAsciiAndSpaces("/w/What If...%3F?revision=3#a b") === "/w/What%20If...%3F?revision=3#a%20b")
+    assert(encodeNonAsciiAndSpaces("/w/C++ & \"quotes\" (1)") === "/w/C++%20&%20\"quotes\"%20(1)")
+    assert(encodeNonAsciiAndSpaces("/w/FrontPage") === "/w/FrontPage")
+  }
 }

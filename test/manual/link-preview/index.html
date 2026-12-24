@@ -31,6 +31,8 @@
     <a id="slow" href="/w/Slow">Slow</a>
     <a id="left" href="/w/Left%20Early">Left Early</a>
     <a id="coloured" href="/w/Coloured">Coloured</a>
+    <a id="escaped" href="/w/%ED%99%94%EB%A0%A4%ED%95%9C%20%ED%9C%B4%EA%B0%80">화려한 휴가</a>
+    <a id="letters" href="/w/화려한 휴가">화려한 휴가</a>
     <a id="missing" href="/w/No%20Such%20Page" class="missing" rel="nofollow">No Such Page</a>
     <a id="outside" href="https://example.com/" target="_blank" rel="noopener">example.com</a>
 </p>
@@ -44,8 +46,10 @@ const answers = {
     '/api/pagePreview/Slow': { after: 900, data: { success: true, title: 'Slow', image: '', color: '', description: 'The text of a page that is slow to answer.', revision: 3 } },
     '/api/pagePreview/Left%20Early': { after: 500, data: { success: true, title: 'Left Early', image: '', color: '', description: 'Asked for, and not waited for.', revision: 1 } },
     '/api/pagePreview/Coloured': { after: 40, data: { success: true, title: 'Coloured', image: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%228%22 height=%228%22/%3E', color: '#e60012', description: 'A page with a picture and a colour of its own.', revision: 2 } },
+    '/api/pagePreview/%ED%99%94%EB%A0%A4%ED%95%9C%20%ED%9C%B4%EA%B0%80': { after: 40, data: { success: true, title: '화려한 휴가', image: '', color: '', description: 'A page whose name is in Korean.', revision: 4 } },
     '/api/crawler': { after: 700, data: { title: 'Example Domain', image: '', description: 'A page somewhere else.' } },
 };
+const koreanPage = '/api/pagePreview/%ED%99%94%EB%A0%A4%ED%95%9C%20%ED%9C%B4%EA%B0%80';
 const asked = [];
 $.ajax = function (options) {
     asked.push(options.url);
@@ -144,6 +148,17 @@ $(async () => {
     const coloured = shown();
     check(!!coloured && !!coloured.querySelector('img.preview') && !!coloured.querySelector('[data-page-color="#e60012"]'), 'a page with a picture and a colour has both in its card');
     leave('coloured'); await sleep(50);
+
+    // A name in Korean. Its address is written escaped, as the server writes one since 2026-12-25,
+    // and in letters, as it did until then: one page, asked for by one address.
+    enter('escaped'); await sleep(450);
+    const escaped = shown();
+    check(!!escaped && escaped.querySelector('h5').textContent === '화려한 휴가' && cardsOf('internal:화려한 휴가').length === 1 && timesAsked(koreanPage) === 1,
+        'a link whose address is written escaped is asked about by its page\'s name', asked.filter((url) => url.includes('%ED')).join(' ') || 'not asked');
+    leave('escaped'); await sleep(50);
+    enter('letters'); await sleep(260);
+    check(!!shown() && timesAsked(koreanPage) === 1, 'and the same address written in letters is that page: its card is there without being asked for again', timesAsked(koreanPage) + ' times asked');
+    leave('letters'); await sleep(50);
 
     enter('missing'); await sleep(450);
     check(!shown() && !asked.some((url) => url.includes('No%20Such')), 'a link to a page that does not exist asks for nothing');

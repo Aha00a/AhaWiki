@@ -250,9 +250,15 @@ Kanban 페이지는 실제로 최신으로 돌아갔다. 보드는 `page.updated
 
 `encodeURIComponent` 쪽으로 맞춘 이유는 브라우저가 이미 그 함수를 쓰기 때문입니다. 서버가 만든 링크와 클라이언트가 만든 링크가 같아집니다. 두 형태 모두 같은 페이지로 해석되므로 겉모습 차이였지만, 정규 URL 이 두 가지인 상태는 그대로 둘 수 없습니다.
 
-페이지명을 조각으로 쓰는 자리는 이제 모두 `PageNameUrl.encode` 를 부릅니다 — sitemap·랜덤·redirect(`Home`·`Wiki`), PageList, schema.org 페이지 URL(`InterpreterSchema`). `UriUtil.encodeURIComponent` 직접 호출은 페이지명이 아닌 것에만 남습니다 — `InterpreterSchema` 의 지도 검색어(Google·Naver·Kakao)가 그것입니다. 2026-09-15 전에는 페이지 화면의 `<link rel="canonical">` 과 `og:url` 이 `URLEncoder` + `%20` 형태여서 `()` 를 `%28%29` 로 적었고, 렌더된 링크(`()` 그대로)와 정규 URL 이 또 갈라져 있었습니다.
+페이지명을 조각으로 쓰는 자리는 이제 모두 `PageNameUrl.encode` 를 부릅니다 — sitemap·랜덤·redirect(`Home`·`Wiki`), PageList, schema.org 페이지 URL(`InterpreterSchema`). `UriUtil.encodeURIComponent` 직접 호출은 페이지명이 아닌 것에만 남습니다 — `InterpreterSchema` 의 지도 검색어(Google·Naver·Kakao)가 그것입니다. 본문의 위키 링크(`AhaMarkLink`)만은 여기에 들지 않습니다 — 아래 «본문의 링크». 2026-09-15 전에는 페이지 화면의 `<link rel="canonical">` 과 `og:url` 이 `URLEncoder` + `%20` 형태여서 `()` 를 `%28%29` 로 적었고, 렌더된 링크(`()` 그대로)와 정규 URL 이 또 갈라져 있었습니다.
 
 브라우저 쪽도 같은 함수입니다 — 스크립트가 페이지명으로 URL 을 만들 때는 `'/w/' + encodeURIComponent(name)` 입니다. 인접 페이지 그래프의 `/api/links` 요청과 노드 클릭, 그래프 화면의 노드 클릭, 검색 자동완성의 이동(`hotkey.scala.html`)은 2026-10-03 까지 이름을 그대로 붙였습니다. 그래서 `#` 이나 `?` 가 든 이름은 그 앞까지만 페이지명으로 읽혔습니다 — 2017-03-07 이 링크하는 `???` 는 그래프가 `/api/links/` 에 물어 404 를 받았고, `C#` 이었다면 `C` 로 갔을 것입니다.
+
+=== 본문의 링크
+
+본문의 위키 링크(`AhaMarkLink`)는 쓴 이름으로 주소를 만들고, 그 주소의 ASCII 밖 글자와 공백만 인코딩해 `href` 에 적습니다(`UriUtil.encodeNonAsciiAndSpaces`, 2026-12-25 부터). 브라우저가 `/w/화려한 휴가` 를 받아 요청하던 바로 그 주소라서, 링크가 가는 곳도 보이는 글자도 전과 같습니다. 그 전에는 이름 그대로 적었고, 찾은 주소를 적힌 그대로 보내는 수집기의 요청이 400 으로 거절됐습니다([Dev Logs] «2026-12-25 에 나온 것»).
+
+`PageNameUrl.encode` 와 다른 점은 `:`·`,` 같은 ASCII 글자를 그대로 두는 것입니다. 그래서 `schema:Movie` 의 링크는 `/w/schema:Movie`, 정규 주소는 `/w/schema%3AMovie` 입니다 — 한 페이지로 가는 주소가 아직 두 가지이고, 하나로 맞추지 않은 까닭도 같은 절에 있습니다. 이름에 든 `?` 만은 전부터 `%3F` 로 적습니다(2026-11-04) — 그대로 두면 브라우저가 그 뒤를 쿼리로 읽습니다.
 
 == sitemap
 
