@@ -63,7 +63,7 @@ object MacroPercentLinkTitle extends TraitMacro {
 
   private def resolveLink(link: String, pageNames: Set[String], sites: () => Seq[Site]): ResolvedLink = {
     if (pageNames.contains(link)) {
-      ResolvedLink(controllers.routes.Wiki.view(link).url, link, external = false)
+      local(link)
     } else {
       link match {
         case twinLinkRegex(abbr, pageName) =>
@@ -71,12 +71,22 @@ object MacroPercentLinkTitle extends TraitMacro {
 
           targetSite
             .map(site => ResolvedLink(s"https://${site.mainDomain}/w/${encodePageName(pageName)}", link, external = true))
-            .getOrElse(ResolvedLink(controllers.routes.Wiki.view(link).url, link, external = false))
+            .getOrElse(local(link))
         case _ =>
-          ResolvedLink(controllers.routes.Wiki.view(link).url, link, external = false)
+          local(link)
       }
     }
   }
+
+  /**
+   * A page of this wiki, by its name. The route takes the name escaped, as its parameter says and
+   * as every other caller that holds a name gives it (PageNameUrl). Until 2026-12-25 it was given
+   * the name as written, so the link went out as `/w/Dev Page`: a `?` in the name began a query and
+   * the link went to another page, and a client that asks for an address as it finds it sent the
+   * name's Korean unescaped and was refused (wiki page Dev Logs, «2026-12-25 에 나온 것»).
+   */
+  private def local(link: String): ResolvedLink =
+    ResolvedLink(controllers.routes.Wiki.view(PageNameUrl.encode(link)).url, link, external = false)
 
   private[macros] def targetAttributes(external: Boolean): String =
     if (external) """ target="_blank" rel="noopener"""" else ""

@@ -39,6 +39,23 @@ class MacroPercentLinkTitleSpec extends AnyFreeSpec {
       assert(html.contains("34.00%"))
     }
 
+    // The route for a page takes its name escaped. Until 2026-12-25 this macro gave it the name as
+    // written, and every similar-pages list linked to `/w/Dev Page`.
+    "writes the address of a page of this wiki escaped, whatever its name holds" in {
+      def href(name: String): String = MacroPercentLinkTitle.resolveLink(name, Set(name), Seq.empty).href
+
+      assert(href("Dev Page") === "/w/Dev%20Page")
+      assert(href("승리호") === "/w/%EC%8A%B9%EB%A6%AC%ED%98%B8")
+      // A ? began a query, and the link went to the page named by what came before it.
+      assert(href("What If...?") === "/w/What%20If...%3F")
+      // The spelling is the one a page's canonical address has: PageNameUrl.
+      assert(href("후궁: 제왕의 첩") === "/w/%ED%9B%84%EA%B6%81%3A%20%EC%A0%9C%EC%99%95%EC%9D%98%20%EC%B2%A9")
+    }
+
+    "writes it so for a name that reads like another wiki's when there is no such wiki" in {
+      assert(MacroPercentLinkTitle.resolveLink("Nowhere:어떤 문서", Set.empty, Seq.empty).href === "/w/Nowhere%3A%EC%96%B4%EB%96%A4%20%EB%AC%B8%EC%84%9C")
+    }
+
     "keeps a title with commas apart from the link" in {
       val html = MacroPercentLinkTitle.toHtmlString(
         "0.5, A, B, \"x, y\"",

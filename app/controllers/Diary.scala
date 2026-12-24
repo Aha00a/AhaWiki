@@ -78,7 +78,7 @@ class Diary @Inject()(implicit val
           telegramLogic.notifyPageEdited(request.host, name, nextRevision, editorNickname, "add item", siteChatId)
         implicit val tupleDatabaseSite: (Database, Site) = (database, site)
         ahaWikiCache.PageMeta.SeqPageLatestSummary.invalidate()
-        Redirect(routes.Wiki.view(name)).flashing("success" -> "saved.")
+        Redirect(routes.Wiki.view(logics.wikis.PageNameUrl.encode(name))).flashing("success" -> "saved.")
       }
     }
   }}

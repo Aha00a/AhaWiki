@@ -104,6 +104,17 @@ class ScriptLiteralSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     }
   }
 
+  // A page's own name written as an address. Until 2026-12-25 the blame screen's heading wrote the
+  // name itself, as a relative address, and a browser reads some names otherwise: `User:Someone` is
+  // an address of a scheme called User, and what follows a `?` is a query.
+  "a page name in the blame screen's heading" should {
+    "be a link to the page, by its escaped name" in {
+      val heading = Jsoup.parse(page(s"/w/${PageNameUrl.encode(trickyName)}?action=blame")).select(".blame h1 a")
+      heading.attr("href") mustBe s"/w/${PageNameUrl.encode(trickyName)}"
+      heading.text() mustBe trickyName
+    }
+  }
+
   "a place name in the map's marker attributes" should {
     "come back exactly when the attribute is decoded and parsed as JSON, as the page's script does" in {
       val row = Jsoup.parse(page("/w/Places")).select("tr[data-label]").asScala.head

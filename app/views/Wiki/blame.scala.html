@@ -5,7 +5,7 @@
     <div class="wikiContent blame">
         <div class="limitWidth">
             @views.html.Wiki.action(isWritable, wikiFirst.orNull, wikiLast.orNull)
-            <h1>Blame of <a href="@wikiContext.name">@wikiContext.name</a></h1>
+            <h1>Blame of <a href="/w/@logics.wikis.PageNameUrl.encode(wikiContext.name)">@wikiContext.name</a></h1>
             <table class="tableLegend">
                 <tr>
                     <td style="padding: 5px;">older</td>
