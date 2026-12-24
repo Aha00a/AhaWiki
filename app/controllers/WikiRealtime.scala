@@ -6,7 +6,9 @@ import org.apache.pekko.stream.scaladsl.{Flow, Sink, Source}
 import org.apache.pekko.stream.{Materializer, OverflowStrategy}
 import org.apache.pekko.stream.scaladsl.Keep
 import com.aha00a.play.Implicits._
+import filters.FilterAccessLog
 import logics._
+import logics.security.RobotsTxt
 import logics.wikis.PageNameUrl
 import logics.wikis.WikiPermission
 import models.RequestWrapper
@@ -45,8 +47,25 @@ class WikiRealtime @Inject()(
   executionContext: ExecutionContext,
 ) extends BaseController with Logging {
 
+  /**
+   * Whether the socket is refused as robots.txt asks. A request for a socket passes no filter --
+   * Play runs its filters around actions, and a socket is not one -- so what FilterAccessLog asks
+   * of every other request is asked here: `/ws/` is among what the file disallows, and a crawler
+   * that names itself is not given it. Until 2026-12-25 nothing asked. meta-webindexer, which runs
+   * a page's scripts, opened 6,573 sockets on 2026-12-24, two seconds each: each read the database
+   * twice, and each said hello to whoever was reading the page (wiki page Dev BotDetection,
+   * «robots.txt»).
+   *
+   * The condition is the filter's written out again, not one function: the filter's answer about
+   * the whitelist serves its other stages too.
+   */
+  private def refusedAsRobotsTxtAsks(request: RequestHeader): Boolean =
+    !applicationConf.AhaWiki.ipWhitelist().contains(request.remoteAddressWithXRealIp) &&
+      RobotsTxt.refuses(request.headers.get(USER_AGENT).getOrElse(""), request.uri)
+
   def watch(nameEncoded: String): WebSocket = WebSocket.acceptOrResult[String, String] { request =>
-    Future {
+    if (refusedAsRobotsTxtAsks(request)) Future.successful(Left(Forbidden(FilterAccessLog.RobotsTxtRefusal)))
+    else Future {
       val name = PageNameUrl.decode(nameEncoded)
       implicit val provider: RequestWrapper = RequestWrapper()(request)
 

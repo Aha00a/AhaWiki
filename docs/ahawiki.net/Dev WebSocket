@@ -43,11 +43,12 @@
 
 `watch(nameEncoded)`에서 수행하는 핵심 로직:
 
- 1. `nameEncoded`를 decode해 페이지명 복원
- 2. 현재 host 기준 사이트(`Site`) 조회
- 3. 페이지 이름으로 읽기 권한(`WikiPermission.isReadable`) 검사 — 2026-11-02 전에는 이 검사를 위해 최신 리비전 본문을 읽었는데, 판정은 본문을 보지 않는다. 지금은 리비전 번호만 읽는다(`Page.selectLastRevisionNumber`).
- 4. 권한 없으면 `Forbidden("Permission denied.")` 반환
- 5. 권한 있으면 WebSocket Flow를 생성
+ 1. 스스로 크롤러라 밝힌 User-Agent 면 `Forbidden("Disallowed by /robots.txt")` 반환(2026-12-25) — robots.txt 가 `/ws/` 를 막고 있는데, 소켓 요청은 필터를 지나지 않아 여기서 묻는다([Dev BotDetection] «소켓은 따로 묻는다»)
+ 2. `nameEncoded`를 decode해 페이지명 복원
+ 3. 현재 host 기준 사이트(`Site`) 조회
+ 4. 페이지 이름으로 읽기 권한(`WikiPermission.isReadable`) 검사 — 2026-11-02 전에는 이 검사를 위해 최신 리비전 본문을 읽었는데, 판정은 본문을 보지 않는다. 지금은 리비전 번호만 읽는다(`Page.selectLastRevisionNumber`).
+ 5. 권한 없으면 `Forbidden("Permission denied.")` 반환
+ 6. 권한 있으면 WebSocket Flow를 생성
 
 이로 인해 읽기 권한이 없는 페이지는 소켓 연결 자체가 거부됩니다.
 
