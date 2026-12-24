@@ -15,6 +15,13 @@ Chrome, starting it with a profile of its own, talking to it over the DevTools p
 list of a site's pages. It was the first half of `browser-sweep.mjs` until
 `compare-stylesheets.mjs` needed the same lines; `harnesses.mjs` is the third to use it.
 
+A Chrome that does not come up in fifteen seconds is killed and started once more, with a new
+profile, since 2026-12-25. Twice that month the CI job `harnesses` failed with «Chrome did not open
+a DevTools port» and no harness opened, and the next run passed. The first failure is still
+printed: were it to come on every run, the fault is something else and a second go only hides it.
+Waiting longer was not chosen -- a Chrome normally takes a second or so, and one that has hung stays
+hung. Only the start is tried again; a harness that fails is not.
+
 `lib/stylesheet-comparison.mjs` is what `compare-stylesheets.mjs` measures in a page and how it
 reads two measurements of one. It is apart from the script so that the reading — which page is
 worse, what the exit status is — runs in `npm test` without a browser.

@@ -56,9 +56,52 @@ async function devtoolsPort(profile) {
 }
 
 /**
+ * What `start` resolves to, asked a second time when the first fails. The first failure is said on
+ * stderr, so a Chrome that needs two goes is seen rather than hidden; the second one is thrown.
+ */
+export async function startTwice(start, say = console.error) {
+  try {
+    return await start();
+  } catch (e) {
+    say(`Chrome did not start (${e.message}); starting it once more.`);
+    return start();
+  }
+}
+
+/** One go at starting Chrome: its connection to the first page, and stop(). */
+async function startChrome(chromePath, profilePrefix, args) {
+  const profile = mkdtempSync(join(tmpdir(), profilePrefix));
+  const chrome = spawn(chromePath, [
+    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, ...args,
+  ], { stdio: 'ignore' });
+  const stop = async (signal) => {
+    chrome.kill(signal);
+    await sleep(500);
+    try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold a file; the OS cleans temp */ }
+  };
+  try {
+    const port = await devtoolsPort(profile);
+    const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', () => reject(new Error('no connection to its first page')), { once: true });
+    });
+    return { ws, stop };
+  } catch (e) {
+    // Not SIGTERM: a Chrome that hangs while starting does not act on it, and was still there when
+    // the CI job that gave up on it ended.
+    await stop('SIGKILL');
+    throw e;
+  }
+}
+
+/**
  * Starts Chrome with a fresh profile in the temp directory, removed by close(), and a DevTools
- * port of its own choosing, and connects to its first page. Throws when there is no Chrome or it
- * does not come up; nothing is left running then.
+ * port of its own choosing, and connects to its first page. One that does not come up is killed and
+ * started once more, with another profile: a CI runner's Chrome hung so twice in December 2026, and
+ * the job failed without opening a harness. Throws when there is no Chrome or the second does not
+ * come up either; nothing is left running then.
  *
  * `width` and `height` are the window's. Chrome does not make a window narrower than about 500px;
  * a script that wants a phone's width asks for it with Emulation.setDeviceMetricsOverride.
@@ -70,32 +113,11 @@ export async function openHeadlessChrome({ profilePrefix, width, height, domains
   const chromePath = findChrome();
   if (!chromePath) throw new Error('Chrome not found; set CHROME to its path.');
 
-  const profile = mkdtempSync(join(tmpdir(), profilePrefix));
-  const chrome = spawn(chromePath, [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  const { ws, stop } = await startTwice(() => startChrome(chromePath, profilePrefix, [
     '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${width},${height}`,
     ...flags,
     'about:blank',
-  ], { stdio: 'ignore' });
-  const stop = async () => {
-    chrome.kill();
-    await sleep(500);
-    try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold a file; the OS cleans temp */ }
-  };
-
-  let ws;
-  try {
-    const port = await devtoolsPort(profile);
-    const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
-    ws = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-      ws.addEventListener('open', resolve, { once: true });
-      ws.addEventListener('error', reject, { once: true });
-    });
-  } catch (e) {
-    await stop();
-    throw e;
-  }
+  ]));
 
   let nextId = 0;
   const waiting = new Map();
