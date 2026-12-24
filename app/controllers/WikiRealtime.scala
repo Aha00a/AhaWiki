@@ -13,7 +13,6 @@ import logics.wikis.PageNameUrl
 import logics.wikis.WikiPermission
 import models.RequestWrapper
 import models._
-import models.tables.Page
 import models.tables.Site
 import models.tables.User
 import play.api.Logging
@@ -68,13 +67,6 @@ class WikiRealtime @Inject()(
     else Future {
       val name = PageNameUrl.decode(nameEncoded)
       implicit val provider: RequestWrapper = RequestWrapper()(request)
-
-      def latestRevisionNumber(): Long = {
-        database.withConnection { implicit connection =>
-          implicit val site: Site = SiteLogic.get(request.host)
-          Page.selectLastRevisionNumber(name).getOrElse(0L)
-        }
-      }
 
       val siteForWs = database.withConnection { implicit connection =>
         SiteLogic.get(request.host)
