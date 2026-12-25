@@ -3,7 +3,7 @@
 //
 // What app/views/macros/PageMap.scala.html writes is the canvas, three buttons, and a
 // <script type="application/json" class="pageMapData"> with the groups, what most pages of each are
-// (kinds), the links, the pages that have a value in common -- an actor, a series -- and how much
+// (kinds) or what a group is called that goes by no page (titles), the links, the pages that have a value in common -- an actor, a series -- and how much
 // each page is tied, which the server finds (logics.wikis.PageGroups, MacroPageMap). Here they are
 // laid out and drawn. The view, the fingers and the mouse are every graph's
 // (AhaWiki.D3CanvasControls.js).
@@ -60,7 +60,7 @@
         // A region under ten pages is one of many on a large map, and its name waits its turn with the rest.
         const headed = sizes.map((size) => size >= 10 || (sizes.length <= 12 && size >= 3));
         pages.forEach((page) => {
-            page.heading = page.first && headed[page.group];
+            page.heading = page.first && headed[page.group] && !data.titles[page.group];
             page.title = page.heading && data.kinds[page.group] ? data.kinds[page.group] + ' · ' + page.id : page.id;
         });
         // The order names are written in: a region's own, then the most tied.
@@ -72,7 +72,8 @@
         // Between regions only links are drawn. Films share actors across the whole map, and a line
         // for each would be a veil over it; pointed at, a film shows its own.
         const linksBetween = links.filter((link) => !link.within && link.isLink);
-        return { pages, links, sizes, byRank, pagesOf, linksOf, linksBetween };
+        const titles = data.titles.map((text, group) => ({ text, group })).filter((title) => title.text);
+        return { pages, links, sizes, titles, byRank, pagesOf, linksOf, linksBetween };
     }
 
     // Where each region goes: the regions as discs that do not overlap, those with links between them
@@ -258,27 +259,48 @@
             const font = style.fontFamily, text = style.color, ground = style.getPropertyValue('--color-bg') || '#fff';
             ctx.textBaseline = 'middle';
             ctx.lineJoin = 'round';
+            const headingSize = (group) => Math.min(19, nameSize + Math.sqrt(map.sizes[group]) * 0.55);
+            // A region's title that is no page's name stands over its middle, and is nothing to press.
+            if (!pointed) {
+                map.titles.forEach(({ text: title, group }) => {
+                    const pages = map.pagesOf[group];
+                    const size = headingSize(group);
+                    const width = widthOf(title, `700 ${size}px ${font}`);
+                    const middle = pages.reduce((sum, page) => ({ x: sum.x + page.at.x / pages.length, y: sum.y + page.at.y / pages.length }), { x: 0, y: 0 });
+                    const top = Math.min(...pages.map((page) => page.at.y));
+                    write(null, title, size, width, colour(palette.heading, group), [0.25, 0.5, 0, 0.75, 1].map((down) => [middle.x - width / 2, top + (middle.y - top) * down]));
+                });
+            }
             const order = pointed ? [pointed].concat(map.byRank.filter((page) => page !== pointed && isLit(page))) : map.byRank;
             order.forEach((page) => {
                 const { x, y } = page.at;
                 if (x < 0 || x > view.width || y < 0 || y > view.height) return;
-                const size = page.heading ? Math.min(19, nameSize + Math.sqrt(map.sizes[page.group]) * 0.55) : nameSize;
+                const size = page.heading ? headingSize(page.group) : nameSize;
                 const uncut = page.heading || page === pointed || page.id.length <= nameLength;
                 const name = uncut ? page.title : page.id.slice(0, nameLength - 1) + '…';
-                ctx.font = `${page.heading ? 700 : 400} ${size}px ${font}`;
-                const key = ctx.font + name;
-                if (!widths.has(key)) widths.set(key, ctx.measureText(name).width);
-                const width = widths.get(key);
+                const width = widthOf(name, `${page.heading ? 700 : 400} ${size}px ${font}`);
                 const right = [x + page.dot + 3, y], left = [x - page.dot - 3 - width, y];
                 const places = page.heading ? [[x - width / 2, y - page.dot - size * 0.7], right, [x - width / 2, y + page.dot + size * 0.7], left] : [right, left];
+                write(page, name, size, width, page.heading ? colour(palette.heading, page.group) : text, places);
+            });
+
+            function widthOf(name, itsFont) {
+                ctx.font = itsFont;
+                const key = itsFont + name;
+                if (!widths.has(key)) widths.set(key, ctx.measureText(name).width);
+                return widths.get(key);
+            }
+
+            // Writes a name, in the font last measured with, at the first of its places that is free.
+            function write(page, name, size, width, fill, places) {
                 const half = size * 0.62;
                 const isFree = ([at, middle]) => at >= 2 && at + width <= view.width - 2 && middle >= half && middle <= view.height - half
                     && !names.some((other) => at - 2 < other.right && at + width + 2 > other.left && middle - half < other.bottom && middle + half > other.top);
                 // A name pointed at stays where it was, whatever side is free now: it would move from
                 // under the mouse, and the click after it would find nothing there.
-                const kept = pointed && places[page.side];
+                const kept = page && pointed && places[page.side];
                 const place = kept && isFree(kept) ? kept : places.find(isFree);
-                if (!pointed) page.side = places.indexOf(place);
+                if (page && !pointed) page.side = places.indexOf(place);
                 if (!place) return;
                 names.push({ page, left: place[0] - 2, right: place[0] + width + 2, top: place[1] - half, bottom: place[1] + half });
                 // The ground's colour around the letters, for the dots and lines they lie on.
@@ -287,14 +309,14 @@
                 ctx.lineWidth = 3;
                 ctx.strokeText(name, place[0], place[1]);
                 ctx.globalAlpha = 1;
-                ctx.fillStyle = page.heading ? colour(palette.heading, page.group) : text;
+                ctx.fillStyle = fill;
                 ctx.fillText(name, place[0], place[1]);
-            });
+            }
         }
 
         // The page at a point of the canvas: the one whose name is there, or the nearest dot within reach.
         function pageAt(x, y) {
-            const named = names.find((name) => x >= name.left && x <= name.right && y >= name.top && y <= name.bottom);
+            const named = names.find((name) => name.page && x >= name.left && x <= name.right && y >= name.top && y <= name.bottom);
             if (named) return named.page;
             let nearest = null, least = Infinity;
             map.pages.forEach((page) => {

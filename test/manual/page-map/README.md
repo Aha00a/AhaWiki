@@ -11,7 +11,8 @@ It checks:
 - the whole of it is in sight at first, in a wide canvas and in one as wide as a phone's, and stays
   so when the canvas changes size;
 - each region of ten pages or more has its first page's name over it, after what its pages are where
-  the server says so, and no name lies on another or is cut at the edge, zoomed in or not;
+  the server says so, or the region's title, which is no page's name and nothing to press; no name
+  lies on another or is cut at the edge, zoomed in or not;
 - zoomed in, more of the pages in sight have their names;
 - a page pointed at by its name leaves the names of the pages linked with it or sharing a value with
   it, and no other's;

@@ -75,16 +75,16 @@ function wiki() {
         }
         next += size;
     });
-    return measured(groups, links, [[1, 2, 5, 40, 61, 82, 101, 122, 143, 330, 331], [8, 9]], sizes.map((_, g) => (g === 1 ? '영화' : '')));
+    return measured(groups, links, [[1, 2, 5, 40, 61, 82, 101, 122, 143, 330, 331], [8, 9]], sizes.map((_, g) => (g === 1 ? '영화' : '')), sizes.map((_, g) => (g === 3 ? '한국 영화·드라마' : '')));
 }
 // With what the server counts for each page: its links and the values it shares.
-function measured(groups, links, shared, kinds) {
+function measured(groups, links, shared, kinds, titles) {
     const weights = Array(groups.flat().length).fill(0);
     links.concat(shared).forEach((places) => places.forEach((p) => weights[p]++));
-    return { groups, kinds, links, shared, weights };
+    return { groups, kinds, titles, links, shared, weights };
 }
 const large = wiki();
-const small = measured([['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev Page', 'Dev Logs'], ['둘', '둘째']], [[0, 1], [0, 2], [0, 3], [4, 5], [4, 6], [5, 6], [7, 8], [1, 4]], [], ['', '', '']);
+const small = measured([['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev Page', 'Dev Logs'], ['둘', '둘째']], [[0, 1], [0, 2], [0, 3], [4, 5], [4, 6], [5, 6], [7, 8], [1, 4]], [], ['', '', ''], ['', '', '']);
 
 (async () => {
     // The macro's own markup, read from its template: the wrapper with the canvas, the buttons and the data.
@@ -131,8 +131,8 @@ const small = measured([['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev Pa
     const across = (Math.max(...drawn.discs.map((d) => d.x + d.r)) - Math.min(...drawn.discs.map((d) => d.x - d.r))) / box().width;
     check(across > 0.7, 'and is as wide as the canvas, or nearly', `${Math.round(across * 100)}% of its width`);
     const headings = drawn.names.filter((n) => n.bold).map((n) => n.text);
-    const expected = large.groups.flatMap((g, i) => (g.length >= 10 ? [(large.kinds[i] ? large.kinds[i] + ' · ' : '') + g[0]] : []));
-    check(expected.every((name) => headings.includes(name)) && headings.length === expected.length, 'each region of ten pages or more has its first page\'s name over it, after what its pages are where that is said',
+    const expected = large.groups.flatMap((g, i) => (g.length >= 10 ? [large.titles[i] || (large.kinds[i] ? large.kinds[i] + ' · ' : '') + g[0]] : []));
+    check(expected.every((name) => headings.includes(name)) && headings.length === expected.length, 'each region of ten pages or more has its first page\'s name over it, after what its pages are where that is said, or its title',
         `${headings.length} of ${expected.length}: ${headings.join(', ')}`);
 
     // No name on another, whatever is in sight.
@@ -145,6 +145,14 @@ const small = measured([['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev Pa
     const at = (n) => ({ x: n.x + n.width / 2, y: n.y });
     const inReach = (n) => graphPages.reaches(canvas, at(n).x, at(n).y);
     const ordinary = drawn.names.find((n) => !n.bold && !n.text.endsWith('…') && inReach(n));
+
+    // A region's title is no page: the mouse over it is over what lies there, and a click goes to no such page.
+    const title = drawn.names.find((n) => n.text === '한국 영화·드라마');
+    graphPages.mouse(canvas, 'mousemove', at(title).x, at(title).y);
+    await wait(50);
+    check(!picture().names.some((n) => n.text === title.text && n.bold) || canvas.style.cursor === '', 'a title that is no page\'s name is nothing to press');
+    graphPages.mouse(canvas, 'mousemove', 2, 2);
+    await wait(50);
 
     // Pointed at by its name: the pages tied to it stay lit and are named, and no other is.
     graphPages.mouse(canvas, 'mousemove', at(ordinary).x, at(ordinary).y);

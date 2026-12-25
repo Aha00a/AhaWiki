@@ -15,8 +15,12 @@ class MacroPageMapSpec extends AnyFreeSpec {
   private def star(name: String, size: Int): Seq[CalculatedLink] = (1 until size).map(i => link(name, f"$name $i%03d"))
   private def namesOf(links: Seq[CalculatedLink]): Set[String] = links.flatMap(l => Seq(l.src, l.dst)).toSet
 
-  private def map(links: Seq[CalculatedLink], readable: Set[String], facts: Seq[(String, String, String)] = Seq.empty, classes: Seq[(String, String)] = Seq.empty): Drawn =
-    MacroPageMap.of(links, facts, classes, readable)
+  private def map(
+    links: Seq[CalculatedLink], readable: Set[String],
+    facts: Seq[(String, String, String)] = Seq.empty, classes: Seq[(String, String)] = Seq.empty, alike: Seq[((String, String), Double)] = Seq.empty
+  ): Drawn = MacroPageMap.of(links, facts, classes, alike, readable)
+  /** Every page of `names` linked with every other. */
+  private def clique(names: String*): Seq[CalculatedLink] = names.combinations(2).map { case Seq(a, b) => link(a, b) }.toSeq
   private def pagesOf(drawn: Drawn): Seq[Seq[String]] = drawn.regions.map(_.pages)
   private def linksOf(drawn: Drawn): Set[Set[String]] = {
     val names = pagesOf(drawn).flatten
@@ -114,6 +118,67 @@ class MacroPageMapSpec extends AnyFreeSpec {
     }
   }
 
+  "how much two pages are tied" - {
+    "is a matter of the company they keep: a link between strangers does not bring their groups together" in {
+      // Two threes, and a list that links to one page of each and is linked with nothing else.
+      val links = clique("Novel A", "Novel B", "Novel C") ++ clique("Code A", "Code B", "Code C") ++ Seq(link("ToDo", "Novel A"), link("ToDo", "Code A"), link("Novel B", "Code B"))
+      val regions = pagesOf(map(links, namesOf(links))).map(_.toSet)
+
+      assert(regions.exists(region => Set("Novel A", "Novel B", "Novel C").subsetOf(region) && !region.exists(_.startsWith("Code"))))
+    }
+
+    "and of their texts: of two links alike in all else, the one between pages of like text holds" in {
+      val links = Seq(link("A", "B"), link("B", "C"), link("C", "D"), link("D", "A"))
+      val all = Set("A", "B", "C", "D")
+
+      assert(pagesOf(map(links, all, alike = Seq(("A", "B") -> 0.8, ("C", "D") -> 0.8))).map(_.toSet).toSet === Set(Set("A", "B"), Set("C", "D")))
+      assert(pagesOf(map(links, all, alike = Seq(("B", "C") -> 0.8, ("A", "D") -> 0.8))).map(_.toSet).toSet === Set(Set("B", "C"), Set("A", "D")))
+    }
+
+    "texts alone tie nothing" in {
+      assert(map(Seq.empty, Set("A", "B"), alike = Seq(("A", "B") -> 0.9)).size === 0)
+    }
+  }
+
+  "films and series" - {
+    val korean = (1 to 6).map(i => s"K$i")
+    val american = (1 to 5).map(i => s"U$i")
+    val from = korean.map((_, "countryOfOrigin", "KR")) ++ american.map((_, "countryOfOrigin", "US"))
+    val classes = (korean ++ american).map(_ -> "Movie")
+    def titled(drawn: Drawn): Map[String, Set[String]] = drawn.regions.flatMap(region => region.title.map(_(Language.Korean) -> region.pages.toSet)).toMap
+
+    "are put together by country, tied or not, under its name" in {
+      val drawn = map(Seq(link("K1", "U1")), (korean ++ american).toSet, from, classes)
+
+      assert(titled(drawn) === Map("한국 영화·드라마" -> korean.toSet, "미국 영화·드라마" -> american.toSet))
+      assert(drawn.regions.head.title.map(_(Language.English)) === Some("Films and series, South Korea"))
+      // A country is told by the map, and ties no two films.
+      assert(drawn.shared === Seq.empty)
+    }
+
+    "of two countries are with the one that has more here, and of a country with few works with none" in {
+      val more = Seq(("U1", "countryOfOrigin", "GB"), ("U1", "countryOfOrigin", "KR"), ("F1", "countryOfOrigin", "FR"))
+      val drawn = map(Seq.empty, (korean ++ american).toSet + "F1", from ++ more, classes :+ ("F1" -> "Movie"))
+
+      assert(titled(drawn).get("한국 영화·드라마") === Some(korean.toSet + "U1"))
+      assert(!pagesOf(drawn).flatten.contains("F1"))
+    }
+
+    "take the book and the page of names with them" in {
+      val links = Seq(link("Name", "Comic"), link("Comic", "K1"), link("Name", "K1"))
+      assert(titled(map(links, korean.toSet ++ Set("Name", "Comic"), from.take(6), classes)) === Map("한국 영화·드라마" -> (korean.toSet ++ Set("Name", "Comic"))))
+    }
+
+    "stay in a group with a page at its middle" in {
+      val series = (1 to 12).map(i => s"M$i")
+      val links = series.flatMap(m => Seq(link("Universe", m), link(m, "Universe")))
+      val drawn = map(links, (korean ++ series).toSet + "Universe", from ++ series.map((_, "countryOfOrigin", "KR")), classes ++ series.map(_ -> "Movie"))
+
+      assert(titled(drawn) === Map("한국 영화·드라마" -> korean.toSet))
+      assert(pagesOf(drawn).exists(pages => pages.head == "Universe" && pages.size == 13))
+    }
+  }
+
   "a region is named" - {
     "after its most linked page, and not after one that only lists the rest" in {
       val pages = (1 to 9).map(i => s"Page $i")
@@ -150,7 +215,7 @@ class MacroPageMapSpec extends AnyFreeSpec {
 
   "the caption says how many of how many, in the reader's language" in {
     val pages = Seq.tabulate(1356)(_.toString)
-    val drawn = Drawn(Seq(MacroPageMap.Region(pages, None)), Seq.empty, Seq.empty, pages.map(_ => 0), pages = 1848, withoutDays = true)
+    val drawn = Drawn(Seq(MacroPageMap.Region(pages)), Seq.empty, Seq.empty, pages.map(_ => 0), pages = 1848, withoutDays = true)
 
     assert(drawn.caption(Language.Korean) === "문서 1,848개 가운데 서로 이어진 1,356개를, 많이 이어진 것끼리 무리 지어 그렸습니다. 날짜 문서는 뺐습니다.")
     assert(drawn.caption(Language.English).startsWith("1,356 of 1,848 pages"))

@@ -99,6 +99,20 @@ ON DUPLICATE KEY UPDATE
       .map(tables.CalculatedCosineSimilarity.tupled)
   }
 
+  /** Every two pages of the site whose texts are alike, each pair once, and how alike they are. */
+  def selectPairs()(implicit connection: Connection, site: Site): Seq[((String, String), Double)] = {
+    SQL"""
+        SELECT name1, name2, similarity
+            FROM CalculatedCosineSimilarity
+            WHERE
+                site1 = ${site.seq} AND
+                site2 = ${site.seq} AND
+                name1 < name2
+      """
+      .as(str("name1") ~ str("name2") ~ double("similarity") *)
+      .map { case name1 ~ name2 ~ similarity => (name1, name2) -> similarity }
+  }
+
   def selectCrossSite(name: String)(implicit connection: Connection, site: Site): List[CalculatedCosineSimilarity] = {
     SQL"""
         SELECT site1, name1, site2, name2, similarity

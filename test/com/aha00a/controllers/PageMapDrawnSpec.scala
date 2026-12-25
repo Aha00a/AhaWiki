@@ -82,6 +82,7 @@ class PageMapDrawnSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
       (data \ "shared").as[Seq[Seq[Int]]].map(_.toSet) mustBe Seq(Set(0, 2))
       (data \ "weights").as[Seq[Int]] mustBe Seq(2, 1, 1)
       (data \ "kinds").as[Seq[String]].size mustBe 1
+      (data \ "titles").as[Seq[String]] mustBe Seq("")
     }
 
     "say how many pages it shows of how many, in the reader's language, not counting what the reader may not read" in {
