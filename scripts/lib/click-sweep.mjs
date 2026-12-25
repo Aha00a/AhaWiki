@@ -83,7 +83,9 @@ export function unpressable(followPrefix) {
  *            pressable is WCAG's spacing exception, and passes: a fold button 22px high in a small
  *            heading misses into the heading's words, which do nothing. Its height only: the fold
  *            button is narrow on purpose, its heading's number beside it. A link is not asked;
- *            WCAG exempts one in a line of text
+ *            WCAG exempts one in a line of text. Nor is what Google draws on its map: real touches
+ *            opened a marker from 9px outside its dot (2026-12-26), so its box is not what takes
+ *            the press
  *
  * `smallText` is `[{ where, size, count }]`, the text drawn under 12px. No rule forbids it yet --
  * `<small>` and `.trivial` are 11px on purpose, and the same section leaves the rest to the owner
@@ -124,7 +126,7 @@ export function phoneFaults() {
   }
 
   const targets = [...document.querySelectorAll('button, input, select, textarea, summary, [role="button"]')]
-    .filter((e) => e.type !== 'hidden' && !e.disabled && there(e));
+    .filter((e) => e.type !== 'hidden' && !e.disabled && there(e) && !e.closest('.gm-style'));
   const pressable = 'a[href], button, input, select, textarea, summary, label, [role="button"], [tabindex]:not([tabindex="-1"])';
   for (const e of targets) {
     const box = e.getBoundingClientRect();
