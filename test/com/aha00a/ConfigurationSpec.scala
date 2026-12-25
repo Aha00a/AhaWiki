@@ -25,4 +25,14 @@ class ConfigurationSpec extends AnyFreeSpec {
     try assert(system.dispatchers.hasDispatcher(name))
     finally Await.result(system.terminate(), 10.seconds)
   }
+
+  // The queue connections wait in until the server takes them (the comment in base.conf). Asked of
+  // what Pekko HTTP makes of the configuration, not of the file: Play's server takes its settings
+  // from `pekko.http.server`, and a key that stopped reaching them would leave Pekko's hundred in
+  // place with nothing to show for it.
+  "the server's queue of waiting connections is longer than Pekko HTTP's hundred" in {
+    import org.apache.pekko.http.scaladsl.settings.ServerSettings
+
+    assert(ServerSettings(config).backlog === 1024)
+  }
 }
