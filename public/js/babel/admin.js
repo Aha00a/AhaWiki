@@ -477,6 +477,13 @@ function resolveSiteUrl(row, siteDomainBySeq) {
 function resolvePageUrl(siteUrl, pageName) {
   return siteUrl ? `${siteUrl}/w/${window.AhaWiki.PageNameUrl.encode(pageName)}` : "";
 }
+function resolveLandingUrl(siteUrl, landing) {
+  if (!siteUrl) return "";
+  return landing.startsWith("/w/") ? resolvePageUrl(siteUrl, landing.slice(3)) : `${siteUrl}${landing}`;
+}
+function resolveRevisionUrl(pageUrl, revision) {
+  return pageUrl ? `${pageUrl}?revision=${encodeURIComponent(revision)}` : "";
+}
 
 // app/assets/js/admin/pages/DashboardPage.jsx
 var recentChangeFlagLegend = [
@@ -506,7 +513,7 @@ function DashboardPage() {
     return [siteUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.siteSeq, ")") : `${row.siteName} (#${row.siteSeq})`, row.created, row.firstEditedAt ?? "-", row.pagesCreated30d, row.pagesEdited30d, row.editors30d, row.lastEditedAt ?? "-"];
   }))), /* @__PURE__ */ React8.createElement(Card3, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React8.createElement(Group5, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React8.createElement(Title4, { order: 3 }, "Where Readers Came From (", referrals.days, " days)"), /* @__PURE__ */ React8.createElement(Badge5, { color: "teal", variant: "light" }, referrals.rows.reduce((sum, row) => sum + row.count, 0))), /* @__PURE__ */ React8.createElement(Text5, { size: "sm", c: "dimmed", mb: "md" }, "A page on another host that linked a reader to a page here, counted every time, without query strings. Readers moving within a site are not counted. Most first."), makeTable(["Site", "From", "To", "Count"], referrals.rows.map((row) => {
     const siteUrl = resolveSiteUrl({ siteSeq: row.site }, siteDomainBySeq);
-    const landingUrl = siteUrl ? `${siteUrl}${row.landing}` : "";
+    const landingUrl = resolveLandingUrl(siteUrl, row.landing);
     return [siteUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.site, ")") : `${row.siteName} (#${row.site})`, /* @__PURE__ */ React8.createElement(Anchor, { href: `https://${row.source}`, target: "_blank", rel: "noopener noreferrer" }, row.source), landingUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: landingUrl, target: "_blank" }, row.landing) : row.landing, row.count];
   }))), /* @__PURE__ */ React8.createElement(Card3, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React8.createElement(Group5, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React8.createElement(Title4, { order: 3 }, "Most Viewed Pages"), /* @__PURE__ */ React8.createElement(Badge5, { color: "pink", variant: "light" }, Math.min(topViewedPages.length, 30))), makeTable(["Rank", "Site", "Page", "Views", "Last Viewed"], topViewedPages.slice(0, 30).map((row, index) => {
     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
@@ -515,7 +522,7 @@ function DashboardPage() {
   }))), /* @__PURE__ */ React8.createElement(Card3, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React8.createElement(Group5, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React8.createElement(Title4, { order: 3 }, "Recent Changes (All Sites)"), /* @__PURE__ */ React8.createElement(Badge5, { color: "violet", variant: "light" }, recentChanges.length)), makeFlagLegend(recentChangeFlagLegend), makeTable(["When", "Site", "Page", "Revision", "Editor", makeFlagHeader("Minor edit", "\u270F\uFE0F"), makeFlagHeader("Via API", "\u{1F50C}"), "Comment"], recentChanges.map((row) => {
     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
     const pageUrl = resolvePageUrl(siteUrl, row.name);
-    const revisionUrl = pageUrl ? `${pageUrl}?rev=${row.revision}` : "";
+    const revisionUrl = resolveRevisionUrl(pageUrl, row.revision);
     return [row.dateTime, siteUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.siteSeq, ")") : `${row.siteName} (#${row.siteSeq})`, pageUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: pageUrl, target: "_blank" }, row.name) : row.name, revisionUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: revisionUrl, target: "_blank" }, row.revision) : row.revision, row.nickname ?? "-", makeFlagCell(row.isMinorEdit, "Minor edit", "\u270F\uFE0F"), makeFlagCell(row.viaApi, "Via API", "\u{1F50C}", row.userApiKeyName), row.comment || "-"];
   }))));
 }
@@ -1411,7 +1418,7 @@ function RecentChangesPage() {
   } }, "\uC870\uD68C")), makeFlagLegend(recentChangeFlagLegend2), makeTable(["When", "Site", "Page", "Revision", "Editor", makeFlagHeader("Minor edit", "\u270F\uFE0F"), makeFlagHeader("Via API", "\u{1F50C}"), "Comment", "IP"], recentChanges.map((row) => {
     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
     const pageUrl = resolvePageUrl(siteUrl, row.name);
-    const revisionUrl = pageUrl ? `${pageUrl}?rev=${row.revision}` : "";
+    const revisionUrl = resolveRevisionUrl(pageUrl, row.revision);
     const editorUrl = row.nickname ? `/Admin/User?query=${encodeURIComponent(row.nickname)}` : "";
     return [row.dateTime, siteUrl ? /* @__PURE__ */ React20.createElement(Anchor5, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.siteSeq, ")") : `${row.siteName} (#${row.siteSeq})`, pageUrl ? /* @__PURE__ */ React20.createElement(Anchor5, { href: pageUrl, target: "_blank" }, row.name) : row.name, revisionUrl ? /* @__PURE__ */ React20.createElement(Anchor5, { href: revisionUrl, target: "_blank" }, row.revision) : row.revision, editorUrl ? /* @__PURE__ */ React20.createElement(Anchor5, { href: editorUrl }, row.nickname) : row.nickname ?? "-", makeFlagCell(row.isMinorEdit, "Minor edit", "\u270F\uFE0F"), makeFlagCell(row.viaApi, "Via API", "\u{1F50C}", row.userApiKeyName), row.comment || "-", row.remoteAddress];
   })));

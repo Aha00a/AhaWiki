@@ -50,6 +50,24 @@ test('an address comes back as its name, and so does the spelling of before 2026
   }
 });
 
+// The admin screens' links, which are built in the bundle's own sources (app/assets/js/admin/utils.js)
+// from the script above. They were not looked at in a browser until the day's change was out, and
+// one table of three went round the spelling: where a reader landed is kept as a decoded path.
+test('the admin tables spell a page as the list has it, from a name and from where a reader landed', async () => {
+  globalThis.window = globalThis.window || {};
+  const { resolvePageUrl, resolveLandingUrl, resolveRevisionUrl } = await import('../app/assets/js/admin/utils.js');
+  for (const { name, encoded } of examples) {
+    assert.equal(resolvePageUrl('https://wiki.test', name), 'https://wiki.test/w/' + encoded, name);
+    assert.equal(resolveLandingUrl('https://wiki.test', '/w/' + name), 'https://wiki.test/w/' + encoded, name);
+  }
+  assert.equal(resolveLandingUrl('https://wiki.test', '/'), 'https://wiki.test/');
+  assert.equal(resolvePageUrl('', 'FrontPage'), '', 'a site with no address has no link');
+  assert.equal(resolveLandingUrl('', '/w/FrontPage'), '');
+  // The page reads `revision`. `rev`, which these links sent until 2026-12-25, showed the latest.
+  assert.equal(resolveRevisionUrl('https://wiki.test/w/Dev%20Page', 3), 'https://wiki.test/w/Dev%20Page?revision=3');
+  assert.equal(resolveRevisionUrl('', 3), '');
+});
+
 // The engine's sources: what writes a page, and what runs in one. The admin bundle is built from
 // app/assets, which is read; scripts/ and test/ ask for pages and write none.
 const sources = execFileSync('git', ['ls-files', 'app', 'public/js'], { encoding: 'utf8' }).split('\n')

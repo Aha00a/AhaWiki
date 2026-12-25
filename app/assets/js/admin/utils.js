@@ -66,3 +66,22 @@ export function resolveSiteUrl(row, siteDomainBySeq) {
 export function resolvePageUrl(siteUrl, pageName) {
     return siteUrl ? `${siteUrl}/w/${window.AhaWiki.PageNameUrl.encode(pageName)}` : "";
 }
+
+/**
+ * Where a reader landed, as an address to go to. Referral keeps the path decoded, so that the admin
+ * reads page names (`/w/예`): after /w/ it is a page's name, and no address until it is spelt. Until
+ * 2026-12-25 it was a link as it was, the one table here whose links went round the spelling; a
+ * name with a `?` or a `%` in it went elsewhere or nowhere.
+ */
+export function resolveLandingUrl(siteUrl, landing) {
+    if (!siteUrl) return "";
+    return landing.startsWith("/w/") ? resolvePageUrl(siteUrl, landing.slice(3)) : `${siteUrl}${landing}`;
+}
+
+/**
+ * One revision of a page. The page reads `revision`; until 2026-12-25 the two tables that link to a
+ * revision sent `rev`, which nothing reads, and every such link showed the latest.
+ */
+export function resolveRevisionUrl(pageUrl, revision) {
+    return pageUrl ? `${pageUrl}?revision=${encodeURIComponent(revision)}` : "";
+}

@@ -6,7 +6,7 @@ import {useDashboardData} from "../hooks/useDashboardData.js";
 import {SiteListCard} from "../../site/siteWidgets.jsx";
 import {DailyStatTable, MultiTrendChart, StatTrendCard} from "../mainWidgets.jsx";
 import {makeFlagCell, makeFlagHeader, makeFlagLegend, makeTable} from "../../component/commonWidgets.jsx";
-import {resolvePageUrl, resolveSiteUrl} from "../utils.js";
+import {resolveLandingUrl, resolvePageUrl, resolveRevisionUrl, resolveSiteUrl} from "../utils.js";
 
 const recentChangeFlagLegend = [
     {label: "Minor edit", symbol: "✏️"},
@@ -103,7 +103,7 @@ export default function DashboardPage() {
                 <Text size="sm" c="dimmed" mb="md">A page on another host that linked a reader to a page here, counted every time, without query strings. Readers moving within a site are not counted. Most first.</Text>
                 {makeTable(["Site", "From", "To", "Count"], referrals.rows.map((row) => {
                     const siteUrl = resolveSiteUrl({siteSeq: row.site}, siteDomainBySeq);
-                    const landingUrl = siteUrl ? `${siteUrl}${row.landing}` : "";
+                    const landingUrl = resolveLandingUrl(siteUrl, row.landing);
                     return [siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.site})</Anchor> : `${row.siteName} (#${row.site})`, <Anchor href={`https://${row.source}`} target="_blank" rel="noopener noreferrer">{row.source}</Anchor>, landingUrl ? <Anchor href={landingUrl} target="_blank">{row.landing}</Anchor> : row.landing, row.count];
                 }))}
             </Card>
@@ -121,7 +121,7 @@ export default function DashboardPage() {
                 {makeTable(["When", "Site", "Page", "Revision", "Editor", makeFlagHeader("Minor edit", "✏️"), makeFlagHeader("Via API", "🔌"), "Comment"], recentChanges.map((row) => {
                     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
                     const pageUrl = resolvePageUrl(siteUrl, row.name);
-                    const revisionUrl = pageUrl ? `${pageUrl}?rev=${row.revision}` : "";
+                    const revisionUrl = resolveRevisionUrl(pageUrl, row.revision);
                     return [row.dateTime, siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.siteSeq})</Anchor> : `${row.siteName} (#${row.siteSeq})`, pageUrl ? <Anchor href={pageUrl} target="_blank">{row.name}</Anchor> : row.name, revisionUrl ? <Anchor href={revisionUrl} target="_blank">{row.revision}</Anchor> : row.revision, row.nickname ?? "-", makeFlagCell(row.isMinorEdit, "Minor edit", "✏️"), makeFlagCell(row.viaApi, "Via API", "🔌", row.userApiKeyName), row.comment || "-"];
                 }))}
             </Card>
