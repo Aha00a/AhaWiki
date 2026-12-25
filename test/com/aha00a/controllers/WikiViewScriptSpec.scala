@@ -78,5 +78,13 @@ class WikiViewScriptSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
       html must include ("""<link rel="canonical" href="https://view-script.test/w/Foo%20(bar)" />""")
       html must not include "%28bar%29"
     }
+
+    // The same list at two addresses, which say it is one (DefaultPageLogic.canonicalName).
+    "give a schema page of several conditions one canonical URL, whichever order they are in" in {
+      val canonical = """<link rel="canonical" href="https://view-script.test/w/schema:Book:countryOfOrigin:KR:genre:Drama" />"""
+      view("schema:Book:genre:Drama:countryOfOrigin:KR") must include (canonical)
+      view("schema:Book:countryOfOrigin:KR:genre:Drama") must include (canonical)
+      view("schema:Book:genre:Drama") must include ("""href="https://view-script.test/w/schema:Book:genre:Drama" />""")
+    }
   }
 }

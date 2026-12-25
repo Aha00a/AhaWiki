@@ -357,9 +357,18 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
 `schema:TVSeries:publisher`	한 클래스 안에서 쓰인 값과 값마다의 쪽수	`schema:TVSeries:publisher:JTBC`
 `schema:publisher:JTBC`	클래스에 상관없이 그 값을 가진 페이지	`schema:TVSeries:publisher:JTBC`
 `schema:TVSeries:publisher:JTBC`	한 클래스 안에서 그 값을 가진 페이지. 평점을 매기는 클래스면 평점 표(아래)	값의 위키 페이지
+`schema:genre:무협:countryOfOrigin:KR`	클래스에 상관없이 그 값들을 '''모두''' 가진 페이지(2026-12-26)	클래스마다 `schema:BookSeries:countryOfOrigin:KR:genre:무협`
+`schema:BookSeries:genre:무협:countryOfOrigin:KR`	한 클래스 안에서 그 값들을 모두 가진 페이지	값의 위키 페이지
 ]]]
 
-첫 항의 대소문자로 구분합니다. 어휘의 클래스는 대문자로, 속성은 소문자로 시작합니다. 속성 뒤는 전부 값이라 값에 `:` 이 들어가도 됩니다. 그래서 `schema:publisher:TVSeries` 는 값이 `TVSeries` 인 페이지를 찾습니다.
+첫 항의 대소문자로 구분합니다. 어휘의 클래스는 대문자로, 속성은 소문자로 시작합니다. 속성 뒤는 값이고, 값에 `:` 이 들어가도 됩니다. 그래서 `schema:publisher:TVSeries` 는 값이 `TVSeries` 인 페이지를 찾습니다.
+
+ * '''값 뒤에 속성과 값을 더 적으면 조건이 여럿입니다(2026-12-26).''' 모두 맞는 페이지만 나옵니다. 몇 개든 적을 수 있고, 같은 속성을 두 번 적어도 됩니다(`schema:genre:무협:genre:Munchkin`).
+  * 값에 든 `:` 과는 '''바로 뒤에 속성 이름과 `:` 이 오는지'''로 가립니다. `Avengers: Doomsday` 나 `https://…` 는 값 그대로입니다. `가:genre:나` 처럼 속성 이름이 콜론 사이에 든 값은 이 주소로 찾을 수 없습니다.
+  * 조건의 순서는 상관없습니다. 순서가 다른 주소들은 같은 정규 주소(속성 이름의 가나다순)를 내보내서, 검색 엔진에는 한 페이지입니다(`DefaultPageLogic.canonicalName`).
+  * 모두 맞는 페이지가 없으면 조건마다 몇 쪽이 맞는지 보여 줍니다.
+  * '''조건을 더하는 링크는 만들지 않습니다.''' 값의 조합은 끝이 없어서, 링크로 두면 수집기가 다 긁어 갑니다. 이런 주소는 사람이 적거나, 넘겨주기(`#!redirect`)로 이름을 붙여 씁니다.
+  * 경위: aha00a.com 의 «한국무협소설» 은 장르와 나라를 함께 물어야 해서, 조건 하나만 받던 이 주소로는 만들 수 없었습니다.
 
  * '''제목은 그 이름들이고, 각각 링크입니다.''' `schema:TVSeries:publisher:JTBC` 의 제목은 «TV Series Publisher JTBC» 이고, 차례로 `schema:TVSeries`, `schema:publisher`, `JTBC` 페이지로 갑니다. 2026-12-18 전에는 «TV Series: Publisher: JTBC» 라는 글자였고, 그 아래 줄에 클래스와 속성의 링크가 따로 있었습니다.
   * 값은 그 값을 적은 페이지가 있을 때만 링크입니다. 주소에만 있는 값과, 링크 문법에 담기지 않는 값(아래 «속성 페이지는 값과 쪽수만»)은 글자로 나옵니다.
@@ -444,4 +453,4 @@ schema class와 property는 `schema:` 링크로 연결됩니다.
 
 === 구현
 
-`DefaultPageLogic.parseSchemaFacet` 이 이름을 `SchemaFacet` 으로 읽고, `schemaFacetPageContent` 가 내용을 짓습니다. 읽을 행은 `CalculatedSchemaOrg.selectWhereProp` 을 클래스와 권한으로 거른 것이고, 클래스 페이지의 속성 목록은 `selectPropertiesWhereCls` 로 읽습니다. `selectPropCountWhereCls` 는 권한으로 거를 수 없어 쓰지 않았습니다. 평점 표의 질의는 같은 곳에서 `ListColumns` 로 짓고, 그려진 표는 `RatingSpec` 이 검사합니다. 미리보기의 글은 `DefaultPageLogic.schemaSummary` 가 같은 행으로 짓고, `SchemaPreviewSpec` 이 검사합니다. 검사는 `SchemaFacetPageSpec` 입니다.
+`DefaultPageLogic.parseSchemaFacet` 이 이름을 `SchemaFacet` 으로 읽고, `schemaFacetPageContent` 가, 조건이 여럿이면 `schemaConditionsPageContent` 가 내용을 짓습니다. 읽을 행은 `CalculatedSchemaOrg.selectWhereProp` 을 클래스와 권한으로 거른 것이고, 클래스 페이지의 속성 목록은 `selectPropertiesWhereCls` 로 읽습니다. `selectPropCountWhereCls` 는 권한으로 거를 수 없어 쓰지 않았습니다. 평점 표의 질의는 같은 곳에서 `ListColumns` 로 짓고, 그려진 표는 `RatingSpec` 이 검사합니다. 미리보기의 글은 `DefaultPageLogic.schemaSummary` 가 같은 행으로 짓고, `SchemaPreviewSpec` 이 검사합니다. 검사는 `SchemaFacetPageSpec` 입니다.

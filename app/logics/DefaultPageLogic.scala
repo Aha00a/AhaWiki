@@ -27,14 +27,44 @@ object DefaultPageLogic {
    * schema:publisher:JTBC              one value, in every class
    * schema:TVSeries:publisher:JTBC     one value in one class
    *
+   * and since 2026-12-26, after a value, another property and its value, as many as are written:
+   *
+   * schema:genre:무협:countryOfOrigin:KR              the pages that have them all, in every class
+   * schema:BookSeries:genre:무협:countryOfOrigin:KR   the same in one class
+   *
    * The case of the first term tells the third name from the fourth; the vocabulary spells every
-   * class with a capital and every property without. A value may hold colons, so the rest of the
-   * name after the property is the value.
+   * class with a capital and every property without. A value may hold colons -- «Avengers:
+   * Doomsday», an address -- so a colon ends one only where a property's name and another colon
+   * come right after it. `more` is the conditions after the first.
    */
-  case class SchemaFacet(cls: Option[String], prop: String, value: Option[String]) {
+  case class SchemaFacet(cls: Option[String], prop: String, value: Option[String], more: Seq[(String, String)] = Seq.empty) {
     def propertyName: String = "schema:" + (cls.toSeq :+ prop).mkString(":")
     def withValue(v: String): String = s"$propertyName:$v"
+    /** Every condition: a property and the value a page has to have in it. */
+    def having: Seq[(String, String)] = value.map(prop -> _).toSeq ++ more
+    /** The name with the conditions in one order, whichever they were written in: by property, then value. */
+    def canonicalName: String = "schema:" + (cls.toSeq ++ having.sorted.flatMap { case (p, v) => Seq(p, v) }).mkString(":")
   }
+
+  // Where a value may end and another condition begin: a property's name between two colons.
+  private val regexNextCondition: Regex = """:([a-z][A-Za-z0-9]*):(?=.)""".r
+
+  /** The value a name goes on with after a property, and the conditions after that. */
+  private def splitConditions(rest: String): (String, Seq[(String, String)]) = {
+    val starts = regexNextCondition.findAllMatchIn(rest).filter(m => m.start > 0 && isSchemaProperty(m.group(1))).toSeq
+    val ends = starts.map(_.start).drop(1) :+ rest.length
+    (rest.take(starts.headOption.map(_.start).getOrElse(rest.length)),
+      starts.zip(ends).map { case (m, end) => m.group(1) -> rest.substring(m.end, end) })
+  }
+
+  /**
+   * The name a page is to be known by. Conditions written in another order are the same list at
+   * another address, so a page of several says one of them is its own (the canonical link of
+   * Wiki/view.scala.html). Any other name is its own.
+   */
+  def canonicalName(title: String): String =
+    if (!title.startsWith("schema:")) title
+    else parseSchemaFacet(title).filter(_.more.nonEmpty).map(_.canonicalName).getOrElse(title)
 
   /**
    * Whether such a name exists is decided from the vocabulary alone, the way a date exists whether
@@ -45,9 +75,13 @@ object DefaultPageLogic {
   def parseSchemaFacet(title: String): Option[SchemaFacet] = title match {
     case regexSchemaFacet(first, rest) if isSchemaClass(first) =>
       val parts = rest.split(":", 2)
-      Some(parts(0)).filter(isSchemaProperty).map(prop => SchemaFacet(Some(first), prop, parts.lift(1).filter(_.nonEmpty)))
+      Some(parts(0)).filter(isSchemaProperty).map(prop => parts.lift(1).filter(_.nonEmpty).map(splitConditions) match {
+        case Some((value, more)) => SchemaFacet(Some(first), prop, Some(value), more)
+        case None => SchemaFacet(Some(first), prop, None)
+      })
     case regexSchemaFacet(first, rest) if isSchemaProperty(first) =>
-      Some(SchemaFacet(None, first, Some(rest)))
+      val (value, more) = splitConditions(rest)
+      Some(SchemaFacet(None, first, Some(value), more))
     case _ => None
   }
 
@@ -176,7 +210,10 @@ object DefaultPageLogic {
 
       case _ if parseSchemaFacet(title).isDefined =>
         val facet = parseSchemaFacet(title).get
-        lazySome(schemaFacetPageContent(facet, schemaRowsOf(facet)))
+        lazySome(
+          if (facet.more.isEmpty) schemaFacetPageContent(facet, schemaRowsOf(facet))
+          else schemaConditionsPageContent(facet, facet.having.map { case (prop, value) => schemaRowsOf(SchemaFacet(facet.cls, prop, Some(value))) })
+        )
 
       case regexSchemaColon(schema) =>
         CalculatedSchemaOrg.mapAll.get(schema) match {
@@ -288,6 +325,7 @@ object DefaultPageLogic {
 
   private val noPagesWithProperty = "No page has this property."
   private val noPagesWithValue = "No page has this value."
+  private val noPagesWithAll = "No page has all of these values."
 
   // As many names as a preview lists. It shows some four hundred letters (Api.pagePreview).
   private val namesInSummary = 40
@@ -326,9 +364,12 @@ object DefaultPageLogic {
       case _ if parseSchemaFacet(title).isDefined =>
         val facet = parseSchemaFacet(title).get
         val rows = schemaRowsOf(facet)
+        lazy val ofAll = pagesOfAll(facet, facet.having.map { case (prop, value) => schemaRowsOf(SchemaFacet(facet.cls, prop, Some(value))) }).map(_._1).distinct.sorted
         val matching = facet.value.fold(rows)(v => rows.filter(_.value == v))
         Some(
-          if (rows.isEmpty) noPagesWithProperty
+          if (facet.more.nonEmpty)
+            if (ofAll.isEmpty) noPagesWithAll else s"${ofAll.size} page(s). ${ofAll.take(namesInSummary).mkString(", ")}"
+          else if (rows.isEmpty) noPagesWithProperty
           else if (matching.isEmpty) noPagesWithValue
           else named(matching, (if (facet.value.isDefined) matching.map(_.page) else matching.map(_.value)).distinct.sorted)
         )
@@ -403,7 +444,7 @@ object DefaultPageLogic {
   }
 
   /**
-   * The pages of `cls` -- all of them, or those whose property is the value given in `having` --
+   * The pages of `cls` -- all of them, or those that have every property's value in `having` --
    * as the #!Query that lists them with ListColumns, the highest rating first. None when the class
    * has no such columns, or when the value cannot stand in a query's text: one that holds the end
    * of a block, or the word a query reads as today's date. The value is one a page declared -- the
@@ -415,7 +456,7 @@ object DefaultPageLogic {
    * out of the columns: every row would say the same in it. A query's `=` does not tell capitals
    * from small letters, so a page that wrote `kr` is listed with `KR`.
    */
-  private def ratedList(cls: String, having: Option[(String, String)] = None): Option[String] =
+  private def ratedList(cls: String, having: Seq[(String, String)] = Seq.empty): Option[String] =
     ListColumns.get(cls)
       .filterNot(_ => having.exists { case (_, value) => value.contains("]]]") || value.contains("[[[") || value == "today" })
       .map { columns =>
@@ -520,7 +561,7 @@ object DefaultPageLogic {
         val matching = rows.filter(_.value == v)
         // A class's pages with the value: the table of their ratings, or their names.
         def listOf(cls: String, of: Seq[models.tables.CalculatedSchemaOrg]): String =
-          ratedList(cls, Some((facet.prop, v))).getOrElse(pageColumns(of.map(_.page).distinct.sorted))
+          ratedList(cls, Seq(facet.prop -> v)).getOrElse(pageColumns(of.map(_.page).distinct.sorted))
         // Without a class, a heading for each class that has the value, and under it what that
         // class's own page lists. Until 2026-12-18 that was names for every class, and the table
         // was on the page the heading leads to. One table for all of them it cannot be: the
@@ -555,6 +596,54 @@ object DefaultPageLogic {
            |$body
            |""".stripMargin
     }
+  }
+
+  /** The pages that have every condition of `facet`, each with the class it has them in. `rows` are each condition's property's, in the order of `having`. */
+  private def pagesOfAll(facet: SchemaFacet, rows: Seq[Seq[models.tables.CalculatedSchemaOrg]]): Seq[(String, String)] =
+    facet.having.zip(rows)
+      .map { case ((_, value), of) => of.filter(_.value == value).map(row => (row.page, row.cls)).toSet }
+      .reduceOption(_ intersect _).getOrElse(Set.empty).toSeq.sorted
+
+  /**
+   * The page of a [[SchemaFacet]] with several conditions: the pages that have them all, as the
+   * page of one value lists its own -- a class's table of ratings, or names. `rows` are the rows
+   * of each condition's property, in the order of `having`, filtered as schemaFacetPageContent's.
+   *
+   * The conditions come from the address, and nothing here links to a name with one more of them:
+   * the pages of every pair of values would be links without end for a crawler to follow. With no
+   * page that has them all, each condition is shown with how many pages have it, so that the one
+   * mistyped can be told.
+   */
+  def schemaConditionsPageContent(facet: SchemaFacet, rows: Seq[Seq[models.tables.CalculatedSchemaOrg]]): String = {
+    val pages = pagesOfAll(facet, rows)
+    val conditions = facet.having.zip(rows)
+    val clsLink = facet.cls.map(c => s"""["schema:$c" ${EnglishCaseConverter.pascalCase2TitleCase(c)}]""")
+    val names = conditions.flatMap { case ((prop, value), of) =>
+      val valueName = Some(value).filter(v => of.exists(_.value == v)).flatMap(linkTo(_, value)).getOrElse(logics.wikis.WikiSnippet.asLiteralText(value))
+      Seq(s"""["schema:$prop" ${EnglishCaseConverter.camelCase2TitleCase(prop)}]""", valueName)
+    }
+    def listOf(cls: String, of: Seq[(String, String)]): String = ratedList(cls, facet.having).getOrElse(pageColumns(of.map(_._1).distinct))
+    val body =
+      if (pages.isEmpty)
+        (noPagesWithAll +: "" +: conditions.map { case ((prop, value), of) =>
+          val label = s"${EnglishCaseConverter.camelCase2TitleCase(prop)} $value"
+          val matching = of.filter(_.value == value)
+          val name = Some(matching).filter(_.nonEmpty).flatMap(_ => linkTo(SchemaFacet(facet.cls, prop, None).withValue(value), label)).getOrElse(logics.wikis.WikiSnippet.asLiteralText(label))
+          s" * $name (${pagesOf(matching)})"
+        }).mkString("\n")
+      else facet.cls match {
+        case Some(cls) => listOf(cls, pages)
+        case None => pages.groupBy(_._2).toSeq.sortBy(_._1).map { case (cls, of) =>
+          val named = EnglishCaseConverter.pascalCase2TitleCase(cls)
+          s"""== ${linkTo(facet.copy(cls = Some(cls)).canonicalName, named).getOrElse(named)}
+             |${listOf(cls, of)}
+             |""".stripMargin
+        }.mkString("\n")
+      }
+    s"""= ${(clsLink.toSeq ++ names).mkString(" ")}
+       |
+       |$body
+       |""".stripMargin
   }
 
   private def schemaPropertyPageContent(schema: String, schemaType: CalculatedSchemaOrg.SchemaType)(implicit wikiContext: ContextWikiPage, connection: Connection): String = {

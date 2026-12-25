@@ -39,6 +39,30 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(DefaultPageLogic.parseSchemaFacet("schema:url:https://example.com") === Some(SchemaFacet(None, "url", Some("https://example.com"))))
     }
 
+    "another property's name after a value begins another condition" in {
+      assert(DefaultPageLogic.parseSchemaFacet("schema:genre:무협:countryOfOrigin:KR") ===
+        Some(SchemaFacet(None, "genre", Some("무협"), Seq("countryOfOrigin" -> "KR"))))
+      assert(DefaultPageLogic.parseSchemaFacet("schema:BookSeries:genre:무협:genre:Munchkin:countryOfOrigin:KR") ===
+        Some(SchemaFacet(Some("BookSeries"), "genre", Some("무협"), Seq("genre" -> "Munchkin", "countryOfOrigin" -> "KR"))))
+      assert(DefaultPageLogic.parseSchemaFacet("schema:isPartOf:Avengers: Doomsday:countryOfOrigin:US") ===
+        Some(SchemaFacet(None, "isPartOf", Some("Avengers: Doomsday"), Seq("countryOfOrigin" -> "US"))))
+      assert(DefaultPageLogic.parseSchemaFacet("schema:genre:Drama:url:https://example.com") ===
+        Some(SchemaFacet(None, "genre", Some("Drama"), Seq("url" -> "https://example.com"))))
+    }
+
+    "a colon and any other word is still the value's" in {
+      Seq("Avengers: Doomsday", "Daredevil: Born Again: Season One", "a:notAProperty:b", "a:Movie:b", "KR:genre", "KR:genre:", "genre:무협").foreach { value =>
+        assert(DefaultPageLogic.parseSchemaFacet(s"schema:Movie:name:$value") === Some(SchemaFacet(Some("Movie"), "name", Some(value))), value)
+      }
+    }
+
+    "conditions in another order have one name between them" in {
+      val name = "schema:BookSeries:countryOfOrigin:KR:genre:무협"
+      assert(DefaultPageLogic.canonicalName("schema:BookSeries:genre:무협:countryOfOrigin:KR") === name)
+      assert(DefaultPageLogic.canonicalName(name) === name)
+      Seq("schema:publisher:JTBC", "schema:TVSeries:publisher", "schema:TVSeries", "FrontPage", "a:genre:b:name:c").foreach(other => assert(DefaultPageLogic.canonicalName(other) === other))
+    }
+
     "an empty value is the page without one" in {
       assert(DefaultPageLogic.parseSchemaFacet("schema:TVSeries:publisher:") === Some(SchemaFacet(Some("TVSeries"), "publisher", None)))
     }
@@ -203,6 +227,52 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       }
       // The property's link in the title is where «All values» of every class would lead.
       assert(!everyClass("JTBC", Seq(row("A", "JTBC"))).contains("All values"))
+    }
+  }
+
+  "several conditions" - {
+    def of(page: String, cls: String, prop: String, value: String) = CalculatedSchemaOrg(page, cls, prop, value)
+    val genre = Seq(of("Novel", "BookSeries", "genre", "무협"), of("Comic", "ComicSeries", "genre", "무협"), of("Chinese", "BookSeries", "genre", "무협"), of("Other", "BookSeries", "genre", "Drama"), of("Thing", "Article", "genre", "무협"))
+    val country = Seq(of("Novel", "BookSeries", "countryOfOrigin", "KR"), of("Comic", "ComicSeries", "countryOfOrigin", "KR"), of("Chinese", "BookSeries", "countryOfOrigin", "CN"), of("Other", "BookSeries", "countryOfOrigin", "KR"), of("Thing", "Article", "countryOfOrigin", "KR"))
+    def shown(name: String) = {
+      val facet = DefaultPageLogic.parseSchemaFacet(name).get
+      def in(rows: Seq[CalculatedSchemaOrg]) = rows.filter(row => facet.cls.forall(_ == row.cls))
+      DefaultPageLogic.schemaConditionsPageContent(facet, facet.having.map { case (prop, _) => if (prop == "genre") in(genre) else in(country) })
+    }
+
+    "are a table of the class's pages that meet them all" in {
+      val page = shown("schema:BookSeries:genre:무협:countryOfOrigin:KR")
+
+      assert(page.linesIterator.next() === """= ["schema:BookSeries" Book Series] ["schema:genre" Genre] ["무협" 무협] ["schema:countryOfOrigin" Country Of Origin] ["KR" KR]""")
+      assert(page.contains("[[[#!Query BookSeries\nwhere\tgenre\t=\t무협\nwhere\tcountryOfOrigin\t=\tKR\nshow\tratingValue\tstartDate\tauthor\nsort"))
+      assert(!page.contains("== "))
+    }
+
+    "without a class have a heading for each class that has such a page, and names under one nobody rates" in {
+      val page = shown("schema:genre:무협:countryOfOrigin:KR")
+
+      assert(page.linesIterator.filter(_.startsWith("== ")).toSeq === Seq(
+        """== ["schema:Article:countryOfOrigin:KR:genre:무협" Article]""",
+        """== ["schema:BookSeries:countryOfOrigin:KR:genre:무협" Book Series]""",
+        """== ["schema:ComicSeries:countryOfOrigin:KR:genre:무협" Comic Series]"""))
+      assert(page.contains(""" 1. ["Thing"]"""))
+      assert(page.contains("[[[#!Query ComicSeries\nwhere\tgenre\t=\t무협\nwhere\tcountryOfOrigin\t=\tKR\n"))
+    }
+
+    "that no page meets together say how many pages meet each" in {
+      val page = shown("schema:BookSeries:genre:Drama:countryOfOrigin:CN")
+
+      assert(page.contains("No page has all of these values."))
+      assert(page.contains(""" * ["schema:BookSeries:genre:Drama" Genre Drama] (1)"""))
+      assert(page.contains(""" * ["schema:BookSeries:countryOfOrigin:CN" Country Of Origin CN] (1)"""))
+      assert(!page.contains("#!Query"))
+    }
+
+    "never turn a value from the address into markup" in {
+      val page = shown("schema:BookSeries:genre:무협:countryOfOrigin:[[Html(<b>x</b>)]]")
+
+      assert(!page.contains("[[Html"))
+      assert(page.contains("(0)"))
     }
   }
 
