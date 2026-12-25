@@ -18,7 +18,7 @@
                 </div>
             </div>
             @* For public/js/AhaWiki.PageMap.js, which lays the map out and draws it. *@
-            <script type="application/json" class="pageMapData" data-map-id="@id">@Html(logics.HtmlJson.stringify(play.api.libs.json.Json.obj("groups" -> drawn.groups, "links" -> drawn.links.map { case (a, b) => Seq(a, b) })))</script>
+            <script type="application/json" class="pageMapData" data-map-id="@id">@Html(logics.HtmlJson.stringify(drawn.toJson(language)))</script>
         </div>
     }
 }

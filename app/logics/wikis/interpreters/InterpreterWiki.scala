@@ -577,7 +577,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
   override def toSeqLink(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = {
     pageContent.redirect match {
       // Stored as any other link is, by the page's name: `#!redirect Page#section` goes to Page.
-      case Some(v) => Seq(AhaMarkLink(v, "redirect").toLink(wikiContext.name))
+      case Some(v) => Seq(AhaMarkLink(v, CalculatedLink.RedirectAlias).toLink(wikiContext.name))
       case None =>
         val handler = new HandlerToSeqLink(pageContent)
         handler.process()

@@ -1,10 +1,12 @@
-// Draws [[PageMap]]: the wiki's pages as a map, each group of pages linked with each other a region
-// of a colour, named after its most linked page.
+// Draws [[PageMap]]: the wiki's pages as a map, each group of pages tied to each other a region of a
+// colour, under a name.
 //
 // What app/views/macros/PageMap.scala.html writes is the canvas, three buttons, and a
-// <script type="application/json" class="pageMapData"> with the groups and the links, which the
-// server finds (logics.wikis.PageGroups, MacroPageMap). Here they are laid out and drawn. The view,
-// the fingers and the mouse are every graph's (AhaWiki.D3CanvasControls.js).
+// <script type="application/json" class="pageMapData"> with the groups, what most pages of each are
+// (kinds), the links, the pages that have a value in common -- an actor, a series -- and how much
+// each page is tied, which the server finds (logics.wikis.PageGroups, MacroPageMap). Here they are
+// laid out and drawn. The view, the fingers and the mouse are every graph's
+// (AhaWiki.D3CanvasControls.js).
 //
 // It is a map and not a graph like #!Graph's. A page has its place and keeps it: pressed and moved,
 // the map moves. The whole of it is in sight at first. And a name is written only where it lies on
@@ -38,27 +40,38 @@
     };
     const colour = (lightnessAndChroma, group, alpha) => `oklch(${lightnessAndChroma} ${hueOf(group)} / ${alpha === undefined ? 1 : alpha})`;
 
-    // The pages and the links between them, from what the server wrote.
+    // The pages and what ties them, from what the server wrote.
     function read(data) {
         const pages = [];
-        data.groups.forEach((names, group) => names.forEach((name, place) => pages.push({ id: name, group, first: place === 0, linked: new Set() })));
-        const links = data.links.map(([a, b]) => {
-            pages[a].linked.add(pages[b]);
-            pages[b].linked.add(pages[a]);
-            return { source: pages[a], target: pages[b], within: pages[a].group === pages[b].group };
-        });
-        pages.forEach((page) => { page.radius = 1.8 + Math.sqrt(page.linked.size) * 1.15; });
+        data.groups.forEach((names, group) => names.forEach((name, place) => pages.push({
+            id: name, group, first: place === 0, tied: new Set(), weight: data.weights[pages.length]
+        })));
+        const links = [];
+        const tie = (a, b, isLink) => {
+            if (pages[a].tied.has(pages[b])) return;
+            pages[a].tied.add(pages[b]);
+            pages[b].tied.add(pages[a]);
+            links.push({ source: pages[a], target: pages[b], within: pages[a].group === pages[b].group, isLink });
+        };
+        data.links.forEach(([a, b]) => tie(a, b, true));
+        data.shared.forEach((places) => places.forEach((a, i) => places.slice(i + 1).forEach((b) => tie(a, b, false))));
+        pages.forEach((page) => { page.radius = 1.8 + Math.sqrt(page.weight) * 1.15; });
         const sizes = data.groups.map((names) => names.length);
         // A region under ten pages is one of many on a large map, and its name waits its turn with the rest.
         const headed = sizes.map((size) => size >= 10 || (sizes.length <= 12 && size >= 3));
-        pages.forEach((page) => { page.heading = page.first && headed[page.group]; });
-        // The order names are written in: a region's own, then the most linked.
-        const byRank = pages.slice().sort((a, b) => (b.heading - a.heading) || (b.linked.size - a.linked.size));
+        pages.forEach((page) => {
+            page.heading = page.first && headed[page.group];
+            page.title = page.heading && data.kinds[page.group] ? data.kinds[page.group] + ' · ' + page.id : page.id;
+        });
+        // The order names are written in: a region's own, then the most tied.
+        const byRank = pages.slice().sort((a, b) => (b.heading - a.heading) || (b.weight - a.weight));
         // Sorted out once: a map is drawn at every step of the mouse that moves it.
         const pagesOf = sizes.map(() => []), linksOf = sizes.map(() => []);
         pages.forEach((page) => pagesOf[page.group].push(page));
         links.forEach((link) => { if (link.within) linksOf[link.source.group].push(link); });
-        const linksBetween = links.filter((link) => !link.within);
+        // Between regions only links are drawn. Films share actors across the whole map, and a line
+        // for each would be a veil over it; pointed at, a film shows its own.
+        const linksBetween = links.filter((link) => !link.within && link.isLink);
         return { pages, links, sizes, byRank, pagesOf, linksOf, linksBetween };
     }
 
@@ -99,11 +112,13 @@
         return regions;
     }
 
-    // The pages within their regions. Answers the layout, stopped: it is run by its caller.
+    // The pages within their regions. Answers the layout, stopped: it is run by its caller. A page
+    // tied to many is held by each of them the less, or a dozen films of one actor draw into a knot.
     function placePages(map, regions) {
+        const strength = (link) => (link.isLink ? 0.25 : 0.5 / Math.min(link.source.tied.size, link.target.tied.size));
         return window.d3.forceSimulation(map.pages)
-            .force('links', window.d3.forceLink(map.links.filter((link) => link.within)).distance((link) => 16 + link.source.radius + link.target.radius).strength(0.25))
-            .force('apart', window.d3.forceManyBody().strength((page) => -14 - page.linked.size * 1.5).distanceMax(120).theta(1.2))
+            .force('links', window.d3.forceLink(map.links.filter((link) => link.within)).distance((link) => 16 + link.source.radius + link.target.radius).strength(strength))
+            .force('apart', window.d3.forceManyBody().strength((page) => -14 - page.weight * 1.5).distanceMax(120).theta(1.2))
             .force('touch', window.d3.forceCollide((page) => page.radius + 4))
             .force('x', window.d3.forceX((page) => regions[page.group].x).strength(0.13))
             .force('y', window.d3.forceY((page) => regions[page.group].y).strength(0.13))
@@ -171,7 +186,7 @@
             if (whole) showWhole();
             const style = getComputedStyle(canvas);
             const palette = palettes[document.documentElement.classList.contains('theme-ahawiki-dark') ? 'dark' : 'light'];
-            const near = pointed ? pointed.linked : null;
+            const near = pointed ? pointed.tied : null;
             const isLit = (page) => !pointed || page === pointed || near.has(page);
             const dotScale = 0.8 * Math.max(0.45, Math.min(2.2, Math.sqrt(view.scale * 1.6)));
             map.pages.forEach((page) => {
@@ -193,18 +208,21 @@
                 ctx.fill();
             });
 
-            // The links: within a region in its colour, between regions so faint that they read as a
-            // direction and not as lines. The pointed page's are drawn over the rest.
+            // The links: within a region in its colour, what is only shared fainter; between regions so
+            // faint that they read as a direction and not as lines. The pointed page's are drawn over
+            // the rest.
             const line = (link) => {
                 ctx.moveTo(link.source.at.x, link.source.at.y);
                 ctx.lineTo(link.target.at.x, link.target.at.y);
             };
             ctx.lineWidth = 0.7;
             map.linksOf.forEach((links, group) => {
-                ctx.strokeStyle = colour(palette.line, group, pointed ? 0.15 : 0.5);
-                ctx.beginPath();
-                links.forEach(line);
-                ctx.stroke();
+                [[true, 0.5], [false, 0.2]].forEach(([isLink, alpha]) => {
+                    ctx.strokeStyle = colour(palette.line, group, pointed ? 0.1 : alpha);
+                    ctx.beginPath();
+                    links.forEach((link) => { if (link.isLink === isLink) line(link); });
+                    ctx.stroke();
+                });
             });
             if (!pointed) {
                 ctx.strokeStyle = style.getPropertyValue('--color-text') || '#777';
@@ -246,7 +264,7 @@
                 if (x < 0 || x > view.width || y < 0 || y > view.height) return;
                 const size = page.heading ? Math.min(19, nameSize + Math.sqrt(map.sizes[page.group]) * 0.55) : nameSize;
                 const uncut = page.heading || page === pointed || page.id.length <= nameLength;
-                const name = uncut ? page.id : page.id.slice(0, nameLength - 1) + '…';
+                const name = uncut ? page.title : page.id.slice(0, nameLength - 1) + '…';
                 ctx.font = `${page.heading ? 700 : 400} ${size}px ${font}`;
                 const key = ctx.font + name;
                 if (!widths.has(key)) widths.set(key, ctx.measureText(name).width);

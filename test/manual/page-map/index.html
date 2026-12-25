@@ -75,10 +75,16 @@ function wiki() {
         }
         next += size;
     });
-    return { groups, links };
+    return measured(groups, links, [[1, 2, 5, 40, 61, 82, 101, 122, 143, 330, 331], [8, 9]], sizes.map((_, g) => (g === 1 ? '영화' : '')));
+}
+// With what the server counts for each page: its links and the values it shares.
+function measured(groups, links, shared, kinds) {
+    const weights = Array(groups.flat().length).fill(0);
+    links.concat(shared).forEach((places) => places.forEach((p) => weights[p]++));
+    return { groups, kinds, links, shared, weights };
 }
 const large = wiki();
-const small = { groups: [['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev Page', 'Dev Logs'], ['둘', '둘째']], links: [[0, 1], [0, 2], [0, 3], [4, 5], [4, 6], [5, 6], [7, 8], [1, 4]] };
+const small = measured([['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev Page', 'Dev Logs'], ['둘', '둘째']], [[0, 1], [0, 2], [0, 3], [4, 5], [4, 6], [5, 6], [7, 8], [1, 4]], [], ['', '', '']);
 
 (async () => {
     // The macro's own markup, read from its template: the wrapper with the canvas, the buttons and the data.
@@ -125,8 +131,8 @@ const small = { groups: [['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev P
     const across = (Math.max(...drawn.discs.map((d) => d.x + d.r)) - Math.min(...drawn.discs.map((d) => d.x - d.r))) / box().width;
     check(across > 0.7, 'and is as wide as the canvas, or nearly', `${Math.round(across * 100)}% of its width`);
     const headings = drawn.names.filter((n) => n.bold).map((n) => n.text);
-    const expected = large.groups.filter((g) => g.length >= 10).map((g) => g[0]);
-    check(expected.every((name) => headings.includes(name)) && headings.length === expected.length, 'each region of ten pages or more has its first page\'s name over it',
+    const expected = large.groups.flatMap((g, i) => (g.length >= 10 ? [(large.kinds[i] ? large.kinds[i] + ' · ' : '') + g[0]] : []));
+    check(expected.every((name) => headings.includes(name)) && headings.length === expected.length, 'each region of ten pages or more has its first page\'s name over it, after what its pages are where that is said',
         `${headings.length} of ${expected.length}: ${headings.join(', ')}`);
 
     // No name on another, whatever is in sight.
@@ -140,14 +146,26 @@ const small = { groups: [['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev P
     const inReach = (n) => graphPages.reaches(canvas, at(n).x, at(n).y);
     const ordinary = drawn.names.find((n) => !n.bold && !n.text.endsWith('…') && inReach(n));
 
-    // Pointed at by its name: the pages linked with it stay lit and are named, and no other is.
+    // Pointed at by its name: the pages tied to it stay lit and are named, and no other is.
     graphPages.mouse(canvas, 'mousemove', at(ordinary).x, at(ordinary).y);
     await wait(50);
     const all = large.groups.flat(), place = all.indexOf(ordinary.text);
-    const linked = new Set(large.links.flatMap(([a, b]) => a === place ? [all[b]] : b === place ? [all[a]] : []));
+    const tiedTo = (place) => new Set(large.links.concat(large.shared).flatMap((places) => (places.includes(place) ? places.filter((p) => p !== place).map((p) => all[p]) : [])));
+    const linked = tiedTo(place);
     const lit = picture().names.map((n) => n.text);
     check(lit.includes(ordinary.text) && lit.length > 1 && lit.every((name) => name === ordinary.text || linked.has(name)), 'a page pointed at leaves the names of the pages linked with it',
         `${ordinary.text}: ${lit.join(', ')}`);
+
+    // One of the pages that share a value, by its name.
+    graphPages.mouse(canvas, 'mousemove', 2, 2);
+    await wait(50);
+    const sharer = large.shared[0].find((p) => picture().names.some((n) => n.text === all[p] && inReach(n)));
+    const itsName = at(picture().names.find((n) => n.text === all[sharer]));
+    graphPages.mouse(canvas, 'mousemove', itsName.x, itsName.y);
+    await wait(50);
+    const sharing = picture().names.map((n) => n.text), others = large.shared[0].filter((p) => p !== sharer).map((p) => all[p]);
+    check(sharing.includes(all[sharer]) && sharing.some((name) => others.includes(name)) && sharing.every((name) => name === all[sharer] || tiedTo(sharer).has(name.replace(/^영화 · /, ''))),
+        'and of the pages that share a value with it', `${all[sharer]}: ${sharing.join(', ')}`);
 
     // Pressed on the page and moved, the map moves, and nobody goes anywhere.
     graphPages.mouse(canvas, 'mousemove', 2, 2);

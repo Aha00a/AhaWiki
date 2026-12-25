@@ -51,9 +51,13 @@ class PageMapDrawnSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
       def link(site: Int, src: String, dst: String): Unit =
         SQL("INSERT INTO CalculatedLink (site, src, dst, alias) VALUES ({site}, {src}, {dst}, '')").on("site" -> site, "src" -> src, "dst" -> dst).execute()
 
-      Seq("Hub", "A \"quoted\" name</script>", "Private", "2026-12-26", ".footer").foreach(page(93, _))
+      Seq("Hub", "A \"quoted\" name</script>", "Private", "2026-12-26", ".footer", "Film").foreach(page(93, _))
       link(93, "Hub", "A \"quoted\" name</script>"); link(93, "Hub", "2026-12-26"); link(93, "Hub", "Not Written")
       link(93, "Hub", "Private"); link(93, ".footer", "Hub")
+      // A film tied by its actor alone, and what the private page says of the same actor.
+      Seq("Film", "Private", "Hub").foreach { name =>
+        SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (93, {page}, 'Movie', 'actor', 'Kim')").on("page" -> name).execute()
+      }
       page(94, "Alone"); link(94, "Alone", "Not Written")
     }
     TestApplication.resetMemoryCaches()
@@ -71,16 +75,19 @@ class PageMapDrawnSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
   }
 
   "the map of a wiki" should {
-    "be the readable pages linked with each other, by name, whatever the name holds" in {
+    "be the readable pages tied to each other, by name, whatever the name holds" in {
       val data = Json.parse(box(linked, "ko").select("script.pageMapData").first().data())
-      (data \ "groups").as[Seq[Seq[String]]] mustBe Seq(Seq("A \"quoted\" name</script>", "Hub"))
+      (data \ "groups").as[Seq[Seq[String]]] mustBe Seq(Seq("Hub", "A \"quoted\" name</script>", "Film"))
       (data \ "links").as[Seq[Seq[Int]]].map(_.toSet) mustBe Seq(Set(0, 1))
+      (data \ "shared").as[Seq[Seq[Int]]].map(_.toSet) mustBe Seq(Set(0, 2))
+      (data \ "weights").as[Seq[Int]] mustBe Seq(2, 1, 1)
+      (data \ "kinds").as[Seq[String]].size mustBe 1
     }
 
     "say how many pages it shows of how many, in the reader's language, not counting what the reader may not read" in {
-      box(linked, "ko").select("> p").text must startWith("문서 2개 가운데 서로 이어진 2개를")
-      box(linked, "en").select("> p").text must startWith("2 of 2 pages")
-      box(linked, "ko").select("canvas").attr("aria-label") must startWith("문서 2개")
+      box(linked, "ko").select("> p").text must startWith("문서 3개 가운데 서로 이어진 3개를")
+      box(linked, "en").select("> p").text must startWith("3 of 3 pages")
+      box(linked, "ko").select("canvas").attr("aria-label") must startWith("문서 3개")
     }
   }
 

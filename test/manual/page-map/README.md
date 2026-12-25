@@ -10,10 +10,11 @@ It checks:
 - the map is laid out in slices, and the page is never kept from anything else for long;
 - the whole of it is in sight at first, in a wide canvas and in one as wide as a phone's, and stays
   so when the canvas changes size;
-- each region of ten pages or more has its first page's name over it, and no name lies on another
-  or is cut at the edge, zoomed in or not;
+- each region of ten pages or more has its first page's name over it, after what its pages are where
+  the server says so, and no name lies on another or is cut at the edge, zoomed in or not;
 - zoomed in, more of the pages in sight have their names;
-- a page pointed at by its name leaves the names of the pages linked with it, and no other's;
+- a page pointed at by its name leaves the names of the pages linked with it or sharing a value with
+  it, and no other's;
 - pressed on a page and moved, the mouse moves the map, and that is no click; a click on a name goes
   to the page;
 - the button for the whole map brings it back, and a change of theme draws it in the theme's colours;
