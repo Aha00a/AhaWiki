@@ -86,7 +86,7 @@ class PageMapDrawnSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
     }
 
     "say how many pages it shows of how many, in the reader's language, not counting what the reader may not read" in {
-      box(linked, "ko").select("> p").text must startWith("문서 3개 가운데 서로 이어진 3개를")
+      box(linked, "ko").select("> p").text must startWith("문서 3개 가운데 3개를")
       box(linked, "en").select("> p").text must startWith("3 of 3 pages")
       box(linked, "ko").select("canvas").attr("aria-label") must startWith("문서 3개")
     }
