@@ -30,10 +30,11 @@ object UriUtil {
   }
 
   /**
-   * The address a browser asks for when the address holds a page's name: `encodeNonAscii`, and the
-   * spaces a name may hold as `%20`. These two are all a browser escapes in `/w/화려한 휴가`, so a
-   * link written with the result takes a reader where the link written with the name did. Every
-   * other character stays as written, the colons of `schema:Movie` and an escape already there.
+   * What follows a page's name in an address -- an anchor, a query -- and a place on the page itself
+   * (`#한글 절`, `?q=한글`), written as a browser asks for it: `encodeNonAscii`, and each space as
+   * `%20`. A browser escapes both wherever they stand, so the link goes where the link as typed
+   * went; every other character stays as written, an escape already there too. The name before it
+   * is not this function's to spell: a page's address is `logics.wikis.PageNameUrl`'s.
    */
   def encodeNonAsciiAndSpaces(s: String): String = encodeNonAscii(s).replace(" ", "%20")
 

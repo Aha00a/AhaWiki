@@ -259,7 +259,7 @@
                 if(press.node && Date.now() - press.when < clickMs) {
                     if(options.linkToPages) {
                         options.onLeave();
-                        location.href = '/w/' + encodeURIComponent(press.node.id);
+                        location.href = '/w/' + window.AhaWiki.PageNameUrl.encode(press.node.id);
                     }
                 }
                 else if(node && options.onDrop) options.onDrop(node);

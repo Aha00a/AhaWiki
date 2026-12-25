@@ -8,12 +8,15 @@ import vm from 'node:vm';
 
 const source = fs.readFileSync('public/js/AhaWiki.Kanban.js', 'utf8');
 const senderIdSource = fs.readFileSync('public/js/AhaWiki.SenderId.js', 'utf8');
+const pageNameUrlSource = fs.readFileSync('public/js/AhaWiki.PageNameUrl.js', 'utf8');
 
 // The board's script into a sandbox, after what a page loads before it and the board needs: the
-// id a save is sent with (AhaWiki.SenderId.js, from _baseSkeleton.scala.html). Every test that
-// runs the board's script runs it through this, since 2026-12-01, when that id moved out of it.
+// id a save is sent with (AhaWiki.SenderId.js, from _baseSkeleton.scala.html), and since 2026-12-25
+// the spelling of the address it saves to (AhaWiki.PageNameUrl.js). Every test that runs the
+// board's script runs it through this, since 2026-12-01, when that id moved out of it.
 export const runKanbanScript = (sandbox) => {
   vm.runInContext(senderIdSource, sandbox);
+  vm.runInContext(pageNameUrlSource, sandbox);
   vm.runInContext(source, sandbox);
 };
 

@@ -1,4 +1,7 @@
 import dayjs from "dayjs";
+// How a page's address is spelt, from the script every wiki page loads (window.AhaWiki.PageNameUrl).
+// The admin screens load none of the pages' scripts, so the bundle carries this one.
+import "../../../../public/js/AhaWiki.PageNameUrl.js";
 
 export function toPascalCase(value) {
     if (!value) return "";
@@ -57,4 +60,9 @@ export function resolveSiteUrl(row, siteDomainBySeq) {
     const domainFromSites = (siteDomainBySeq?.get(row.siteSeq) ?? "").trim();
     const domain = domainFromRow || domainFromSites;
     return domain ? `https://${domain}` : "";
+}
+
+/** A page's address on its site, for a link out of an admin table; nothing when the site has no address to go to. */
+export function resolvePageUrl(siteUrl, pageName) {
+    return siteUrl ? `${siteUrl}/w/${window.AhaWiki.PageNameUrl.encode(pageName)}` : "";
 }

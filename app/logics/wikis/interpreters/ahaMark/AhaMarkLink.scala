@@ -55,6 +55,7 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       import com.aha00a.commons.utils.UriUtil
       import logics.DefaultPageLogic
       import logics.wikis.PageNameLogic
+      import logics.wikis.PageNameUrl
       val external: Boolean = PageNameLogic.isExternal(uri)
       val isSchema = uriNormalized.startsWith("schema:")
       val schemaTypeClass = if (isSchema) {
@@ -72,20 +73,24 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
         None
       }
       val (pageName, suffix) = nameAndSuffix
-      // A `?` left in the name is escaped, or the browser would read the rest as a query.
       // An address outside the wiki is written to the page as the address a browser asks for, its
       // letters outside ASCII escaped, and shown as a reader reads it (below): written either way,
       // `https://ko.wikipedia.org/wiki/화이트_칼라` and its escaped form are one link. Until 2026-12-20
       // it went out as written, and most were written escaped -- `%ED%99%94…` was what a reader saw.
-      // An address inside the wiki is written so too, since 2026-12-25: its letters outside ASCII and
-      // its spaces escaped. That is what a browser made of `/w/화려한 휴가` anyway, so a browser asks
-      // for what it did before. Until then it went out as written, and a client that asks for an
-      // address as it found it sent the letters as they were, which the server refuses with 400
-      // before the wiki sees the request: one of the two ways Meta's crawlers fetch, 7,899
-      // requests in five days (wiki page Dev Logs, «2026-12-25 에 나온 것»).
+      // A page of the wiki has one address, and PageNameUrl spells it: what is written here is a
+      // name, so a `?` in it is no query, a `#` at its end no anchor and a `%` no escape. What
+      // follows the name, an anchor or a query, is escaped as a browser would escape it, and so is
+      // a place on the page itself. Until 2026-12-25 the name went out as written. A client that
+      // asks for an address as it found it sent the name's Korean as it was, which the server
+      // refuses with 400 before the wiki sees the request: one of the two ways Meta's crawlers
+      // fetch, 7,899 requests in five days (wiki page Dev Logs, «2026-12-25 에 나온 것»). And the name
+      // as written was a second spelling of the page's address beside the canonical one,
+      // `/w/schema:Movie` beside `/w/schema%3AMovie`, until the canonical one became this the same
+      // day (PageNameUrl).
       val href: String =
         if (external) UriUtil.encodeNonAscii(uriNormalized)
-        else UriUtil.encodeNonAsciiAndSpaces(if (staysOnPage) uriNormalized else s"/w/${pageName.replace("?", "%3F")}$suffix")
+        else if (staysOnPage) UriUtil.encodeNonAsciiAndSpaces(uriNormalized)
+        else s"/w/${PageNameUrl.encode(pageName)}${UriUtil.encodeNonAsciiAndSpaces(suffix)}"
       val attrTarget: String = if (external) """ target="_blank" rel="noopener"""" else ""
       // The page set is asked first: most links name a page that exists. `Regex.matches` is the
       // whole-string match `String.matches` was, without compiling the pattern again per link.

@@ -264,7 +264,7 @@ object DefaultPageLogic {
   def withTermsLinked(comment: String): String =
     regexTermInComment.replaceAllIn(comment, m => Regex.quoteReplacement {
       val term = m.group(1)
-      if (isDefined(s"schema:$term")) s"""<a href="/w/schema:$term">$term</a>""" else term
+      if (isDefined(s"schema:$term")) s"""<a href="/w/${logics.wikis.PageNameUrl.encode(s"schema:$term")}">$term</a>""" else term
     })
 
   /** What schema.org says of a term, which it writes in Markdown, as the block that draws it. */

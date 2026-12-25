@@ -70,7 +70,7 @@ object MacroPercentLinkTitle extends TraitMacro {
           val targetSite = sites().find(site => site.abbr == abbr && site.mainDomain.nonEmpty)
 
           targetSite
-            .map(site => ResolvedLink(s"https://${site.mainDomain}/w/${encodePageName(pageName)}", link, external = true))
+            .map(site => ResolvedLink(s"https://${site.mainDomain}/w/${PageNameUrl.encode(pageName)}", link, external = true))
             .getOrElse(local(link))
         case _ =>
           local(link)
@@ -90,7 +90,4 @@ object MacroPercentLinkTitle extends TraitMacro {
 
   private[macros] def targetAttributes(external: Boolean): String =
     if (external) """ target="_blank" rel="noopener"""" else ""
-
-  private def encodePageName(pageName: String): String =
-    PageNameUrl.encode(pageName)
 }

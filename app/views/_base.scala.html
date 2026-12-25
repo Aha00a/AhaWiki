@@ -136,7 +136,7 @@
                                     <button type="button" class="hueReset" title="@f("color.reset")" aria-label="@f("color.reset")"><i class="fas fa-rotate-left"></i></button>
                                 </li>
                                 <li>
-                                    <a href="/w/User:@(user.nickname)"><i class="fas fa-user-gear"></i>@f("profile")</a>
+                                    <a href="@logics.wikis.UserPageLogic.href(user.nickname)"><i class="fas fa-user-gear"></i>@f("profile")</a>
                                 </li>
                                 <li>
                                     <a href="@routes.Account.settings()" rel="nofollow"><i class="fas fa-user-shield"></i>@f("account")</a>
@@ -167,7 +167,7 @@
                 <li class="menuSplitter" aria-hidden="true"></li>
                 @if(currentUserOpt) {
                     @currentUserOpt.map { user =>
-                        <li><a href="/w/User:@(user.nickname)">@currentUserProfileImageUrl.map { imageUrl => <img src="@imageUrl" alt="@(user.nickname)" class="userInlineProfileImage"/> }.getOrElse { <i class="fas fa-user-gear"></i> }@(user.nickname)</a></li>
+                        <li><a href="@logics.wikis.UserPageLogic.href(user.nickname)">@currentUserProfileImageUrl.map { imageUrl => <img src="@imageUrl" alt="@(user.nickname)" class="userInlineProfileImage"/> }.getOrElse { <i class="fas fa-user-gear"></i> }@(user.nickname)</a></li>
                         <li><a href="@routes.Account.settings()" rel="nofollow"><i class="fas fa-user-shield"></i>@f("account")</a></li>
                         @if(canAccessAdmin) {
                             <li><a href="@routes.Admin.index()" rel="nofollow"><i class="fas fa-screwdriver-wrench"></i>@f("admin")</a></li>

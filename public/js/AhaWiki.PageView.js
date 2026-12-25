@@ -15,7 +15,7 @@
             var wikiPath = window.location.pathname;
             var wsPath = wikiPath.replace(/^\/w\//, '/ws/w/');
             if (wsPath === wikiPath) {
-                wsPath = '/ws/w/' + encodeURIComponent(pageName).replace(/\+/g, '%20');
+                wsPath = '/ws/w/' + window.AhaWiki.PageNameUrl.encode(pageName);
             }
             var wsUrl = wsProtocol + '://' + window.location.host + wsPath;
             var reconnectDelayMs = 1500;

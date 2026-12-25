@@ -46,10 +46,11 @@ class AhaMarkLinkSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
   }
 
-  // A browser escapes an address's letters outside ASCII and its spaces before it asks for it, so
-  // the address is written escaped and a reader goes where the name written out took them. Until
-  // 2026-12-25 it was written as the name, and a client that asks for an address as it finds it --
-  // one of the ways Meta's crawlers fetch -- sent the letters as they were and was refused with 400.
+  // What a link holds is a page's name, and the page's address is spelt from it as everywhere else
+  // (PageNameUrl). Until 2026-12-25 the name went out as written. A client that asks for an address
+  // as it finds it -- one of the ways Meta's crawlers fetch -- sent its Korean as it was and was
+  // refused with 400; and the name as written was a second address for the page beside the
+  // canonical one, which escaped the colon.
   "an address inside the wiki" - {
     val pages = Set("화려한 휴가")
 
@@ -64,9 +65,25 @@ class AhaMarkLinkSpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(!html.contains("missing"))
     }
 
-    "keeps every other character: a schema page's colons, and an escape already there" in {
+    "keeps a colon and a comma as written, as the page's one address does" in {
       assert(AhaMarkLink("schema:Movie:about:론스타 게이트").toHtmlString().contains("""href="/w/schema:Movie:about:%EB%A1%A0%EC%8A%A4%ED%83%80%20%EA%B2%8C%EC%9D%B4%ED%8A%B8""""))
-      assert(AhaMarkLink("A%20B").toHtmlString(Set("A%20B")).contains("""href="/w/A%20B""""))
+      assert(AhaMarkLink("달마야, 서울 가자").toHtmlString().contains("""href="/w/%EB%8B%AC%EB%A7%88%EC%95%BC,%20%EC%84%9C%EC%9A%B8%20%EA%B0%80%EC%9E%90""""))
+    }
+
+    // Written as the name, each of these went to another page or to none: a browser drops a # at
+    // the end, reads a % as the start of an escape, and the server read `A%20B` as «A B».
+    "goes to the page of that name, whatever marks the name holds" in {
+      assert(AhaMarkLink("C#").toHtmlString(Set("C#")).contains("""href="/w/C%23""""))
+      assert(AhaMarkLink("100%").toHtmlString(Set("100%")).contains("""href="/w/100%25""""))
+      assert(AhaMarkLink("A%20B").toHtmlString(Set("A%20B")).contains("""href="/w/A%2520B""""))
+      assert(AhaMarkLink("Deadpool & Wolverine").toHtmlString().contains("""href="/w/Deadpool%20%26%20Wolverine""""))
+      assert(AhaMarkLink("C++").toHtmlString().contains("""href="/w/C%2B%2B""""))
+    }
+
+    "is the address every other link to the page has" in {
+      Seq("schema:Movie", "Avengers: Endgame", "화려한 휴가", "What If...?: Season One", "Benjamin \"Ben\" Whittaker", "a<b").foreach { name =>
+        assert(AhaMarkLink(name).toHtmlString().contains(s"""href="/w/${logics.wikis.PageNameUrl.encode(name)}""""), name)
+      }
     }
 
     "is escaped after the name too, and when it is a place on its own page" in {

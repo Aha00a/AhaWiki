@@ -1,0 +1,96 @@
+// A page has one address: /w/ and its name, spelt one way. The server spells it with
+// logics.wikis.PageNameUrl.encode and a script with AhaWiki.PageNameUrl.encode, the same rule
+// written twice because it runs in two places. This file holds the script's to
+// test/page-name-url.fixture.json, a list of names and their addresses; PageNameUrlSpec.scala holds
+// the server's to the same list, so the two cannot come apart without one of them failing.
+//
+// The last tests read the sources. Until 2026-12-25 a page had two addresses -- /w/schema:Movie from a
+// link in a page's text, /w/schema%3AMovie from the canonical link, the sitemap and every script --
+// because the address was written out wherever one was needed: sixty-one of sixty-three pages asked
+// that day held both. They fail when a file spells an address by itself again.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
+
+const examples = JSON.parse(fs.readFileSync('test/page-name-url.fixture.json', 'utf8'));
+
+const load = () => {
+  const window = {};
+  const sandbox = { window };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync('public/js/AhaWiki.PageNameUrl.js', 'utf8'), sandbox);
+  return window.AhaWiki.PageNameUrl.encode;
+};
+
+test('the list holds the names the rule is about', () => {
+  const names = examples.map((e) => e.name).join('\n');
+  for (const mark of [':', ',', ' ', '?', '#', '%', '&', '+', '/', '"', '(', "'"]) assert.ok(names.includes(mark), `a name with ${mark}`);
+  assert.match(names, /[가-힣]/, 'a name in Korean');
+});
+
+test('a script spells every name as the list has it', () => {
+  const encode = load();
+  for (const { name, encoded } of examples) assert.equal(encode(name), encoded, name);
+});
+
+test('a colon and a comma are written as they are, and no other mark that encodeURIComponent escapes', () => {
+  const encode = load();
+  for (let code = 0x20; code < 0x7f; code++) {
+    const mark = String.fromCharCode(code);
+    assert.equal(encode(mark), mark === ':' || mark === ',' ? mark : encodeURIComponent(mark), JSON.stringify(mark));
+  }
+});
+
+test('an address comes back as its name, and so does the spelling of before 2026-12-25', () => {
+  for (const { name, encoded } of examples) {
+    assert.equal(decodeURIComponent(encoded), name);
+    assert.equal(decodeURIComponent(encodeURIComponent(name)), name, 'the colon and the comma escaped');
+  }
+});
+
+// The engine's sources: what writes a page, and what runs in one. The admin bundle is built from
+// app/assets, which is read; scripts/ and test/ ask for pages and write none.
+const sources = execFileSync('git', ['ls-files', 'app', 'public/js'], { encoding: 'utf8' }).split('\n')
+  .filter((file) => /\.(scala|html|js|jsx)$/.test(file) && !file.startsWith('public/js/babel/') && !file.endsWith('.min.js'));
+// Without the lines that are a comment's: the history they tell quotes the old spellings.
+const codeLines = (file) => fs.readFileSync(file, 'utf8').split('\n')
+  .map((line, index) => ({ file, number: index + 1, line }))
+  .filter(({ line }) => !/^\s*(\/\/|\*|\/\*|@\*|<!--)/.test(line));
+
+// /w/ and then something computed: "/w/" + x, '/w/' + x, `/w/${x}`, s"/w/$x", /w/@x -- and the same
+// with part of the name written out before it, "/w/schema:" + x, /w/User:@x. Not after a `?`: a name
+// written out whole and a query computed is no name computed, and another site's /w/api.php?... is
+// none of this wiki's addresses.
+const computedAddress = /\/w\/[^"'`\s<>()?]*(?:["'`]\s*\+|\$\{|\$[A-Za-z_]|@[A-Za-z(])/;
+
+test('the sources are read at all', () => {
+  assert.ok(sources.includes('app/logics/wikis/PageNameUrl.scala') && sources.includes('public/js/AhaWiki.PageNameUrl.js'));
+  assert.ok(sources.length > 300, String(sources.length));
+  assert.match('location.href = "/w/" + name', computedAddress);
+  assert.match("fetch('/w/' + name)", computedAddress);
+  assert.match('const url = `${site}/w/${name}`', computedAddress);
+  assert.match('s"https://$host/w/$name"', computedAddress);
+  assert.match('<a href="/w/@name">', computedAddress);
+  assert.match('<a href={"/w/schema:" + id}>', computedAddress);
+  assert.match('<a href="/w/User:@(user.nickname)">', computedAddress);
+  assert.doesNotMatch("go('/w/RecentChanges')", computedAddress);
+  assert.doesNotMatch('uri.startsWith("/w/")', computedAddress);
+  assert.doesNotMatch('fetch(`https://www.wikidata.org/w/api.php?titles=${encodeURIComponent(page)}`)', computedAddress);
+});
+
+test('whatever writes /w/ and a name after it spells the name with PageNameUrl.encode', () => {
+  const byItself = sources.flatMap(codeLines)
+    .filter(({ line }) => computedAddress.test(line) && !line.includes('PageNameUrl.encode('))
+    .map(({ file, number, line }) => `${file}:${number}: ${line.trim().slice(0, 120)}`);
+  assert.deepEqual(byItself, [], 'spell the name with PageNameUrl.encode (a script: window.AhaWiki.PageNameUrl.encode)');
+});
+
+test('the page route is given a name PageNameUrl.encode spelt, or one written out', () => {
+  const asWritten = sources.flatMap(codeLines)
+    .flatMap(({ file, number, line }) => [...line.matchAll(/routes\.Wiki\.view\(\s*([^,)]*)/g)].map(([, argument]) => ({ file, number, argument })))
+    .filter(({ argument }) => !/^"[^"]*"$/.test(argument.trim()) && !argument.includes('PageNameUrl.encode('))
+    .map(({ file, number, argument }) => `${file}:${number}: routes.Wiki.view(${argument}`);
+  assert.deepEqual(asWritten, [], 'the route writes its name as it is given it: give it PageNameUrl.encode(name)');
+});

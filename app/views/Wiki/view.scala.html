@@ -1,10 +1,10 @@
 @(title:String, description: String, interpreter:String, contentInterpreted:String, isWritable:Boolean, wikiFirst:Option[models.tables.PageWithoutContent], wikiLast:Option[models.tables.Page], hasReadPermissionRestriction:Boolean = false, permissionDetail:Option[logics.wikis.WikiPermissionDetail] = None, wikiShown:Option[models.tables.Page] = None, socialImageUrl:Option[String] = None, pageColor:Option[String] = None)(implicit wikiContext:ContextWikiPage)
-@encodedTitle = @{ logics.wikis.PageNameUrl.encode(title) }
+@pagePath = @{ "/w/" + logics.wikis.PageNameUrl.encode(title) }
 @* The revision on screen and the latest, when they differ -- a page opened at ?revision=N.
    Everything else here (revisionInfo, the menus) describes the latest, so this is the only
    thing that says the content is not it. See the wiki page Dev Page. *@
 @oldRevision = @{ for (shown <- wikiShown; last <- wikiLast if shown.revision != last.revision) yield (shown, last) }
-@canonicalUrl = @{ s"https://${wikiContext.requestWrapper.host}/w/$encodedTitle" }
+@canonicalUrl = @{ s"https://${wikiContext.requestWrapper.host}$pagePath" }
 @* The database keeps KST and says so nowhere in the value (Dev Database). *@
 @publishedDateTime = @{ wikiFirst.map(page => s"${page.dateTime}+09:00") }
 @modifiedDateTime = @{ wikiLast.map(page => s"${page.dateTime}+09:00") }
@@ -179,7 +179,7 @@
                             .replace("{latest}", last.revision.toString)
                             .replace("{author}", logics.wikis.UserPageLogic.toHtmlStringOrAnonymous(shown.nickname)))
                         <span class="oldRevisionActions">
-                            <a href="/w/@encodedTitle">@f("oldRevision.latest")</a>
+                            <a href="@pagePath">@f("oldRevision.latest")</a>
                             <a href="?action=diff&before=@(shown.revision)&after=@(last.revision)" rel="nofollow">@f("oldRevision.changesSince")</a>
                         </span>
                     </div>

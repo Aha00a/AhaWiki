@@ -137,5 +137,5 @@ object EditHelp {
     }
 
   def pageUrl(page: String): String =
-    "https://ahawiki.net/w/" + java.net.URLEncoder.encode(page, "UTF-8").replace("+", "%20")
+    "https://ahawiki.net/w/" + logics.wikis.PageNameUrl.encode(page)
 }

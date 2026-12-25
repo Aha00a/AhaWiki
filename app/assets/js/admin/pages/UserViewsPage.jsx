@@ -5,6 +5,7 @@ import {useUserViewsData} from "../hooks/useUserViewsData.js";
 import UserProfileCell from "../components/UserProfileCell.jsx";
 import {makeTable} from "../../component/commonWidgets.jsx";
 import {fetchJson, logError, unwrapPaged} from "../api.js";
+import {resolvePageUrl} from "../utils.js";
 import {useState} from "react";
 
 export default function UserViewsPage() {
@@ -53,7 +54,7 @@ export default function UserViewsPage() {
                 ["When", "Site", "Page", "History Seq"],
                 userViewHistories.map((history) => {
                     const siteUrl = history.siteDomain ? `https://${history.siteDomain}` : "";
-                    const pageUrl = siteUrl ? `${siteUrl}/w/${encodeURIComponent(history.pageName)}` : "";
+                    const pageUrl = resolvePageUrl(siteUrl, history.pageName);
                     return [history.viewedAt, siteUrl ? <Anchor href={siteUrl} target="_blank">{history.siteName} (#{history.site})</Anchor> : `${history.siteName} (#${history.site})`, pageUrl ? <Anchor href={pageUrl} target="_blank">{history.pageName}</Anchor> : history.pageName, history.seq];
                 }),
             )}

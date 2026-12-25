@@ -1283,7 +1283,7 @@
                 params.set('lineStart', String(lineStart));
                 params.set('lineEnd', String(lineEnd));
                 params.set('saveSenderId', window.AhaWiki.SenderId.get());
-                return fetch('/w/' + encodeURIComponent(pageName), {
+                return fetch('/w/' + window.AhaWiki.PageNameUrl.encode(pageName), {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: withCsrfHeaders(tokenValue, { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }),
@@ -2909,7 +2909,7 @@
             return findKanbanBlockInRaw(rawText, hint);
         };
         var readServerBoard = function () {
-            return fetch('/w/' + encodeURIComponent(pageName) + '?action=raw', { credentials: 'same-origin' })
+            return fetch('/w/' + window.AhaWiki.PageNameUrl.encode(pageName) + '?action=raw', { credentials: 'same-origin' })
                 .then(function (response) {
                     if (!response.ok) { throw new Error('fetch raw failed: ' + response.status); }
                     return response.text();

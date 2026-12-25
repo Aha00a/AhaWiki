@@ -338,7 +338,8 @@ class RawHtmlSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterA
       html must include("interpreterMap")
       live(html) mustBe Nil
       // The Name is the page's link, so the map knew the page: a Name with no page is text either way.
-      Jsoup.parse(html).select("a[href=\"/w/javascript%3Apwn41()\"]").size must be > 0
+      // Its address is the page's, a path: the colon is written as it is (PageNameUrl), after /w/.
+      Jsoup.parse(html).select("a[href=\"/w/javascript:pwn41()\"]").size must be > 0
     }
   }
 

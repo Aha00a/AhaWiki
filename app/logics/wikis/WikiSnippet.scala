@@ -1,6 +1,7 @@
 package logics.wikis
 
 import com.aha00a.commons.Implicits._
+import com.aha00a.commons.utils.UriUtil
 import logics.FrameText
 import logics.ScreenLanguage.Language
 
@@ -22,10 +23,11 @@ object WikiSnippet {
     name.replace("[", "(").replace("]", ")").replace("`", "'")
 
   /**
-   * A link as an Html macro, for a name that may hold anything: the address takes what
-   * `PageNameUrl.encode` gives, the text is escaped, and `)` is spelt out in both because the
-   * macro's argument ends at the first one. `text` is escaped here; `before` goes in as it is, so
-   * it is FrameText's words alone.
+   * A link as an Html macro, for a name that may hold anything: the address comes escaped -- a
+   * page's by `PageNameUrl.encode`, a query's value by `UriUtil.encodeURIComponent` -- the text is
+   * escaped, and `)` is spelt out in both because the macro's argument ends at the first one and
+   * neither escapes it. `text` is escaped here; `before` goes in as it is, so it is FrameText's
+   * words alone.
    */
   private def htmlLink(href: String, text: String, before: String = ""): String =
     s"""[[Html(<a href="${href.replace(")", "%29")}" rel="nofollow">$before${text.escapeHtml().replace(")", "&#41;")}</a>)]]"""
@@ -37,7 +39,8 @@ object WikiSnippet {
    */
   private def templateLinks(templates: Seq[String], language: Language): String =
     templates.map { template =>
-      "\n * " + htmlLink(s"?action=edit&amp;template=${PageNameUrl.encode(template)}", PageTemplate.label(template), FrameText("notFound.fromTemplate", language) + " ")
+      // A value of the query, not a page's address: every mark escaped, the colon too.
+      "\n * " + htmlLink(s"?action=edit&amp;template=${UriUtil.encodeURIComponent(template)}", PageTemplate.label(template), FrameText("notFound.fromTemplate", language) + " ")
     }.mkString
 
   /**
@@ -64,7 +67,7 @@ object WikiSnippet {
        |${t("notFound.body")}
        |${similarLinks(similar, language)}== ${t("notFound.actions")}
        | * [[Html(<a href="?action=edit" rel="nofollow">${t("notFound.create")}</a>)]]${templateLinks(templates, language)}
-       | * ${t("notFound.searchWiki").replace("{link}", htmlLink(s"/search?q=${PageNameUrl.encode(name)}", name))}
+       | * ${t("notFound.searchWiki").replace("{link}", htmlLink(s"/search?q=${UriUtil.encodeURIComponent(name)}", name))}
        |${search(s"https://google.com/search?q=$safeName", safeName, "Google")}
        |${search(s"https://google.com/search?q=$safeName wiki", s"$safeName wiki", "Google")}
        |${search(s"https://duckduckgo.com/?q=$safeName", safeName, "DuckDuckGo")}

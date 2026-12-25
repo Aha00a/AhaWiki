@@ -418,6 +418,18 @@ function MultiTrendChart({ series }) {
 
 // app/assets/js/admin/utils.js
 import dayjs from "dayjs";
+
+// public/js/AhaWiki.PageNameUrl.js
+(() => {
+  if (typeof window.AhaWiki === "undefined") {
+    window.AhaWiki = {};
+  }
+  window.AhaWiki.PageNameUrl = {
+    encode: (name) => encodeURIComponent(name).replace(/%3A/g, ":").replace(/%2C/g, ",")
+  };
+})();
+
+// app/assets/js/admin/utils.js
 function toPascalCase(value) {
   if (!value) return "";
   return String(value).replace(/(^|[-_\s]+)([a-z0-9])/g, (_match, _separator, character) => character.toUpperCase());
@@ -462,6 +474,9 @@ function resolveSiteUrl(row, siteDomainBySeq) {
   const domain = domainFromRow || domainFromSites;
   return domain ? `https://${domain}` : "";
 }
+function resolvePageUrl(siteUrl, pageName) {
+  return siteUrl ? `${siteUrl}/w/${window.AhaWiki.PageNameUrl.encode(pageName)}` : "";
+}
 
 // app/assets/js/admin/pages/DashboardPage.jsx
 var recentChangeFlagLegend = [
@@ -495,11 +510,11 @@ function DashboardPage() {
     return [siteUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.site, ")") : `${row.siteName} (#${row.site})`, /* @__PURE__ */ React8.createElement(Anchor, { href: `https://${row.source}`, target: "_blank", rel: "noopener noreferrer" }, row.source), landingUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: landingUrl, target: "_blank" }, row.landing) : row.landing, row.count];
   }))), /* @__PURE__ */ React8.createElement(Card3, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React8.createElement(Group5, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React8.createElement(Title4, { order: 3 }, "Most Viewed Pages"), /* @__PURE__ */ React8.createElement(Badge5, { color: "pink", variant: "light" }, Math.min(topViewedPages.length, 30))), makeTable(["Rank", "Site", "Page", "Views", "Last Viewed"], topViewedPages.slice(0, 30).map((row, index) => {
     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
-    const pageUrl = siteUrl ? `${siteUrl}/w/${encodeURIComponent(row.pageName)}` : "";
+    const pageUrl = resolvePageUrl(siteUrl, row.pageName);
     return [index + 1, siteUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.siteSeq, ")") : `${row.siteName} (#${row.siteSeq})`, pageUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: pageUrl, target: "_blank" }, row.pageName) : row.pageName, row.viewCount, row.lastViewedAt];
   }))), /* @__PURE__ */ React8.createElement(Card3, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React8.createElement(Group5, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React8.createElement(Title4, { order: 3 }, "Recent Changes (All Sites)"), /* @__PURE__ */ React8.createElement(Badge5, { color: "violet", variant: "light" }, recentChanges.length)), makeFlagLegend(recentChangeFlagLegend), makeTable(["When", "Site", "Page", "Revision", "Editor", makeFlagHeader("Minor edit", "\u270F\uFE0F"), makeFlagHeader("Via API", "\u{1F50C}"), "Comment"], recentChanges.map((row) => {
     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
-    const pageUrl = siteUrl ? `${siteUrl}/w/${encodeURIComponent(row.name)}` : "";
+    const pageUrl = resolvePageUrl(siteUrl, row.name);
     const revisionUrl = pageUrl ? `${pageUrl}?rev=${row.revision}` : "";
     return [row.dateTime, siteUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.siteSeq, ")") : `${row.siteName} (#${row.siteSeq})`, pageUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: pageUrl, target: "_blank" }, row.name) : row.name, revisionUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: revisionUrl, target: "_blank" }, row.revision) : row.revision, row.nickname ?? "-", makeFlagCell(row.isMinorEdit, "Minor edit", "\u270F\uFE0F"), makeFlagCell(row.viaApi, "Via API", "\u{1F50C}", row.userApiKeyName), row.comment || "-"];
   }))));
@@ -670,7 +685,7 @@ function UserViewsPage() {
     ["When", "Site", "Page", "History Seq"],
     userViewHistories.map((history) => {
       const siteUrl = history.siteDomain ? `https://${history.siteDomain}` : "";
-      const pageUrl = siteUrl ? `${siteUrl}/w/${encodeURIComponent(history.pageName)}` : "";
+      const pageUrl = resolvePageUrl(siteUrl, history.pageName);
       return [history.viewedAt, siteUrl ? /* @__PURE__ */ React12.createElement(Anchor2, { href: siteUrl, target: "_blank" }, history.siteName, " (#", history.site, ")") : `${history.siteName} (#${history.site})`, pageUrl ? /* @__PURE__ */ React12.createElement(Anchor2, { href: pageUrl, target: "_blank" }, history.pageName) : history.pageName, history.seq];
     })
   ));
@@ -1395,7 +1410,7 @@ function RecentChangesPage() {
     reloadRecentChanges();
   } }, "\uC870\uD68C")), makeFlagLegend(recentChangeFlagLegend2), makeTable(["When", "Site", "Page", "Revision", "Editor", makeFlagHeader("Minor edit", "\u270F\uFE0F"), makeFlagHeader("Via API", "\u{1F50C}"), "Comment", "IP"], recentChanges.map((row) => {
     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
-    const pageUrl = siteUrl ? `${siteUrl}/w/${encodeURIComponent(row.name)}` : "";
+    const pageUrl = resolvePageUrl(siteUrl, row.name);
     const revisionUrl = pageUrl ? `${pageUrl}?rev=${row.revision}` : "";
     const editorUrl = row.nickname ? `/Admin/User?query=${encodeURIComponent(row.nickname)}` : "";
     return [row.dateTime, siteUrl ? /* @__PURE__ */ React20.createElement(Anchor5, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.siteSeq, ")") : `${row.siteName} (#${row.siteSeq})`, pageUrl ? /* @__PURE__ */ React20.createElement(Anchor5, { href: pageUrl, target: "_blank" }, row.name) : row.name, revisionUrl ? /* @__PURE__ */ React20.createElement(Anchor5, { href: revisionUrl, target: "_blank" }, row.revision) : row.revision, editorUrl ? /* @__PURE__ */ React20.createElement(Anchor5, { href: editorUrl }, row.nickname) : row.nickname ?? "-", makeFlagCell(row.isMinorEdit, "Minor edit", "\u270F\uFE0F"), makeFlagCell(row.viaApi, "Via API", "\u{1F50C}", row.userApiKeyName), row.comment || "-", row.remoteAddress];

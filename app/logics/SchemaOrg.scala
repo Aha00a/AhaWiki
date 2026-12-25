@@ -35,7 +35,7 @@ object CalculatedSchemaOrg {
         classes
       )
 
-      <a href={"/w/schema:" + id} title={title} class={seqClass.mkString(" ")}>{if(toTitleCase) EnglishCaseConverter.camelCase2TitleCase(id) else id}</a>
+      <a href={"/w/" + logics.wikis.PageNameUrl.encode("schema:" + id)} title={title} class={seqClass.mkString(" ")}>{if(toTitleCase) EnglishCaseConverter.camelCase2TitleCase(id) else id}</a>
     }
     def toAhaMarkLink(implicit wikiContext:ContextWikiPage): AhaMarkLink = {
       val title = if (id.matches("^[A-Za-z0-9]+$")) EnglishCaseConverter.pascalCase2TitleCase(id) else id
@@ -100,7 +100,7 @@ object CalculatedSchemaOrg {
     val children = (node \ "children").asOpt[Seq[JsValue]]
     if(id.containsIgnoreCase(q)) {
       <ul>
-        <li><a href={s"/w/$idWithNameSpace"}>{id}</a></li>
+        <li><a href={s"/w/${logics.wikis.PageNameUrl.encode(idWithNameSpace)}"}>{id}</a></li>
         {children.map(seq => seq.map(n => getHtmlTree("", n))).getOrElse(NodeSeq.Empty)}
       </ul>
     } else {
@@ -109,7 +109,7 @@ object CalculatedSchemaOrg {
         c
       } else {
         <ul>
-          <li><a href={s"/w/$idWithNameSpace"}>{id}</a></li>
+          <li><a href={s"/w/${logics.wikis.PageNameUrl.encode(idWithNameSpace)}"}>{id}</a></li>
           {c}
         </ul>
       }

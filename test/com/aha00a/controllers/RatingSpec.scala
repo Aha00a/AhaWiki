@@ -399,7 +399,7 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
     "link a value that holds a quote, to the page that lists its pages" in {
       val items = drawn("/w/schema:Movie:character").select(".WikiColumns li")
       items.eachText().toArray.toSeq mustBe Seq("Benjamin \"Ben\" Whittaker (1)")
-      items.select("a").attr("href") mustBe "/w/schema:Movie:character:Benjamin%20\"Ben\"%20Whittaker"
+      items.select("a").attr("href") mustBe "/w/schema:Movie:character:Benjamin%20%22Ben%22%20Whittaker"
 
       val listed = rows(anonymous(GET, "/w/schema:Movie:character:Benjamin%20%22Ben%22%20Whittaker"))
       listed.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Film")

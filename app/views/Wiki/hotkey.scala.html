@@ -34,7 +34,7 @@
                         lookup: data,
                         onSelect: function (suggestion) {
                             hideSearch();
-                            go('/w/' + encodeURIComponent(suggestion.value));
+                            go('/w/' + window.AhaWiki.PageNameUrl.encode(suggestion.value));
                             return false;
                         }
                     }).focus();

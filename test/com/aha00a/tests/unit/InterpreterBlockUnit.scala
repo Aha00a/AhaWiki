@@ -383,7 +383,7 @@ object InterpreterBlockUnit {
       // what they had made of the line: a `<` in a link's words was escaped twice and shown as
       // `&lt;`, and a `__` or a `''` in an address or a name became a tag inside it.
       assertEquals(InterpreterWiki.inlineToHtmlString("""[FrontPage|a<b]"""), """<a href="/w/FrontPage">a&lt;b</a>""")
-      assertEquals(InterpreterWiki.inlineToHtmlString("""[a<b]"""), """<a href="/w/a&lt;b" class="missing" rel="nofollow">a&lt;b</a>""")
+      assertEquals(InterpreterWiki.inlineToHtmlString("""[a<b]"""), """<a href="/w/a%3Cb" class="missing" rel="nofollow">a&lt;b</a>""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""http://a.com/?q=<x> tail"""), """<a href="http://a.com/?q=&lt;x>" target="_blank" rel="noopener">http://a.com/?q=&lt;x&gt;</a> tail""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""http://a.com/__init__ tail"""), """<a href="http://a.com/__init__" target="_blank" rel="noopener">http://a.com/__init__</a> tail""")
       assertEquals(InterpreterWiki.inlineToHtmlString("""[http://a.com/a__b__c label]"""), """<a href="http://a.com/a__b__c" target="_blank" rel="noopener">label</a>""")
