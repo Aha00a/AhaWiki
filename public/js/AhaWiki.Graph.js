@@ -1,5 +1,5 @@
-// Draws a #!Graph block and the [[PageMap]] macro: a force graph of the links between pages, on a
-// canvas, with the buttons and panels of _graphD3CanvasLayout.scala.html around it.
+// Draws a #!Graph block: a force graph of the links between pages, on a canvas (and until
+// 2026-12-26 the [[PageMap]] macro, which is AhaWiki.PageMap.js's now), with the buttons and panels of _graphD3CanvasLayout.scala.html around it.
 //
 // What app/views/Wiki/graph.scala.html writes is the canvas and its buttons, and, inside the same
 // wrapper, a <script type="application/json" class="wikiGraphData"> holding the page's name and

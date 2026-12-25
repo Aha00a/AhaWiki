@@ -92,6 +92,7 @@ function editText(key) {
                 if (window.AhaWiki && window.AhaWiki.Gantt) window.AhaWiki.Gantt.initAll($previewPane[0]);
                 if (window.AhaWiki && window.AhaWiki.Kanban) window.AhaWiki.Kanban.initAll($previewPane[0]);
                 if (window.AhaWiki && window.AhaWiki.Graph) window.AhaWiki.Graph.initAll($previewPane[0]);
+                if (window.AhaWiki && window.AhaWiki.PageMap) window.AhaWiki.PageMap.initAll($previewPane[0]);
                 adjustEditorLayoutHeight();
                 $previewPane.find('.paperContent .page').each(function() {
                     var $page = $(this);

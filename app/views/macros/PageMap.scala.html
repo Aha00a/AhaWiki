@@ -1,0 +1,24 @@
+@(drawn: logics.wikis.macros.MacroPageMap.Drawn, language: logics.ScreenLanguage.Language)
+@for(id <- Seq(com.aha00a.commons.utils.UuidUtil.newString)) {
+    <p>@drawn.caption(language)</p>
+    @if(drawn.size > 0) {
+        <div class="aspectRatioWrapper pageMap">
+            <div class="ratio_16_9"></div>
+            <div class="aspectRatioContent">
+                <canvas id="pageMap-@id" class="graph graphD3Canvas" style="width: 100%; height: 100%;" role="img" aria-label="@drawn.caption(language)"></canvas>
+                @* The buttons of the wiki's other graphs, in their own look (adjacent.less), as many as a map needs. *@
+                <div class="adjacentPagesHud">
+                    <div class="hudPanel bottomBar">
+                        <div class="row compact hudActions">
+                            <a href="#" class="pageMapWhole-@id" title="Whole map" aria-label="Whole map"><i class="fas fa-minimize"></i></a>
+                            <a href="#" class="pageMapZoomOut-@id" title="Zoom out" aria-label="Zoom out"><i class="fas fa-magnifying-glass-minus"></i></a>
+                            <a href="#" class="pageMapZoomIn-@id" title="Zoom in" aria-label="Zoom in"><i class="fas fa-magnifying-glass-plus"></i></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @* For public/js/AhaWiki.PageMap.js, which lays the map out and draws it. *@
+            <script type="application/json" class="pageMapData" data-map-id="@id">@Html(logics.HtmlJson.stringify(play.api.libs.json.Json.obj("groups" -> drawn.groups, "links" -> drawn.links.map { case (a, b) => Seq(a, b) })))</script>
+        </div>
+    }
+}

@@ -1,5 +1,5 @@
 /*
- * The nebula glow under the wiki's canvas graphs ([[PageMap]], [[AdjacentPages]], #!Graph).
+ * The nebula glow under the wiki's canvas graphs ([[AdjacentPages]], #!Graph).
  *
  * Nodes that are linked to each other often form a cluster; each cluster gets a soft radial gradient
  * laid under its nodes -- no edge, centre to nothing -- and its colour goes on the nodes' rings. The

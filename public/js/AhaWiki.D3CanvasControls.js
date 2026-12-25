@@ -200,7 +200,7 @@
         // the graph goes on until the button is let go.
         //
         // Each graph had this in its own script until 2026-12-19, and the two had come apart: a drag
-        // in a #!Graph or [[PageMap]] stopped at the graph's edge, and the adjacent-pages graph kept
+        // in a #!Graph or a [[PageMap]] stopped at the graph's edge, and the adjacent-pages graph kept
         // two listeners on the document for as long as the page was open.
         //   options.nodeAt(x, y)  -- the page drawn at a point of the canvas, or null
         //   options.simulation()  -- the graph's layout, which a dragged page warms; null until drawn
@@ -209,8 +209,11 @@
         //   options.linkToPages   -- whether a click goes to the page
         //   options.onLeave()     -- told before going there
         //   options.onDrop(node)  -- optional
+        //   options.nodesStay     -- optional: a page has its place ([[PageMap]]). Pressed and moved more
+        //                            than a hand shakes, it is the ground that was pressed.
         bindMouse: function(canvas, view, options) {
             var clickMs = 300;
+            var shakePx = 3;
             var pressed = null;     // while the button is down: the page pressed or null, where the mouse last was, and when
             function warm(alphaTarget) {
                 var simulation = options.simulation();
@@ -230,6 +233,10 @@
                 // press ends where the mouse was last seen with the button down.
                 if(!(e.buttons & 1)) return letGo(pressed.at);
                 var at = view.at(e);
+                if(pressed.node && options.nodesStay) {
+                    if(Math.hypot(at.x - pressed.at.x, at.y - pressed.at.y) <= shakePx) return;
+                    pressed.node = null;
+                }
                 if(pressed.node) {
                     pin(pressed.node, at);
                     warm(0.3);
@@ -251,7 +258,7 @@
                 // have drawn it there yet; until 2026-12-19 it was looked for there, and a page let go
                 // within a frame of its last move was not found. The ground may be let go over a page.
                 var node = press.node || options.nodeAt(at.x, at.y);
-                if(press.node) pin(press.node, at);
+                if(press.node && !options.nodesStay) pin(press.node, at);
                 var simulation = options.simulation();
                 if(simulation) simulation.alphaTarget(0);
                 var inside = at.x >= 0 && at.y >= 0 && at.x <= view.width && at.y <= view.height;
@@ -270,7 +277,7 @@
                 var at = view.at(e);
                 var node = options.nodeAt(at.x, at.y);
                 pressed = { node: node, at: at, when: Date.now() };
-                if(node) {
+                if(node && !options.nodesStay) {
                     pin(node, at);
                     warm(0.3);
                 }

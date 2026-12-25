@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>PageMap harness</title>
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css">
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/adjacent.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/vendor/d3/d3.min.js"></script>
+<script src="../../../public/js/AhaWiki.PageNameUrl.js"></script>
+<script src="../../../public/js/AhaWiki.D3CanvasControls.js"></script>
+<script src="../lib/graph-pages.js"></script>
+<script>
+// Uncaught errors, and what a canvas has drawn since it was last cleared: the names, where and how
+// wide, and the discs. Before the map's script, which draws with these.
+window.errors = [];
+window.addEventListener('error', (e) => window.errors.push(e.message));
+const pictures = new Map();
+const pictureOf = (canvas) => { if (!pictures.has(canvas)) pictures.set(canvas, { names: [], discs: [], fills: new Set() }); return pictures.get(canvas); };
+{
+    const { clearRect, fillText, arc, fill } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.clearRect = function () { pictures.delete(this.canvas); return clearRect.apply(this, arguments); };
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+        const size = parseFloat(/([\d.]+)px/.exec(this.font)[1]);
+        pictureOf(this.canvas).names.push({ text, x, y, width: this.measureText(text).width, size, bold: /^(700|bold)/.test(this.font) });
+        return fillText.apply(this, arguments);
+    };
+    CanvasRenderingContext2D.prototype.arc = function (x, y, r) { pictureOf(this.canvas).discs.push({ x, y, r }); return arc.apply(this, arguments); };
+    CanvasRenderingContext2D.prototype.fill = function () { pictureOf(this.canvas).fills.add(this.fillStyle); return fill.apply(this, arguments); };
+}
+// ?map= loads another copy of the script, to see the checks fail.
+document.write(`<script src="${encodeURI(new URLSearchParams(location.search).get('map') || '../../../public/js/AhaWiki.PageMap.js')}"><\/script>`);
+</script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    section { margin: 16px 0; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<pre id="result">running…</pre>
+<div role="main" class="wikiContent"><div class="limitWidth" id="maps"></div></div>
+<script>
+const out = [];
+let checks = 0, bad = 0;
+// Shown at the end, at once: a page that goes quiet after a PASS reads as done (scripts/harnesses.mjs).
+function say(s) { out.push(s); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name);
+    if (!ok && detail) say('    ' + detail);
+}
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const until = async (done, ms) => { for (let i = 0; i < ms / 50 && !done(); i++) await wait(50); return done(); };
+// What HtmlJson.stringify writes: JSON with <, > and & as unicode escapes.
+const htmlJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+
+// A made-up wiki: thirty groups, from two hundred pages down to five, each page linked to its
+// group's first and to one or two others of it, and now and then a page of another group.
+function wiki() {
+    const sizes = [200, 120, 90, 80, 60, 50, 40, 30, 25, 20, 15, 12].concat(Array(18).fill(5));
+    const groups = [], links = [];
+    let next = 0;
+    sizes.forEach((size, g) => {
+        const first = next;
+        groups.push(Array.from({ length: size }, (_, i) => i === 0 ? `무리 ${g}` : g === 0 && i === 1 ? "It's \\ \"</scr" + 'ipt>"' : `${g}번 무리의 문서 ${i}`));
+        for (let i = 1; i < size; i++) {
+            if (i % 3) links.push([first, first + i]);
+            links.push([first + (i * 7) % i, first + i]);
+            if (i % 11 === 0 && first > 0) links.push([(i * 13) % first, first + i]);
+        }
+        next += size;
+    });
+    return { groups, links };
+}
+const large = wiki();
+const small = { groups: [['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev Page', 'Dev Logs'], ['둘', '둘째']], links: [[0, 1], [0, 2], [0, 3], [4, 5], [4, 6], [5, 6], [7, 8], [1, 4]] };
+
+(async () => {
+    // The macro's own markup, read from its template: the wrapper with the canvas, the buttons and the data.
+    const response = await fetch('../../../app/views/macros/PageMap.scala.html');
+    const template = (await response.text()).replace(/@\*[\s\S]*?\*@/g, '');
+    const block = /<div class="aspectRatioWrapper pageMap">[\s\S]*<\/script>\s*<\/div>/.exec(template)[0];
+    const markup = (id, data) => block.replace(/@Html\(.*\)(?=<\/script>)/, () => htmlJson(data)).replace(/@drawn\.caption\(language\)/g, '지도').replace(/@id/g, id);
+    const put = (id, data, width) => {
+        const section = document.getElementById('maps').appendChild(document.createElement('section'));
+        section.style.width = width + 'px';
+        $(section).html(markup(id, data));      // as the edit screen puts its preview in: jQuery runs no data element
+        return section;
+    };
+    const canvasOf = (id) => document.getElementById('pageMap-' + id);
+    const isReady = (id) => canvasOf(id).getAttribute('data-map-ready') === 'true';
+
+    const id = '31023b7f-72f6-406d-9087-32fb39bd5959', smallId = 'c0ffee00-0000-4000-8000-000000000000', narrowId = '0a0a0a0a-0000-4000-8000-000000000000';
+    put(id, large, 1100);
+    const left = document.getElementById('maps').innerHTML.match(/.{0,30}@.{0,30}/);
+    check(!left, 'this page can write all of the template', left && left[0]);
+
+    // How long the page is kept from anything else while the map is laid out.
+    let longest = 0, seen = performance.now(), counting = true;
+    (function beat() { const now = performance.now(); longest = Math.max(longest, now - seen); seen = now; if (counting) setTimeout(beat, 0); })();
+    window.AhaWiki.PageMap.initAll(document);
+    window.AhaWiki.PageMap.initAll(document);
+    check(await until(() => isReady(id), 30000), 'a map of some 800 pages is laid out and drawn');
+    counting = false;
+    check(longest < 400, 'and the page is not held up meanwhile', `for ${Math.round(longest)}ms at one time`);
+    await document.fonts.ready;
+    await wait(300);
+
+    const canvas = canvasOf(id);
+    const box = () => canvas.getBoundingClientRect();
+    const picture = () => pictureOf(canvas);
+    const count = large.groups.flat().length;
+    canvas.scrollIntoView({ block: 'center' });
+    await wait(100);
+
+    let drawn = picture();
+    check(drawn.discs.length === count * 2, 'every page is drawn, on its region', `${drawn.discs.length} discs for ${count} pages`);
+    const outside = drawn.discs.filter((d) => d.x - d.r < 0 || d.y - d.r < 0 || d.x + d.r > box().width || d.y + d.r > box().height);
+    check(outside.length === 0, 'the whole map is in sight at first', `${outside.length} discs reach out of the canvas`);
+    const across = (Math.max(...drawn.discs.map((d) => d.x + d.r)) - Math.min(...drawn.discs.map((d) => d.x - d.r))) / box().width;
+    check(across > 0.7, 'and is as wide as the canvas, or nearly', `${Math.round(across * 100)}% of its width`);
+    const headings = drawn.names.filter((n) => n.bold).map((n) => n.text);
+    const expected = large.groups.filter((g) => g.length >= 10).map((g) => g[0]);
+    check(expected.every((name) => headings.includes(name)) && headings.length === expected.length, 'each region of ten pages or more has its first page\'s name over it',
+        `${headings.length} of ${expected.length}: ${headings.join(', ')}`);
+
+    // No name on another, whatever is in sight.
+    const overlaps = (names) => names.flatMap((a, i) => names.slice(i + 1).filter((b) => a.x < b.x + b.width && b.x < a.x + a.width && Math.abs(a.y - b.y) < (a.size + b.size) * 0.5).map((b) => `${a.text} on ${b.text}`));
+    const cut = (names) => names.filter((n) => n.x < 0 || n.x + n.width > box().width);
+    check(drawn.names.length > 40 && overlaps(drawn.names).length === 0 && cut(drawn.names).length === 0, 'the names lie on no other name and are not cut at the edge',
+        `${drawn.names.length} names; ${overlaps(drawn.names).slice(0, 3).join('; ')}; ${cut(drawn.names).length} cut`);
+
+    const went = graphPages.keepFromLeaving();
+    const at = (n) => ({ x: n.x + n.width / 2, y: n.y });
+    const inReach = (n) => graphPages.reaches(canvas, at(n).x, at(n).y);
+    const ordinary = drawn.names.find((n) => !n.bold && !n.text.endsWith('…') && inReach(n));
+
+    // Pointed at by its name: the pages linked with it stay lit and are named, and no other is.
+    graphPages.mouse(canvas, 'mousemove', at(ordinary).x, at(ordinary).y);
+    await wait(50);
+    const all = large.groups.flat(), place = all.indexOf(ordinary.text);
+    const linked = new Set(large.links.flatMap(([a, b]) => a === place ? [all[b]] : b === place ? [all[a]] : []));
+    const lit = picture().names.map((n) => n.text);
+    check(lit.includes(ordinary.text) && lit.length > 1 && lit.every((name) => name === ordinary.text || linked.has(name)), 'a page pointed at leaves the names of the pages linked with it',
+        `${ordinary.text}: ${lit.join(', ')}`);
+
+    // Pressed on the page and moved, the map moves, and nobody goes anywhere.
+    graphPages.mouse(canvas, 'mousemove', 2, 2);
+    await wait(50);
+    const before = picture().discs.map((d) => ({ x: d.x, y: d.y }));
+    await graphPages.drag(canvas, at(ordinary), [{ x: at(ordinary).x + 60, y: at(ordinary).y + 30 }], 0);
+    await wait(50);
+    const after = picture().discs;
+    const off = Math.max(...before.map((d, i) => Math.hypot(after[i].x - d.x - 60, after[i].y - d.y - 30)));
+    check(off < 1, 'a page pressed and moved moves the whole map', `a disc is ${off.toFixed(1)}px off that`);
+    check(went && went.length === 0, 'and is no click', went ? 'went to ' + went.join(', ') : 'this browser cannot tell');
+
+    $('.pageMapWhole-' + id).trigger('click');
+    graphPages.mouse(canvas, 'mousemove', 2, 2);
+    await wait(50);
+    const again = picture().discs;
+    check(Math.max(...before.map((d, i) => Math.hypot(again[i].x - d.x, again[i].y - d.y))) < 1, 'the first button shows the whole map again');
+
+    const few = picture().names.length;
+    for (let i = 0; i < 4; i++) $('.pageMapZoomIn-' + id).trigger('click');
+    await wait(50);
+    // Fewer pages are in sight, so it is the share of them that have a name.
+    const share = () => { const dots = picture().discs.slice(count).filter((d) => d.x > 0 && d.y > 0 && d.x < box().width && d.y < box().height); return picture().names.length / dots.length; };
+    const closer = share();
+    check(closer > 1.3 * few / count && overlaps(picture().names).length === 0, 'zoomed in, more of the pages in sight have their name, still on no other',
+        `${Math.round(100 * few / count)}% of them, then ${Math.round(100 * closer)}%`);
+    $('.pageMapWhole-' + id).trigger('click');
+    await wait(50);
+    const there = picture().names.find((n) => n.text === ordinary.text);
+    await graphPages.click(canvas, at(there));
+    await wait(50);
+    check(went && went.length === 1 && went[0] === '/w/' + ordinary.text, 'a click on a page\'s name goes to the page', went && went.join(', '));
+    graphPages.mouse(canvas, 'mousemove', 2, 2);
+
+    const lightFills = [...picture().fills].sort().join();
+    document.documentElement.className = 'theme-ahawiki-dark';
+    $(document).trigger('ahawiki:themeChanged');
+    await wait(50);
+    check([...picture().fills].sort().join() !== lightFills, 'a change of theme draws the map in the theme\'s colours');
+    document.documentElement.className = 'theme-ahawiki-light';
+    $(document).trigger('ahawiki:themeChanged');
+
+    // The canvas made another size, as by a phone turned: the whole map stays in sight.
+    canvas.closest('section').style.width = '600px';
+    await wait(200);
+    const spilt = picture().discs.filter((d) => d.x - d.r < 0 || d.y - d.r < 0 || d.x + d.r > box().width || d.y + d.r > box().height).length;
+    check(box().width <= 601 && spilt === 0, 'a canvas that changes size goes on showing the whole map', `${spilt} discs reach out of ${Math.round(box().width)}px`);
+
+    // Put in after the page has loaded, as the preview is; a small wiki, and one as narrow as a phone.
+    window.AhaWiki.PageMap.initAll(put(smallId, small, 1100));
+    window.AhaWiki.PageMap.initAll(put(narrowId, large, 306));
+    check(await until(() => isReady(smallId) && isReady(narrowId), 30000), 'maps put in later are drawn when asked');
+    await wait(200);
+    const smallNames = pictureOf(canvasOf(smallId)).names.map((n) => n.text).sort().join();
+    check(smallNames === small.groups.flat().sort().join(), 'a small wiki has every page named', smallNames);
+    const narrow = pictureOf(canvasOf(narrowId));
+    const wide = canvasOf(narrowId).getBoundingClientRect().width;
+    check(narrow.discs.every((d) => d.x - d.r >= 0 && d.x + d.r <= wide) && narrow.names.length >= 5 && overlaps(narrow.names).length === 0, 'in a phone\'s width the whole map is in sight and its names apart', `${narrow.names.length} names`);
+
+    check(window.errors.length === 0, 'no uncaught error', window.errors.slice(0, 3).join(' | '));
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+})().catch((e) => { bad++; say('FAIL — ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }).finally(() => { document.getElementById('result').textContent = out.join('\n'); });
+</script>
+</body>
+</html>

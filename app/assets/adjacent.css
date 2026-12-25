@@ -283,6 +283,14 @@
     padding-bottom: 100%;
   }
 }
+@media (max-width: 768px) {
+  .AhaWiki .aspectRatioWrapper.pageMap .ratio_16_9 {
+    padding-bottom: 140%;
+  }
+}
+.AhaWiki .aspectRatioWrapper.pageMap .adjacentPagesHud .hudPanel.bottomBar {
+  right: auto;
+}
 .AhaWiki .adjacentPagesHud {
   container-type: size;
 }

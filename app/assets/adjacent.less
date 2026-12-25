@@ -375,6 +375,20 @@
 		}
 	}
 
+	// A map is wider than high on a desk and higher than wide on a phone, where at 16:9 it would be a
+	// strip 170px high. What it is laid out for is this shape (AhaWiki.PageMap.js).
+	@media (max-width: 768px) {
+		.aspectRatioWrapper.pageMap .ratio_16_9 {
+			padding-bottom: 140%;
+		}
+	}
+
+	// Its bar is three icons, and no wider than they are: a bar across would lie on the map's foot, and
+	// the whole map is in sight at first.
+	.aspectRatioWrapper.pageMap .adjacentPagesHud .hudPanel.bottomBar {
+		right: auto;
+	}
+
 	// A narrow graph keeps its buttons as icons. Narrow by the graph's own width, not the screen's: a
 	// #!Graph in a table cell is narrow on a wide screen. A phone used to hide the whole HUD,
 	// Fullscreen with it. The widest bar, Adjacent Pages', has room for its words and the legend from

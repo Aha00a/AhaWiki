@@ -43,8 +43,9 @@ What is checked:
 Why it is one finger for the page and two for the graph is on the wiki page MacroAdjacentPages,
 «움직이고 확대하기», and why two dots and not three, under «화면 해상도에 맞춰 그리기».
 `#!Graph` and `[[PageMap]]` have all of this from the same functions, `createView` and `bindMouse`
-of `AhaWiki.D3CanvasControls.js`. They are not drawn here; their script, `AhaWiki.Graph.js`, is
-run by `test/manual/graph-block/`, which presses it with the mouse and does not touch it.
+of `AhaWiki.D3CanvasControls.js`. They are not drawn here; their scripts, `AhaWiki.Graph.js` and
+`AhaWiki.PageMap.js`, are run by `test/manual/graph-block/` and `test/manual/page-map/`, which press
+them with the mouse and do not touch them.
 
 ## What it cannot see
 

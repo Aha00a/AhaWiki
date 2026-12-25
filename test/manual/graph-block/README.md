@@ -1,6 +1,6 @@
 # #!Graph block harness
 
-Runs the real `public/js/AhaWiki.Graph.js` -- what draws a `#!Graph` block and `[[PageMap]]` --
+Runs the real `public/js/AhaWiki.Graph.js` -- what draws a `#!Graph` block --
 over a graph as a page has it: the canvas and buttons `app/views/Wiki/_graphD3CanvasLayout.scala.html`
 writes, and the data `app/views/Wiki/graph.scala.html` puts beside them, a
 `<script type="application/json" class="wikiGraphData">` holding the page's name and the links.
