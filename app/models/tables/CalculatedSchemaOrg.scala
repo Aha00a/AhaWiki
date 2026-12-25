@@ -179,12 +179,21 @@ object CalculatedSchemaOrg {
       .map(tables.CalculatedSchemaOrg.tupled)
   }
 
-  /** The pages that declare any of these classes. Empty in, empty out: `IN ()` is not valid SQL. */
-  def selectPagesOfClasses(classes: Seq[String])(implicit connection: Connection, site: Site): Set[String] = {
-    if (classes.isEmpty) return Set.empty
-    SQL"SELECT DISTINCT page FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND cls IN ($classes)"
-      .as(str("page") *)
-      .toSet
+  /**
+   * `(page, class)` for each of these classes a page declares -- or, when no class is named, for
+   * every class of every page, capped as selectFacts is.
+   *
+   * The pages of a `#!Query`'s classes, and what the query shows as each page's `class`
+   * (QueryEngine.ClassProp): one read for the two. Until 2026-12-25 this gave the pages alone, and
+   * a list of films and books could not say which row was which.
+   */
+  def selectPageClasses(classes: Seq[String], limit: Int = 20000)(implicit connection: Connection, site: Site): Seq[(String, String)] = {
+    val rows = if (classes.isEmpty) {
+      SQL"SELECT DISTINCT page, cls FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND cls <> '' LIMIT $limit"
+    } else {
+      SQL"SELECT DISTINCT page, cls FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND cls IN ($classes)"
+    }
+    rows.as(str("page") ~ str("cls") *).map(flatten)
   }
 
   /**

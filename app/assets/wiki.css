@@ -852,6 +852,9 @@
     min-width: 14em;
   }
 }
+.AhaWiki .wikiContent div.InterpreterQuery td.queryClass a {
+  white-space: nowrap;
+}
 .AhaWiki .wikiContent div.InterpreterQuery .queryCount {
   margin-top: 4px;
   font-size: 0.85em;
@@ -1854,6 +1857,9 @@
   .AhaWiki .paperContent .page .pageContent div.InterpreterQuery td.several {
     min-width: 14em;
   }
+}
+.AhaWiki .paperContent .page .pageContent div.InterpreterQuery td.queryClass a {
+  white-space: nowrap;
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery .queryCount {
   margin-top: 4px;

@@ -276,6 +276,35 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       // Not the name, and not the rating, which is a button here.
       table.select("td.several").size() mustBe 1
     }
+
+    // What a page is, as a column (`class`, 2026-12-25). Of the classes the query names it is the
+    // ones the page declares: Rated has a Rating block too, and in a list of films and articles
+    // it is a film. A query that names no class is told every one.
+    "say what the row's page is, with a link to the class's own page" in {
+      put("Kinds", "= Kinds\n[[[#!Query Movie Article\nshow\tclass\n]]]\n")
+      put("EveryKind", "= EveryKind\n[[[#!Query\nwhere\tcountryOfOrigin\t=\tKR\nshow\tclass\n]]]\n")
+      def table(list: String) = {
+        val result = route(app, anonymous(GET, s"/w/$list")).get
+        status(result) mustBe OK
+        Jsoup.parse(contentAsString(result)).select(".InterpreterQuery table")
+      }
+      def cells(list: String, page: String) = table(list).select(s"tbody tr:has(td:first-child a[href=/w/$page]) td")
+
+      table("Kinds").select("thead tr:first-child th").eachText().toArray.toSeq mustBe Seq("Name", "class")
+      cells("Kinds", "Film").get(1).text mustBe "Movie"
+      cells("Kinds", "Film").get(1).select("a").attr("href") mustBe "/w/schema:Movie"
+      // The cell says that it is one, and the link which class's: the stylesheet keeps the link
+      // whole and draws the class's mark before it (wiki.less; test/manual/rating-edit/).
+      cells("Kinds", "Film").get(1).hasClass("queryClass") mustBe true
+      cells("Kinds", "Film").get(1).select("a").hasClass("schema-movie") mustBe true
+      cells("Kinds", "Rated").get(1).text mustBe "Movie"
+      cells("Kinds", "Notes").get(1).text mustBe "Article"
+
+      cells("EveryKind", "Film").get(1).text mustBe "Movie"
+      cells("EveryKind", "Rated").get(1).text mustBe "Movie, Rating"
+      cells("EveryKind", "Rated").get(1).hasClass("several") mustBe true
+      cells("EveryKind", "Notes").get(1).text mustBe "Article"
+    }
   }
 
   // Nobody saves such a page: it is made up from its name (DefaultPageLogic), and until 2026-12-18

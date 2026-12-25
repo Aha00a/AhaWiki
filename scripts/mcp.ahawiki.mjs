@@ -76,7 +76,7 @@ export function wikiTools({ call, write, read = readFile }) {
     },
     {
       name: "ahawiki_query",
-      description: "Ask what a #!Query block would list, as data: the pages of a class whose #!Schema values meet conditions, with the values asked for -- e.g. the Korean films rated 8 or more. `query` is the block's text, tab-separated: the class on the first line, then `where<TAB>prop<TAB>op<TAB>value` (op: = != ~ !~ < <= > >= md, or `where<TAB>prop<TAB>has|none`), `show<TAB>prop...`, `sort<TAB>prop[<TAB>desc]`, `limit<TAB>n`. Only pages you may read are listed or counted. The full grammar is the wiki page InterpreterQuery.",
+      description: "Ask what a #!Query block would list, as data: the pages of a class whose #!Schema values meet conditions, with the values asked for -- e.g. the Korean films rated 8 or more. `query` is the block's text, tab-separated: the class on the first line, then `where<TAB>prop<TAB>op<TAB>value` (op: = != ~ !~ < <= > >= md, or `where<TAB>prop<TAB>has|none`), `show<TAB>prop...`, `sort<TAB>prop[<TAB>desc]`, `limit<TAB>n`. The first line may name several classes, with spaces between them; `class` in the place of a prop is then which of them a page is. Only pages you may read are listed or counted. The full grammar is the wiki page InterpreterQuery.",
       inputSchema: {
         type: "object",
         properties: { query: { type: "string", description: "The block's text: class on the first line, then its lines, cells separated by tabs." } },

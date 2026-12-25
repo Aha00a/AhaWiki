@@ -24,6 +24,16 @@ object QueryEngine {
   val AddressProp: String = "address"
   /** What a map reads of each page whether it shows it or not: where to put it, and its colour. */
   val MapProps: Seq[String] = Seq(AddressProp, PageRating.RatingValue)
+  /**
+   * The name a query reads what a page is by, since 2026-12-25: `show class`, and `where`, `sort`
+   * and `group` as with a property. It is no schema.org property -- none has the name. Its values
+   * are the classes the page's `#!Schema` blocks declare, which come with the facts
+   * (InterpreterQuery.answer): of the classes the query names, the ones the page has, so that in a
+   * list of films and books a film with a Rating block is a Movie; and every class it declares
+   * when the query names none. A list of several classes had no way to say which row was which:
+   * a novel among films in aha00a.com's KR History and Media read as one more film.
+   */
+  val ClassProp: String = "class"
 
   case class Condition(prop: String, op: String, value: String)
 
@@ -41,6 +51,12 @@ object QueryEngine {
      * page is and its rating even when it does not show them (MapProps).
      */
     def props: Seq[String] = (conditions.map(_.prop) ++ show ++ sortBy.map(_._1) ++ group ++ (if (view == "map") MapProps else Nil)).distinct
+
+    /** Whether any line asks what the pages are (ClassProp). */
+    def readsClasses: Boolean = props.contains(ClassProp)
+
+    /** The properties to read from the pages' `#!Schema` values: what it reads but ClassProp, which is none of them. */
+    def schemaProps: Seq[String] = props.filterNot(_ == ClassProp)
 
     /**
      * The column of a table (the page's name, then `show`) the rows come sorted by, and whether

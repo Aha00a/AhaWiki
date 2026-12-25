@@ -297,6 +297,12 @@ window.fetch = function (url, options) {
         + '<div class="InterpreterQuery"><div class="wikiTableSimpleScroll"><table id="films" class="wikiTableSimple tablesorter"><thead><tr><th>Name</th><th>ratingValue</th><th>datePublished</th><th>director</th></tr></thead><tbody>'
         + '<tr><td><strong><a href="#f1">A Film</a></strong></td><td>9.0</td><td><a href="#y3">2019-05-30</a></td><td><a href="#p7">KOZUKA Ryota</a></td></tr>'
         + '</tbody></table></div></div>'
+        // A list of several classes that says which each row is: `show ratingValue class about contentReferenceTime datePublished`.
+        + '<div class="InterpreterQuery"><div class="wikiTableSimpleScroll" id="kindsBox"><table id="kinds" class="wikiTableSimple tablesorter"><thead><tr><th>Name</th><th class="ratingHeading" title="ratingValue" aria-label="ratingValue">★</th><th>class</th><th>about</th><th>contentReferenceTime</th><th>datePublished</th></tr></thead><tbody>'
+        + '<tr><td><strong><a href="#k1">A Comic of the Trial (ComicSeries)</a></strong></td><td>8.0</td><td class="queryClass"><a href="#c1" class="schema schema-link schema-comic-series" rel="nofollow">ComicSeries</a></td><td class="several"><a href="#e1">An Uprising</a>, <a href="#e2">A Trial</a></td><td class="several"><a href="#y4">1980</a>, <a href="#y5">2006</a></td><td><a href="#y6">2006-04-10</a></td></tr>'
+        + '<tr><td><strong><a href="#k2">A Novel</a></strong></td><td></td><td class="queryClass"><a href="#c2" class="schema schema-link schema-book" rel="nofollow">Book</a></td><td><a href="#e3">A War</a></td><td class="several"><a href="#y7">1944</a>, <a href="#y8">1951</a></td><td><a href="#y9">1977</a></td></tr>'
+        + '<tr><td><strong><a href="#k3">A Film</a></strong></td><td>9.0</td><td class="queryClass"><a href="#c3" class="schema schema-link schema-movie" rel="nofollow">Movie</a></td><td><a href="#e4">An Uprising</a></td><td><a href="#y10">1980-05-18</a></td><td><a href="#y11">2017-08-02</a></td></tr>'
+        + '</tbody></table></div><div class="queryCount">3 page(s)</div></div>'
         + '</div></body></html>');
     inside.close();
     for (var waited = 0; waited < 100 && !(inside.readyState === 'complete' && inside.styleSheets.length === 2); waited++) { await settle(50); }
@@ -317,6 +323,23 @@ window.fetch = function (url, options) {
     // desktop's table, it took 19px off the name column and put one name onto a second line.
     var roomy = getComputedStyle(document.getElementById('dates')).minWidth;
     check(roomy === 'auto' || roomy === '0px', 'in a window with room such a cell has no floor (' + roomy + ')');
+
+    // What a page is, as a column (`show class`, 2026-12-25). A class is linked with its mark
+    // before its name, and the mark is a box of its own, which a line may break after. This
+    // column is squeezed to its longest name, so without its rule that row's mark stands on a
+    // line by itself, above the name.
+    var kinds = Array.prototype.slice.call(inside.querySelectorAll('#kinds td.queryClass a'));
+    var marks = kinds.map(function (a) { return frame.contentWindow.getComputedStyle(a, '::before').content; });
+    check(kinds.length === 3 && marks.every(function (mark) { return mark && mark !== 'none' && mark !== 'normal'; }), 'in a list of several classes each row says which it is, with the mark of its class (' + marks.join(' ') + ')');
+    var kindLines = kinds.map(function (a) { return a.getClientRects().length; });
+    check(kindLines.every(function (count) { return count === 1; }), "a class's mark stays on its name's line in a column squeezed to its longest name (" + kindLines.join(', ') + ' lines, the column ' + Math.round(inside.querySelector('#kinds td.queryClass').getBoundingClientRect().width) + 'px)');
+    // The column comes after the rating here, as the page this was written for has it. Before the
+    // rating it pushed the rating out of view: measured in this frame, the rating then ended at
+    // 333px in a box 320px wide. After it, the rating is where it was and the class begins in view.
+    var kindsBox = inside.getElementById('kindsBox').getBoundingClientRect();
+    var kindsRating = inside.querySelector('#kinds tbody tr td:nth-child(2)').getBoundingClientRect();
+    var kindsFirst = kinds[0].getBoundingClientRect();
+    check(kindsRating.right <= kindsBox.right + 1 && kindsFirst.left < kindsBox.right, 'after the rating, it leaves the rating in view before the table is scrolled, and begins in view itself (the rating ends at ' + Math.round(kindsRating.right) + 'px, the class begins at ' + Math.round(kindsFirst.left) + 'px, the box ends at ' + Math.round(kindsBox.right) + 'px)');
 
     // A #!Query map's rating stands beside its dot. Until 2026-12-22 the rule that makes a rating
     // the whole cell to press made it a block, and the number went to the line under the dot.

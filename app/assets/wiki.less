@@ -731,6 +731,16 @@
 					min-width: 14em;
 				}
 			}
+
+			// What a page is (`show class`): a link to its class, with the class's mark before
+			// the name (a.schema-link::before, above). A page's words give way anywhere when a
+			// table is squeezed, and a line may break after the mark, which is a box of its own:
+			// on a phone the column was 64px wide, with ComicSeries on four lines under its mark.
+			// Each link is kept whole. A cell of two classes still breaks between them.
+			// test/manual/rating-edit/ measures it.
+			td.queryClass a {
+				white-space: nowrap;
+			}
 			.queryCount {
 				margin-top: 4px;
 				font-size: 0.85em;

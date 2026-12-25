@@ -60,14 +60,29 @@ object InterpreterQuery extends TraitInterpreter {
    * answered about it -- two queries whose counts differed told the asker one thing about a page
    * they may not read, and a preview renders a query for anyone. Both inputs are filtered: with a
    * class named the engine's candidates are `inClass`, and without one they are the keys of `facts`.
+   *
+   * What a page is, is one more fact when the query asks (`class`, QueryEngine.ClassProp, since
+   * 2026-12-25): of the classes the query names, the ones the page declares, read with the pages
+   * themselves; of every class, when it names none. It is filtered as the rest is.
    */
   def answer(spec: QueryEngine.Spec)(implicit wikiContext: ContextWikiPage, connection: java.sql.Connection): QueryEngine.Result = {
     implicit val site: Site = wikiContext.site
-    val inClass = if (spec.classes.isEmpty) None else Some(CalculatedSchemaOrg.selectPagesOfClasses(spec.classes).filter(wikiContext.pageCanSee))
-    val facts = CalculatedSchemaOrg.selectFacts(spec.props, spec.classes)
+    val classesOf: Map[String, Seq[String]] =
+      if (spec.classes.isEmpty && !spec.readsClasses) Map.empty
+      else CalculatedSchemaOrg.selectPageClasses(spec.classes)
+        .filter { case (page, _) => wikiContext.pageCanSee(page) }
+        .groupMap(_._1)(_._2)
+        .map { case (page, classes) => page -> classes.sorted }
+    val inClass = if (spec.classes.isEmpty) None else Some(classesOf.keySet)
+    val read = CalculatedSchemaOrg.selectFacts(spec.schemaProps, spec.classes)
       .filter { case (page, _, _) => wikiContext.pageCanSee(page) }
       .groupBy(_._1)
       .map { case (page, rows) => page -> rows.groupBy(_._2).map { case (prop, vs) => prop -> vs.map(_._3).sorted } }
+    val facts =
+      if (!spec.readsClasses) read
+      else (read.keySet ++ classesOf.keySet).iterator.map { page =>
+        page -> (read.getOrElse(page, Map.empty[String, Seq[String]]) ++ classesOf.get(page).map(QueryEngine.ClassProp -> _))
+      }.toMap
     QueryEngine.run(spec, facts, inClass, wikiContext.localDateNow)
   }
 
@@ -99,9 +114,16 @@ object InterpreterQuery extends TraitInterpreter {
   private def link(name: String)(implicit wikiContext: ContextWikiPage): String =
     AhaMarkLink(name, noFollow = true).toHtmlString(wikiContext.setPageNameByPermission)
 
-  /** A value is a link to the page it names, except a number that names none: `9.0` is a rating, not a page to write. */
-  private def value(v: String)(implicit wikiContext: ContextWikiPage): String =
-    if (QueryEngine.isPlainNumber(v) && !wikiContext.setPageNameByPermission.contains(v)) v.escapeHtml() else link(v)
+  /**
+   * A value is a link to the page it names, except a number that names none: `9.0` is a rating, not a page to write.
+   * A class (QueryEngine.ClassProp) is a link to its own page, `schema:Movie`, under the name the
+   * query's first line calls it by -- and with its class's mark before it, as every link to a
+   * class has (wiki.less), which is what tells a book from a film at a glance.
+   */
+  private def value(prop: String, v: String)(implicit wikiContext: ContextWikiPage): String =
+    if (prop == QueryEngine.ClassProp) AhaMarkLink(logics.CalculatedSchemaOrg.withNameSpace(v), noFollow = true).toHtmlString(wikiContext.setPageNameByPermission)
+    else if (QueryEngine.isPlainNumber(v) && !wikiContext.setPageNameByPermission.contains(v)) v.escapeHtml()
+    else link(v)
 
   /** What a row shows for a property. */
   private def shown(row: Row, prop: String): Seq[String] = QueryEngine.displayValues(row.values.getOrElse(prop, Seq.empty))
@@ -114,7 +136,7 @@ object InterpreterQuery extends TraitInterpreter {
     val values = shown(row, prop)
     if (prop == PageRating.RatingValue && values.size <= 1 && rateable(row.page)) PageRating.control(row.page, values.headOption)
     else if (prop == OpeningHours.Key) OpeningHours.lines(values).map(OpeningHours.html).mkString(lineBreak)
-    else values.map(value).mkString(", ")
+    else values.map(value(prop, _)).mkString(", ")
   }
 
   /**
@@ -123,10 +145,19 @@ object InterpreterQuery extends TraitInterpreter {
    * its longest word, and a cell of several names had one word of a name to a line: a row of seven
    * writers was 429px high, most of it empty beside the page's name. The stylesheet gives such a
    * cell a width on a phone (wiki.less), and only the server knows which cell it is.
+   *
+   * A cell that says what the page is (QueryEngine.ClassProp) says that too. A wiki page's words
+   * give way anywhere when a table is squeezed, and on a phone the column was 64px wide with
+   * ComicSeries on four lines, its mark on a line of its own; the stylesheet keeps each such link
+   * whole (wiki.less; test/manual/rating-edit/ measures it).
    */
   private def td(row: Row, prop: String, rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
-    val several = if (shown(row, prop).size > 1) """ class="several"""" else ""
-    s"<td$several>${cell(row, prop, rateable)}</td>"
+    val classes = Seq(
+      if (prop == QueryEngine.ClassProp) Some("queryClass") else None,
+      if (shown(row, prop).size > 1) Some("several") else None,
+    ).flatten
+    val attribute = if (classes.isEmpty) "" else s""" class="${classes.mkString(" ")}""""
+    s"<td$attribute>${cell(row, prop, rateable)}</td>"
   }
 
   /**
@@ -158,7 +189,7 @@ object InterpreterQuery extends TraitInterpreter {
       spec.group.foreach { prop =>
         val group = row.first(prop)
         if (!previousGroup.contains(group)) {
-          sb.append(s"""<tr class="queryGroup"><th colspan="$columns">${group.map(g => value(g)).getOrElse("—")}</th></tr>""")
+          sb.append(s"""<tr class="queryGroup"><th colspan="$columns">${group.map(g => value(prop, g)).getOrElse("—")}</th></tr>""")
           previousGroup = Some(group)
         }
       }
@@ -178,7 +209,7 @@ object InterpreterQuery extends TraitInterpreter {
         val group = row.first(prop)
         if (!previousGroup.contains(group)) {
           if (open) sb.append("</ul>")
-          sb.append(s"""<h4 class="queryGroup">${group.map(g => value(g)).getOrElse("—")}</h4><ul>""")
+          sb.append(s"""<h4 class="queryGroup">${group.map(g => value(prop, g)).getOrElse("—")}</h4><ul>""")
           open = true
           previousGroup = Some(group)
         }

@@ -28,6 +28,9 @@ setting a rating from where it is shown is for:
  * **A cell of several values**, in a frame 320px wide, since its rule asks about the window: five
    makers' names are five lines at the most, a column of one maker to a row stays as narrow as it
    was, and in the page's own wide window such a cell has no floor.
+ * **A column that says what each row is** (`show class`), in the same frame: a class is named with
+   its mark before it, and the mark stays on the name's line in a column squeezed to its longest
+   name; after the rating, the column leaves the rating in view and begins in view itself.
  * **In a `#!Query` map's table** (`view map`) a rating stands on its dot's line, after the dot, and
    so does its field with its − and +, in a column squeezed as narrow as a phone's; Escape puts it
    back there.
@@ -49,6 +52,15 @@ pressed anywhere in the cell; the map's cell begins with the dot of the rating's
 block put the number on the line under it. With `interpreter.css` as it was before the cell got
 its class (`td.ratingCell`, `interpreter.less`) the page says `FAIL — 3 of 46`, the dot at 761px
 and the number at 778px.
+
+The class column came on 2026-12-25, with `show class`. A link to a class has the class's mark
+before its name (`a.schema-link::before`, `wiki.less`), and a wiki page's words give way anywhere
+when a table is squeezed, so the column was 64px wide with a class's name on four lines. Each
+link is kept whole now (`td.queryClass a`, `wiki.less`): with `wiki.css` without that rule the
+page says `FAIL — 1 of 49`, the three names on 4, 2 and 3 lines. The column is after the rating
+in the frame's table. Before it, measured here, the rating ended at 333px in a box 320px wide --
+out of view until the table was scrolled -- and a table whose author wants both in view on a phone
+puts them in this order.
 
 The server is answered here by a few lines that stand in for `Wiki.rating`: `Locked` may not be
 edited, `Busy` is in conflict twice, everything else is rated as the server would. What the server

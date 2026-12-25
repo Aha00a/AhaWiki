@@ -249,6 +249,11 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
           (contentAsJson(result) \ "pages" \\ "name").map(_.as[String]) mustBe Seq("QFilmA", "QFilmB")
           ((contentAsJson(result) \ "pages")(0) \ "values" \ "ratingValue").as[Seq[String]] mustBe Seq("8.5")
         }
+        // What each page is comes as one more value when the query asks for it (`class`).
+        val kinds = query("QMovie\nwhere\tcountryOfOrigin\t=\tKR\nshow\tclass", created.rawKey)
+        status(kinds) mustBe OK
+        (contentAsJson(kinds) \ "pages" \\ "name").map(_.as[String]) mustBe Seq("QFilmA", "QFilmB")
+        ((contentAsJson(kinds) \ "pages")(0) \ "values" \ "class").as[Seq[String]] mustBe Seq("QMovie")
       } finally {
         replaceLoginPermission(255)
       }

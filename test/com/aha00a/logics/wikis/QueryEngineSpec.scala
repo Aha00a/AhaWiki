@@ -291,4 +291,44 @@ class QueryEngineSpec extends AnyFreeSpec {
       assert(spec(Seq("show", "score"), Seq("sort", "score"), Seq("group", "birthPlace")).sortedColumn === None)
     }
   }
+
+  // What a page is (QueryEngine.ClassProp). Its values come with the facts, from the classes the
+  // pages declare (InterpreterQuery.answer), so to the engine it is one more property: what it has
+  // to know is that the database holds none of that name.
+  "class" - {
+    val works = Map(
+      "Novel" -> Map("class" -> Seq("Book"), "k" -> Seq("1977")),
+      "Film" -> Map("class" -> Seq("Movie"), "k" -> Seq("1991")),
+      "FilmOfTheSeries" -> Map("class" -> Seq("Movie", "TVSeries"), "k" -> Seq("1992")),
+      "Series" -> Map("class" -> Seq("TVSeries"), "k" -> Seq("1991")),
+    )
+    def of(lines: Seq[String]*): Spec = QueryEngine.parse(Seq("Movie", "TVSeries", "Book"), lines).fold(e => fail(e), identity)
+    def pages(lines: Seq[String]*): Seq[String] = QueryEngine.run(of(lines: _*), works, Some(works.keySet), today).rows.map(_.page)
+
+    "is asked of the pages, and is not one of the properties to read" in {
+      val shown = of(Seq("show", "class", "k"))
+      assert(shown.readsClasses)
+      assert(shown.schemaProps === Seq("k"))
+      assert(of(Seq("where", "class", "=", "Book")).readsClasses)
+      assert(of(Seq("sort", "class")).readsClasses)
+      assert(of(Seq("group", "class")).readsClasses)
+      assert(!of(Seq("show", "k")).readsClasses)
+      assert(of(Seq("show", "k")).schemaProps === Seq("k"))
+    }
+
+    "is a condition like any other: a page of two classes is either" in {
+      assert(pages(Seq("where", "class", "=", "Book")) === Seq("Novel"))
+      assert(pages(Seq("where", "class", "=", "tvseries")) === Seq("FilmOfTheSeries", "Series"))
+      assert(pages(Seq("where", "class", "!=", "Movie")) === Seq("Novel", "Series"))
+    }
+
+    "orders and groups the pages" in {
+      assert(pages(Seq("sort", "class")) === Seq("Novel", "Film", "FilmOfTheSeries", "Series"))
+      assert(pages(Seq("group", "class"), Seq("sort", "k", "desc")) === Seq("Novel", "FilmOfTheSeries", "Film", "Series"))
+    }
+
+    "is the sorted column when it is shown and sorted by" in {
+      assert(of(Seq("show", "class", "k"), Seq("sort", "class", "desc")).sortedColumn === Some((1, true)))
+    }
+  }
 }

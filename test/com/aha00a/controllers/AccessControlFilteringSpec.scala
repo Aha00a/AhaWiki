@@ -181,11 +181,13 @@ class AccessControlFilteringSpec extends PlaySpec with GuiceOneAppPerSuite with 
   }
 
   "#!Query" should {
-    def rendered(request: FakeRequest[play.api.mvc.AnyContentAsEmpty.type], lines: String*): String = {
-      val result = route(app, request.withJsonBody(Json.obj("comment" -> ("[[[#!Query Person\n" + lines.mkString("\n") + "\n]]]")))).get
+    def renderedOf(classes: String)(request: FakeRequest[play.api.mvc.AnyContentAsEmpty.type], lines: String*): String = {
+      val header = if (classes.isEmpty) "#!Query" else s"#!Query $classes"
+      val result = route(app, request.withJsonBody(Json.obj("comment" -> (s"[[[$header\n" + lines.mkString("\n") + "\n]]]")))).get
       status(result) mustBe OK
       (contentAsJson(result) \ "html").as[String]
     }
+    def rendered(request: FakeRequest[play.api.mvc.AnyContentAsEmpty.type], lines: String*): String = renderedOf("Person")(request, lines: _*)
 
     // The page was left out of the rows from the start, but until 2026-11-21 it was still
     // counted: the line under the table read «2 page(s) (showing 1)».
@@ -221,6 +223,26 @@ class AccessControlFilteringSpec extends PlaySpec with GuiceOneAppPerSuite with 
       html must include("PublicPage")
       html must include("PrivatePage")
       html must include("""<div class="queryCount">2 page(s)</div>""")
+    }
+
+    // What a page is (`class`, since 2026-12-25) is not one of its properties: it is read apart
+    // from them, with the pages of the query's classes, and filtered there.
+    "say what a page is, and of no page the reader cannot see" in {
+      val html = rendered(anonymous(POST, "/api/renderAhaMark/SomePage"), "show\tclass")
+      html must include("PublicPage")
+      html must include("""href="/w/schema:Person"""")
+      html must not include "PrivatePage"
+      html must include("""<div class="queryCount">1 page(s)</div>""")
+    }
+
+    // A query that names no class reads every page's classes when it asks for them, which is
+    // another read to filter: without it the unreadable page was found by what it is.
+    "not find an unreadable page by what it is, in a query that names no class" in {
+      val html = renderedOf("")(anonymous(POST, "/api/renderAhaMark/SomePage"), "where\tclass\t=\tPerson")
+      html must include("PublicPage")
+      html must not include "PrivatePage"
+      html must include("""<div class="queryCount">1 page(s)</div>""")
+      renderedOf("")(asReader(POST, "/api/renderAhaMark/SomePage"), "where\tclass\t=\tPerson") must include("""<div class="queryCount">2 page(s)</div>""")
     }
   }
 
