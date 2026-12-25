@@ -421,6 +421,20 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
     // Until 2026-09-25 this path told nobody, so a page a bot had rewritten stayed stale on every
     // screen that had it open. The hub is process-local here (no Redis under test), which is
     // exactly the delivery this asserts: the bus hands the payload to local watchers first.
+    "leave out of the text the control characters a wrong key puts in it, and keep the tabs and the lines" in {
+      val created = createApiKey()
+      insertPage("ApiSaveControl", 1, "= ApiSaveControl\nold")
+
+      val text = "= ApiSaveControl\n[Rice\u001d] and\u0008 wine\u007f\n\n[[[#!Table tsv\nA\tB\n]]]\n참치 \u200d…"
+      val request = apiV1Request(POST, "/api/v1/page/ApiSaveControl", created.rawKey)
+        .withJsonBody(Json.obj("revision" -> 1, "text" -> text))
+
+      status(route(app, request).get) mustBe OK
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("ApiSaveControl").get.content mustBe "= ApiSaveControl\n[Rice] and wine\n\n[[[#!Table tsv\nA\tB\n]]]\n참치 \u200d…"
+      }
+    }
+
     "announce the new revision to whoever is watching the page" in {
       val created = createApiKey()
       insertPage("ApiSaveWatched", 1, "= ApiSaveWatched\nold")

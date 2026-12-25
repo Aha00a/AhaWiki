@@ -138,12 +138,19 @@ object PageLogic {
     wikiContext.pageCalculationActor ! Calculate(wikiContext.site, name)
   }
 
+  /**
+   * `text` without the control characters a wrong key leaves in it: Ctrl+] is U+001D. Nothing draws
+   * them, and in a link they are part of the name, so it goes to a page that is not there under a
+   * name that looks right. Tab and the ends of lines stay.
+   */
+  private[wikis] def withoutControlCharacters(text: String): String = text.filterNot(c => (c < ' ' && !"\t\n\r".contains(c)) || c == '\u007f')
+
   private def insertRow(name: String, revision: Long, dateTime: LocalDateTime, comment: String, isMinorEdit: Boolean, body: String, viaApi: Boolean, userApiKey: Option[Long])(implicit wikiContext: ContextWikiPage, connection: Connection): Unit = {
     import models.tables.Page
     import models.tables.Site
     implicit val site: Site = wikiContext.site
     val user = wikiContext.requestWrapper.getUser
-    Page.insert(Page(name, revision, dateTime, None, user.map(_.seq), wikiContext.requestWrapper.remoteAddress, comment, isMinorEdit, body, viaApi, userApiKey))
+    Page.insert(Page(name, revision, dateTime, None, user.map(_.seq), wikiContext.requestWrapper.remoteAddress, comment, isMinorEdit, withoutControlCharacters(body), viaApi, userApiKey))
   }
 
   /**

@@ -227,7 +227,7 @@ curl -X POST https://ahawiki.net/api/v1/page/FrontPage \
 요청 필드:
 
  * `revision` — 저장 기준 revision. 최신 revision과 다르면 저장하지 않습니다.
- * `text` — 저장할 전체 페이지 본문.
+ * `text` — 저장할 전체 페이지 본문. 탭과 줄바꿈이 아닌 제어 문자(U+0000~U+001F, U+007F)는 빼고 저장합니다([Dev Page] «Page»).
  * `comment` — 저장 comment. 생략하면 빈 문자열입니다.
  * `minorEdit` — minor edit 여부. 생략하면 `false`입니다.
 
