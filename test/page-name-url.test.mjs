@@ -55,7 +55,7 @@ test('an address comes back as its name, and so does the spelling of before 2026
 // one table of three went round the spelling: where a reader landed is kept as a decoded path.
 test('the admin tables spell a page as the list has it, from a name and from where a reader landed', async () => {
   globalThis.window = globalThis.window || {};
-  const { resolvePageUrl, resolveLandingUrl, resolveRevisionUrl } = await import('../app/assets/js/admin/utils.js');
+  const { resolvePageUrl, resolveLandingUrl, resolveRevisionUrl, resolveSourceUrl } = await import('../app/assets/js/admin/utils.js');
   for (const { name, encoded } of examples) {
     assert.equal(resolvePageUrl('https://wiki.test', name), 'https://wiki.test/w/' + encoded, name);
     assert.equal(resolveLandingUrl('https://wiki.test', '/w/' + name), 'https://wiki.test/w/' + encoded, name);
@@ -63,6 +63,13 @@ test('the admin tables spell a page as the list has it, from a name and from whe
   assert.equal(resolveLandingUrl('https://wiki.test', '/'), 'https://wiki.test/');
   assert.equal(resolvePageUrl('', 'FrontPage'), '', 'a site with no address has no link');
   assert.equal(resolveLandingUrl('', '/w/FrontPage'), '');
+  // Where the reader came from is kept the same way, a host and a decoded path: another wiki's page
+  // has the address its own links have, and any other path is escaped part by part.
+  assert.equal(resolveSourceUrl('other.wiki.test/w/TikTok Live Fan Level'), 'https://other.wiki.test/w/TikTok%20Live%20Fan%20Level');
+  assert.equal(resolveSourceUrl('other.wiki.test/w/schema:Movie:director:봉준호'), 'https://other.wiki.test/w/schema:Movie:director:%EB%B4%89%EC%A4%80%ED%98%B8');
+  assert.equal(resolveSourceUrl('example.com/a b/c?d#e'), 'https://example.com/a%20b/c%3Fd%23e');
+  assert.equal(resolveSourceUrl('example.com/'), 'https://example.com/');
+  assert.equal(resolveSourceUrl('example.com'), 'https://example.com');
   // The page reads `revision`. `rev`, which these links sent until 2026-12-25, showed the latest.
   assert.equal(resolveRevisionUrl('https://wiki.test/w/Dev%20Page', 3), 'https://wiki.test/w/Dev%20Page?revision=3');
   assert.equal(resolveRevisionUrl('', 3), '');

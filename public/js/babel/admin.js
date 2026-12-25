@@ -481,6 +481,11 @@ function resolveLandingUrl(siteUrl, landing) {
   if (!siteUrl) return "";
   return landing.startsWith("/w/") ? resolvePageUrl(siteUrl, landing.slice(3)) : `${siteUrl}${landing}`;
 }
+function resolveSourceUrl(source) {
+  const slash = source.indexOf("/");
+  if (slash < 0) return `https://${source}`;
+  return `https://${source.slice(0, slash)}${source.slice(slash).split("/").map((part) => window.AhaWiki.PageNameUrl.encode(part)).join("/")}`;
+}
 function resolveRevisionUrl(pageUrl, revision) {
   return pageUrl ? `${pageUrl}?revision=${encodeURIComponent(revision)}` : "";
 }
@@ -514,7 +519,7 @@ function DashboardPage() {
   }))), /* @__PURE__ */ React8.createElement(Card3, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React8.createElement(Group5, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React8.createElement(Title4, { order: 3 }, "Where Readers Came From (", referrals.days, " days)"), /* @__PURE__ */ React8.createElement(Badge5, { color: "teal", variant: "light" }, referrals.rows.reduce((sum, row) => sum + row.count, 0))), /* @__PURE__ */ React8.createElement(Text5, { size: "sm", c: "dimmed", mb: "md" }, "A page on another host that linked a reader to a page here, counted every time, without query strings. Readers moving within a site are not counted. Most first."), makeTable(["Site", "From", "To", "Count"], referrals.rows.map((row) => {
     const siteUrl = resolveSiteUrl({ siteSeq: row.site }, siteDomainBySeq);
     const landingUrl = resolveLandingUrl(siteUrl, row.landing);
-    return [siteUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.site, ")") : `${row.siteName} (#${row.site})`, /* @__PURE__ */ React8.createElement(Anchor, { href: `https://${row.source}`, target: "_blank", rel: "noopener noreferrer" }, row.source), landingUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: landingUrl, target: "_blank" }, row.landing) : row.landing, row.count];
+    return [siteUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: siteUrl, target: "_blank" }, row.siteName, " (#", row.site, ")") : `${row.siteName} (#${row.site})`, /* @__PURE__ */ React8.createElement(Anchor, { href: resolveSourceUrl(row.source), target: "_blank", rel: "noopener noreferrer" }, row.source), landingUrl ? /* @__PURE__ */ React8.createElement(Anchor, { href: landingUrl, target: "_blank" }, row.landing) : row.landing, row.count];
   }))), /* @__PURE__ */ React8.createElement(Card3, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React8.createElement(Group5, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React8.createElement(Title4, { order: 3 }, "Most Viewed Pages"), /* @__PURE__ */ React8.createElement(Badge5, { color: "pink", variant: "light" }, Math.min(topViewedPages.length, 30))), makeTable(["Rank", "Site", "Page", "Views", "Last Viewed"], topViewedPages.slice(0, 30).map((row, index) => {
     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
     const pageUrl = resolvePageUrl(siteUrl, row.pageName);

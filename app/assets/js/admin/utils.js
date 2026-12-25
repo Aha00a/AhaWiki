@@ -79,6 +79,21 @@ export function resolveLandingUrl(siteUrl, landing) {
 }
 
 /**
+ * Where a reader came from, as an address to go to. Referral keeps the host and the path, decoded
+ * like the landing, and the path is another host's: what the reader's browser sent escaped is no
+ * longer known. Each part between slashes is escaped as a page's name is, so a page of a wiki of
+ * this server -- most of what is listed -- has the address every other link to it has, and any
+ * other host gets an address its path can be read back from. A slash that had been escaped cannot
+ * be told from one that parts the path, and stays a slash. Until 2026-12-25 the decoded text was
+ * the link.
+ */
+export function resolveSourceUrl(source) {
+    const slash = source.indexOf("/");
+    if (slash < 0) return `https://${source}`;
+    return `https://${source.slice(0, slash)}${source.slice(slash).split("/").map((part) => window.AhaWiki.PageNameUrl.encode(part)).join("/")}`;
+}
+
+/**
  * One revision of a page. The page reads `revision`; until 2026-12-25 the two tables that link to a
  * revision sent `rev`, which nothing reads, and every such link showed the latest.
  */

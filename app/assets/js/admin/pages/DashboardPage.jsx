@@ -6,7 +6,7 @@ import {useDashboardData} from "../hooks/useDashboardData.js";
 import {SiteListCard} from "../../site/siteWidgets.jsx";
 import {DailyStatTable, MultiTrendChart, StatTrendCard} from "../mainWidgets.jsx";
 import {makeFlagCell, makeFlagHeader, makeFlagLegend, makeTable} from "../../component/commonWidgets.jsx";
-import {resolveLandingUrl, resolvePageUrl, resolveRevisionUrl, resolveSiteUrl} from "../utils.js";
+import {resolveLandingUrl, resolvePageUrl, resolveRevisionUrl, resolveSiteUrl, resolveSourceUrl} from "../utils.js";
 
 const recentChangeFlagLegend = [
     {label: "Minor edit", symbol: "✏️"},
@@ -104,7 +104,7 @@ export default function DashboardPage() {
                 {makeTable(["Site", "From", "To", "Count"], referrals.rows.map((row) => {
                     const siteUrl = resolveSiteUrl({siteSeq: row.site}, siteDomainBySeq);
                     const landingUrl = resolveLandingUrl(siteUrl, row.landing);
-                    return [siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.site})</Anchor> : `${row.siteName} (#${row.site})`, <Anchor href={`https://${row.source}`} target="_blank" rel="noopener noreferrer">{row.source}</Anchor>, landingUrl ? <Anchor href={landingUrl} target="_blank">{row.landing}</Anchor> : row.landing, row.count];
+                    return [siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.site})</Anchor> : `${row.siteName} (#${row.site})`, <Anchor href={resolveSourceUrl(row.source)} target="_blank" rel="noopener noreferrer">{row.source}</Anchor>, landingUrl ? <Anchor href={landingUrl} target="_blank">{row.landing}</Anchor> : row.landing, row.count];
                 }))}
             </Card>
             <Card withBorder radius="md" padding="lg">
