@@ -242,6 +242,12 @@ uncaught exceptions, `console.error` calls, responses of 400 and over, and faile
 sees what the comparison above cannot — that compares the HTML the server sends, not what the
 browser does with it. Why it was written is in its header.
 
+Since 2026-12-26 it also lists each link to a page of the wiki that is not spelt as a page's one
+address is (wiki page Dev Page, «페이지명과 URL»), with how it should be. A test keeps the sources
+from spelling an address by themselves; this sees what they came to, the links a script writes
+among them. On 2026-12-25 that was asked of 4,554 pages by a script written for the day, which
+read the HTML only: a table of the admin screens went round the rule, and was found by opening it.
+
 ```bash
 node scripts/browser-sweep.mjs https://ahawiki.net              # every page the site lists
 node scripts/browser-sweep.mjs https://ahawiki.net paths.txt    # one path per line

@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
+import { betterSpelt } from '../scripts/lib/page-links.mjs';
 
 const examples = JSON.parse(fs.readFileSync('test/page-name-url.fixture.json', 'utf8'));
 
@@ -48,6 +49,26 @@ test('an address comes back as its name, and so does the spelling of before 2026
     assert.equal(decodeURIComponent(encoded), name);
     assert.equal(decodeURIComponent(encodeURIComponent(name)), name, 'the colon and the comma escaped');
   }
+});
+
+// scripts/browser-sweep.mjs asks this of every link of every page it opens.
+test('a link to a page is told apart from one spelt otherwise, and what it should be is said', () => {
+  const encode = load();
+  const better = (href) => betterSpelt(href, 'https://wiki.test/w/Dev%20Page?action=blame', encode);
+  for (const { name, encoded } of examples) {
+    for (const after of ['', '?revision=3', '#절']) {
+      assert.equal(better(`/w/${encoded}${after}`), null, name);
+      assert.equal(better(`https://wiki.test/w/${encoded}${after}`), null, name);
+      const escaped = encodeURIComponent(name);
+      assert.equal(better(`/w/${escaped}${after}`), escaped === encoded ? null : `/w/${encoded}${after}`, name);
+    }
+  }
+  assert.equal(better('/w/화려한 휴가'), '/w/%ED%99%94%EB%A0%A4%ED%95%9C%20%ED%9C%B4%EA%B0%80', 'letters as they are, which a browser escapes by itself');
+  assert.equal(better('/w/AC/DC'), '/w/AC%2FDC');
+  assert.equal(better('/w/C++'), '/w/C%2B%2B', 'the server reads + as itself');
+  assert.equal(better('FrontPage'), '/w/FrontPage', 'a name alone, which goes elsewhere from another path');
+  assert.equal(better('/w/100%'), 'an address the server can read');
+  for (const none of ['', '#목차', '?action=history', '/api/links/schema%3AMovie', '/search?q=%3A', 'https://other.test/w/schema%3AMovie', 'mailto:a@wiki.test', 'https://']) assert.equal(better(none), null, none);
 });
 
 // The admin screens' links, which are built in the bundle's own sources (app/assets/js/admin/utils.js)

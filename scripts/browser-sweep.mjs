@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Opens every page of a site in headless Chrome and reports, page by page, what went wrong in the
 // browser: uncaught exceptions, console.error calls, responses of 400 and over, and requests that
-// failed outright.
+// failed outright. And each link to a page of the wiki that is not spelt as a page's one address is
+// (lib/page-links.mjs), whoever wrote it: the server, a script, or the text.
 //
 //   node scripts/browser-sweep.mjs https://ahawiki.net              # every page the site lists
 //   node scripts/browser-sweep.mjs https://ahawiki.net paths.txt    # one path per line: /w/FrontPage
@@ -19,6 +20,8 @@
 //
 // Which Chrome it runs, and how, is lib/headless-chrome.mjs.
 import { answerMs, cannotRun, isOrigin, openHeadlessChrome, sitePaths, sleep } from './lib/headless-chrome.mjs';
+import { inPage } from './lib/in-page.mjs';
+import { betterSpelt, oddLinks } from './lib/page-links.mjs';
 import { holdFontsBlocking } from './lib/wiki-fonts.mjs';
 
 const [, , origin, pathsFile] = process.argv;
@@ -76,7 +79,11 @@ for (const path of paths) {
   const { answered } = await browser.open(origin + path, loadMs);
   await sleep(settleMs); // what the page fetches after load -- the adjacent-pages graph, previews
   const problems = problemsIn(browser.events);
-  if (!answered) problems.unshift(`the navigation was not answered in ${answerMs / 1000}s`);
+  if (answered) {
+    const odd = await browser.evaluate(inPage(oddLinks, betterSpelt), answerMs);
+    if (odd.error) problems.push(`its links could not be read: ${odd.error}`);
+    else if (odd.length) problems.push(`${odd.length} link(s) not spelt as a page's address: ${odd.slice(0, 3).map(([href, right]) => `${href} for ${right}`).join(' , ')}`);
+  } else problems.unshift(`the navigation was not answered in ${answerMs / 1000}s`);
   if (problems.length) withProblems++;
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`${problems.length ? 'PROBLEM' : 'ok     '} ${path} (${seconds}s)${problems.map((x) => `\n    ${x}`).join('')}`);

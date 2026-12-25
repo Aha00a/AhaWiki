@@ -1,7 +1,7 @@
 package com.aha00a.logics.wikis
 
 import logics.ScreenLanguage.Language
-import logics.wikis.WikiSnippet
+import logics.wikis.{PageNameUrl, WikiSnippet}
 import org.scalatest.freespec.AnyFreeSpec
 
 /**
@@ -93,6 +93,14 @@ class WikiSnippetSpec extends AnyFreeSpec {
       val line = text.linesIterator.find(_.contains("/w/A")).get
       assert(line.endsWith(")]]"), line)
       assert(!line.contains("<b>"), line)
+      assert(line.count(_ == ')') === 1, line)
+    }
+
+    "a close name with a parenthesis has the page's own address, as a browser reads it" in {
+      val text = WikiSnippet.notFound("XXX", Seq.empty, Language.English, Seq("XXX (MovieSeries)"))
+      val line = text.linesIterator.find(_.contains("/w/XXX")).get
+      val href = """href="([^"]*)"""".r.findFirstMatchIn(line).get.group(1)
+      assert(href.replace("&#41;", ")") === "/w/" + PageNameUrl.encode("XXX (MovieSeries)"))
       assert(line.count(_ == ')') === 1, line)
     }
 

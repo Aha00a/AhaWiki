@@ -26,11 +26,12 @@ object WikiSnippet {
    * A link as an Html macro, for a name that may hold anything: the address comes escaped -- a
    * page's by `PageNameUrl.encode`, a query's value by `UriUtil.encodeURIComponent` -- the text is
    * escaped, and `)` is spelt out in both because the macro's argument ends at the first one and
-   * neither escapes it. `text` is escaped here; `before` goes in as it is, so it is FrameText's
-   * words alone.
+   * neither escapes it. As HTML spells it, which a browser reads back: escaped as an address, as it
+   * was until 2026-12-26, it was a second address of a page such as `XXX (MovieSeries)`. `text` is
+   * escaped here; `before` goes in as it is, so it is FrameText's words alone.
    */
   private def htmlLink(href: String, text: String, before: String = ""): String =
-    s"""[[Html(<a href="${href.replace(")", "%29")}" rel="nofollow">$before${text.escapeHtml().replace(")", "&#41;")}</a>)]]"""
+    s"""[[Html(${s"""<a href="$href" rel="nofollow">$before${text.escapeHtml()}</a>""".replace(")", "&#41;")})]]"""
 
   /**
    * One line per template the reader may use, each linking to the editor on this page with that
