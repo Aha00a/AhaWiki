@@ -70,6 +70,16 @@ The markup is what `InterpreterQuery`, `InterpreterSchema` and `Wiki/map.scala.h
 copied in. `RatingSpec` pins what they write; nothing checks that this copy matches it, so change
 both together.
 
+That note was not enough once. The rating's heading became a star on 2026-12-19, and the four
+tables a `#!Query` draws here went on writing the word `ratingValue` until 2026-12-25: every check
+passed, on a rating column wider than a reader's -- the phone's table was 556px wide here and is
+489px. `test/harness.query-heading.test.mjs` reads the heading out of `InterpreterQuery.scala` now
+and asks every harness's copies for it. The map's table keeps the word, as its template writes it.
+
+Not copied, and not this page's to check: what a table is set up by -- the mark of the column it
+comes sorted by, and the row the server draws in the filter row's place. This page sets its tables
+up itself. Those are `test/manual/table-data-bars/`'s.
+
 It exists because the first stylesheet showed the button and its field together: in a table the
 button is `display: block` to fill its cell, and that outranks the browser's own rule for `hidden`.
 
