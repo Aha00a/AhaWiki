@@ -101,7 +101,8 @@ object DefaultPageLogic {
       years.min <= year && year <= years.max + 1
     }
 
-  def isDefined(title: String): Boolean = {
+  /** Whether a page is about a day, a month or a year, of one year (`2026-12-26`) or of every year (`--12-26`). */
+  def isCalendarPage(title: String): Boolean = {
     import com.aha00a.commons.utils.DateTimeUtil
 
     title match {
@@ -110,6 +111,13 @@ object DefaultPageLogic {
       case DateTimeUtil.regexYear(_) => true
       case DateTimeUtil.regexDashDashMonthDashDay(_, _) => true
       case DateTimeUtil.regexDashDashMonth(_) => true
+      case _ => false
+    }
+  }
+
+  def isDefined(title: String): Boolean = {
+    title match {
+      case _ if isCalendarPage(title) => true
       case "schema:Schema" => true
       case _ if parseSchemaFacet(title).isDefined => true
       case regexSchemaColon(schema) => CalculatedSchemaOrg.mapAll.isDefinedAt(schema)

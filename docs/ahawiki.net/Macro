@@ -68,7 +68,7 @@
  1. [MacroRecentChanges] - 최근 변경 목록
  1. [MacroWikiStatistics] - 위키 통계
  1. [MacroPageCount] - 전체 페이지 수
- 1. [MacroPageMap] - 전체 페이지 링크 그래프
+ 1. [MacroPageMap] - 위키 전체의 링크 그래프. 큰 위키는 서로 많이 이어진 페이지만
  1. [MacroAdjacentPages] - 현재 페이지 연결 그래프
 
 == 역링크/연관 페이지
