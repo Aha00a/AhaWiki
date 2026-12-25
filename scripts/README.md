@@ -213,6 +213,7 @@ comparing, why, and how to read the report are in the script's header.
 ```bash
 AHAWIKI_DEPLOY_HOST=<ssh host> bash scripts/compare-instances.sh 10000 10001            # ahawiki.net
 AHAWIKI_DEPLOY_HOST=<ssh host> bash scripts/compare-instances.sh 10000 10001 <site>
+AHAWIKI_DEPLOY_HOST=<ssh host> bash scripts/compare-instances.sh 10000 10001 <site> paths.txt   # those paths only
 ```
 
 Exit status 0 when nothing changed, 1 when something did, 2 when there is nothing to compare —
@@ -220,6 +221,19 @@ it refuses two instances running the same release. A page that differs only in t
 stylesheets and scripts are linked by (`?v=`) is counted apart and does not make it 1, and the
 assets whose version moved are listed once; since 2026-12-21 (the header says why). It needs `ssh` to the server and `node`
 locally.
+
+With a paths file, since 2026-12-25, it compares the paths in it and no others: one to a line
+(`/w/FrontPage`), as the sweeps below take them, written as an address bar copies them. That is
+for a site too large to compare whole while a canary waits — aha00a.com, some four thousand pages
+in December 2026, took forty minutes — and for the pages no list of saved pages has, the ones the engine makes up from a
+schema term (`/w/schema:Movie:countryOfOrigin:KR`), which the whole-site comparison never asks
+for. A line with a space or an unescaped letter is refused before anything is asked, exit 2: both
+instances answer it 400 alike, which would read as «same». For the same reason a path the old
+instance does not answer with 200 is listed apart in the report, with or without a paths file;
+the exit status is as before.
+
+`test/compare-instances.test.mjs` runs the script against two servers on this machine, with
+stand-ins for `ssh`, `sudo` and `systemctl` — the first test the script has had.
 
 ## Opening every page in a browser
 

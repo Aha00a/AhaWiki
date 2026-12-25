@@ -3,10 +3,24 @@
 # canary of a deploy and the instance still on the old code. See docs/ahawiki.net/'Dev Deploying'
 # for where it sits in a deploy.
 #
-#   AHAWIKI_DEPLOY_HOST=<ssh host>  bash scripts/compare-instances.sh <old port> <new port> [site]
+#   AHAWIKI_DEPLOY_HOST=<ssh host>  bash scripts/compare-instances.sh <old port> <new port> [site [paths file]]
 #
 # The site defaults to ahawiki.net, the wiki this repository mirrors. Its page list comes from
 # the old instance's /api/pageNames, and each page's view and history are compared.
+#
+# With a paths file, those paths are compared and no others: one to a line, as the sweeps' files
+# have them (/w/FrontPage), written as an address bar copies them -- a space as %20, letters
+# outside ASCII escaped. Two things want it. A site too large to compare whole while a canary
+# waits: aha00a.com, some four thousand pages in December 2026, took forty minutes. And the pages
+# no list of saved pages has, which the engine makes up from a schema term
+# (/w/schema:Movie:countryOfOrigin:KR): the whole-site comparison has never asked for one. Until
+# 2026-12-25 the pages a change touched on the larger site were compared by a script written for
+# the day, which is what this file was written to end. A line that is not such a path is refused
+# before anything is asked: unescaped letters are answered 400 by both instances, alike, and that
+# would read as «same».
+#
+# A path the old instance does not answer with 200 is listed apart, in either use. Both instances
+# refusing it alike is «same», and says nothing about the page.
 #
 # The instances answer only on the server's loopback, so the fetching runs there, over one ssh
 # connection. Loopback is always whitelisted, so hundreds of page requests do not trip the rate
@@ -30,13 +44,34 @@ set -euo pipefail
 
 HOST="${AHAWIKI_DEPLOY_HOST:-}"
 [ -n "$HOST" ] || { echo "AHAWIKI_DEPLOY_HOST is not set. See docs/ahawiki.net/'Dev Deploying'." >&2; exit 2; }
-[ $# -ge 2 ] && [ $# -le 3 ] || { echo "usage: bash scripts/compare-instances.sh <old port> <new port> [site]" >&2; exit 2; }
+[ $# -ge 2 ] && [ $# -le 4 ] || { echo "usage: bash scripts/compare-instances.sh <old port> <new port> [site [paths file]]" >&2; exit 2; }
 OLD="$1"
 NEW="$2"
 SITE="${3:-ahawiki.net}"
+PATHS_FILE="${4:-}"
 # All three go into commands the server's shell reads, so they have to be what they claim to be.
 [[ "$OLD" =~ ^[0-9]+$ && "$NEW" =~ ^[0-9]+$ && "$OLD" != "$NEW" ]] || { echo "the ports must be two different numbers" >&2; exit 2; }
 [[ "$SITE" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || { echo "not a host name: $SITE" >&2; exit 2; }
+
+# The paths of a paths file, read before anything is asked of the server. Each has to be a path
+# and nothing else, for two reasons. They are sent to the server's shell in a here-document, and
+# a line that is the document's last would end it there, with the lines after it read as commands;
+# a line that begins with a slash cannot be that one. And a path with a space or an unescaped
+# letter is answered 400 by both instances alike, which the comparison would call «same».
+given_paths=()
+if [ -n "$PATHS_FILE" ]; then
+  [ -r "$PATHS_FILE" ] || { echo "cannot read the paths file: $PATHS_FILE" >&2; exit 2; }
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    [ -n "$line" ] || continue
+    LC_ALL=C grep -q -x '/[!-~]*' <<< "$line" || {
+      echo "not a path as an address bar copies it (it begins with / and has no space or unescaped letter): $line" >&2
+      exit 2
+    }
+    given_paths+=("$line")
+  done < "$PATHS_FILE"
+  [ "${#given_paths[@]}" -gt 0 ] || { echo "the paths file names no path: $PATHS_FILE" >&2; exit 2; }
+fi
 
 # Runs on the server: reads URL paths on stdin and compares what the two ports render for each.
 compare_on_server() {
@@ -65,13 +100,22 @@ compare_on_server() {
            -e 's/(class="Macro InlineMacro Uptime">)[^<]*/\1STARTED/g' \
            -e 's/[[:space:]]+/ /g' -e 's/> />/g; s/ </</g' -e 's/^ //; s/ $//' -e '/^$/d'
   }
-  fetch() { curl -s --max-time 60 -H "Host: $site" "http://127.0.0.1:$1$2" | canon; }
+  # The render, and the status it was answered with in `status`.
+  fetch() {
+    : > raw
+    curl -s --max-time 60 -H "Host: $site" -o raw -w '%{http_code}' "http://127.0.0.1:$1$2" > status
+    canon < raw
+  }
 
   # The old port twice and the new one once. A page the old code renders two ways already says
   # nothing about the new code, so it is set aside rather than called changed. Prints the name of
   # the file the path belongs in, and leaves the renders in a, b and c.
+  #
+  # A path the old instance does not answer with 200 is noted. Two instances that refuse it alike
+  # are «same», which says nothing about the page: a name mistyped in a paths file was 404 twice.
   classify() {
     fetch "$old" "$1" > a
+    [ "$(cat status)" = 200 ] || echo "$(cat status) $1" >> unanswered
     fetch "$old" "$1" > b
     fetch "$new" "$1" > c
     if cmp -s a c || cmp -s b c; then echo same
@@ -83,7 +127,7 @@ compare_on_server() {
   # An asset's address with its version taken out: `?v=` and the ten hex digits of its sha1.
   unversioned() { sed -E 's/\?v=[0-9a-f]{10}/?v=VERSION/g' "$1"; }
 
-  : > same; : > varies; : > differs; : > settled; : > changed; : > assets; : > assetlines
+  : > same; : > varies; : > differs; : > settled; : > changed; : > assets; : > assetlines; : > unanswered
   mkdir changes
   while IFS= read -r path; do
     [ -n "$path" ] || continue
@@ -130,6 +174,15 @@ compare_on_server() {
     sort -u assetlines | head -20 | cut -c1-200 | sed 's/^/  /'
   fi
 
+  # A path is looked at a second time when it differs, so it may be noted twice.
+  if [ -s unanswered ]; then
+    sort -u unanswered > refused
+    echo
+    echo "$(wc -l < refused) path(s) the old instance did not answer with 200 -- «same» for one says only that both refuse it alike:"
+    head -20 refused | cut -c1-200 | sed 's/^/  /'
+    [ "$(wc -l < refused)" -le 20 ] || echo "  ..."
+  fi
+
   if [ -s varies ]; then
     echo
     echo "differ between two renders of the old code, so they say nothing about the new one:"
@@ -166,14 +219,18 @@ if [ "$old_release" = "$new_release" ]; then
   exit 2
 fi
 
-page_names=$(ssh "$HOST" "curl -s --max-time 60 -H 'Host: $SITE' http://127.0.0.1:$OLD/api/pageNames") || true
-[ -n "$page_names" ] || { echo "$OLD did not answer /api/pageNames for $SITE" >&2; exit 2; }
-mapfile -t paths < <(node -e '
-  const names = JSON.parse(require("fs").readFileSync(0, "utf8"));
-  for (const n of names) console.log("/w/" + encodeURIComponent(n));
-  for (const n of names) console.log("/w/" + encodeURIComponent(n) + "?action=history");
-' <<< "$page_names")
-[ "${#paths[@]}" -gt 0 ] || { echo "the old instance listed no pages for $SITE" >&2; exit 2; }
+if [ -n "$PATHS_FILE" ]; then
+  paths=("${given_paths[@]}")
+else
+  page_names=$(ssh "$HOST" "curl -s --max-time 60 -H 'Host: $SITE' http://127.0.0.1:$OLD/api/pageNames") || true
+  [ -n "$page_names" ] || { echo "$OLD did not answer /api/pageNames for $SITE" >&2; exit 2; }
+  mapfile -t paths < <(node -e '
+    const names = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    for (const n of names) console.log("/w/" + encodeURIComponent(n));
+    for (const n of names) console.log("/w/" + encodeURIComponent(n) + "?action=history");
+  ' <<< "$page_names")
+  [ "${#paths[@]}" -gt 0 ] || { echo "the old instance listed no pages for $SITE" >&2; exit 2; }
+fi
 
 # The paths go in a quoted here-document so the server's shell reads them as data, not code.
 {
