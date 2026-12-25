@@ -32,6 +32,12 @@ STANDBY="${AHAWIKI_STANDBY_PORT:-10001}"
 # Run on the host to make the reverse proxy forget which upstreams it has seen fail; step 5 says
 # why. It names the proxy, which is the operations side's business, so it comes from there.
 PROXY_RELOAD="${AHAWIKI_PROXY_RELOAD:-}"
+# How long, in seconds, the proxy keeps an upstream out after it has seen it fail. Step 5 stops the
+# standby no sooner than this after the instance that restarted answers again, and says why the
+# reload above is not enough. It is the proxy's own number -- nginx calls it fail_timeout, and it
+# is 10 unless an upstream is given another -- so like the reload it is the operations side's to
+# give. 10 stands for a proxy configured no other way; 0 for one that keeps no such memory.
+PROXY_PENALTY="${AHAWIKI_PROXY_PENALTY:-10}"
 CANARY="${AHAWIKI_CANARY:-0}"
 RESTART_ONLY="${AHAWIKI_RESTART_ONLY:-0}"
 # Falls back to the host the health check already uses, so forgetting the variable costs
@@ -45,6 +51,9 @@ for required in AHAWIKI_DEPLOY_HOST AHAWIKI_HEALTH_HOST AHAWIKI_PROXY_RELOAD; do
     exit 2
   fi
 done
+case "$PROXY_PENALTY" in
+  ''|*[!0-9]*) echo "AHAWIKI_PROXY_PENALTY is a number of seconds, not '$PROXY_PENALTY'." >&2; exit 2 ;;
+esac
 if [ "$CANARY" = "1" ] && [ "$RESTART_ONLY" = "1" ]; then
   echo "AHAWIKI_CANARY and AHAWIKI_RESTART_ONLY are two halves of one deploy; run them one after the other." >&2
   exit 2
@@ -153,6 +162,7 @@ say "5/7 Hand over: $STANDBY answers while $PRIMARY restarts"
 # the new release, and is checked before $PRIMARY goes down. A release or a config file that
 # cannot start or render stops the deploy there, with $PRIMARY untouched and still running what
 # it loaded at its own start.
+HEALTHY_AT=0
 wait_healthy() {
   local p=$1 i code
   for i in $(seq 1 "$HEALTH_TRIES"); do
@@ -167,7 +177,8 @@ wait_healthy() {
     # deploy died with "never became healthy" while the instance was serving readers normally.
     # Whether the site renders is checked once it answers, by render_failures below.
     code=$(ssh "$HOST" "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:$p/hc" 2>/dev/null || echo 000)
-    if [ "$code" = "200" ]; then echo "    healthy after $i"; return 0; fi
+    # When it answered, for outlive_penalty below: no request to it has failed since.
+    if [ "$code" = "200" ]; then HEALTHY_AT=$(date +%s); echo "    healthy after $i"; return 0; fi
   done
   return 1
 }
@@ -211,6 +222,11 @@ start_checked() {
 # the other one; sleeping a number tuned to the interval would put the interval in two places.
 # A reload starts the proxy with no memory of failures, which makes the condition true instead of
 # waiting for it. It is a configuration reload: requests in flight finish on the old workers.
+#
+# And the old workers remember. They take no new connection, but one they had taken a moment
+# before can still bring its request, and that request is sent by what the old worker knows. So a
+# reload is enough before an instance is restarted, when no worker has a failure to remember, and
+# not enough before the other is stopped: outlive_penalty below.
 proxy_forget() {
   local out
   out="$(ssh "$HOST" "$PROXY_RELOAD" 2>&1)" || {
@@ -218,6 +234,34 @@ proxy_forget() {
     echo "    the proxy reload failed — stopping here with every instance that is up left up" >&2
     exit 1
   }
+}
+
+# $STANDBY is not stopped while a worker of the proxy may still prefer it. $PRIMARY failed every
+# request while it restarted, so every worker wrote it off, and one that did sends what it gets to
+# $STANDBY until its penalty runs out; if $STANDBY is gone by then, that worker has no upstream
+# and answers 502 ("no live upstreams"). The reload gives the proxy new workers with no memory,
+# and from 2026-10-11 this script stopped $STANDBY right after it. On 2026-12-25 a new request
+# reached an old worker two seconds after the reload and got that 502; the proxy's kept logs, a
+# fortnight of them, held two more at other hand-overs.
+#
+# Nothing shows from outside when an old worker has come round -- any request through the proxy
+# may be answered by a new one -- so this waits the penalty out, counted from when $PRIMARY
+# answered: no request to it has failed since, and no worker's penalty outlasts that by more than
+# PROXY_PENALTY. Two more seconds are for clocks that count in whole seconds, the proxy's and this
+# one. Sleeping a number is what the note above would not do, since the number is the proxy's and
+# now stands here too. It comes from the environment for that reason, beside the reload command;
+# and a proxy told to keep an upstream out for longer than this says has the old fault back, for
+# its old workers only.
+#
+# What this does not save is a request $STANDBY is still answering when it stops. One that takes
+# longer than a stopping server waits is cut, and the proxy answers 502 or 503 for it. The other
+# two 5xx of that day were such, both held on purpose: a denied client's request in the tarpit.
+outlive_penalty() {
+  local left=$(( HEALTHY_AT + PROXY_PENALTY + 2 - $(date +%s) ))
+  if [ "$left" -gt 0 ]; then
+    echo "    $STANDBY stays ${left}s more, until every worker of the proxy has found $PRIMARY again"
+    sleep "$left"
+  fi
 }
 
 # True when there is a release to go back to: this run moved current away from one.
@@ -266,6 +310,7 @@ else
       rc=0; start_checked "$PRIMARY" || rc=$?
       if [ "$rc" = 0 ]; then
         proxy_forget
+        outlive_penalty
         ssh "$HOST" "sudo -n systemctl stop ahawiki@$STANDBY"
         echo "    stopping: $PRIMARY is back on the release before and $STANDBY is stopped — as before this deploy. Nothing tagged." >&2
         exit 1
@@ -276,8 +321,9 @@ else
     exit 1
   fi
   # The proxy wrote $PRIMARY off while it restarted. Stopping $STANDBY before it forgets that would
-  # leave it no upstream at all.
+  # leave it no upstream at all: the reload for its new workers, the wait for its old ones.
   proxy_forget
+  outlive_penalty
   echo "  stopping $STANDBY"
   ssh "$HOST" "sudo -n systemctl stop ahawiki@$STANDBY"
 fi
