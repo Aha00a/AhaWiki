@@ -136,7 +136,7 @@
             this.draw();
             if (again) this.overlays.forEach((overlay) => overlay.draw());
             clearTimeout(this.moving);
-            this.moving = setTimeout(() => this.say('idle'), 20);
+            this.moving = setTimeout(() => { this.moving = 0; this.say('idle'); }, 20);
         }
         middle() { const px = scaleOf(this.zoom); return { x: this.at.x * px, y: this.at.y * px }; }
         draw() {
