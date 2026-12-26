@@ -1,5 +1,5 @@
 @(limit: Option[Int] = None)(implicit wikiContext: models.ContextWikiPage)
-<div class="macroRecentChanges Macro" data-page-name="@wikiContext.name">
+<div class="macroRecentChanges Macro" data-nosnippet data-page-name="@wikiContext.name">
 @if(wikiContext.renderingMode == logics.wikis.RenderingMode.Preview) {
     <div style="height : 500px ; position : relative ;">
         <div class="adjacentPagesPreviewPlaceholder">

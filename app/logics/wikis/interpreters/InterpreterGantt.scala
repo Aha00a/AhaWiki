@@ -17,10 +17,5 @@ object InterpreterGantt extends TraitInterpreter {
     views.html.Wiki.InterpreterGantt(id, pageContent.content, defaultEst).toString()
   }
 
-  override def toText(content: String)(implicit wikiContext: ContextWikiPage): String = {
-    val pageContent = PageContent(content)
-    pageContent.content
-  }
-
   override def toSeqLink(content: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = Seq()
 }

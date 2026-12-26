@@ -4,8 +4,11 @@ import com.aha00a.commons.Implicits._
 import logics.wikis.RenderLimit
 import logics.wikis.macros.MacroError
 import models.{PageContent, ContextWikiPage}
+import org.jsoup.Jsoup
+import org.jsoup.nodes.{Document, TextNode}
 import play.api.Logging
 
+import scala.jdk.CollectionConverters._
 import scala.util.control.NonFatal
 
 object Interpreters extends TraitInterpreterOfPageContent with Logging {
@@ -88,7 +91,60 @@ object Interpreters extends TraitInterpreterOfPageContent with Logging {
       .getOrElse(MacroError.html(s"Interpreter not found.<br/><pre>${s"[[[${pageContent.raw}]]]".escapeHtml()}</pre>"))
   )(notDrawn)
 
-  override def toText(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = limited(super.toText(pageContent))(_ => "")
+  /**
+   * A page's text, all of it: the words that say which pages are like it (PageLogic.calculate).
+   *
+   * It is read off the drawing of the whole page, here and not in each interpreter. #!Kanban and
+   * #!gantt had a `toText` of their own until 2026-12-27, and nothing ever asked them for it.
+   */
+  def toText(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = limited(textTree(pageContent).text())(_ => "")
+
+  def toText(content: String)(implicit wikiContext: ContextWikiPage): String = toText(PageContent(content))
+
+  /**
+   * What a page says, for the few words about it that stand under its name: in the card of a shared
+   * link, in a search result, in the preview of a link. So it is the page's text without its name,
+   * and without what is there to be pressed or to find one's way by. Until 2026-12-27 a page with a
+   * graph said «≤ 32 all 1.0x 1.0x 80 -120 ON», one with a map its buttons, and a day's page twelve
+   * dates before its first word.
+   *
+   * What a block draws of that kind says so itself, by `data-nosnippet`, the mark a search engine
+   * reads for the same thing. The words for similar pages keep all of it: it is by the dates around
+   * it that a day's page is like its neighbours.
+   */
+  def toSnippet(content: String)(implicit wikiContext: ContextWikiPage): String = limited(snippet(textTree(PageContent(content))))(_ => "")
+
+  /** The same of a page, or a part of one, that is drawn already; what is not said of it goes. */
+  def snippet(tree: Document)(implicit wikiContext: ContextWikiPage): String = {
+    // Nor what is not shown until it is asked for, as a map's table, which is its list over again.
+    tree.select("[data-nosnippet], [hidden]").remove()
+    // A board is its source until its script draws it: marks, ids, and who did what to which card.
+    tree.select("div.InterpreterKanban > pre").asScala.foreach(source => source.replaceWith(new TextNode(InterpreterKanban.titles(source.wholeText))))
+    // The page's name, as `= Access Control` is of AccessControl.
+    def letters(name: String): String = name.replaceAll("""\s""", "").toLowerCase
+    Option(tree.selectFirst("h1")).filter(title => letters(title.text) == letters(wikiContext.name)).foreach(_.remove())
+    tree.text()
+  }
+
+  /** The page as drawn, less what is drawn on it that is not text and with what is text but not drawn as such. */
+  private def textTree(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Document = {
+    val html = toHtmlString(pageContent)
+    RenderLimit.spendOnTree(html)
+    val document = Jsoup.parse(html)
+    document.select(".headingNumber").remove()
+    // The contents list a page of seven or more headings gets. It is the headings again, so the
+    // text -- a page's description, its link preview, its terms for similar pages -- began with
+    // every heading title in a row until 2026-11-21. Matched by its toggle button, because an
+    // author's own `#!var class toc` wraps the whole page in a plain `div.toc`.
+    document.select("div.toc:has(> button.tocToggle)").remove()
+    // What a Copyable shows is its field's value, which is not text; its one piece of text is the
+    // note its button shows for a second. Until 2026-12-18 a description or a link preview read
+    // «Copied!!» where the value was. A Secret is drawn with the same field (MacroSecret), and
+    // nothing of it is text: it goes first, so that what is left is every Copyable.
+    document.select("span.MacroSecret").remove()
+    document.select("span.MacroCopyable").asScala.foreach(copyable => copyable.replaceWith(new TextNode(copyable.select("input").attr("value"))))
+    document
+  }
 
   /**
    * One block's failure stays in that block. Until 2026-09-26 an exception here went all the way

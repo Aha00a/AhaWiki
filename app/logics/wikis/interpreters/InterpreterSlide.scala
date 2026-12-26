@@ -57,8 +57,8 @@ object InterpreterSlide extends TraitInterpreter {
       // The backdrop before the content, so the content is drawn over it.
       val backdrop = laid.backdrop.map(b => "\n  <div class=\"slideBackdrop\">" + b + "</div>").getOrElse("")
       s"""<section class="$sectionClass" data-index="${c.index}">
-         |  <div class="slideNumber">${c.pageNo} / ${c.pageTotal}</div>$backdrop
-         |  <div class="slideContent"><div>${laid.html}</div></div>${c.notesHtml.map(n => "\n  <aside class=\"slideNotes\">" + n + "</aside>").getOrElse("")}
+         |  <div class="slideNumber" data-nosnippet>${c.pageNo} / ${c.pageTotal}</div>$backdrop
+         |  <div class="slideContent"><div>${laid.html}</div></div>${c.notesHtml.map(n => "\n  <aside class=\"slideNotes\" data-nosnippet>" + n + "</aside>").getOrElse("")}
          |</section>""".stripMargin
     }
 
@@ -76,7 +76,7 @@ object InterpreterSlide extends TraitInterpreter {
     // a time. data-total lets the script show the counter before it has measured anything.
     s"""<div class="slideDeck $cssClass" tabindex="0" data-total="$total">
        |${slides.mkString("\n")}
-       |  <div class="slideChrome">
+       |  <div class="slideChrome" data-nosnippet>
        |    <div class="slideChromeGroup">
        |      <button type="button" class="slideFilmstrip" title="Filmstrip (L)" aria-label="Filmstrip" aria-pressed="false">&#9636;</button>
        |      <button type="button" class="slideOverview" title="Overview (O)" aria-label="Overview" aria-pressed="false">&#9638;</button>

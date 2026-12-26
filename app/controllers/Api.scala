@@ -428,7 +428,10 @@ class Api @Inject()(
           val image = models.tables.PageMeta.select(name).flatMap(_.image).map(image => pageImageUrl(image)).getOrElse("")
           val color = models.tables.CalculatedSchemaOrg.selectPageColorMap(Seq(name)).getOrElse(name, "")
 
-          preview(name, image, color, description, page.revision)
+          // A page that has neither words nor a picture has no preview, as a calendar has none: a year's
+          // page is its heading and the links to the years around it. Its card was its name, twice.
+          if (description.isEmpty && image.isEmpty) JsonError(NotFound, "Nothing to preview")
+          else preview(name, image, color, description, page.revision)
       }
     }
   }

@@ -67,8 +67,8 @@ object SlideUnit {
     // notes buttons appear only on a deck that has some.
     {
       val html = Interpreters.toHtmlString("#!Slide\n= Title\nshown-marker\n???\nnotes-marker\n----\nplain")
-      assertEquals(count(html, "<aside class=\"slideNotes\">"), 1)
-      val aside = html.substring(html.indexOf("<aside class=\"slideNotes\">"))
+      assertEquals(count(html, "<aside class=\"slideNotes\""), 1)
+      val aside = html.substring(html.indexOf("<aside class=\"slideNotes\""))
       assertEquals(aside.contains("notes-marker"), true)
       val content = html.substring(html.indexOf("slideContent"), html.indexOf("<aside"))
       assertEquals(content.contains("shown-marker"), true)
@@ -91,7 +91,7 @@ object SlideUnit {
     {
       val html = Interpreters.toHtmlString("#!Slide\n= Cover\n???\n[[[#!Markdown\n### 1. First\n\nsay **this**\n]]]\n----\npicture\n???\n[[[#!Markdown\n### 2. Second\n]]]")
       assertEquals(count(html, "<section class=\"slide"), 2)
-      assertEquals(count(html, "<aside class=\"slideNotes\">"), 2)
+      assertEquals(count(html, "<aside class=\"slideNotes\""), 2)
       assertEquals(html.contains("<strong>this</strong>"), true)
       assertEquals(html.contains("???"), false)
     }

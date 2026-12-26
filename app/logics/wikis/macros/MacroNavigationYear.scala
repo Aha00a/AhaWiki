@@ -17,7 +17,7 @@ object MacroNavigationYear extends TraitMacro {
     argument match {
       case "" | null => toHtmlString(wikiContext.name)
       case DateTimeUtil.regexYear(y) =>
-        s"""<div class="rightInfoBox">${RangeUtil.around(y.toInt, 10).map(y => AhaMarkLink(y.toString, "", noFollow = true).toHtmlString()).mkString("<br/>")}</div>"""
+        s"""<div class="rightInfoBox" data-nosnippet>${RangeUtil.around(y.toInt, 10).map(y => AhaMarkLink(y.toString, "", noFollow = true).toHtmlString()).mkString("<br/>")}</div>"""
       case _ => argumentError(argument)
     }
   }

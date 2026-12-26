@@ -59,6 +59,9 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
       Seq(
         "Film" -> "[[[#!Schema Movie\nname\tFilm\ndirector\tSomebody\n]]]\n= Film\nA family moves into a house. See https://example.com/a%20b for more.\n",
         "OnlyABox" -> "[[[#!Schema Person\nname\tKIM Aha\njobTitle\tWriter\n]]]\n",
+        "NameAndBox" -> "= Name And Box\n[[[#!Schema Person\nname\tLEE Aha\njobTitle\tSinger\n]]]\n",
+        // A year as aha00a.com has them: the links to the years around it, and its name.
+        "2017" -> "[[NavigationYear]]\n= 2017\n",
         "TwoBoxes" -> "Before the boxes.\n[[[#!Schema Movie\nname\tTwoBoxes\n]]]\nBetween them.\n[[[#!Schema Rating\nratingValue\t9\n]]]\nAfter them.\n",
       ).foreach { case (name, content) =>
         SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (74, {name}, 1, NOW(), 74, '127.0.0.1', '', {content})")
@@ -102,6 +105,14 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
   }
 
   private def said(name: String): String = (preview(name) \ "description").as[String]
+
+  private def withPicture(name: String)(check: => Any): Unit = {
+    def set(image: Option[String]): Unit = app.injector.instanceOf[play.api.db.Database].withConnection { implicit connection =>
+      SQL("UPDATE PageMeta SET image = {image} WHERE site = 74 AND name = {name}").on("image" -> image, "name" -> name).execute()
+    }
+    set(Some(s"/public/$name.png"))
+    try check finally set(None)
+  }
 
   "The preview of a class" should {
     "say what schema.org says of it, and how many pages this wiki has of it" in {
@@ -210,14 +221,21 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     }
 
     // Until 2026-12-18 it began with the infobox, which is drawn first: «Movie Name Film Director
-    // Somebody», and the page's own words after it, if there was room left.
-    "begin with what the page says, not with what its infobox lists" in {
-      said("Film") mustBe "Film A family moves into a house. See https://example.com/a b for more."
+    // Somebody», and the page's own words after it, if there was room left. And until 2026-12-27
+    // with the page's name, which the card has over it.
+    "begin with what the page says, not with what its infobox lists, nor with its name" in {
+      said("Film") mustBe "A family moves into a house. See https://example.com/a b for more."
       said("TwoBoxes") mustBe "Before the boxes. Between them. After them."
     }
 
-    "be the infobox when the page says nothing else" in {
+    "be the infobox when the page says nothing else but its name" in {
       said("OnlyABox") must (include ("KIM Aha") and include ("Writer"))
+      said("NameAndBox") mustBe "Person Name LEE Aha Job Title Singer"
+    }
+
+    "be none when it has not even that, nor a picture" in {
+      status(ask("2017")) mustBe NOT_FOUND
+      withPicture("2017") { (preview("2017") \ "image").as[String] must endWith (s"$host/public/2017.png") }
     }
   }
 

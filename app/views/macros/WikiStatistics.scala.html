@@ -1,7 +1,8 @@
 @for(id <- Seq(com.aha00a.commons.utils.UuidUtil.newString)) {
     @* Here rather than in the page skeleton: this macro is the only wiki screen that draws with it. *@
     <script defer src="@logics.PublicAsset.url("vendor/echarts/echarts.min.js")"></script>
-    <div class="">
+    @* data-nosnippet: the numbers are the script's, and until it has them they are zeros. *@
+    <div data-nosnippet>
         <div id="@(id)3">
             <div class="statsGrid">
                 <div class="statCard">

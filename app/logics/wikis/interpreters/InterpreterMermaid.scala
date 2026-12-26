@@ -14,7 +14,7 @@ object InterpreterMermaid extends TraitInterpreter {
   // it was put on the page before Mermaid ever saw it.
   override def toHtmlString(content: String)(implicit wikiContext: ContextWikiPage): String = {
     val pageContent: PageContent = PageContent(content)
-    """<div class="mermaid">""" + pageContent.content.escapeHtml() + """</div>"""
+    """<div class="mermaid" data-nosnippet>""" + pageContent.content.escapeHtml() + """</div>"""
   }
 
   override def toSeqLink(content: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = Seq()

@@ -85,6 +85,62 @@ object InterpreterBlockUnit {
       assertEquals(withSecrets.contains("the host db.example."), true)
     }; testTextOfCopyableAndSecret()
 
+    // What a shared link, a search result and a link's preview say of a page: its text, without what
+    // is there to be pressed or to find one's way by. The words for similar pages keep that.
+    def testSnippet(): Unit = {
+      def said(content: String): String = Interpreters.toSnippet(content)
+      assertEquals(said("Before.\n[[[#!Graph\na->b\n]]]\nAfter."), "Before. After.")
+      assertEquals(Interpreters.toText("Before.\n[[[#!Graph\na->b\n]]]\nAfter.").contains("1.0x"), true)
+      assertEquals(said("Before.\n[[[#!Mermaid\ngraph TD; A-->B\n]]]\nAfter."), "Before. After.")
+      assertEquals(said("Before.\n[[RecentChanges]]\n[[WikiStatistics]]\n[[Calendar(2026-12)]]\n[[NavigationYear(2026)]]\n[[NavigationYearMonth(2026-12)]]\nAfter."), "Before. After.")
+
+      // A day's page is like its neighbours by the dates around it, and says none of them.
+      val day = "[[DayHeader(2026-12-25)]]\nAte noodles."
+      assertEquals(said(day), "2026-12-25 Fri Ate noodles.")
+      assertEquals(Interpreters.toText(day).contains("2026-12-24"), true)
+
+      // The notes under a slide are its speaker's.
+      assertEquals(said("#!Slide\n= Title\nshown\n???\nfor the speaker\n----\nplain"), "Title shown plain")
+
+      // The page's name stands over these words wherever they are shown; this page is UnitTest.
+      assertEquals(said("= UnitTest\nIts text."), "Its text.")
+      assertEquals(said("= Unit test\nIts text.\n= UnitTest\nMore."), "Its text. UnitTest More.")
+      assertEquals(said("= Tests\nIts text."), "Tests Its text.")
+      assertEquals(logics.wikis.PageLogic.extractDescription("= UnitTest\n"), None)
+
+      // Of a page that is a name and an infobox, a link's preview says what the infobox does; until
+      // 2026-12-27 it said the name, which is over it anyway.
+      val person = "[[[#!Schema Person\nname\tAda\n]]]\n= UnitTest"
+      assertEquals(logics.wikis.PageLogic.extractDescription(person), None)
+      assertEquals(logics.wikis.PageLogic.previewText(person), "Person Name Ada")
+    }; testSnippet()
+
+    // A board in a few words: its lists and their cards, as its script shows them.
+    def testSnippetOfABoard(): Unit = {
+      val board =
+        """[[[#!Kanban
+          |a line before the first list
+          |==== no list yet
+          |=== Doing
+          |==== Pictures ==== #c1 .wide
+          |===== Description
+          |Of the front page.
+          |==== like a card's
+          |===== Property
+          | * Creator: [User:Ada]
+          |===== Activity
+          | * [User:Ada] [2026-12-27]T00:00:00Z
+          |  * Card Add - ["#c1" Pictures]
+          |==== Prices
+          |=== Later
+          |=== Done
+          |==== Colours & [Fonts] ==== #c3
+          |]]]""".stripMargin
+      assertEquals(Interpreters.toSnippet(s"Before.\n$board\nAfter."), "Before. Doing: Pictures, Prices · Done: Colours & [Fonts] After.")
+      assertEquals(Interpreters.toSnippet("Before.\n[[[#!Kanban\n=== Doing\n]]]\nAfter."), "Before. After.")
+      assertEquals(Interpreters.toText(board).contains("Of the front page."), true)
+    }; testSnippetOfABoard()
+
     // A section's Edit link, followed to the edit screen, opens that section and nothing else --
     // on a #!Paper page, where `#!Paper` and `#!var` are directive lines. Until 2026-11-21 those
     // lines were counted by the link and again by the edit screen: `== A` opened `== B`, and the

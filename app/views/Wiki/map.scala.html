@@ -19,7 +19,7 @@
     @* The box is what the stylesheet asks for the block's width: whether the map and its list stand side
        by side (_map.less). *@
     <div class="interpreterMapBox"><div class="interpreterMap" style="--places: @drawing.places.size;">
-        <div class="mapBar">
+        <div class="mapBar" data-nosnippet>
             <label class="mapFind"><i class="fas fa-search"></i><input type="search" placeholder="@f("map.find")" aria-label="@f("map.find")" autocomplete="off"></label>
             <div class="mapSwitch mapViews">
                 <button type="button" data-view="map" aria-pressed="@(!asTable)" aria-label="@f("map.asMap")"><i class="fas fa-map-location-dot"></i> <span>@f("map.asMap")</span></button>
@@ -78,18 +78,18 @@
             <div class="mapSide">
                 <div class="mapHead">
                     <span class="mapCount" role="status"><b>@fill("map.count", drawing.places.size)</b></span>
-                    <select class="mapSort" aria-label="@f("map.sort")" autocomplete="off">
+                    <select class="mapSort" data-nosnippet aria-label="@f("map.sort")" autocomplete="off">
                         @for(sort <- drawing.sorts) { <option value="@sort">@f(s"map.sort.$sort")</option> }
                     </select>
                 </div>
                 <div class="mapList" role="list">
                     @for(i <- drawing.order; place = drawing.places(i)) {
                         <div class="mapPlace @place.look" role="listitem" data-i="@i">
-                            <button type="button" class="mapBadge" title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.home) f("map.home") else if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@for(sign <- place.sign) {<i class="fas @sign"></i>}@place.mark</button>
+                            <button type="button" class="mapBadge" data-nosnippet title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.home) f("map.home") else if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@for(sign <- place.sign) {<i class="fas @sign"></i>}@place.mark</button>
                             <div class="placeText">
                                 <div class="placeName">@if(place.location.exists) {<a href="/w/@logics.wikis.PageNameUrl.encode(place.location.name)">@place.location.name</a>} else {<span>@place.location.name</span>}@if(drawing.kind(place).nonEmpty) { <small>@drawing.kind(place)</small>}</div>
                                 @if(drawing.note(place).nonEmpty) {<div class="placeNote">@drawing.note(place)</div>}
-                                <div class="placeFacts">@if(drawing.whereabouts(place).nonEmpty) {<span class="placeWhere">@drawing.whereabouts(place)</span>}@if(place.visits > 0) {<span class="placeVisits"><b>@fill("map.times", place.visits)</b></span>@for(month <- place.lastMonth) {<span>@month</span>}}</div>
+                                <div class="placeFacts">@if(drawing.whereabouts(place).nonEmpty) {<span class="placeWhere">@drawing.whereabouts(place)</span>} @if(place.visits > 0) {<span class="placeVisits"><b>@fill("map.times", place.visits)</b></span> @for(month <- place.lastMonth) {<span>@month</span>}}</div>
                             </div>
                             <div class="placeAside">@for((column, address) <- drawing.links(place)) {<a href="@address" target="_blank" rel="noopener" title="@column" aria-label="@column: @place.location.name"><i class="fas @if(InterpreterMap.isVideo(address)) {fa-play} else {fa-link}"></i></a>}</div>
                         </div>
@@ -98,7 +98,7 @@
                 <p class="mapNone" hidden>@f("map.none")</p>
             </div>
             @if(drawn) {
-                <div class="mapArea">
+                <div class="mapArea" data-nosnippet>
                     <div id="@id" class="map"></div>
                     @* The script gives these to Google's map, which lays them out with buttons of its own. *@
                     <div class="mapOver mapAreas">

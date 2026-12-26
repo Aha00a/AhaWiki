@@ -11,6 +11,7 @@ import logics.wikis.interpreters.InterpreterMap.Drawing
 import logics.wikis.interpreters.InterpreterMap.Location
 import logics.wikis.interpreters.InterpreterMap.Place
 import logics.wikis.interpreters.InterpreterMap.Shebang
+import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
 import models.LatLng
 import models.PageContent
@@ -228,6 +229,10 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(cards.map(_.select(".placeVisits").text) === Seq("2번", ""))
       assert(cards.head.select(".placeAside a").asScala.map(a => a.attr("href") -> a.select("i").attr("class")).toSeq ===
         Seq("https://youtu.be/1" -> "fas fa-play", "https://a.example" -> "fas fa-link"))
+    }
+
+    "says its places in a few words, and nothing that is there to be pressed" in {
+      assert(Interpreters.snippet(draw(drawing(wish, nine)))(context()) === "2곳 Nine \"'\\ <b> 이자카야 <i>good</i> 서교동 2번 2026-12 Wish 우동")
     }
 
     "has its names for a reader who cannot see it" in {

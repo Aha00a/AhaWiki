@@ -46,7 +46,7 @@ object PageLogic {
   }
 
   private def textOf(content: String)(implicit wikiContext: ContextWikiPage): String =
-    decodePercentEncodedText(Interpreters.toText(content)).replaceAll("""\s+""", " ").trim
+    decodePercentEncodedText(Interpreters.toSnippet(content)).replaceAll("""\s+""", " ").trim
 
   /**
    * What a page says, as against what it is: its text without its #!Schema blocks. An infobox is
