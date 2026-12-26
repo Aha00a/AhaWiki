@@ -475,14 +475,17 @@ object DefaultPageLogic {
    * The pages of `cls` as `listOf` writes them, and then those of each class under it, the one with
    * the most first, under a heading: a link to the page `nameOf` names, and how many they are.
    * `pages` are each with the class it is listed for.
+   *
+   * Its own pages have a heading too when there are others below them. Until 2026-12-27 they stood
+   * under «Pages (976)» alone, and the 38 of CreativeWork read as all that were shown of the 976.
    */
   private def ownThenBelow(cls: String, pages: Seq[(String, String)], heading: String, nameOf: String => String)(listOf: (String, Seq[String]) => String): String = {
     val pagesByClass = pages.groupMap(_._2)(_._1).map { case (c, of) => c -> of.distinct.sorted }
-    val own = pagesByClass.get(cls).map(listOf(cls, _))
-    val below = (pagesByClass - cls).toSeq.sortBy { case (c, of) => (-of.size, c) }.map { case (c, of) =>
-      WikiSnippet.classHeading(heading, nameOf(c), c, of.size) + "\n" + listOf(c, of)
-    }
-    (own.toSeq ++ below).mkString("\n")
+    val below = (pagesByClass - cls).toSeq.sortBy { case (c, of) => (-of.size, c) }
+    val groups = pagesByClass.get(cls).map(cls -> _).toSeq ++ below
+    groups.map { case (c, of) =>
+      if (below.isEmpty) listOf(c, of) else WikiSnippet.classHeading(heading, nameOf(c), c, of.size) + "\n" + listOf(c, of)
+    }.mkString("\n")
   }
 
   /**

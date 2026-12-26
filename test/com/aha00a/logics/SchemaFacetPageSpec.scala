@@ -417,10 +417,16 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
 
       assert(section.linesIterator.filter(line => line.startsWith("==") || line.startsWith(" 1. ")).toSeq === Seq(
         "== Pages (7) == #Pages",
-        """ 1. ["Moon"]""",
+        """=== ["schema:Place" Place] (1) === #Place""", """ 1. ["Moon"]""",
         """=== ["schema:Restaurant" Restaurant] (3) === #Restaurant""", """ 1. ["Bread"]""", """ 1. ["Noodles"]""", """ 1. ["Rice"]""",
         """=== ["schema:City" City] (2) === #City""", """ 1. ["Busan"]""", """ 1. ["Seoul"]""",
         """=== ["schema:Park" Park] (1) === #Park""", """ 1. ["Green"]"""))
+    }
+
+    // Under «Pages (976)» with no heading of their own, the 38 of CreativeWork read as all of them.
+    "its own pages have no heading when no class under it has any" in {
+      assert(DefaultPageLogic.schemaClassPagesSection("Place", Seq(is("Moon", "Place"), is("Star", "Place"))) ===
+        "== Pages (2) == #Pages\n" + logics.wikis.WikiSnippet.pageColumns(Seq("Moon", "Star")))
     }
 
     // SoftwareApplication and SoftwareSourceCode, as 27 pages of aha00a.com are.
@@ -481,7 +487,7 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(page.contains("""["schema:Place:address" All values]"""))
 
       assert(places(Some("Sky")).linesIterator.filter(line => line.startsWith("== ") || line.startsWith(" 1. ")).toSeq === Seq(
-        """ 1. ["Moon"]""",
+        """== ["schema:Place:address:Sky" Place] (1) == #Place""", """ 1. ["Moon"]""",
         """== ["schema:Restaurant:address:Sky" Restaurant] (1) == #Restaurant""", """ 1. ["Star"]"""))
     }
 
