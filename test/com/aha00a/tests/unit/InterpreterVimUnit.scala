@@ -58,6 +58,8 @@ object InterpreterVimUnit {
       assertEquals(command.exists(_.contains("$(")), false)
       assertEquals(command.contains("+set syntax="), true)
       assertEquals(command.head, "vi")
+      // Without it vi waits two seconds at each new block for somebody to read that it has no terminal.
+      assertEquals(command.contains("--not-a-term"), true)
     }
 
     // Drawing a block leaves at most the one file the page reads: no copy of the code, no script,

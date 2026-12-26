@@ -330,9 +330,15 @@ object DefaultPageLogic {
       if (isDefined(s"schema:$term")) s"""<a href="/w/${logics.wikis.PageNameUrl.encode(s"schema:$term")}">$term</a>""" else term
     })
 
-  /** What schema.org says of a term, which it writes in Markdown, as the block that draws it. */
+  /**
+   * What schema.org says of a term, which it writes in Markdown, as the block that draws it. Two
+   * descriptions, incentiveAmount's and incentivizedItem's, have a `<p>` line and an example indented
+   * right under it. HTML goes on until a blank line, so they are given one: the example is a code
+   * block then, and not words in a row.
+   */
   private def schemaCommentBlock(schemaType: CalculatedSchemaOrg.SchemaType): String = {
-    val comment = regexCodeInComment.replaceAllIn(schemaType.comment.replaceAll("\\\\n", "\n"), m => Regex.quoteReplacement("`" + m.group(1) + "`"))
+    val written = schemaType.comment.replaceAll("\\\\n", "\n").replace("</p>\n    ", "</p>\n\n    ")
+    val comment = regexCodeInComment.replaceAllIn(written, m => Regex.quoteReplacement("`" + m.group(1) + "`"))
     "[[[#!Markdown\n" + withTermsLinked(comment) + "\n]]]"
   }
 

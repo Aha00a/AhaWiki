@@ -1,5 +1,6 @@
 package logics.wikis.interpreters
 
+import logics.wikis.RenderLimit
 import models.ContextWikiPage
 import models.PageContent
 
@@ -33,7 +34,10 @@ trait TraitInterpreter {
   def toText(content: String)(implicit wikiContext: ContextWikiPage): String = toText(PageContent(content))
 
   def toText(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = {
-    val document = Jsoup.parse(toHtmlString(pageContent))
+    val html = toHtmlString(pageContent)
+    // Taken apart, the HTML is many times its own size.
+    RenderLimit.spend(4L * html.length)
+    val document = Jsoup.parse(html)
     document.select(".headingNumber").remove()
     // The contents list a page of seven or more headings gets. It is the headings again, so the
     // text -- a page's description, its link preview, its terms for similar pages -- began with

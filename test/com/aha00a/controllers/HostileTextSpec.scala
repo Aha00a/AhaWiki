@@ -76,7 +76,7 @@ class HostileTextSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
   private def db: Database = app.injector.instanceOf[Database]
   private var strangersKey = ""
 
-  // Anyone may read, and anyone with an account may write, as on five of the real wikis.
+  // Anyone may read, and anyone with an account may write, as on three of the real wikis.
   override def beforeAll(): Unit = {
     super.beforeAll()
     db.withConnection { implicit connection =>

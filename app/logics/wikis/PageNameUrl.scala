@@ -39,8 +39,11 @@ object PageNameUrl {
    * A page name as the path segment after `/w/`: `/w/${encode(name)}`. Only there: at the start of
    * a relative address, what stands before a colon is read as a scheme.
    */
-  def encode(pageName: String): String =
+  def encode(pageName: String): String = {
+    // Escaped, a name is up to nine times as long, and a link's may be as long as the page it is on.
+    RenderLimit.spend(3L * pageName.length)
     UriUtil.encodeURIComponent(pageName).replace("%3A", ":").replace("%2C", ",")
+  }
 
   /**
    * The inverse, for a name arriving from a route.

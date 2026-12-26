@@ -2,6 +2,7 @@ package logics.wikis
 
 import com.aha00a.commons.Implicits._
 import logics.AhaWikiConfig
+import logics.wikis.RenderLimit.LimitedPattern
 
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -34,10 +35,10 @@ object OpeningHours {
   private val Codes: Seq[String] = Seq("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
   private val Day = Codes.mkString("(?:", "|", ")")
   private val DayItem = s"""$Day(?:-$Day)?"""
-  private val Days = s"""$DayItem(?:,$DayItem)*""".r
+  private val Days = s"""$DayItem(?:,$DayItem)*""".limited
   private val Time = """(?:(?:[01]?\d|2[0-3]):[0-5]\d|24:00)"""
-  private val Hours = s"""($Time)-($Time)""".r
-  private val HoursList = s"""$Time-$Time(?:\\s*,\\s*$Time-$Time)*""".r
+  private val Hours = s"""($Time)-($Time)""".limited
+  private val HoursList = s"""$Time-$Time(?:\\s*,\\s*$Time-$Time)*""".limited
 
   /** One value: its days (1 is Monday, 7 Sunday, as ISO counts them) and its hours on them, in minutes from midnight; none is all day. */
   case class Rule(days: Seq[Int], hours: Seq[(Int, Int)])
@@ -111,10 +112,11 @@ object OpeningHours {
    * it. Drawn kept whole (PartClass), a comma of its own between two was a line of its own.
    */
   def drawn(line: Line): Seq[(String, Seq[String])] = {
-    val count = line.values.map(_._2.size).sum
-    line.values.foldLeft((Seq.empty[(String, Seq[String])], 0)) { case ((acc, before), (v, labels)) =>
-      (acc :+ (v -> labels.zipWithIndex.map { case (label, i) => if (before + i + 1 < count) s"$label," else label }), before + labels.size)
-    }._1
+    // How many hours stand before each value's, and after the last one's: all of them.
+    val before = line.values.scanLeft(0) { case (sum, (_, labels)) => sum + labels.size }
+    line.values.zip(before).map { case ((v, labels), sum) =>
+      v -> labels.zipWithIndex.map { case (label, i) => if (sum + i + 1 < before.last) s"$label," else label }
+    }
   }
 
   /** A line as text: `화–일 12:00–15:30, 17:00–20:30`. */

@@ -24,7 +24,8 @@ object UriUtil {
     val builder = new StringBuilder
     s.codePoints().forEach { codePoint =>
       if (codePoint < 0x80) builder.append(codePoint.toChar)
-      else new String(Character.toChars(codePoint)).getBytes(java.nio.charset.StandardCharsets.UTF_8).foreach(b => builder.append(f"%%${b & 0xff}%02X"))
+      else new String(Character.toChars(codePoint)).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        .foreach(b => builder.append('%').append(HexDigits.charAt((b >> 4) & 0xf)).append(HexDigits.charAt(b & 0xf)))
     }
     builder.toString
   }
@@ -37,6 +38,8 @@ object UriUtil {
    * is not this function's to spell: a page's address is `logics.wikis.PageNameUrl`'s.
    */
   def encodeNonAsciiAndSpaces(s: String): String = encodeNonAscii(s).replace(" ", "%20")
+
+  private val HexDigits = "0123456789ABCDEF"
 
   private val regexEscapes = """(?:%[0-9A-Fa-f]{2})+""".r
 
@@ -72,11 +75,11 @@ object UriUtil {
     import java.net.URLEncoder
 
     URLEncoder.encode(s, "UTF-8")
-      .replaceAll("\\+", "%20")
-      .replaceAll("%21", "!")
-      .replaceAll("%27", "'")
-      .replaceAll("%28", "(")
-      .replaceAll("%29", ")")
-      .replaceAll("%7E", "~")
+      .replace("+", "%20")
+      .replace("%21", "!")
+      .replace("%27", "'")
+      .replace("%28", "(")
+      .replace("%29", ")")
+      .replace("%7E", "~")
   }
 }

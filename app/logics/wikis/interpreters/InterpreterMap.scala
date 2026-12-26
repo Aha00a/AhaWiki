@@ -5,6 +5,7 @@ import com.aha00a.colors.Color
 import com.aha00a.colors.GradientPreset
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.Using
+import logics.wikis.RenderLimit
 import logics.wikis.interpreters.InterpreterTable.convert
 import logics.wikis.macros.MacroError
 import models._
@@ -61,6 +62,9 @@ object InterpreterMap extends TraitInterpreter {
     best.map(_._2).zipWithIndex.sorted.map(_._2)
   }
 
+  /** One place, in RenderLimit's characters: its row of the table and what the map reads of it come to so many. */
+  private val CostOfPlace = 2000L
+
   def parse(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): (Seq[String], Seq[Location]) = {
     val setPageName: Set[String] = wikiContext.setPageNameByPermission
     Using(new CsvListReader(new StringReader(pageContent.content), CsvPreference.TAB_PREFERENCE)) { listReader =>
@@ -69,6 +73,7 @@ object InterpreterMap extends TraitInterpreter {
       // a 500; now an empty block parses to nothing and toHtmlString says what is missing.
       val head: Seq[String] = rowColumnData.headOption.getOrElse(Seq.empty)
       val tail: Seq[Seq[String]] = rowColumnData.drop(1)
+      RenderLimit.spend(CostOfPlace * tail.size)
 
       val indexName = head.indexOf("Name")
       val indexScore = head.indexOf("Score")

@@ -1,8 +1,10 @@
 package logics.wikis
 
+import logics.wikis.RenderLimit.LimitedPattern
+
 /** A page's image (`PageMeta.image`) as a full address. */
 object PageImageUrl {
-  private val SvgAddress = """(?i)\.svg(?:[?#].*)?$""".r
+  private val SvgAddress = """(?i)\.svg(?:[?#].*)?$""".limited
 
   /** `value` is a full URL, a protocol-relative one, a path, or a name relative to the site root. */
   def absolute(value: String, scheme: String, host: String): String =

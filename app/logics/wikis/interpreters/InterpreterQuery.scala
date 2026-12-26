@@ -5,6 +5,7 @@ import logics.wikis.OpeningHours
 import logics.wikis.PageRating
 import logics.wikis.QueryEngine
 import logics.wikis.QueryEngine.Row
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.TablesorterMarkup
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import logics.wikis.macros.MacroError
@@ -227,7 +228,7 @@ object InterpreterQuery extends TraitInterpreter {
     sb.result()
   }
 
-  private val WebAddress = """(?i)^https?://\S+$""".r
+  private val WebAddress = """(?i)^https?://\S+$""".limited
 
   /**
    * The rows on a map, with the table a `#!Map` has under it (InterpreterMap.draw), since 2026-12-22:

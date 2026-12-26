@@ -46,15 +46,18 @@ object PageTemplate {
    * (RawHtml) that the template does not. The name is what an address held, and the editor draws the
    * preview of what it opens with by itself. `[[{{PageName}}(<img src=x onerror=...>)]]` puts out
    * nothing until a page is called `Html`, so anyone who may write a page may save it as a template;
-   * and a name that stands inside a template's own HTML is HTML there.
+   * and a name that stands inside a template's own HTML is HTML there. It is left out too when either
+   * is too much to draw (RenderLimit), which tells nothing.
    */
   def start(template: String, pageName: String)(implicit wikiContext: ContextWikiPage): String = {
     val today = wikiContext.localDateNow
     val filled = fill(template, pageName, today)
-    val own = RawHtml.written(template)
     val isMarkup = pageName.exists(c => "<>&\"'".indexOf(c) >= 0)
-    val isSafe = RawHtml.written(filled) == own.map { case (kind, source) => kind -> fill(source, pageName, today) } &&
-      !(isMarkup && own.exists(_._2.contains(PageNameToken)))
+    val isSafe = RenderLimit.within {
+      val own = RawHtml.written(template)
+      RawHtml.written(filled) == own.map { case (kind, source) => kind -> fill(source, pageName, today) } &&
+        !(isMarkup && own.exists(_._2.contains(PageNameToken)))
+    }(_ => false)
     if (isSafe) filled else fillDate(template, today)
   }
 }

@@ -2,6 +2,7 @@ package logics.wikis.interpreters
 
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.Using
+import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 import models.PageContent
 import models.tables.CalculatedLink
@@ -10,9 +11,9 @@ import play.api.Logging
 import java.io.File
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import scala.annotation.tailrec
 import scala.io.Codec
-import scala.sys.process._
 import scala.util.control.NonFatal
 
 object InterpreterVim extends TraitInterpreter with Logging {
@@ -22,7 +23,7 @@ object InterpreterVim extends TraitInterpreter with Logging {
 
   // What a syntax name is made of: the name of a Vim syntax file -- letters, digits, `_`, `-`, and
   // `.` (Vim reads `c.doxygen` as two syntaxes at once).
-  private val regexSyntaxName = """[A-Za-z0-9_.-]{1,40}""".r
+  private val regexSyntaxName = """[A-Za-z0-9_.-]{1,40}""".limited
 
   /**
    * The syntax name in what the author wrote after `#!Vim` (or after `#!` on the next line): its
@@ -104,18 +105,20 @@ object InterpreterVim extends TraitInterpreter with Logging {
       } catch {
         case NonFatal(e) =>
           logger.error(s"Vim highlighting unavailable, falling back to plain text (md5=$md5, cacheDir=${cacheDir.getPath}): $e")
-          s"<pre>${body.escapeHtml()}</pre>"
+          plain(body)
       }
 
       s"""<div data-md5="$md5" data-delete="${controllers.routes.Dev.deleteVimCache(md5)}" class="class_$md5 Interpreter Vim vim notranslate" data-lang="$syntax">""" + cachedHtml + """</div>"""
     }
   }
 
-  private val regexScheme = """https?://""".r
+  private def plain(body: String): String = s"<pre>${body.escapeHtml()}</pre>"
+
+  private val regexScheme = """https?://""".limited
   // `https://<your wiki>` and `http://$HOST/` in an example name none.
-  private val regexNamesAHost = """(?s)https?://[\p{L}\p{N}\[].*""".r
-  private val regexTag = """<[^>]*>""".r
-  private val regexSpan = """<span[^>]*>|</span>""".r
+  private val regexNamesAHost = """(?s)https?://[\p{L}\p{N}\[].*""".limited
+  private val regexTag = """<[^>]*>""".limited
+  private val regexSpan = """<span[^>]*>|</span>""".limited
 
   /**
    * The highlighted block with its addresses as links: every one that names a host.
@@ -197,9 +200,12 @@ object InterpreterVim extends TraitInterpreter with Logging {
    * the code, the script, vi's own HTML and the HTML the page reads -- and only the last was ever
    * read again. Without the shell there is no quoting for anything to escape from; the syntax
    * name is still restricted (syntaxName), because it is an Ex command's argument either way.
+   *
+   * `--not-a-term` because it is not one: without it vi says so and waits two seconds for somebody
+   * to have read that. Until 2026-12-26 it did, at each new block.
    */
   def viCommand(syntax: String, colorscheme: String, rawHtmlOut: File, textIn: File): Seq[String] = Seq(
-    "vi", "-T", "xterm",
+    "vi", "--not-a-term", "-T", "xterm",
     "+set encoding=utf-8", s"+colorscheme $colorscheme", "+syntax on", "+set nonu", s"+set syntax=$syntax",
     "+runtime! syntax/2html.vim", s"+wq! ${rawHtmlOut.getSlashBasedPath}", "+q!",
     textIn.getSlashBasedPath,
@@ -208,6 +214,20 @@ object InterpreterVim extends TraitInterpreter with Logging {
   /** What a working directory under the cache is called. The cleanup removes one left behind by a
     * process that died while vi ran (CacheFileCleanupService). */
   val WorkDirPrefix = "work-"
+
+  // The largest block there is takes vi a fifth of a second.
+  private val ViSeconds = 10L
+
+  /**
+   * Whether vi was done in time. It is ended when it is not: what it takes is up to the text, and a
+   * syntax can go over a long line for minutes, one `synID` for each of its characters.
+   */
+  private def runVi(command: Seq[String]): Boolean = {
+    val vi = new ProcessBuilder(command: _*).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+    val isDone = vi.waitFor(ViSeconds, TimeUnit.SECONDS)
+    if (!isDone) vi.destroyForcibly().waitFor(1, TimeUnit.SECONDS)
+    isDone
+  }
 
   private def buildCacheEntry(
     cacheDir: File,
@@ -229,14 +249,14 @@ object InterpreterVim extends TraitInterpreter with Logging {
         textIn.writeAll(body)
         val command = viCommand(syntax, colorscheme, rawHtmlOut, textIn)
         logger.info(command.mkString(" "))
-        try {
-          //noinspection LanguageFeature
-          command ! ProcessLogger(_ => (), _ => ())
-        } catch {
-          case e: RuntimeException => logger.error(e.toString)
+        val finished = new File(workDir, cacheFileHtml.getName)
+        if (runVi(command)) writeCacheFileHtml(rawHtmlOut, finished, md5)
+        else {
+          // Kept as it is, unlike when there is no vi: it would take as long at every view.
+          logger.warn(s"vi took more than $ViSeconds seconds, the block stays without highlighting (md5=$md5)")
+          finished.writeAll(plain(body))
         }
-        writeCacheFileHtml(rawHtmlOut, new File(workDir, cacheFileHtml.getName), md5)
-        java.nio.file.Files.move(new File(workDir, cacheFileHtml.getName).toPath, cacheFileHtml.toPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        java.nio.file.Files.move(finished.toPath, cacheFileHtml.toPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
       } finally {
         Option(workDir.listFiles()).toSeq.flatten.foreach(_.delete())
         workDir.delete()

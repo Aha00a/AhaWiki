@@ -9,6 +9,7 @@ import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.StopWatch
 import logics.AhaWikiCache
 import logics.ApplicationConf
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.interpreters.Interpreters
 import logics.wikis.macros.MacroAttachment
 import models.HighScoredTerm
@@ -32,7 +33,7 @@ import scala.collection.immutable
 import scala.util.matching.Regex
 
 object PageLogic {
-  private val percentEncodedRegex: Regex = """(?:%[0-9A-Fa-f]{2})+""".r
+  private val percentEncodedRegex: Regex = """(?:%[0-9A-Fa-f]{2})+""".limited
   private val DescriptionMaxLength = 180
 
   private[wikis] def decodePercentEncodedText(text: String): String =
@@ -53,7 +54,7 @@ object PageLogic {
    * page should not begin there. Empty for a page that is nothing but such blocks.
    */
   def bodyText(content: String)(implicit wikiContext: ContextWikiPage): String =
-    textOf(regexSchemaBlock.replaceAllIn(content, ""))
+    Interpreters.limited(textOf(regexSchemaBlock.replaceAllIn(content, "")))(_ => "")
 
   def extractDescription(content: String)(implicit wikiContext: ContextWikiPage): Option[String] =
     if (PageContent(content).redirect.nonEmpty) None else bodyText(content).toOption.map(truncateDescription)
@@ -65,12 +66,12 @@ object PageLogic {
    * the same page, began with its first sentence.
    */
   def previewText(content: String)(implicit wikiContext: ContextWikiPage): String =
-    bodyText(content).toOption.getOrElse(textOf(content))
+    Interpreters.limited(bodyText(content).toOption.getOrElse(textOf(content)))(_ => "")
 
 
-  private val regexMacroImage = """(?is)\[\[Image\((.*?)\)]]""".r
+  private val regexMacroImage = """(?is)\[\[Image\((.*?)\)]]""".limited
   private val regexMacroAttachment = MacroAttachment.regexInText
-  private val regexSchemaBlock = """(?is)\[\[\[#!\s*Schema[^\n]*\n(.*?)]]]""".r
+  private val regexSchemaBlock = """(?is)\[\[\[#!\s*Schema[^\n]*\n(.*?)]]]""".limited
 
   private def normalizeImageValue(value: String, pageName: String)(implicit site: models.tables.Site): String = {
     regexMacroAttachment.findFirstMatchIn(value) match {
@@ -122,13 +123,13 @@ object PageLogic {
     Attachment.selectUploadedByPage(site.seq, pageName).headOption.map(att => logics.AttachmentLogic.toUri(site.seq, att.objectKey))
   }
 
-  private def extractRepresentativeImage(content: String, pageName: String)(implicit connection: Connection, site: models.tables.Site): Option[String] = {
+  private def extractRepresentativeImage(content: String, pageName: String)(implicit connection: Connection, site: models.tables.Site, wikiContext: ContextWikiPage): Option[String] = Interpreters.limited {
     lazy val markup = markupOnly(content)
     extractSchemaImage(content).map(normalizeImageValue(_, pageName))
       .orElse(extractAttachmentImage(pageName))
       .orElse(extractMacroImage(markup))
       .orElse(extractMacroAttachmentKey(markup).map(MacroAttachment.toAttachmentUri(_, site.seq, pageName)))
-  }
+  }(_ => None)
 
   import models.RequestWrapper
   import models.tables.Site
@@ -271,6 +272,12 @@ object PageLogic {
   def isCalculatedRecently(meta: Option[PageMeta], lastRevision: Option[Long], now: LocalDateTime): Boolean =
     meta.exists(m => lastRevision.contains(m.revision) && m.dateUpdated.exists(_.isAfter(now.minus(ViewRecalculationInterval))))
 
+  /**
+   * What is stored of a page beside its text: its image, its description, its words, its links and its
+   * schema.org values. A page that is too much to draw (RenderLimit) has none of them, but it has its
+   * PageMeta row like any other: a page without one is what ActorPageCalculator looks for, so until
+   * 2026-12-26 one that ended the process here would have ended it again a minute after each start.
+   */
   def calculate(name: String)(
     implicit
     database: Database,

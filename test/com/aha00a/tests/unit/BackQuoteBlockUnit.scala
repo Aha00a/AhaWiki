@@ -165,14 +165,54 @@ object BackQuoteBlockUnit {
       assertEquals(e.arrayBuffer.isEmpty, true)
     }
 
-    // Markdown is deliberately NOT in the set: txtmark makes the same code span out of what it is
-    // handed, so leaving it alone keeps one behaviour rather than two that agree.
+    // Markdown is deliberately NOT in the set. It would make the same code span of its own, but not a
+    // Copyable, and not a short Secret: one written in a Markdown block would be shown.
     {
       val e = new ExtractConvertInjectBackQuote()
       val out = e.extract("[[[#!Markdown\nuse `code` here\n]]]")
       assertEquals(out.contains("`code`"), false)
       assertEquals(values(e), List("<code>code</code>"))
     }
+
+    {
+      val e = new ExtractConvertInjectBackQuote()
+      e.extract("[[[#!Markdown\ns``hush`` and ``copy``\n]]]")
+      assertEquals(values(e).exists(_.contains("MacroSecret")), true)
+      assertEquals(values(e).count(_.contains("MacroCopyable")), 2)
+    }
+    // Its code blocks are kept, to their fences and what is in them: in a list and in a quote, of
+    // tildes, one that a longer line of backticks opens, and one that nothing closes.
+    Seq(
+      "```js\nconst a = `b ${c}`; // ``d``\n```", "```\na\n```", "- one\n\n  ```\n  `a`\n  ```", "> ```\n> `a`\n> ```", "~~~\n`a`\n~~~", "````\n```\n`a`\n```\n````",
+    ).foreach { code =>
+      val e = new ExtractConvertInjectBackQuote()
+      val out = e.extract(s"`x` [[[#!Markdown\nuse `y`\n\n$code\n\nand `z`\n]]] `w`")
+      assertEquals(out.contains(code), true)
+      assertEquals(values(e), List("<code>x</code>", "<code>y</code>", "<code>z</code>", "<code>w</code>"))
+    }
+    locally {
+      val e = new ExtractConvertInjectBackQuote()
+      assertEquals(e.extract("[[[#!Markdown\n```\n`a`\n]]] `b`").startsWith("[[[#!Markdown\n```\n`a`\n]]]"), true)
+      assertEquals(values(e), List("<code>b</code>"))
+    }
+    // What the library does not read as one is not kept: a fence that ends with the quote it stands in,
+    // and a line that is code only for being indented. A value hidden after it stays hidden.
+    Seq("> ```\n> `a`\n\ns``hush``", "text\n\n    ```\n\ns``hush``", "- ```\n\ns``hush``", "```js `a`\ns``hush``").foreach { body =>
+      val html = Interpreters.toHtmlString(s"[[[#!Markdown\n$body\n]]]")
+      assertEquals((body, html.contains("MacroSecret"), html.contains("<code>hush</code>")), (body, true, false))
+    }
+    // Wherever the block's own lines end, and whatever its line breaks are.
+    Seq("[[[#!Markdown\r\n```\r\n`a`\r\n```\r\n]]]", "[[[\n#!Markdown\n```\n`a`\n```]]]", "[[[#!read all\n#!Markdown\n~~~\n`a`\n~~~\n]]]").foreach { text =>
+      val e = new ExtractConvertInjectBackQuote()
+      assertEquals(e.extract(text), text)
+      assertEquals(e.markupOnly(text).contains("`a`"), false)
+    }
+    // A line of backticks in any other block that is read as wiki is what it was.
+    locally {
+      val e = new ExtractConvertInjectBackQuote()
+      assertEquals(e.extract("[[[#!Quote\n```\n`a`\n```\n]]]").contains("`a`"), false)
+    }
+    assertEquals(Interpreters.toHtmlString("[[[#!Markdown\n```js\nconst a = `b`;\n```\n]]]").contains("<pre><code class=\"language-js\">const a = `b`;\n</code></pre>"), true)
 
     // End to end: a #!Text block shows the literal backtick, not a code span.
     assertEquals(Interpreters.toHtmlString("[[[#!Text\n`code`\n]]]").contains("`code`"), true)

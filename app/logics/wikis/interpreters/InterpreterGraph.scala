@@ -1,5 +1,6 @@
 package logics.wikis.interpreters
 
+import com.aha00a.commons.Implicits._
 import logics.wikis.RenderingMode
 import models.{PageContent, ContextWikiPage}
 
@@ -10,7 +11,7 @@ object InterpreterGraph extends TraitInterpreter {
   import models.tables.CalculatedLink
 
   private def parse(wikiContext: ContextWikiPage, pageContent: PageContent): Array[Array[String]] = {
-    val lines = pageContent.content.trim.split("""(\r\n|\n)+""")
+    val lines = pageContent.content.trim.splitLinesSkippingBlank()
     val linesCut = wikiContext.renderingMode match {
       case RenderingMode.Normal => lines
       case RenderingMode.Preview => lines.take(100)

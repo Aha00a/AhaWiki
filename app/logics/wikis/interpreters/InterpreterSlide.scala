@@ -1,9 +1,12 @@
 package logics.wikis.interpreters
 
+import logics.wikis.RenderLimit
+import logics.wikis.RenderLimit.LimitedPattern
 import models.{ContextWikiPage, PageContent}
 import org.jsoup.nodes.{Comment, Document, Element, Node, TextNode}
 import org.jsoup.parser.{ParseSettings, Parser}
 
+import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 
 // A presentation deck. It shares the whole content model with InterpreterPaper (split on `----`,
@@ -125,8 +128,8 @@ object InterpreterSlide extends TraitInterpreter {
     val document = Document.createShell("")
     document.outputSettings().prettyPrint(false)
     val root = document.body()
-    Parser.htmlParser().settings(ParseSettings.preserveCase)
-      .parseFragmentInput(html, root, "").asScala.toList.foreach(root.appendChild)
+    // All of them at once: moved one by one, each is taken from the front of the rest.
+    root.insertChildren(-1, Parser.htmlParser().settings(ParseSettings.preserveCase).parseFragmentInput(html, root, ""))
 
     val backdrop = if (classes.contains("backdrop")) takeBackdrop(root) else None
     val kicker = markKicker(root)
@@ -165,8 +168,14 @@ object InterpreterSlide extends TraitInterpreter {
     element.normalName() == "p" && pictureIn(element).isDefined
 
   // The blocks from `element` up to the slide's root, exclusive at both ends.
-  private def blocksBetween(element: Element, root: Element): Seq[Element] =
-    element.parents().asScala.takeWhile(_ != root).toSeq
+  private def blocksBetween(element: Element, root: Element): Seq[Element] = {
+    val blocks = element.parents().asScala.takeWhile(_ != root).toSeq
+    RenderLimit.spend(CostOfBlock * blocks.size)
+    blocks
+  }
+
+  /** One block around a picture, in RenderLimit's characters: each picture goes over all of its own. */
+  private val CostOfBlock = 10L
 
   // The picture behind a `backdrop` slide, out of its paragraph and whatever wrapped it: a link
   // under the content could not be followed, and the width it was given was the content's -- behind
@@ -214,9 +223,10 @@ object InterpreterSlide extends TraitInterpreter {
   // AhaMark puts a section's paragraphs after the wrapper around its heading. Words that reach no
   // heading, or stop at another picture or a block of something else, are not a lead.
   private def markLead(picture: Element): Unit = {
-    val before = Iterator.iterate(picture.previousElementSibling())(_.previousElementSibling()).takeWhile(_ != null).toList
-    val (words, rest) = before.span(e => e.normalName() == "p" && !isPicture(e) && !e.hasClass("slideKicker"))
-    if (rest.headOption.exists(!_.select("h1, h2, h3, h4, h5, h6").isEmpty))
+    val before = Iterator.iterate(picture.previousElementSibling())(_.previousElementSibling()).takeWhile(_ != null).buffered
+    val words = mutable.ArrayBuffer[Element]()
+    while (before.headOption.exists(e => e.normalName() == "p" && !isPicture(e) && !e.hasClass("slideKicker"))) words += before.next()
+    if (before.headOption.exists(!_.select("h1, h2, h3, h4, h5, h6").isEmpty))
       words.filter(_.text().trim.nonEmpty).foreach(_.addClass("slideLead"))
   }
 
@@ -224,7 +234,7 @@ object InterpreterSlide extends TraitInterpreter {
   // becomes the most it may take. Held to that width and, by the slide, to the height left, its box
   // lost its proportions: the picture sat inside a frame wider than itself (2026-11-18, the EWS deck,
   // whose screenshots all carry 93%). A style with anything else in it is left as written.
-  private val widthOnlyStyleRe = """^\s*width:\s*([^;]+?)\s*;?\s*$""".r
+  private val widthOnlyStyleRe = """^\s*width:\s*([^;]+?)\s*;?\s*$""".limited
 
   private def widthAsLimit(img: Element): Unit =
     img.attr("style") match {
@@ -240,15 +250,18 @@ object InterpreterSlide extends TraitInterpreter {
     first.foreach { list =>
       list.addClass("slideCards").removeAttr("style")
       var card: Option[Element] = None
-      list.children().asScala.toList.foreach { child =>
-        if (child.normalName() == "li") {
+      // Emptied and filled again: a sub-list moved out of the middle has every item after it counted anew.
+      val nodes = list.childNodes().asScala.toList
+      list.empty()
+      nodes.foreach {
+        case item: Element if item.normalName() == "li" =>
           val title = new Element("div").addClass("slideCardTitle")
-          child.childNodes().asScala.toList.foreach(title.appendChild)
-          child.addClass("slideCard").appendChild(title)
-          card = Some(child)
-        } else if (lists(child.normalName())) {
-          card.foreach(_.appendChild(child.addClass("slideCardBody").removeAttr("style")))
-        }
+          title.insertChildren(-1, item.childNodes())
+          list.appendChild(item.addClass("slideCard").appendChild(title))
+          card = Some(item)
+        case subList: Element if card.isDefined && lists(subList.normalName()) =>
+          card.foreach(_.appendChild(subList.addClass("slideCardBody").removeAttr("style")))
+        case other => list.appendChild(other)
       }
     }
     first.isDefined

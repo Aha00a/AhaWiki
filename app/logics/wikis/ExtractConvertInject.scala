@@ -1,18 +1,67 @@
 package logics.wikis
 
 import com.aha00a.commons.utils.UuidUtil
+import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 
-import scala.collection.GenTraversableOnce
 import scala.collection.mutable
 import scala.collection.mutable.ArrayBuffer
 
 object ExtractConvertInject {
+
   /**
    * What a key looks like: a UUID as UuidUtil writes one. InterpreterWiki turns the keys in a
    * heading back into words with it, and RawHtml.Recording reads past the ones in what it records.
    */
-  val regexKey: scala.util.matching.Regex = """[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""".r
+  val regexKey: scala.util.matching.Regex = """[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""".limited
+  private val KeyLength = 36
+
+  private def mayBeKey(s: String, at: Int): Boolean =
+    at + KeyLength <= s.length && s.charAt(at + 8) == '-' && s.charAt(at + 13) == '-' && s.charAt(at + 18) == '-' && s.charAt(at + 23) == '-'
+
+  /** A key for a piece of the text to stand under. It is charged for what holds the piece. */
+  def newKey(): String = {
+    RenderLimit.spend(CostOfHolding)
+    UuidUtil.newString
+  }
+  private val CostOfHolding = 100
+
+  /**
+   * `s` with each key replaced by its text, reading `s` once and building the result once. The text
+   * a key is replaced with is not looked at: a key in it stays.
+   *
+   * It used to be one `String.replace` per key, each copying the whole page so far: on a page with
+   * many code spans and macros that was the single largest cost of a render (2026-10-07, 11% of
+   * render time). Then it looked for each key's places and built the result once -- still as many
+   * readings of the page as it had keys, and HtmlPlaceholders went on replacing one at a time.
+   * Since 2026-12-26 it looks for what has the form of a key, by its dashes, and asks what it is.
+   */
+  def replaceKeys(s: String)(textOf: String => Option[String]): String = {
+    val places = ArrayBuffer[(Int, String)]()
+    var length = s.length.toLong
+    var from = 0
+    var dash = s.indexOf('-')
+    while (dash >= 0) {
+      val at = dash - 8
+      for (text <- if (at >= from && mayBeKey(s, at)) textOf(s.substring(at, at + KeyLength)) else None) {
+        places += ((at, text))
+        length += text.length - KeyLength
+        from = at + KeyLength
+      }
+      dash = s.indexOf('-', math.max(from, dash + 1))
+    }
+    if (places.isEmpty) s
+    else {
+      RenderLimit.spend(length)
+      val sb = new java.lang.StringBuilder(length.toInt)
+      var end = 0
+      for ((at, text) <- places) {
+        sb.append(s, end, at).append(text)
+        end = at + KeyLength
+      }
+      sb.append(s, end, s.length).toString
+    }
+  }
 
   def markedBlocks(converter: String => String): ExtractConvertInject =
     new ExtractConvertInject {
@@ -35,81 +84,73 @@ object ExtractConvertInject {
  * its own do.
  */
 final class HtmlPlaceholders {
-  private val held = new ArrayBuffer[(String, String)]()
+  private val held = mutable.HashMap[String, String]()
 
   /** A key to write into markup where `html` belongs. */
   def hold(html: String): String = {
-    val key = UuidUtil.newString
-    held += key -> html
+    val key = ExtractConvertInject.newKey()
+    held(key) = RenderLimit.made(html)
     key
   }
 
   /** `rendered` with every key replaced by the HTML it stands for. */
-  def restore(rendered: String): String =
-    held.foldLeft(rendered) { case (html, (key, itsHtml)) => html.replace(key, itsHtml) }
+  def restore(rendered: String): String = if (held.isEmpty) rendered else ExtractConvertInject.replaceKeys(rendered)(held.get)
 }
 
 trait ExtractConvertInject {
   val arrayBuffer = new ArrayBuffer[(String, String)]()
 
-  def getUniqueKey: String = {
-    UuidUtil.newString
-  }
+  def getUniqueKey: String = ExtractConvertInject.newKey()
 
   def extract(s: String): String
 
-  protected final def extractByMarkers(s: String, open: String = "[[[", close: String = "]]]"): String = {
-    if (s == null || !s.contains(open) || !s.contains(close)) {
-      s
-    } else {
-      val Array(head, remain) = s.split(java.util.regex.Pattern.quote(open), 2)
-      val Array(body, tail) = remain.split(java.util.regex.Pattern.quote(close), 2)
-      val uniqueKey = getUniqueKey
-      arrayBuffer += uniqueKey -> body
-      head + uniqueKey + extractByMarkers(tail, open, close)
+  /**
+   * `s` with a key where each `[[[ ... ]]]` was, and what stood between the marks held under it. An
+   * opening mark with no closing one after it is text, as it is to the renderer. Until 2026-12-26 a
+   * text with one such, after a whole block, was an exception; and this called itself for the rest
+   * of the text after each block, so that a text of some thousands ran out of stack.
+   */
+  protected final def extractByMarkers(s: String, open: String = "[[[", close: String = "]]]"): String =
+    if (s == null) s
+    else {
+      val sb = new java.lang.StringBuilder(s.length)
+      var from = 0
+      var at = s.indexOf(open)
+      while (at >= 0) {
+        val end = s.indexOf(close, at + open.length)
+        if (end < 0) at = -1
+        else {
+          val uniqueKey = getUniqueKey
+          arrayBuffer += uniqueKey -> s.substring(at + open.length, end)
+          sb.append(s, from, at).append(uniqueKey)
+          from = end + close.length
+          at = s.indexOf(open, from)
+        }
+      }
+      if (from == 0) s else sb.append(s, from, s.length).toString
     }
-  }
 
   def convert(s: String)(implicit wikiContext: ContextWikiPage): String
 
-  def inject(s: String)(implicit wikiContext: ContextWikiPage): String =
-    replaceKeys(s, arrayBuffer.map { case (key, value) => key -> convert(value) })
+  /** `s` with every piece `extract` took out of the text put back where its key is, converted. */
+  def inject(s: String)(implicit wikiContext: ContextWikiPage): String = injectEach(s)((_, value) => convert(value))
 
   /**
-   * `s` with each key replaced by its text, building the result once.
-   *
-   * It used to be one `String.replace` per key, each copying the whole page so far: on a page with
-   * many code spans and macros that was the single largest cost of a render (2026-10-07, 11% of
-   * render time). Finding every key's places in `s` first and then building once gives the same
-   * result. Replacing key by key never touched the text a key was replaced with -- a value can
-   * only hold keys made before it, and those had already been replaced when it was inserted -- and
-   * a key listed twice took its first text, which is what keeping the first one here does.
-   *
-   * `replacements` is evaluated whole, in order, before anything is replaced: converting a value
-   * renders it, and renders have to happen in the order they always did.
+   * `s` with what `converted` makes of each key and its piece put in the key's place. All of them are
+   * converted, in the order they were taken out, before any is put back: converting a piece may draw
+   * it, and drawings have to happen in the order they always did. A key listed twice takes its first
+   * text.
    */
-  protected final def replaceKeys(s: String, replacements: collection.Seq[(String, String)]): String = {
-    val places = ArrayBuffer[(Int, String, String)]()
-    val seen = mutable.Set[String]()
-    for ((key, text) <- replacements if key.nonEmpty && seen.add(key)) {
-      var i = s.indexOf(key)
-      while (i >= 0) {
-        places += ((i, key, text))
-        i = s.indexOf(key, i + key.length)
+  protected final def injectEach(s: String)(converted: (String, String) => String): String =
+    if (arrayBuffer.isEmpty) s
+    else {
+      val textOf = mutable.HashMap[String, String]()
+      for ((key, value) <- arrayBuffer) {
+        val text = RenderLimit.made(converted(key, value))
+        textOf.getOrElseUpdate(key, text)
       }
+      ExtractConvertInject.replaceKeys(s)(textOf.get)
     }
-    if (places.isEmpty) {
-      s
-    } else {
-      val sb = new java.lang.StringBuilder(s.length)
-      var from = 0
-      for ((at, key, text) <- places.sortBy(_._1) if at >= from) {
-        sb.append(s, from, at).append(text)
-        from = at + key.length
-      }
-      sb.append(s, from, s.length).toString
-    }
-  }
 
   /**
    * The text behind a key, or None when `s` is not a key of this extractor.

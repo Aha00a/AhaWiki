@@ -1,5 +1,6 @@
 package logics.wikis
 
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.interpreters.InterpreterWiki
 import logics.wikis.macros._
 import models.ContextWikiPage
@@ -78,12 +79,28 @@ object ExtractConvertInjectMacro extends Logging {
    * whole page until they were fixed one by one. The next such macro shows its error box instead.
    */
   def render(theMacro: TraitMacro, argument: String)(implicit wikiContext: ContextWikiPage): String =
-    try theMacro.toHtmlString(argument)
+    try RenderLimit.whole(theMacro.toHtmlString(argument))
     catch {
+      case e: RenderLimit.Exceeded => throw e
       case NonFatal(e) =>
         logger.error(s"[[${theMacro.name}]] failed on page '${wikiContext.name}'", e)
         MacroError.toHtmlString(s"[[${theMacro.name}($argument)]] failed - $e")
     }
+
+  /** One macro asked for its links, in RenderLimit's characters. */
+  private val CostOfAsking = 500
+
+  /** The links one macro makes. One that fails has none, and the rest of the page keeps its own (`render`). */
+  private def links(theMacro: TraitMacro, argument: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = {
+    RenderLimit.spend(CostOfAsking)
+    try theMacro.toSeqLink(argument)
+    catch {
+      case e: RenderLimit.Exceeded => throw e
+      case NonFatal(e) =>
+        logger.error(s"The links of [[${theMacro.name}]] failed on page '${wikiContext.name}'", e)
+        Seq()
+    }
+  }
 
   /**
    * What every macro's HTML is wrapped in, which the stylesheets select by. Here so that a caller
@@ -111,7 +128,7 @@ class ExtractConvertInjectMacro extends ExtractConvertInject {
             (.*?)
           \)
         )?
-      ]]""".r
+      ]]""".limited
 
   override def extract(s: String): String = {
     //noinspection ScalaUnusedSymbol
@@ -173,7 +190,7 @@ class ExtractConvertInjectMacro extends ExtractConvertInject {
   def toSeqLink()(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = {
     arrayBuffer.map(_._2).flatMap {
       case regex(name, argumentOrNull) => ExtractConvertInjectMacro.mapMacros.get(name)
-        .map(_.toSeqLink(argumentOrEmpty(argumentOrNull)))
+        .map(ExtractConvertInjectMacro.links(_, argumentOrEmpty(argumentOrNull)))
         .getOrElse(Seq())
       case _ => Seq()
     }.toSeq

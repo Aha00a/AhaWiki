@@ -1,6 +1,7 @@
 package logics.wikis
 
 import java.time.LocalDate
+import logics.wikis.RenderLimit.LimitedPattern
 import scala.util.Try
 
 /**
@@ -96,17 +97,19 @@ object QueryEngine {
    */
   def parse(classes: Seq[String], lines: Seq[Seq[String]]): Either[String, Spec] = {
     var spec = Spec(classes, Seq.empty, Seq.empty, None, None, DefaultLimit, "table")
+    val conditions = Seq.newBuilder[Condition]
+    val show = Seq.newBuilder[String]
     val errors = Seq.newBuilder[String]
 
     lines.foreach {
       case Seq("where", prop, op) if BareOps.contains(op) =>
-        spec = spec.copy(conditions = spec.conditions :+ Condition(prop, op, ""))
+        conditions += Condition(prop, op, "")
       case Seq("where", prop, op, value) if ValueOps.contains(op) =>
-        spec = spec.copy(conditions = spec.conditions :+ Condition(prop, op, value))
+        conditions += Condition(prop, op, value)
       case "where" +: rest =>
         errors += s"where takes `prop`, then ${BareOps.mkString("/")}, or one of ${ValueOps.mkString(" ")} and a value: ${rest.mkString(" ")}"
       case "show" +: props if props.nonEmpty =>
-        spec = spec.copy(show = spec.show ++ props)
+        show ++= props
       case Seq("sort", prop) =>
         spec = spec.copy(sortBy = Some((prop, false)))
       case Seq("sort", prop, direction) if Set("asc", "desc").contains(direction) =>
@@ -126,6 +129,7 @@ object QueryEngine {
         errors += s"Not a line a query knows: ${other.mkString(" ")}"
     }
 
+    spec = spec.copy(conditions = conditions.result(), show = show.result())
     val found = errors.result()
     if (found.nonEmpty) Left(found.mkString("; "))
     else if (spec.classes.isEmpty && spec.conditions.isEmpty) Left("Name a class (`#!Query Person`) or give a `where` line: a query with neither would be every page.")
@@ -140,12 +144,16 @@ object QueryEngine {
    */
   def run(spec: Spec, facts: Map[String, Map[String, Seq[String]]], inClass: Option[Set[String]], today: LocalDate): Result = {
     val candidates = inClass.map(_.toSeq).getOrElse(facts.keys.toSeq)
+    RenderLimit.spend(CostOfAsking * candidates.size * spec.conditions.size)
     val kept = candidates.filter(page => spec.conditions.forall(holds(_, facts.getOrElse(page, Map.empty), today)))
 
     val rows = kept.map(page => Row(page, facts.getOrElse(page, Map.empty)))
     val ordered = order(rows, spec)
     Result(ordered.take(spec.limit), ordered.size)
   }
+
+  /** One condition asked of one page, in RenderLimit's characters. */
+  private val CostOfAsking = 10L
 
   private def order(rows: Seq[Row], spec: Spec): Seq[Row] = {
     // Group first, then the sort inside each group; pages without the grouped property come last.
@@ -178,8 +186,10 @@ object QueryEngine {
    * the beginning of another value of the same property is dropped from what is shown; it stays in
    * the data, where the month lookup wants it.
    */
-  def displayValues(values: Seq[String]): Seq[String] =
-    values.filterNot(v => YearMonth.matches(v) && values.exists(_.startsWith(v + "-")))
+  def displayValues(values: Seq[String]): Seq[String] = {
+    val beginnings = values.iterator.filter(v => v.length > 7 && v.charAt(7) == '-').map(_.take(7)).toSet
+    values.filterNot(v => beginnings.contains(v) && YearMonth.matches(v))
+  }
 
   /**
    * Whether a value is a number that names nothing, as a rating does. A year is not one: it is the
@@ -191,10 +201,10 @@ object QueryEngine {
   private case class Num(n: BigDecimal) extends Key
   private case class Text(s: String) extends Key
 
-  private val Year = """^\d{4}$""".r
-  private val YearMonth = """^\d{4}-\d{2}$""".r
-  private val Date = """^\d{4}-\d{2}-\d{2}$""".r
-  private val PlainNumber = """^-?\d+(?:\.\d+)?$""".r
+  private val Year = """^\d{4}$""".limited
+  private val YearMonth = """^\d{4}-\d{2}$""".limited
+  private val Date = """^\d{4}-\d{2}-\d{2}$""".limited
+  private val PlainNumber = """^-?\d+(?:\.\d+)?$""".limited
 
   /**
    * How to read each of the `values` being compared with one another: numbers as numbers, everything else as text
@@ -226,7 +236,7 @@ object QueryEngine {
       if (condition.op == "md") f"--${today.getMonthValue}%02d-${today.getDayOfMonth}%02d" else today.toString
     } else condition.value
 
-  private val MonthDay = """^(?:\d{4}|-)-(\d{2})-(\d{2})$""".r
+  private val MonthDay = """^(?:\d{4}|-)-(\d{2})-(\d{2})$""".limited
 
   private def monthDayOf(value: String): Option[(String, String)] = value match {
     case MonthDay(m, d) => Some((m, d))

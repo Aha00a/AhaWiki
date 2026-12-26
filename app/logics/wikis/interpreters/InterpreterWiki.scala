@@ -2,6 +2,7 @@ package logics.wikis.interpreters
 
 import logics.wikis.PartialEdit
 import com.aha00a.commons.utils.VariableHolder
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis._
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
@@ -22,7 +23,31 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
    * It is the object's, not the handler's, so that what counts as a heading is decided in one place
    * for the renderer, the partial edit, and `PageSection`, which cuts a section out of a page.
    */
-  val regexHeading: Regex = """^(={1,6})(>)?\s+(.+?)(\s+\1(?:\s+([#.].+))?)?$""".r
+  val regexHeading: Regex = """^(={1,6})(>)?\s+(.+?)(\s+\1(?:\s+([#.].+))?)?$""".limited
+
+  // What a line is. Compiled once: until 2026-12-26 each text drawn compiled them, a table's cells too.
+  private val regexHr: Regex = """^-{4,}$""".limited
+  private val regexHr2: Regex = """^={4,}$""".limited
+  private val regexList: Regex = """^(\s+)([*-]|(\d+|[a-zA-Z]+|[ivxIVX]+|[가나다라마바사아자차카타파하]+|[ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ]+)\.)\s*(.+)""".limited
+  // A line indented with tabs but carrying no bullet marker is read as a bullet, nested by the
+  // number of leading tabs (one tab per level, matching how regexList counts leading whitespace).
+  // Only tabs, never spaces: a space-indented line stays a paragraph, as it always has. Tried
+  // after regexList, so a tab-then-marker line (`\t* x`) is still an ordinary list item.
+  private val regexTabList: Regex = """^(\t+)(\S.*)$""".limited
+  private val regexListUnordered: Regex = """[*-]""".limited
+  private val regexListDecimal: Regex = """\d+\.""".limited
+  private val regexListLowerAlpha: Regex = """[a-z]+\.""".limited
+  private val regexListUpperAlpha: Regex = """[A-Z]+\.""".limited
+  private val regexListLowerRoman: Regex = """[ivx]+\.""".limited
+  private val regexListUpperRoman: Regex = """[IVX]+\.""".limited
+  private val regexListUpperHangul: Regex = """[가나다라마바사아자차카타파하]+\.""".limited
+  private val regexListUpperHangulConsonant: Regex = """[ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ]+\.""".limited
+  private val regexColumnsStart: Regex = """^\s*<Columns(?:\s+([^>]*))?>\s*$""".limited
+  private val regexColumnsEnd: Regex = """^\s*</Columns>\s*$""".limited
+  private val regexDivStart: Regex = """^\s*<div(?:\s+([^>]*))?>\s*$""".limited
+  private val regexDivEnd: Regex = """^\s*</div>\s*$""".limited
+  private val regexSpanStart: Regex = """^\s*<span(?:\s+([^>]*))?>\s*$""".limited
+  private val regexSpanEnd: Regex = """^\s*</span>\s*$""".limited
 
   import models.tables.CalculatedLink
   import models.tables.CalculatedSchemaOrg
@@ -41,6 +66,8 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       eciv.variables ++= pageContent.variables
       eciv
     }
+    // Each of the steps below makes a copy of the text.
+    RenderLimit.spend(5L * pageContent.content.length)
     val extractConvertInjectInterpreter = new ExtractConvertInjectInterpreter()
     val extractConvertInjectMacro = new ExtractConvertInjectMacro()
     val extractConvertInjectBackQuote = new ExtractConvertInjectBackQuote()
@@ -61,23 +88,6 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
   }
 
   abstract class HandlerContentIterateBase[T](override val pageContent: PageContent) extends Handler[T](pageContent) {
-    val regexHr: Regex = """^-{4,}$""".r
-    val regexHr2: Regex = """^={4,}$""".r
-    val regexList: Regex = """^(\s+)([*-]|(\d+|[a-zA-Z]+|[ivxIVX]+|[가나다라마바사아자차카타파하]+|[ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ]+)\.)\s*(.+)""".r
-    // A line indented with tabs but carrying no bullet marker is read as a bullet, nested by the
-    // number of leading tabs (one tab per level, matching how regexList counts leading whitespace).
-    // Only tabs, never spaces: a space-indented line stays a paragraph, as it always has. Tried
-    // after regexList, so a tab-then-marker line (`\t* x`) is still an ordinary list item.
-    val regexTabList: Regex = """^(\t+)(\S.*)$""".r
-    val regexListUnordered: Regex = """[*-]""".r
-    val regexListDecimal: Regex = """\d+\.""".r
-    val regexListLowerAlpha: Regex = """[a-z]+\.""".r
-    val regexListUpperAlpha: Regex = """[A-Z]+\.""".r
-    val regexListLowerRoman: Regex = """[ivx]+\.""".r
-    val regexListUpperRoman: Regex = """[IVX]+\.""".r
-    val regexListUpperHangul: Regex = """[가나다라마바사아자차카타파하]+\.""".r
-    val regexListUpperHangulConsonant: Regex = """[ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ]+\.""".r
-
     override def process(): T = {
       for((s, index) <- chunkMacroExtracted.split("""(\r\n|\n)""", -1).zipWithIndex) {
         val lineNumber = extractConvertInjectInterpreter.originalLineNumber(index + 1)
@@ -109,18 +119,13 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
                              sourceAt: Int => Option[InlinedSource] = InlinedSource.nowhere
                            )(implicit wikiContext:ContextWikiPage) extends HandlerContentIterateBase[String](pageContent) {
     val arrayBuffer: ArrayBuffer[String] = ArrayBuffer[String]()
+    private def put(html: String): Unit = arrayBuffer += RenderLimit.made(html)
     val arrayBufferHeading: ArrayBuffer[String] = ArrayBuffer[String]()
     val headingNumber = new HeadingNumber()
     private val revision = PartialEdit.revision
-    private val headingLineRangeByLineStart: Map[Int, Int] = InterpreterWiki.buildHeadingLineRangeByLineStart(variableExtractedContent, regexHeading)
+    private val headingLineRangeByLineStart: Map[Int, Int] = InterpreterWiki.buildHeadingLineRangeByLineStart(variableExtractedContent)
 
     var oldIndent = 0
-    private val regexColumnsStart: Regex = """^\s*<Columns(?:\s+([^>]*))?>\s*$""".r
-    private val regexColumnsEnd: Regex = """^\s*</Columns>\s*$""".r
-    private val regexDivStart: Regex = """^\s*<div(?:\s+([^>]*))?>\s*$""".r
-    private val regexDivEnd: Regex = """^\s*</div>\s*$""".r
-    private val regexSpanStart: Regex = """^\s*<span(?:\s+([^>]*))?>\s*$""".r
-    private val regexSpanEnd: Regex = """^\s*</span>\s*$""".r
     // While a page is read, every code span and macro stands as a placeholder key; their HTML is
     // put back at the end, wherever the key ended up. A heading's anchor is built from its title in
     // between, so it has to turn the keys into words first: a code span into its text, a macro
@@ -139,7 +144,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     val variableHolderState: VariableHolder[State.Value] = new VariableHolder(State.Normal, (_:State.State, after:State.State) => {
       if(after != State.List) {
         while (0 < oldIndent) {
-          arrayBuffer += "</ul>"
+          put("</ul>")
           oldIndent -= 1
         }
       }
@@ -156,22 +161,22 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
             s match {
               case regexColumnsStart(attrsRaw) =>
                 variableHolderState := State.Normal
-                arrayBuffer += renderColumnsOpen(attrsRaw)
+                put(renderColumnsOpen(attrsRaw))
               case regexColumnsEnd() =>
                 variableHolderState := State.Normal
-                arrayBuffer += "</div>"
+                put("</div>")
               case regexDivStart(attrsRaw) =>
                 variableHolderState := State.Normal
-                arrayBuffer += s"<div${renderAllowedAttributes(attrsRaw)}>"
+                put(s"<div${renderAllowedAttributes(attrsRaw)}>")
               case regexDivEnd() =>
                 variableHolderState := State.Normal
-                arrayBuffer += "</div>"
+                put("</div>")
               case regexSpanStart(attrsRaw) =>
                 variableHolderState := State.Normal
-                arrayBuffer += s"<span${renderAllowedAttributes(attrsRaw)}>"
+                put(s"<span${renderAllowedAttributes(attrsRaw)}>")
               case regexSpanEnd() =>
                 variableHolderState := State.Normal
-                arrayBuffer += "</span>"
+                put("</span>")
               case "" => emptyLine()
               case regexHr() => hr(s)
               case regexHr2() => hr2(s)
@@ -193,12 +198,12 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
 
     override def hr(s: String): Unit = {
       variableHolderState := State.Hr
-      arrayBuffer += s"""<hr class="hr${s.length}"/>"""
+      put(s"""<hr class="hr${s.length}"/>""")
     }
 
     override def hr2(s: String): Unit = {
       variableHolderState := State.Hr
-      arrayBuffer += s"""<hr class="hr${s.length} pageBreakAfterAlways"/>"""
+      put(s"""<hr class="hr${s.length} pageBreakAfterAlways"/>""")
     }
 
     /**
@@ -226,7 +231,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       val listStyle = ",1.,A.,I.,a.,i.".split(",")
       val titleForToc = linksAsText(title)
       val headingAttributes = Option(id).map(_.trim).filter(_.nonEmpty).map { raw =>
-        """([#.])([^#.\s]+)""".r.findAllMatchIn(raw).toSeq
+        """([#.])([^#.\s]+)""".limited.findAllMatchIn(raw).toSeq
       }.getOrElse(Seq.empty)
       val headingId = headingAttributes.collectFirst { case m if m.group(1) == "#" => m.group(2) }
       val rawHeadingClasses = headingAttributes.collect { case m if m.group(1) == "." => m.group(2) }
@@ -254,7 +259,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       // broke out of the class attribute of a page that does not exist -- a reflected XSS.
       val idNotEmptyAttr = escapeHtmlAttr(idNotEmpty)
       arrayBufferHeading += s"${" " * (headingLength - 1)}${listStyle(headingLength - 1)} [#$idNotEmpty $titleForToc]"
-      arrayBuffer += s"""</div><div class="${escapeHtmlAttr(wrapperClass)}"><div class="InterpreterRenderMetaWrapper" style="position: relative;"$editDataAttrs><div class="InterpreterRenderContent"><h$headingLength id="$idNotEmptyAttr" class="${escapeHtmlAttr(headingClassAttribute)}"><a href="#$idNotEmptyAttr" aria-label="Link to this heading" class="headingNumber">${headingNumber.incrGet(headingLength - 1)}</a> ${inlineToHtmlString(title)}</h$headingLength></div></div>"""
+      put(s"""</div><div class="${escapeHtmlAttr(wrapperClass)}"><div class="InterpreterRenderMetaWrapper" style="position: relative;"$editDataAttrs><div class="InterpreterRenderContent"><h$headingLength id="$idNotEmptyAttr" class="${escapeHtmlAttr(headingClassAttribute)}"><a href="#$idNotEmptyAttr" aria-label="Link to this heading" class="headingNumber">${headingNumber.incrGet(headingLength - 1)}</a> ${inlineToHtmlString(title)}</h$headingLength></div></div>""")
     }
 
     override def list(indentString: String, style: String, content: String, lineNumber: Int): Unit = {
@@ -275,19 +280,19 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
           case _ => "disc"
         }
         for(_ <- 0 until indent - oldIndent) {
-          arrayBuffer += "<ul style=\"list-style-type: " + listType + ";\">"
+          put("<ul style=\"list-style-type: " + listType + ";\">")
         }
       }
       if(oldIndent > indent) {
         for(_ <- 0 until oldIndent - indent) {
-          arrayBuffer += s"</ul>"
+          put(s"</ul>")
         }
       }
 
       if(indent == 0) {
-        arrayBuffer += inlineToHtmlString(content)
+        put(inlineToHtmlString(content))
       } else {
-        arrayBuffer += s"<li${previewLineStartAttr(lineNumber)}>" + inlineToHtmlString(content) + "</li>"
+        put(s"<li${previewLineStartAttr(lineNumber)}>" + inlineToHtmlString(content) + "</li>")
       }
 
       oldIndent = indent
@@ -297,15 +302,15 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       variableHolderState := State.Normal
 
       if (extractConvertInjectInterpreter.contains(s) || extractConvertInjectBackQuote.contains(s)) {
-        arrayBuffer += inlineToHtmlString(s)
+        put(inlineToHtmlString(s))
       } else if (extractConvertInjectMacro.contains(s)) {
         if (extractConvertInjectMacro.isBlockToken(s)) {
-          arrayBuffer += inlineToHtmlString(s)
+          put(inlineToHtmlString(s))
         } else {
-          arrayBuffer += s"<p${previewLineStartAttr(lineNumber)}>${inlineToHtmlString(s)}</p>"
+          put(s"<p${previewLineStartAttr(lineNumber)}>${inlineToHtmlString(s)}</p>")
         }
       } else {
-        arrayBuffer += s"<p${previewLineStartAttr(lineNumber)}>${inlineToHtmlString(s)}</p>"
+        put(s"<p${previewLineStartAttr(lineNumber)}>${inlineToHtmlString(s)}</p>")
       }
     }
 
@@ -345,7 +350,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     private def renderAllowedAttributes(attrsRaw: String): String = {
       val raw = Option(attrsRaw).getOrElse("")
       val allowedKeys = Set("id", "class", "style")
-      val attrPattern = """([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""".r
+      val attrPattern = """([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""".limited
       val sanitized = attrPattern.findAllMatchIn(raw).flatMap { m =>
         val key = Option(m.group(1)).map(_.toLowerCase).getOrElse("")
         if (!allowedKeys.contains(key)) None
@@ -358,9 +363,9 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     }
 
     private def extractIntAttr(rawAttrs: String, key: String): Option[Int] = {
-      (s"""\\b$key\\s*=\\s*"([0-9]+)"""".r.findFirstMatchIn(rawAttrs).map(_.group(1))
-        .orElse(s"""\\b$key\\s*=\\s*'([0-9]+)'""".r.findFirstMatchIn(rawAttrs).map(_.group(1)))
-        .orElse(s"""\\b$key\\s*=\\s*([0-9]+)""".r.findFirstMatchIn(rawAttrs).map(_.group(1))))
+      (s"""\\b$key\\s*=\\s*"([0-9]+)"""".limited.findFirstMatchIn(rawAttrs).map(_.group(1))
+        .orElse(s"""\\b$key\\s*=\\s*'([0-9]+)'""".limited.findFirstMatchIn(rawAttrs).map(_.group(1)))
+        .orElse(s"""\\b$key\\s*=\\s*([0-9]+)""".limited.findFirstMatchIn(rawAttrs).map(_.group(1))))
         .flatMap(v => scala.util.Try(v.toInt).toOption)
     }
 
@@ -372,22 +377,21 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
         .replace(">", "&gt;")
   }
 
-  private def buildHeadingLineRangeByLineStart(content: String, regexHeading: Regex): Map[Int, Int] = {
-    val lines = content.split("""\r\n|\n""", -1).toVector
-    val headings = lines.zipWithIndex.flatMap { case (line, index) =>
-      line match {
-        case regexHeading(heading, _, _, _, _) => Some((index + 1, heading.length))
-        case _ => None
-      }
+  /** The last line of each heading's section, by the line the heading is on, both counted from 1. */
+  private def buildHeadingLineRangeByLineStart(content: String): Map[Int, Int] = {
+    val lines = content.split("""\r\n|\n""", -1)
+    val lineEnds = Map.newBuilder[Int, Int]
+    // The headings whose sections go on, the innermost first: where each began, and its level.
+    var open = List.empty[(Int, Int)]
+    for ((line, index) <- lines.iterator.zipWithIndex) line match {
+      case regexHeading(heading, _, _, _, _) =>
+        val (ended, goingOn) = open.span(_._2 >= heading.length)
+        ended.foreach { case (lineStart, _) => lineEnds += lineStart -> index }
+        open = (index + 1, heading.length) :: goingOn
+      case _ =>
     }
-
-    headings.map { case (lineStart, level) =>
-      val lineEnd = headings
-        .dropWhile(_._1 <= lineStart)
-        .collectFirst { case (nextLineStart, nextLevel) if nextLevel <= level => nextLineStart - 1 }
-        .getOrElse(lines.length)
-      lineStart -> lineEnd
-    }.toMap
+    open.foreach { case (lineStart, _) => lineEnds += lineStart -> lines.length }
+    lineEnds.result()
   }
 
 
@@ -422,12 +426,18 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
   // them, and the address stored for that line was `http://x/~~`. A __ at the end stays in the
   // address, because addresses do end in one: .../datamodel.html#object.__init__.
   //
+  // A scheme is looked for from the first letter of a word and not from the ones after it: they are
+  // followed by the same `://`, or by none. Until 2026-12-26 it was, from each to the end of the word, so
+  // a page name of 8,000 letters, which is an address anyone may ask for, kept the server for two
+  // seconds. (Up to nine of `-+._` and digits between two letters: a look-behind has to have an end.)
+  //
   // scripts/lib/ahamark.mjs holds this pattern again for the scripts; change the two together.
   val regexLink: Regex =
     """(?x)
           ((?<!\\)\\)?                                  # 1: Optional escape
           (?:
-            ([a-zA-Z][-a-zA-Z0-9+._]+ :// \S+? (?= (?:'''?|~~)? (?:\s|$) )) |     # 2: URL with scheme (http://...)
+            ([a-zA-Z] (?<! [a-zA-Z] [-0-9+._]{0,9} [a-zA-Z])                    # 2: URL with scheme (http://...), the scheme from a word's first letter
+              [-a-zA-Z0-9+._]++ :// \S+? (?= (?:'''?|~~)? (?:\s|$) )) |
             \[" ([^]"]+) "]                       |     # 3: ["Page"]
             \[ (?![?"]) ((?:(?!://)[^]|])+) \| ([^]]+) ] | # 4+5: [Page Name|Alias]
             \[ ([^]\s]+) ]                        |     # 6: [FrontPage]
@@ -435,7 +445,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
             \[ ((?:[a-zA-Z][-a-zA-Z0-9+._]*:|[\#?]|[^]\s\#]*\#)[^]\s]*) \s+ ([^]]+) ] |                  # 9+10: [https://x label], [#a label], [?q label], [schema:X label], [Page#a label]
             \[ ([^]\s](?:[^]]*[^]\s])?) ]               # 11: [Page Name], the whole text
           )
-    """.r
+    """.limited
 
   // 4+5 deliberately refuses three shapes, and every one of them is a thing that owns `|` in its
   // own syntax rather than as a separator. A leading `"` means the quoted forms below should have
@@ -468,7 +478,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       else uriAndAlias(m).map { case (uri, alias) => AhaMarkLink(uri, alias).aliasWithDefault }.getOrElse(m.matched)
     ))
 
-  private val regexEmptyCheckbox: Regex = """\[ \]""".r
+  private val regexEmptyCheckbox: Regex = """\[ \]""".limited
   private val emptyCheckbox: String = Regex.quoteReplacement("""<input type="checkbox" disabled>""")
 
   /**
@@ -496,6 +506,9 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     ))
   }
 
+  // What a link found is charged: it becomes a row to store.
+  private val CostOfLink = 200
+
   def extractLinkMarkup(content:String)(implicit wikiContext:ContextWikiPage):Iterator[AhaMarkLink] = {
     // Line by line, as the renderer draws links (inlineToHtmlString gets one line), so a link never
     // spans lines. Over the whole text, an unclosed [ -- the half-open interval [0, size) in a
@@ -504,7 +517,10 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     content.linesIterator.flatMap(regexLink.findAllMatchIn)
       .filter(_.group(1) == null)   // an escaped link is text, not a link
       .flatMap(uriAndAlias)
-      .map { case (uri, alias) => AhaMarkLink(uri, alias) }
+      .map { case (uri, alias) =>
+        RenderLimit.spend(CostOfLink)
+        AhaMarkLink(uri, alias)
+      }
       // An anchor (#x) and a query (?x) both point back at the page they are on, so neither is a
       // link to another page. The query was kept until 2026-10-03: it was stored as a link to a
       // page named "?q=10", and the adjacent-pages graph asked /api/links for it and got a 404.
@@ -515,11 +531,11 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
 
   // Compiled once. They were compiled for every line drawn.
   private val inlineReplacements: List[(Regex, String)] = List(
-    ("""<""".r, "&lt;"),
-    ("""'''(.+?)'''""".r, "<b>$1</b>"),
-    ("""''(.+?)''""".r, "<i>$1</i>"),
-    ("""__(.+?)__""".r, "<u>$1</u>"),
-    ("""~~(.+?)~~""".r, "<s>$1</s>"),
+    ("""<""".limited, "&lt;"),
+    ("""'''(.+?)'''""".limited, "<b>$1</b>"),
+    ("""''(.+?)''""".limited, "<i>$1</i>"),
+    ("""__(.+?)__""".limited, "<u>$1</u>"),
+    ("""~~(.+?)~~""".limited, "<s>$1</s>"),
   )
 
   /** `s` with every `<` as text and its bold, italic, underline and strike drawn. */
@@ -556,10 +572,8 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
   }
 
 
-  override def toHtmlString(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = {
-    val handler = new HandlerToHtmlString(pageContent)
-    handler.process()
-  }
+  override def toHtmlString(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String =
+    Interpreters.limited(new HandlerToHtmlString(pageContent).process())(Interpreters.notDrawn)
 
   /**
    * Renders a document assembled out of other pages, knowing where each line came from.
@@ -573,17 +587,14 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
    */
   def toHtmlStringInlined(content: String, sourceAt: Int => Option[InlinedSource])(implicit wikiContext: ContextWikiPage): String = {
     val pageContent: PageContent = PageContent(content)
-    val handler = new HandlerToHtmlString(pageContent, sourceAt = sourceAt)
-    handler.process()
+    Interpreters.limited(new HandlerToHtmlString(pageContent, sourceAt = sourceAt).process())(Interpreters.notDrawn)
   }
 
   override def toSeqLink(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = {
     pageContent.redirect match {
       // Stored as any other link is, by the page's name: `#!redirect Page#section` goes to Page.
       case Some(v) => Seq(AhaMarkLink(v, CalculatedLink.RedirectAlias).toLink(wikiContext.name))
-      case None =>
-        val handler = new HandlerToSeqLink(pageContent)
-        handler.process()
+      case None => Interpreters.limited(new HandlerToSeqLink(pageContent).process())(_ => Seq())
     }
   }
 
@@ -591,18 +602,15 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
    * The page's `[[[...]]]` blocks as the renderer finds them -- after the backquotes and the
    * variables, so a block quoted in backquotes is not one -- each with its #! line.
    */
-  def blocks(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[String] = {
-    new Handler[Seq[String]](pageContent) {
+  def blocks(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[String] =
+    Interpreters.limited(new Handler[Seq[String]](pageContent) {
       override def process(): Seq[String] = extractConvertInjectInterpreter.blocks
-    }.process()
-  }
+    }.process())(_ => Seq())
 
   override def toSeqSchemaOrg(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[CalculatedSchemaOrg] = {
     pageContent.redirect match {
       case Some(_) => Seq()
-      case None =>
-        val handler = new HandlerToSeqSchemaOrg(pageContent)
-        handler.process()
+      case None => Interpreters.limited(new HandlerToSeqSchemaOrg(pageContent).process())(_ => Seq())
     }
   }
 }

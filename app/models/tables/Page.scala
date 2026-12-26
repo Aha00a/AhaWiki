@@ -25,7 +25,7 @@ case class SearchResult(name: String, dateTime: LocalDateTime, content: String) 
   def summarise(q: String): SearchResultSummary = {
     // The lines shown are the page's source, so a secret's value is replaced before they are cut.
     // A query that matched only the value then finds no line to show -- the page is still listed.
-    val lines = logics.wikis.macros.MacroSecret.redact(content).split("""(\r\n|\n)+""").toSeq
+    val lines = logics.wikis.macros.MacroSecret.redact(content).splitLinesSkippingBlank().toSeq
     // Compiled once per page. It was once compiled per line, which on a common query meant one
     // compile for nearly every line of every page on the site.
     val pattern = s"(?i)${Regex.quote(q)}".r

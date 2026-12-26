@@ -2,9 +2,12 @@ package logics.wikis
 
 import com.aha00a.commons.Implicits._
 import logics.HtmlJson
+import logics.wikis.RenderLimit.LimitedPattern
+import logics.wikis.interpreters.InterpreterMarkdown
 import logics.wikis.macros.{MacroCopyable, MacroSecret}
 import models.ContextWikiPage
 
+import scala.collection.mutable
 import scala.collection.mutable.ArrayBuffer
 import scala.util.matching.Regex
 
@@ -30,8 +33,7 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
   // Wiki-like blocks (#!Quote, #!Table, #!Fold, #!Paper, #!Wiki, ...) re-render their body as wiki
   // and turn the backtick into a code span either way, so they are left exactly as before: pulling
   // the backtick here rather than in the nested render keeps their <p> wrapping and line breaks
-  // unchanged. #!Markdown is left alone too -- txtmark makes the same code span out of what it is
-  // handed.
+  // unchanged. #!Markdown is left alone too, except for its code blocks (literalParts).
   //
   // So the text is read once, left to right: a literal block's [[[...]]] is set aside untouched,
   // everything else (plain text and non-literal blocks) keeps having its backticks pulled. Backtick
@@ -76,12 +78,12 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
   }
 
   // What each span says, for where its HTML has no place.
-  private val textInScript = ArrayBuffer[(String, String)]()
+  private val textInScript = mutable.HashMap[String, String]()
 
   private def hold(html: String, text: String): String = {
     val key = getUniqueKey
-    arrayBuffer += key -> html
-    textInScript += key -> HtmlJson.inString(text)
+    arrayBuffer += key -> RenderLimit.made(html)
+    textInScript(key) = RenderLimit.made(HtmlJson.inString(text))
     key
   }
 
@@ -93,95 +95,99 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
    * 2026-12-26 the HTML went in there too: its quotes ended the string, and one whose text held
    * `</script>` ended the script, with whatever came after it read as markup.
    */
-  override def inject(s: String)(implicit wikiContext: ContextWikiPage): String = {
-    val scripts = regexScript.findAllMatchIn(s).map(m => (m.start, m.end)).toSeq
-    if (scripts.isEmpty) super.inject(s)
+  override def inject(s: String)(implicit wikiContext: ContextWikiPage): String =
+    if (arrayBuffer.isEmpty) s
     else {
-      val ends = 0 +: scripts.map(_._2)
-      val starts = scripts.map(_._1) :+ s.length
-      ends.zip(starts).map { case (from, until) => super.inject(s.substring(from, until)) }
-        .zipAll(scripts.map { case (from, until) => replaceKeys(s.substring(from, until), textInScript) }, "", "")
-        .map { case (outside, script) => outside + script }.mkString
+      val sb = new StringBuilder
+      var end = 0
+      for (script <- regexScript.findAllMatchIn(s)) {
+        sb.append(ExtractConvertInject.replaceKeys(s.substring(end, script.start))(extracted))
+        sb.append(ExtractConvertInject.replaceKeys(script.matched)(textInScript.get))
+        end = script.end
+      }
+      val rest = ExtractConvertInject.replaceKeys(s.substring(end))(extracted)
+      if (end == 0) rest else sb.append(rest).toString
     }
-  }
 }
 
 object ExtractConvertInjectBackQuote {
   // The reading of literal blocks below is the companion's, not the extractor's, so that
   // redactShortSecrets reads a page the way the extractor renders it: one partition for both.
-  private val regexDoubleBackquotePrefix = """``.+?``""".r
-  private val regexSingleBackquotePrefix = """`.+?`""".r
+  private val regexSpan = """``.+?``|`.+?`""".limited
   private val literalInterpreters = Set(
     "text", "vim", "wikisyntaxpreview", // shown verbatim
     "kanban", "gantt", "mermaid", "math", "html", "map", "graph", // handed on as source
   )
 
   // A script element, to its end or the text's: possessive, so that a long one takes no stack.
-  private val regexScript = """(?i)<script\b(?:[^<]|<(?!/script))*+""".r
+  private val regexScript = """(?i)<script\b(?:[^<]|<(?!/script))*+""".limited
 
   // The interpreter a [[[block]]] body reads as, matching how Interpreters/ShebangUtil resolve it:
   // a body with no shebang is Text, a body that has only directives (#!read etc.) is Wiki, otherwise
-  // the first shebang word. Which names keep their backticks literal, and why, is on the set above.
-  private def keepsBackticksLiteral(body: String): Boolean = {
-    val name =
-      if (!body.trim.startsWith("#!")) "text"
-      else {
-        val normalized = if (body.startsWith("\n#!")) body.substring(1) else body
-        normalized.linesIterator
-          .takeWhile(_.startsWith("#!"))
-          .map(_.substring(2))
-          .filterNot(_.startsWith("read"))
-          .filterNot(_.startsWith("write"))
-          .filterNot(_.startsWith("redirect"))
-          .filterNot(d => d == "var" || d.startsWith("var ") || d.startsWith("var\t"))
-          .flatMap(_.split("""\s+"""))
-          .find(_.nonEmpty)
-          .map(_.toLowerCase)
-          .getOrElse("wiki")
-      }
-    literalInterpreters.contains(name)
+  // the first shebang word.
+  private def interpreterOf(body: String): String =
+    if (!body.trim.startsWith("#!")) "text"
+    else {
+      val normalized = if (body.startsWith("\n#!")) body.substring(1) else body
+      normalized.linesIterator
+        .takeWhile(_.startsWith("#!"))
+        .map(_.substring(2))
+        .filterNot(_.startsWith("read"))
+        .filterNot(_.startsWith("write"))
+        .filterNot(_.startsWith("redirect"))
+        .filterNot(d => d == "var" || d.startsWith("var ") || d.startsWith("var\t"))
+        .flatMap(_.split("""\s+"""))
+        .find(_.nonEmpty)
+        .map(_.toLowerCase)
+        .getOrElse("wiki")
+    }
+
+  /**
+   * What of a [[[block]]] keeps its backticks: all of it for the ones named above, and of a #!Markdown
+   * its code blocks, whose fences are backticks themselves -- until 2026-12-26 the first two of a fence
+   * were taken for a span, and the block fell apart. The rest of a #!Markdown is pulled as a page's text
+   * is: a code span comes out as Markdown would make it, and a page may have a Copyable or a short
+   * Secret there, which Markdown would show.
+   */
+  private def literalParts(block: String): Seq[(Int, Int)] = {
+    val body = block.substring(3, block.length - 3)
+    interpreterOf(body) match {
+      case "markdown" =>
+        val start = 3 + directivesEnd(body)
+        InterpreterMarkdown.codeBlocks(block.substring(start, block.length - 3)).map { case (from, until) => (start + from, start + until) }
+      case name if literalInterpreters.contains(name) => Seq((0, block.length))
+      case _ => Seq.empty
+    }
   }
 
-  // Split s into (isLiteralBlock, text) runs. A literal block's [[[...]]] is its own run, verbatim,
-  // so its interior (backticks included) is untouched. Everything else -- plain text and non-literal
-  // blocks -- accumulates into non-block runs where extractBackQuotes pulls backticks exactly as when
-  // the whole document was scanned at once. A backtick span is single-line (the extract regexes
+  // Split s into (isLiteral, text) runs. What a block keeps literal (literalParts) is its own run,
+  // verbatim, so its backticks are untouched. Everything else -- plain text and the rest of the
+  // blocks -- accumulates into runs where extractBackQuotes pulls backticks exactly as when the
+  // whole document was scanned at once. A backtick span is single-line (the extract regexes
   // forbid a newline) and is stepped over so a [[[ inside it opens no block; a [[[ pairs with the
   // first following ]]], as ExtractConvertInjectInterpreter does.
   private def partitionLiteralBlocks(s: String): Seq[(Boolean, String)] = {
     val out = ArrayBuffer[(Boolean, String)]()
-    val sb = new StringBuilder
-    var i = 0
+    val span = regexSpan.matcher(s)
+    val lastClose = s.lastIndexOf("]]]")
     val n = s.length
+    var runStart = 0
+    var i = 0
     while (i < n) {
-      val c = s.charAt(i)
-      if (c == '`') {
-        val nl = s.indexOf('\n', i)
-        val line = s.substring(i, if (nl < 0) n else nl)
-        regexDoubleBackquotePrefix.findPrefixMatchOf(line)
-          .orElse(regexSingleBackquotePrefix.findPrefixMatchOf(line)) match {
-          case Some(m) => sb.append(line.substring(0, m.end)); i += m.end
-          case None => sb.append(c); i += 1
+      if (s.charAt(i) == '`') {
+        span.region(i, n)
+        i = if (span.lookingAt()) span.end else i + 1
+      } else if (i + 3 <= lastClose && s.startsWith("[[[", i)) {
+        val end = s.indexOf("]]]", i + 3) + 3
+        for ((from, until) <- literalParts(s.substring(i, end))) {
+          out += ((false, s.substring(runStart, i + from)))
+          out += ((true, s.substring(i + from, i + until)))
+          runStart = i + until
         }
-      } else if (c == '[' && s.startsWith("[[[", i)) {
-        val close = s.indexOf("]]]", i + 3)
-        if (close >= 0) {
-          val region = s.substring(i, close + 3)
-          if (keepsBackticksLiteral(s.substring(i + 3, close))) {
-            out += ((false, sb.toString)); sb.clear()
-            out += ((true, region))
-          } else {
-            sb.append(region) // non-literal block: pulled as before, backticks and all
-          }
-          i = close + 3
-        } else {
-          sb.append(c); i += 1
-        }
-      } else {
-        sb.append(c); i += 1
-      }
+        i = end
+      } else i += 1
     }
-    out += ((false, sb.toString))
+    out += ((false, s.substring(runStart)))
     out.toSeq
   }
 
@@ -193,8 +199,8 @@ object ExtractConvertInjectBackQuote {
   // the end is the span's closing backticks, not a Secret opening. The `s` counts only when what
   // precedes it is not an ASCII letter, digit or underscore, so `items``x``` stays Copyable; a
   // Hangul syllable does not count as one, so `비번s``x``` is a Secret.
-  private val regexDoubleBackquote = """(?<![A-Za-z0-9_])s``(.+?)``|``(.+?)``""".r
-  private val regexSingleBackquote = """`(.+?)`""".r
+  private val regexDoubleBackquote = """(?<![A-Za-z0-9_])s``(.+?)``|``(.+?)``""".limited
+  private val regexSingleBackquote = """`(.+?)`""".limited
 
   /**
    * The text with each short-form Secret's value replaced, Copyable spans and everything else

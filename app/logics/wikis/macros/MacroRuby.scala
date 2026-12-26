@@ -1,12 +1,13 @@
 package logics.wikis.macros
 
 import com.aha00a.commons.Implicits.RichString
+import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 
 import scala.util.matching.Regex
 
 object MacroRuby extends TraitMacro {
-  val regex: Regex = """^([^,]+),\s*([^,]+)$""".r
+  val regex: Regex = """^([^,]+),\s*([^,]+)$""".limited
 
   override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String = {
     argument match {

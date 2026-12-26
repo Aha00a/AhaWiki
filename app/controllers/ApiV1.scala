@@ -18,6 +18,7 @@ import logics.SearchSnippet
 import logics.SiteLogic
 import logics.wikis.PageLogic
 import logics.wikis.RawHtml
+import logics.wikis.RenderLimit
 import logics.wikis.RenderingMode
 import logics.wikis.WikiPermission
 import models.ContextWikiPage
@@ -157,15 +158,17 @@ class ApiV1 @Inject()(
               implicit val site: Site = SiteLogic.get(request.host)
               implicit val requestWrapper: RequestWrapper = RequestWrapper.forUser(user)
               implicit val contextWikiPage: ContextWikiPage = new ContextWikiPage(Seq(""), RenderingMode.Normal).holding(connection)
-              val result = logics.wikis.interpreters.InterpreterQuery.answer(spec)
-              Ok(Json.obj(
-                "total" -> Json.fromInt(result.total),
-                "show" -> Json.fromValues(spec.show.map(Json.fromString)),
-                "pages" -> Json.fromValues(result.rows.map(row => Json.obj(
-                  "name" -> Json.fromString(row.page),
-                  "values" -> Json.fromFields(row.values.toSeq.sortBy(_._1).map { case (prop, values) => prop -> Json.fromValues(values.map(Json.fromString)) }),
-                ))),
-              ))
+              RenderLimit.within {
+                val result = logics.wikis.interpreters.InterpreterQuery.answer(spec)
+                Ok(Json.obj(
+                  "total" -> Json.fromInt(result.total),
+                  "show" -> Json.fromValues(spec.show.map(Json.fromString)),
+                  "pages" -> Json.fromValues(result.rows.map(row => Json.obj(
+                    "name" -> Json.fromString(row.page),
+                    "values" -> Json.fromFields(row.values.toSeq.sortBy(_._1).map { case (prop, values) => prop -> Json.fromValues(values.map(Json.fromString)) }),
+                  ))),
+                ))
+              }(reason => JsonError(BadRequest, s"The query is too much to answer - $reason."))
             }
         }
       }
@@ -196,11 +199,11 @@ class ApiV1 @Inject()(
           Ok(Json.obj(
             "q" -> Json.fromString(q.trim),
             "truncated" -> Json.fromBoolean(truncated),
-            "pages" -> Json.fromValues(readable.map(r => Json.obj(
+            "pages" -> Json.fromValues(RenderLimit.whole(readable.map(r => Json.obj(
               "name" -> Json.fromString(r.name),
               "dateTime" -> Json.fromString(r.dateTime.toString),
               "snippet" -> Json.fromString(SearchSnippet.of(r.content, q)),
-            ))),
+            )))),
           ))
         }
       }

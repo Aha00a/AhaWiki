@@ -28,8 +28,6 @@ object Implicits {
     def toOption: Option[String] = if (s.isNullOrEmpty) None else Some(s)
     def getOrElse(rhs:String): String = toOption.getOrElse(rhs)
 
-    def containsIgnoreCase(rhs: String): Boolean = s.toLowerCase().contains(rhs.toLowerCase())
-
     def escapeHtml(): String = s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     def escapeHtmlAttribute(): String = s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll("\"", "&quot;")
     def escapeXml(): String = s
@@ -43,7 +41,9 @@ object Implicits {
     def padRight(len: Int, pad: String = " "): String = s.padTo(len, pad).mkString
 
     def toIntOrZero: Int = Try(s.toInt).toOption.getOrElse(0)
-    def toDoubleOrZero: Double = Try(s.toDouble).toOption.getOrElse(0)
+    // Not by way of an exception, as it was until 2026-12-26: a #!Map asks it of every place, and most
+    // words are no number.
+    def toDoubleOrZero: Double = Option(s).flatMap(_.toDoubleOption).getOrElse(0)
     def toBoolGenerously: Boolean = {
       import scala.util.matching.Regex
       if(s.isNullOrEmpty)
@@ -59,7 +59,13 @@ object Implicits {
 
     def splitLines(): Array[String] = s.split("""(\r\n|\n)""")
     def splitTabs(): Array[String] = s.split("""\t""")
-    def splitCommaIgnoreAroundWhitespace(): Array[String] = s.split("""\s*,\s*""")
+    /**
+     * The lines, each run of line breaks taken as one. The `++` is possessive, which takes no stack:
+     * java.util.regex calls itself for every turn of a group like this one, and with `+` some 3,000
+     * line breaks in a row overflowed it. That is an error Pekko ends the process for, and until
+     * 2026-12-26 a search that found such a page did.
+     */
+    def splitLinesSkippingBlank(): Array[String] = s.split("""(?:\r\n|\n)++""")
     def splitLinesSeq(): Seq[String] = s.splitLines().toSeq
     def splitTabsSeq(): Seq[String] = s.splitTabs().toSeq
   }

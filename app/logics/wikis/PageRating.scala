@@ -1,6 +1,7 @@
 package logics.wikis
 
 import com.aha00a.commons.Implicits._
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.interpreters.InterpreterSchema
 import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
@@ -72,7 +73,7 @@ object PageRating {
 
   val RatingValue: String = "ratingValue"
   private val BestRating = "bestRating"
-  private val Written = """^\d{1,3}(?:\.\d)?$""".r
+  private val Written = """^\d{1,3}(?:\.\d)?$""".limited
 
   /**
    * Whether the reader may set `page`'s rating: one of the site's admins, who may edit the page.
@@ -125,7 +126,7 @@ object PageRating {
    * The page's #!Schema blocks, found the way the renderer finds them (InterpreterWiki): code spans
    * set aside first, so a block written in backticks to show how one is written is not one.
    */
-  private def schemaBlocks(text: String): Seq[Block] = {
+  private def schemaBlocks(text: String): Seq[Block] = RenderLimit.whole {
     val interpreter = new ExtractConvertInjectInterpreter()
     interpreter.extract(new ExtractConvertInjectBackQuote().extract(text))
     interpreter.blocksWithLines.collect {
@@ -149,7 +150,7 @@ object PageRating {
    * nothing to rate, or the Rating block is written within a line, which is left to the editor
    * rather than guessed at.
    */
-  def rate(text: String, input: String): Either[String, Rated] = {
+  def rate(text: String, input: String): Either[String, Rated] = RenderLimit.within {
     // Each line with its own line break, so that what is not changed comes back byte for byte.
     val lines = text.split("(?<=\n)", -1).toVector
     def breakOf(line: String): String = if (line.endsWith("\r\n")) "\r\n" else if (line.endsWith("\n")) "\n" else ""
@@ -208,7 +209,7 @@ object PageRating {
         }
       }
     }
-  }
+  }(reason => Left(s"The page is too much to read - $reason."))
 
   /** The rating as a page holds it, or why `input` is not one. */
   private def normalize(input: String, best: BigDecimal): Either[String, String] = input.trim match {

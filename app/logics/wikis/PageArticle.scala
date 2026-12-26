@@ -2,6 +2,7 @@ package logics.wikis
 
 import logics.wikis.interpreters.InterpreterSchema
 import logics.wikis.interpreters.InterpreterWiki
+import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
 import models.PageContent
 import play.api.libs.json.JsObject
@@ -23,7 +24,7 @@ object PageArticle {
   def describesThePage(parseResult: InterpreterSchema.ParseResult): Boolean = parseResult.schemaClasses.exists(isArticle)
 
   /** What the page's Article block writes: `@type` and the properties, without page defaults. */
-  def properties(content: String)(implicit wikiContext: ContextWikiPage): Option[JsObject] = {
+  def properties(content: String)(implicit wikiContext: ContextWikiPage): Option[JsObject] = Interpreters.limited {
     val pageContent = PageContent(content)
     if (pageContent.redirect.isDefined) {
       None
@@ -36,5 +37,5 @@ object PageArticle {
         .flatMap(InterpreterSchema.toJsonLdObject(_))
         .map(_ - "@context")
     }
-  }
+  }(_ => None)
 }

@@ -1,6 +1,7 @@
 package logics.wikis.interpreters
 
 import logics.wikis.ExtractConvertInjectVariable
+import logics.wikis.RenderLimit.LimitedPattern
 import models.{ContextWikiPage, PageContent}
 
 // The content model shared by InterpreterPaper (print / A4 pages) and InterpreterSlide (screen
@@ -13,15 +14,15 @@ object PaperSlideCore {
 
   import models.tables.CalculatedLink
 
-  private val landscapeMarkerRe = """(?m)^\s*#!landscape[ \t]*$""".r
-  private val portraitMarkerRe  = """(?m)^\s*#!portrait[ \t]*$""".r
+  private val landscapeMarkerRe = """(?m)^\s*#!landscape[ \t]*$""".limited
+  private val portraitMarkerRe  = """(?m)^\s*#!portrait[ \t]*$""".limited
   // The speaker-notes separator: a line of exactly `???` (remark.js's spelling). Only Slide asks for
   // it; for Paper the line is text like any other.
-  private val notesMarkerRe     = """(?m)^\?\?\?[ \t]*$""".r
+  private val notesMarkerRe     = """(?m)^\?\?\?[ \t]*$""".limited
   // `#!class a b`: classes for this one slide's <section>. Slide's alone, like `???`. `[ \t]*` rather
   // than `\s*` at the start, so the match never takes the line break before it and the slide's
   // lines keep their numbers.
-  private val classMarkerRe     = """(?m)^[ \t]*#!(class(?:[ \t][^\n]*)?)$""".r
+  private val classMarkerRe     = """(?m)^[ \t]*#!(class(?:[ \t][^\n]*)?)$""".limited
 
   // One rendered page/slide: its zero-based index, its 1-based number and the total (the same
   // {{pageNo}} / {{pageTotal}} Paper exposes as variables), the orientation its per-chunk marker

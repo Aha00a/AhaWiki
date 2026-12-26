@@ -1,6 +1,7 @@
 package logics.wikis.macros
 
 import logics.wikis.PageNameUrl
+import logics.wikis.RenderLimit.LimitedPattern
 import com.aha00a.commons.Implicits._
 import models.ContextWikiPage
 import models.tables.Site
@@ -15,7 +16,7 @@ object MacroPercentLinkTitle extends TraitMacro {
    * held it into an Argument Error. The title is quoted and holds no quote, which is what keeps
    * the last `, "` unambiguous.
    */
-  val regex: Regex = """([^,\s]+),\s*(.+?),\s*"([^"]*)"""".r
+  val regex: Regex = """([^,\s]+),\s*(.+?),\s*"([^"]*)"""".limited
 
   override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String =
     render(argument, link => resolveLink(link)).getOrElse(argumentError(argument))
@@ -50,7 +51,7 @@ object MacroPercentLinkTitle extends TraitMacro {
        |    <span>${title.escapeHtml()}</span>""".stripMargin
   }
 
-  private val twinLinkRegex: Regex = """([^:]+):(.+)""".r
+  private val twinLinkRegex: Regex = """([^:]+):(.+)""".limited
 
   private[macros] case class ResolvedLink(href: String, displayLink: String, external: Boolean)
 

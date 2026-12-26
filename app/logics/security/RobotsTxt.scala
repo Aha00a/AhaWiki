@@ -86,9 +86,13 @@ object RobotsTxt {
 
   // A contact address, which crawlers put in their User-Agent: `+https://…/crawler`, `+http://…/bot.html`,
   // `+claudebot@anthropic.com`. Its words are not names -- ChatGPT-User's ends in `openai.com/bot`.
-  private val Address: Regex = """[^\s;(),]*(?:://|@|www\.)[^\s;(),]*""".r
+  private def isAddress(run: String): Boolean = run.contains("://") || run.contains("@") || run.contains("www.")
+  // Each of these goes over the text once, however long it is, because every request is read here,
+  // before anything else, and a header may be 8,000 characters. Until 2026-12-26 one pattern looked for
+  // an address from every character on, `[^\s;(),]*(?:://|@|www\.)[^\s;(),]*`, and a User-Agent of that
+  // length with no address in it took a second and a half of the processor.
+  private val Run: Regex = """[^\s;(),]+""".r
   private val Word: Regex = """[A-Za-z0-9_-]+""".r
-  private val Versioned: Regex = """([A-Za-z0-9_-]+)/""".r
   private val Compatible: Regex = """(?i)\bcompatible\b""".r
 
   /**
@@ -98,7 +102,7 @@ object RobotsTxt {
    * phone, whose maker's name ends in "bot".
    */
   def names(userAgent: String): Seq[String] = {
-    val text = Address.replaceAllIn(userAgent, " ")
+    val text = Run.replaceSomeIn(userAgent, run => if (isAddress(run.matched)) Some(" ") else None)
     val outside = new StringBuilder
     val comments = Seq.newBuilder[String]
     val comment = new StringBuilder
@@ -115,7 +119,7 @@ object RobotsTxt {
     if (comment.nonEmpty) comments += comment.toString
     Word.findAllIn(outside.toString).toSeq ++ comments.result().flatMap { inside =>
       if (Compatible.findFirstIn(inside).isDefined) Word.findAllIn(inside).toSeq
-      else Versioned.findAllMatchIn(inside).map(_.group(1)).toSeq
+      else Word.findAllMatchIn(inside).filter(word => inside.startsWith("/", word.end)).map(_.matched).toSeq
     }
   }
 

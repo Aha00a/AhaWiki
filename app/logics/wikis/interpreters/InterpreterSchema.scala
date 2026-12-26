@@ -5,6 +5,8 @@ import com.aha00a.commons.utils.DateTimeUtil
 import com.aha00a.commons.utils.EnglishCaseConverter
 import com.aha00a.commons.utils.Hangul
 import com.aha00a.commons.utils.UriUtil
+import logics.wikis.RenderLimit
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.RenderingMode
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import logics.wikis.macros.MacroAttachment
@@ -49,10 +51,19 @@ object InterpreterSchema extends TraitInterpreter {
     pageContent
   }
 
+  // What a block's cells, links and classes cost, in RenderLimit's characters. A link is read back
+  // as XML and written again, a cell is looked at a dozen times, and the editor's preview goes over
+  // schema.org's whole tree for each class the block names.
+  private val CostOfCell = 300
+  private val CostOfLink = 300
+  private val CostOfClass = 5000
+
   def parse(pageContent: PageContent): ParseResult = {
-    val schemaClasses: Seq[String] = pageContent.argument.filter(_.isNotNullOrEmpty)
+    // A class named twice is one class: it is stored once, and its link would be drawn twice.
+    val schemaClasses: Seq[String] = pageContent.argument.filter(_.isNotNullOrEmpty).distinct
     val contentLines: Seq[String] = pageContent.content.splitLinesSeq().filter(_.isNotNullOrEmpty).filterNot(_.startsWith("#"))
     val seqSeqField: Seq[Seq[String]] = contentLines.map(_.splitTabsSeq().filter(_.isNotNullOrEmpty)).filter(_.nonEmpty)
+    RenderLimit.spend(seqSeqField.map(_.size.toLong).sum * CostOfCell)
     ParseResult(schemaClasses, seqSeqField)
   }
 
@@ -74,7 +85,7 @@ object InterpreterSchema extends TraitInterpreter {
   // locationCreated starts with Location rather than ending with it, so until 2026-12-20 it was a
   // plain link: a work's places had a map where it was set and none where it was shot.
   private val locationKeys = Set("address", "geo", "location", "foundingLocation", "birthPlace", "locationCreated")
-  private val attachmentMacroRegex: Regex = """^\[\[Attachment\((.*)\)]]$""".r
+  private val attachmentMacroRegex: Regex = """^\[\[Attachment\((.*)\)]]$""".limited
 
   /** `same`: the pair holds the same values, drawn once with both properties (mapSame). */
   case class DisplayField(key: String, values: Seq[String], pairKey: Option[String] = None, pairValues: Seq[String] = Seq.empty, same: Boolean = false)
@@ -240,10 +251,15 @@ object InterpreterSchema extends TraitInterpreter {
     if (Hangul.containsKo(v)) expandAddress(v).map(_.mkString(" ")) else Seq(v)
 
   private def mapAndWrapLink(v: String, pageNameSet: Set[String])(implicit contextWikiPage: ContextWikiPage): scala.xml.NodeSeq =
-    XML.loadString(AhaMarkLink(v).toHtmlString(pageNameSet))
+    mapAndWrapLink(AhaMarkLink(v), pageNameSet)
 
-  private def mapAndWrapLink(link: AhaMarkLink, pageNameSet: Set[String]): scala.xml.NodeSeq =
+  private def mapAndWrapLink(link: AhaMarkLink, pageNameSet: Set[String]): scala.xml.NodeSeq = {
+    RenderLimit.spend(CostOfLink)
     XML.loadString(link.toHtmlString(pageNameSet))
+  }
+
+  private def spaced(nodes: Seq[scala.xml.NodeSeq]): scala.xml.NodeSeq =
+    nodes.zipWithIndex.flatMap { case (node, 0) => node; case (node, _) => scala.xml.Text(" ") ++ node }
 
   private def renderAttachmentMacro(v: String)(implicit wikiContext: ContextWikiPage): scala.xml.NodeSeq =
     attachmentMacroArgument(v)
@@ -268,8 +284,6 @@ object InterpreterSchema extends TraitInterpreter {
       case Right(line) =>
         // Each part kept whole, a line breaking only between them (OpeningHours.PartClass).
         def part(text: String): scala.xml.Elem = <span class={logics.wikis.OpeningHours.PartClass}>{text}</span>
-        def spaced(nodes: Seq[scala.xml.NodeSeq]): scala.xml.NodeSeq =
-          nodes.zipWithIndex.flatMap { case (node, 0) => node; case (node, _) => scala.xml.Text(" ") ++ node }
         val hours = logics.wikis.OpeningHours.drawn(line).map { case (v, labels) => <span property={property} content={v}>{spaced(labels.map(part))}</span>: scala.xml.NodeSeq }
         <dd class="schemaFieldValue">{spaced(part(line.days) +: hours)}</dd>
     }
@@ -284,7 +298,7 @@ object InterpreterSchema extends TraitInterpreter {
     val baseUrl: Option[String] = Option(wikiContext.requestWrapper.host).filter(_.isNotNullOrEmpty).map(host => s"https://$host")
     val pageUrl: Option[String] = baseUrl.map(base => s"$base/w/${logics.wikis.PageNameUrl.encode(wikiContext.name)}")
 
-    val seqPropertyUsed: Seq[String] = parseResult.seqSeqField.flatMap(_.headOption)
+    val propertiesUsed: Set[String] = parseResult.seqSeqField.flatMap(_.headOption).toSet
     // Asked only of a Rating block: every other block of every page would ask for nothing.
     lazy val canRate: Boolean = wikiContext.withConnection { implicit connection => logics.wikis.PageRating.canRate(wikiContext.name) }
 
@@ -295,10 +309,8 @@ object InterpreterSchema extends TraitInterpreter {
             <div class="error">Schema class is required.</div>
           } else {
             // One link per class, so both are reachable from the page that declares them.
-            parseResult.schemaClasses.map(schemaClass =>
-              scala.xml.XML.loadString(logics.CalculatedSchemaOrg.getSchemaClass(schemaClass).toAhaMarkLink.toHtmlString(pageNameSet)): scala.xml.NodeSeq
-            ).reduce((a, b) => a ++ scala.xml.Text(" ") ++ b)}
-          }
+            spaced(parseResult.schemaClasses.map(schemaClass => mapAndWrapLink(logics.CalculatedSchemaOrg.getSchemaClass(schemaClass).toAhaMarkLink, pageNameSet)))
+          }}
         </h5>
         <div class="schemaFields">
           {
@@ -318,9 +330,9 @@ object InterpreterSchema extends TraitInterpreter {
                       tail.zip(field.pairValues).map {
                         case (v1, v2) =>
                           <dd class="schemaFieldValue schemaFieldValuePair">
-                            <span property={key}>{XML.loadString(AhaMarkLink(v1).toHtmlString(pageNameSet))}</span>
+                            <span property={key}>{mapAndWrapLink(v1, pageNameSet)}</span>
                             <span class="pairSeparator"> / </span>
-                            <span property={pairKey}>{XML.loadString(AhaMarkLink(v2).toHtmlString(pageNameSet))}</span>
+                            <span property={pairKey}>{mapAndWrapLink(v2, pageNameSet)}</span>
                           </dd>
                       }
                     case None if key == logics.wikis.OpeningHours.Key =>
@@ -340,7 +352,7 @@ object InterpreterSchema extends TraitInterpreter {
                         case v if imageKeys.contains(key) =>
                           <dd class="schemaFieldValue schemaFieldImage" property={property}><img src={normalizeUrlValue(v, baseUrl)} alt={s"${wikiContext.name} $key"}></img></dd>
                         case v if urlKeys.contains(key) =>
-                          <dd class="schemaFieldValue" property={property}>{XML.loadString(AhaMarkLink(normalizeUrlValue(v, baseUrl)).toHtmlString(pageNameSet))}</dd>
+                          <dd class="schemaFieldValue" property={property}>{mapAndWrapLink(normalizeUrlValue(v, baseUrl), pageNameSet)}</dd>
                         // A page's own rating: a number, and for a reader who may edit the page something to press.
                         // Until 2026-12-18 it went to the last case and was a link to a page called 9.0.
                         case v if key == logics.wikis.PageRating.RatingValue && logics.wikis.PageRating.isRating(parseResult) =>
@@ -353,7 +365,7 @@ object InterpreterSchema extends TraitInterpreter {
                           <dd class="schemaFieldValue schemaFieldText" property={property}>{v}</dd>
                         case v if isDateKey(key) =>
                           <dd class="schemaFieldValue" property={property}>
-                            {XML.loadString(AhaMarkLink(v).toHtmlString(pageNameSet))}
+                            {mapAndWrapLink(v, pageNameSet)}
                             <span class="datePeriod">({MacroPeriod.toHtmlString(v)})</span>
                           </dd>
                         // A country's code is a link to the country, not a map: Google Maps reads `KR` as
@@ -434,6 +446,7 @@ object InterpreterSchema extends TraitInterpreter {
       case RenderingMode.Normal =>
         scala.xml.NodeSeq.Empty
       case RenderingMode.Preview =>
+        RenderLimit.spend(CostOfClass.toLong * parseResult.schemaClasses.size)
         // Recommendations come from every declared class, deduplicated: a page typed as both a
         // program and its source should be offered the properties of both.
         val recommendedProperties = if (parseResult.hasClass) {
@@ -442,7 +455,7 @@ object InterpreterSchema extends TraitInterpreter {
             parseResult.schemaClasses.flatMap(CalculatedSchemaOrg.selectPropCountWhereCls)
           }
           listPropCount
-            .filterNot(pc => seqPropertyUsed.contains(pc.prop))
+            .filterNot(pc => propertiesUsed.contains(pc.prop))
             .groupMapReduce(_.prop)(_.cnt)(_ + _)
             .toSeq
             .sortBy { case (prop, cnt) => (-cnt, prop) }
@@ -460,7 +473,7 @@ object InterpreterSchema extends TraitInterpreter {
               {logics.CalculatedSchemaOrg.getHtmlTree(schemaClass)}
               {
                 if(logics.CalculatedSchemaOrg.mapClass.isDefinedAt(schemaClass)) {
-                  <div>{logics.CalculatedSchemaOrg.getHtmlProperties(schemaClass, seqPropertyUsed)}</div>
+                  <div>{logics.CalculatedSchemaOrg.getHtmlProperties(schemaClass, propertiesUsed)}</div>
                 } else {
 
                 }
@@ -476,16 +489,12 @@ object InterpreterSchema extends TraitInterpreter {
     <div class="schema InterpreterSchema" style={pageColor.map(c => scala.xml.Text(s"--page-color: $c"))} data-page-color={pageColor.map(scala.xml.Text(_))}>{dl}{jsonLdScript.getOrElse(scala.xml.NodeSeq.Empty)}{preview}</div>.toString()
   }
 
+  /** An address's steps, the widest first, each as its words: `서울특별시`, `서울특별시 마포구`, … */
   def expandAddress(v: String): Seq[Seq[String]] = {
-    v.split("\\s+")
-      .filter(_.isNotNullOrEmpty)
-      .indices
-      .map(i => v
-        .split("\\s+")
-        .filter(_.isNotNullOrEmpty)
-        .take(i + 1)
-        .toSeq
-      )
+    val words = v.split("\\s+").toSeq.filter(_.isNotNullOrEmpty)
+    // Each step holds the ones before it, so together they are as long as the square of the address.
+    RenderLimit.spend(words.scanLeft(0L)(_ + _.length + 1).sum)
+    words.indices.map(i => words.take(i + 1))
   }
 
   override def toSeqLink(content: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = Seq()
@@ -511,6 +520,7 @@ object InterpreterSchema extends TraitInterpreter {
     // only under whichever was written first. cls is part of the key, so the copies do not collide.
     // A block with no class keeps producing its one empty-class row, as before.
     val seqSchemaClass: Seq[String] = if (parseResult.hasClass) parseResult.schemaClasses else Seq("")
+    RenderLimit.spend(seqSchemaClass.size.toLong * (1 + seqKeyValue.size) * CostOfCell)
     seqSchemaClass.flatMap(schemaClass =>
       CalculatedSchemaOrg(wikiContext.name, schemaClass, "", s"schema:$schemaClass") +:
         seqKeyValue.map { case (key, value) => CalculatedSchemaOrg(wikiContext.name, schemaClass, key, value) }

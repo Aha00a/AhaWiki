@@ -25,6 +25,9 @@ class ImplicitsSpec extends AnyFreeSpec {
     "toDoubleOrZero" in {
       assert("aa".toDoubleOrZero === 0)
       assert("10".toDoubleOrZero === 10)
+      assert(" -1.5e1 ".toDoubleOrZero === -15)
+      assert("".toDoubleOrZero === 0)
+      assert((null: String).toDoubleOrZero === 0)
     }
 
     "toBoolGenerously" in {
@@ -47,6 +50,14 @@ class ImplicitsSpec extends AnyFreeSpec {
       assert("True".toBoolGenerously)
       assert("TRUE".toBoolGenerously)
 
+    }
+
+    // One turn of the pattern's group for each line break: with a `+` in it, a hundred thousand took
+    // more stack than a thread has.
+    "splitLinesSkippingBlank" in {
+      assert("a\n\r\n\nb\nc\n".splitLinesSkippingBlank().toSeq === Seq("a", "b", "c"))
+      assert(s"a${"\n" * 100000}b${"\r\n" * 100000}c".splitLinesSkippingBlank().toSeq === Seq("a", "b", "c"))
+      assert("\na".splitLinesSkippingBlank().toSeq === Seq("", "a"))
     }
 
     "escapeXml" in {

@@ -1,6 +1,7 @@
 package logics.wikis.interpreters.ahaMark
 
 import com.aha00a.commons.Implicits._
+import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 
 case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = false)(implicit wikiContext: ContextWikiPage) extends AhaMark {
@@ -168,10 +169,10 @@ object AhaMarkLink {
   // Here rather than in each link: building the country set once per link was 6% of a render's
   // time (2026-10-07).
   private val iso3166Alpha2CodeSet: Set[String] = java.util.Locale.getISOCountries.toSet
-  private val regexAlpha2 = """[A-Z]{2}""".r
+  private val regexAlpha2 = """[A-Z]{2}""".limited
   /** A country's two-letter code, `KR`: the kind a link draws a flag for. */
   def isIso3166Alpha2(code: String): Boolean = regexAlpha2.matches(code) && iso3166Alpha2CodeSet.contains(code)
-  private val regexSubdivision = """([A-Z]{2})-[A-Z0-9]{1,3}""".r
+  private val regexSubdivision = """([A-Z]{2})-[A-Z0-9]{1,3}""".limited
   /** A country's code or one of its parts' (ISO 3166-2, `US-NY`): a place a map cannot look up by name. */
   def isIso3166Code(code: String): Boolean = code match {
     case regexSubdivision(country) => isIso3166Alpha2(country)
@@ -189,7 +190,7 @@ object AhaMarkLink {
     case Some(m) => (uri.substring(0, m.start), m.matched)
     case None => (uri, "")
   }
-  private val regexAnchorOrQuery = """#.+$|\?(?=[^#]*=).*$""".r
+  private val regexAnchorOrQuery = """#.+$|\?(?=[^#]*=).*$""".limited
 
   /**
    * Whether a link written with `name` goes to the page of that very name, and not to an address, to
@@ -209,6 +210,6 @@ object AhaMarkLink {
   def runsScript(uri: String): Boolean =
     regexScheme.findPrefixMatchOf(uri.replaceAll("""[\t\n\r]""", "").dropWhile(_ <= ' '))
       .exists(m => scriptSchemes.contains(m.group(1).toLowerCase))
-  private val regexScheme = """([a-zA-Z][a-zA-Z0-9+.-]*):""".r
+  private val regexScheme = """([a-zA-Z][a-zA-Z0-9+.-]*):""".limited
   private val scriptSchemes = Set("javascript", "vbscript", "data")
 }

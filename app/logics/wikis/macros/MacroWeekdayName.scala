@@ -3,13 +3,14 @@ package logics.wikis.macros
 import java.time.LocalDate
 import java.time.format.TextStyle
 
+import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 
 import scala.util.Try
 import scala.util.matching.Regex
 
 object MacroWeekdayName extends TraitMacro {
-  val regex: Regex = """^(\d{4}-\d{2}-\d{2})$""".r
+  val regex: Regex = """^(\d{4}-\d{2}-\d{2})$""".limited
 
   @scala.annotation.tailrec
   override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String = argument match {

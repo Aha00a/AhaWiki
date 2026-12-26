@@ -19,7 +19,7 @@ object MacroPeriod extends TraitMacro {
   def doToHtmlString(argument: String)(implicit localDateNow: LocalDate = LocalDate.now()): String = {
     argument
       .toOption
-      .map(_.trim.split("""\s*,\s*""").toSeq.filter(_.isNotNullOrEmpty))
+      .map(_.split(",").toSeq.map(_.trim).filter(_.isNotNullOrEmpty))
       .getOrElse(Seq[String]())
       .flatMap(v => LocalDateUtil.tryParseWithPrecision(v))
     match {

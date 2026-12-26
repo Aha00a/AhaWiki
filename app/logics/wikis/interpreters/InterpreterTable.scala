@@ -5,6 +5,8 @@ import java.math.{BigDecimal => JBigDecimal, RoundingMode}
 
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.Using
+import logics.wikis.RenderLimit
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.TablesorterMarkup
 import models.{PageContent, ContextWikiPage}
 import org.supercsv.io.CsvListReader
@@ -18,13 +20,13 @@ object InterpreterTable extends TraitInterpreter {
 
   import models.tables.CalculatedLink
 
-  val regexShebang: Regex = """([ct]sv)(?:\s+(\d+)(?:\s+(\d+))?)?(?:\s+(.+))?""".r
+  val regexShebang: Regex = """([ct]sv)(?:\s+(\d+)(?:\s+(\d+))?)?(?:\s+(.+))?""".limited
 
-  private val regexCssClassToken: Regex = """^[A-Za-z0-9_-]+$""".r
-  private val regexBlockHeading: Regex = """^(={1,6})(>)?\s+.+""".r
-  private val regexBlockHr: Regex = """^[-=]{4,}$""".r
-  private val regexBlockList: Regex = """^\s+([*-]|\S+\.)\s+.+""".r
-  private val regexBlockHtmlLine: Regex = """^\s*</?(Columns|div|span)(?:\s+[^>]*)?>\s*$""".r
+  private val regexCssClassToken: Regex = """^[A-Za-z0-9_-]+$""".limited
+  private val regexBlockHeading: Regex = """^(={1,6})(>)?\s+.+""".limited
+  private val regexBlockHr: Regex = """^[-=]{4,}$""".limited
+  private val regexBlockList: Regex = """^\s+([*-]|\S+\.)\s+.+""".limited
+  private val regexBlockHtmlLine: Regex = """^\s*</?(Columns|div|span)(?:\s+[^>]*)?>\s*$""".limited
   private val defaultCellValue = ""
 
   // A cell that holds a number, as a spreadsheet writes one: an optional sign, an optional
@@ -40,7 +42,7 @@ object InterpreterTable extends TraitInterpreter {
   // Unicode minus (U+2212) is not a sign here -- tablesorter would drop it and sort −3 as 3 --
   // and why a sign and parentheses cannot both appear: "-(1,234)" is text to that parser.
   // test/table.number-contract.test.mjs runs that parser over test/table-number-spellings.tsv.
-  private val regexNumber: Regex = """^(?:([+\-])|(\())?[$€£¥₩]?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(\))?(?:\s*[\p{L}%‰℃°]{1,8})?$""".r
+  private val regexNumber: Regex = """^(?:([+\-])|(\())?[$€£¥₩]?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(\))?(?:\s*[\p{L}%‰℃°]{1,8})?$""".limited
 
   // What a numeric column may hold besides numbers and stay numeric: nothing, or the mark a
   // spreadsheet leaves for "no value" -- "#N/A" is what Excel pastes for a lookup that found
@@ -62,7 +64,7 @@ object InterpreterTable extends TraitInterpreter {
     /** `Revenue`: the columns whose first header row says this, case aside. */
     case class Header(written: String) extends ScaleColumns
 
-    private val regexSpan: Regex = """(\d+)-(\d+)""".r
+    private val regexSpan: Regex = """(\d+)-(\d+)""".limited
 
     def of(written: String): ScaleColumns = written match {
       case "all" => All
@@ -338,6 +340,8 @@ object InterpreterTable extends TraitInterpreter {
     def of(shebang: Shebang, rows: Seq[Seq[String]]): Columns = {
       val body = rows.drop(shebang.thRow)
       val width = rows.map(_.size).maxOption.getOrElse(0)
+      // Each column is gone through whole, down the rows that do not reach it too.
+      RenderLimit.spend(width.toLong * rows.size)
       def bodyCells(columnIndex: Int): Seq[String] = body.map(row => normalizeCell(row.getOrElse(columnIndex, defaultCellValue)))
       val numeric = (shebang.thColumn until width).filter(columnIndex => isNumericColumn(bodyCells(columnIndex)))
 
@@ -443,7 +447,7 @@ object InterpreterTable extends TraitInterpreter {
       // The cache is keyed by the cell's text, so it holds what the text becomes -- the inner
       // HTML -- and not the <td>, whose class and bar depend on the column the cell is in.
       val cellHtmlCache = scala.collection.mutable.HashMap.empty[String, String]
-      def cachedCellToHtml(cell: String): String = cellHtmlCache.getOrElseUpdate(normalizeCell(cell), cellToHtml(cell))
+      def cachedCellToHtml(cell: String): String = RenderLimit.made(cellHtmlCache.getOrElseUpdate(normalizeCell(cell), cellToHtml(cell)))
       val columns = Columns.of(shebang, rows)
 
       rows.zipWithIndex.foreach { case (row, rowIndex) =>
@@ -478,10 +482,13 @@ object InterpreterTable extends TraitInterpreter {
     }.getOrElse("""Error: invalid table options. Use <code>#!table tsv [thRow] [thColumn] [bar=all] [classes]</code>.""")
   }
 
+  /** One cell read, in RenderLimit's characters; what it becomes is counted where it is made. */
+  private val CostOfCell = 50L
+
   def convert(reader: CsvListReader): Seq[Seq[String]] = {
     Iterator.continually(reader.read())
       .takeWhile(_ != null)
-      .map(_.asScala.toSeq)
+      .map { row => RenderLimit.spend(CostOfCell * row.size); row.asScala.toSeq }
       .toSeq
   }
 

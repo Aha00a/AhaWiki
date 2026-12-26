@@ -108,13 +108,12 @@ class ExtractConvertInjectInterpreter() extends ExtractConvertInject {
   override def convert(s: String)(implicit wikiContext: ContextWikiPage): String = Interpreters.toHtmlString(withInterpreter(s))
 
   override def inject(s: String)(implicit wikiContext: ContextWikiPage): String = {
-    if (arrayBuffer.isEmpty) return s
-    val revision = PartialEdit.revision
-    replaceKeys(s, arrayBuffer.map { case (key, value) =>
+    lazy val revision = PartialEdit.revision
+    injectEach(s) { (key, value) =>
       val converted = convert(value)
       val maybeInterpreter = Interpreters.getInterpreter(withInterpreter(value))
 
-      val withMeta = chunkMap.get(key) match {
+      chunkMap.get(key) match {
         case Some(chunk) =>
           val lineEndExclusive = chunk.lineEnd + 1
           val editUrl = PartialEdit.editUrl(revision, chunk.lineStart, lineEndExclusive)
@@ -129,8 +128,7 @@ class ExtractConvertInjectInterpreter() extends ExtractConvertInject {
         case None =>
           converted
       }
-      key -> withMeta
-    })
+    }
   }
 
   def extractLink()(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = {

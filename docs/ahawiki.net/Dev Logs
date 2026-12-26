@@ -37,6 +37,14 @@ sudo awk '/Unexpected exception\[NoSuchElementException/{f=1;next}
   | sort | uniq -c | sort -rn
 ]]]
 
+=== 그리기 한도에 걸린 페이지
+
+한도를 넘은 그리기는 `Too much to draw on page '…'`(WARN)를, 한도의 4분의 1을 넘게 쓰고 끝난 그리기는 `Much to draw on page '…'`(INFO)를 무엇을 얼마나 썼는지와 함께 남긴다(2026-12-26). 한도와 까닭은 [Dev Page] «한 번 그리는 데 쓸 수 있는 것».
+
+[[[#!Vim bash
+sudo grep -h 'uch to draw on page' application-*.log | tail -20
+]]]
+
 === 접근 로그의 상태 칸으로 세기
 
 애플리케이션까지 간 요청은 `FilterAccessLog` 가 한 줄씩 적는다 — 걸린 시간, 메서드, 상태, 주소, URL, 브라우저를 탭으로 나눠서. 400 이상은 전부, 그 밖은 표본만(`AhaWiki.accessLog.sampleRate`) 적고, `/public/`·`/assets/` 는 적지 않는다. 400 이상 가운데 하나만 표본으로 적는다 — 스스로 크롤러라 밝힌 User-Agent 가 robots.txt 가 막은 주소를 요청해 받은 403 이다(2026-12-21, [Dev BotDetection] «robots.txt»). 같은 것이 `AccessLog` 표에도 한 행씩 들어가고(3xx 는 넣지 않는다), 관리 화면의 AccessLog 가 그 표를 읽는다.

@@ -1,5 +1,6 @@
 package logics.wikis.macros
 
+import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 
 import scala.util.matching.Regex
@@ -7,7 +8,7 @@ import scala.util.matching.Regex
 object MacroColorCode extends TraitMacro {
   // The eight-digit form is taken with or without `#`. Until 2026-09-12 it was taken only
   // without, and a CSS colour needs the `#`, so its swatch came out empty; the `#` is added.
-  private val regexColorCodeSharpHex: Regex = """^(#[0-9A-Fa-f]{3}|#[0-9A-Fa-f]{4}|#[0-9A-Fa-f]{6}|#?[0-9A-Fa-f]{8})$""".r
+  private val regexColorCodeSharpHex: Regex = """^(#[0-9A-Fa-f]{3}|#[0-9A-Fa-f]{4}|#[0-9A-Fa-f]{6}|#?[0-9A-Fa-f]{8})$""".limited
 
   // CSS's colour functions (2026-11-18): rgb() and hsl() with their -a forms, oklch() and the
   // other spaces the browser draws, hwb(), lab(), lch(), oklab(). Inside the parentheses only
@@ -19,7 +20,7 @@ object MacroColorCode extends TraitMacro {
   // why the function's closing parenthesis gets through.
   private val number = """[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?(?:%|deg|rad|grad|turn)?"""
   private val regexColorFunction: Regex =
-    s"""(?i)^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\(\\s*((?:$number|none)(?:\\s*[,/]?\\s*(?:$number|none))*)\\s*\\)$$""".r
+    s"""(?i)^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\(\\s*((?:$number|none)(?:\\s*[,/]?\\s*(?:$number|none))*)\\s*\\)$$""".limited
 
   override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String = {
     argument.trim match {

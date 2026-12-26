@@ -5,6 +5,7 @@ import com.aha00a.commons.Implicits._
 import logics.AhaWikiCache
 import logics.ApplicationConf
 import logics.SiteLogic
+import logics.wikis.RenderLimit
 import logics.wikis.WikiPermission
 import models.ContextWikiPage
 import models.WikiActors
@@ -43,10 +44,10 @@ controllerComponents: ControllerComponents,
       .map(q => logics.wikis.ReadablePages.search(models.tables.Page.pageSearch(q, _), SearchResult.MaxPages, wikiPermission.isReadable))
       .getOrElse((Seq.empty, false))
     val seq: Seq[SearchResultSummary] = q.toOption.map(q =>
-      readable
+      RenderLimit.whole(readable
         .partition(_.name == q)
         .concat()
-        .map(_.summarise(q))
+        .map(_.summarise(q)))
     ).getOrElse(Seq.empty)
 
     Ok(views.html.Search.search(q, seq, moreThanShown)).withHeaders("X-Robots-Tag" -> "noindex, follow")

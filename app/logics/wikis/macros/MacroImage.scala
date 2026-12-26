@@ -1,13 +1,14 @@
 package logics.wikis.macros
 
 import com.aha00a.commons.Implicits._
+import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 
 import scala.util.matching.Regex
 
 object MacroImage extends TraitMacro {
   private val fallbackImagePath: String = "/assets/img/attachmentFallback.svg"
-  private val regexWidth: Regex = """(.+),\s*(\d+(px|%)?)$""".r
+  private val regexWidth: Regex = """(.+),\s*(\d+(px|%)?)$""".limited
 
   private def imageTag(src: String, alt: String, widthOption: Option[String]): String = {
     val href = src.escapeHtmlAttribute()

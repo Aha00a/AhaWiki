@@ -2,13 +2,14 @@ package logics.wikis.macros
 
 import com.aha00a.commons.Implicits._
 import logics.AttachmentLogic
+import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 
 import scala.util.matching.Regex
 
 object MacroAttachment extends TraitMacro {
   private val fallbackImagePath: String = "/assets/img/attachmentFallback.svg"
-  private val regexWidth: Regex = """(.+),\s*(\d+(px|%)?)$""".r
+  private val regexWidth: Regex = """(.+),\s*(\d+(px|%)?)$""".limited
   private val attachmentRoot: String = AttachmentLogic.Root
   private val imageExtensions: Set[String] = Set(
     "png",
@@ -67,7 +68,7 @@ object MacroAttachment extends TraitMacro {
   }
 
   /** An Attachment macro anywhere in a page's text; its group is the whole argument, width and all. */
-  val regexInText: Regex = """(?is)\[\[Attachment\((.*?)\)]]""".r
+  val regexInText: Regex = """(?is)\[\[Attachment\((.*?)\)]]""".limited
 
   /**
    * Whether a page's text still names one of its attachments, in which case

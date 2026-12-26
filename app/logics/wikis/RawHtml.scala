@@ -10,7 +10,7 @@ import scala.collection.mutable
 
 /**
  * HTML a page's author writes for the page to put out as written: `[[Html(...)]]`, a `#!Html`
- * block, and a `#!Markdown` block, whose txtmark hands on any HTML in it and a link to any address.
+ * block, and a `#!Markdown` block, whose library hands on any HTML in it and a link to any address.
  * They are how a page carries a script, a frame or a form, and the owner's pages use them for that
  * (2026-12-01: 49 pages on one site, 10 on another, every one of them written by the owner alone).
  *
@@ -105,8 +105,11 @@ object RawHtml {
       if (ofWhole.contains(recorded(kind, source))) html else AsText(kind, source, html)
   }
 
-  /** What `text` puts out as written, in the order it does. */
-  def written(text: String)(implicit wikiContext: ContextWikiPage): Seq[(Kind, String)] = {
+  /**
+   * What `text` puts out as written, in the order it does. A text that is too much to draw is an
+   * exception here (RenderLimit.Exceeded): what it had put out until then is not what it puts out.
+   */
+  def written(text: String)(implicit wikiContext: ContextWikiPage): Seq[(Kind, String)] = RenderLimit.whole {
     val recording = new Recording
     Interpreters.toHtmlString(text)(wikiContext.withRawHtml(recording))
     recording.written
@@ -115,11 +118,11 @@ object RawHtml {
   /**
    * What `after` puts out as written that `before` does not. Each counts as many times as it is
    * written: a block copied is one more block. Where it stands on the page does not count, so
-   * moving a block is no change.
+   * moving a block is no change. A page that is too much to draw puts out nothing.
    */
   def added(before: String, after: String)(implicit wikiContext: ContextWikiPage): Seq[(Kind, String)] = {
     val remaining = mutable.Map[(Kind, String), Int]().withDefaultValue(0)
-    written(before).foreach(w => remaining(w) += 1)
+    RenderLimit.within(written(before))(_ => Seq()).foreach(w => remaining(w) += 1)
     written(after).filter { w =>
       if (remaining(w) > 0) {
         remaining(w) -= 1
@@ -142,14 +145,17 @@ object RawHtml {
   /**
    * None when the reader may save `after` over `before` (None for a page not yet written); the
    * reason, when not. Asked by every save after its own permission check, and only drawn when the
-   * reader is not one `mayAdd` lets through -- an owner's save costs nothing more.
+   * reader is not one `mayAdd` lets through -- an owner's save costs nothing more. A text that is
+   * too much to draw is refused too: there is no telling what it puts out.
    */
   def refusal(name: String, before: Option[String], after: String)(implicit wikiContext: ContextWikiPage, connection: Connection): Option[String] =
     if (mayAdd(name, before.isDefined)) None
-    else added(before.getOrElse(""), after).headOption.map { case (kind, source) =>
+    else try added(before.getOrElse(""), after).headOption.map { case (kind, source) =>
       val line = source.linesIterator.map(_.trim).find(_.nonEmpty).getOrElse("")
       val excerpt = if (line.length > 60) line.take(60) + "..." else line
       s"Not saved: it adds ${kind.label} to the page ($excerpt). [[Html]], #!Html and #!Markdown put HTML on the page as written, " +
         "and only an account this wiki's permissions name, by address or by domain, may add or change them."
+    } catch {
+      case e: RenderLimit.Exceeded => Some(s"Not saved: the page would be too much to draw - ${e.getMessage}.")
     }
 }

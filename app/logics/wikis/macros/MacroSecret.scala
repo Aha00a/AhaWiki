@@ -1,6 +1,7 @@
 package logics.wikis.macros
 
-import logics.wikis.{ExtractConvertInjectBackQuote, ExtractConvertInjectVariable}
+import logics.wikis.RenderLimit.LimitedPattern
+import logics.wikis.{ExtractConvertInjectBackQuote, ExtractConvertInjectVariable, RenderLimit}
 import models.ContextWikiPage
 
 import scala.util.matching.Regex
@@ -42,13 +43,13 @@ object MacroSecret extends TraitMacro {
   val placeholder: String = "******"
 
   // The macro's argument is read as the macro extractor reads it: up to the first `)]]`.
-  private val regexMacro: Regex = """\[\[Secret\((.*?)\)]]""".r
+  private val regexMacro: Regex = """\[\[Secret\((.*?)\)]]""".limited
 
   // A #!var directive -- at the head of a page, of a [[[block]]] (the line the [[[ opens included)
   // or of a #!Paper or #!Slide chunk -- with the name in group 2 and the value, which runs to the end
   // of the line as PageContent.variables reads it, in group 3. One written anywhere else in a line is
   // matched too: a page shows that line as it is, so hiding its value in search results costs nothing.
-  private val regexVariableDirective: Regex = """(?m)^((?:[^\n]*?\[\[\[)?[ \t]*#!var[ \t]+(\S+)[ \t]+)([^\r\n]+)""".r
+  private val regexVariableDirective: Regex = """(?m)^((?:[^\n]*?\[\[\[)?[ \t]*#!var[ \t]+(\S+)[ \t]+)([^\r\n]+)""".limited
 
   /**
    * The source with every secret's value replaced by `placeholder`, for code that quotes the source
@@ -66,20 +67,22 @@ object MacroSecret extends TraitMacro {
    * that holds x is source a search result quotes. The value of every variable a Secret names is
    * replaced on its directive too. A short form takes no variable: its backticks are pulled before
    * variables are applied, so `s``{{pw}}``` draws the braces and there is nothing to hide.
+   *
+   * Of a text that is too much to read (RenderLimit) nothing is left: a secret may be anywhere in it.
    */
-  def redact(content: String): String = {
+  def redact(content: String): String = RenderLimit.each {
     val shortFormsRedacted = ExtractConvertInjectBackQuote.redactShortSecrets(content, placeholder)
     val redacted = regexMacro.replaceAllIn(shortFormsRedacted, _ => Regex.quoteReplacement(s"[[Secret($placeholder)]]"))
     val names = variablesNamedIn(content)
     if (names.isEmpty) redacted
     else regexVariableDirective.replaceAllIn(redacted, m =>
       Regex.quoteReplacement(if (names.contains(m.group(2))) m.group(1) + placeholder else m.matched))
-  }
+  }(_ => "")
 
   // The variables a Secret's argument uses. Read off the source as written, before any redaction: a
   // name is all this needs, and one found in a macro rendering would not draw only hides one more value.
   private def variablesNamedIn(content: String): Set[String] =
     regexMacro.findAllMatchIn(content)
-      .flatMap(m => ExtractConvertInjectVariable.regexReference.findAllMatchIn(m.group(1)).map(_.group(1)))
+      .flatMap(m => ExtractConvertInjectVariable.uses(m.group(1)).map(_.name))
       .toSet
 }

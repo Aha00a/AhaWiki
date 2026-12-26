@@ -1,6 +1,6 @@
 = [Interpreter]Markdown
 Markdown 문법으로 작성한 내용을 HTML로 렌더링합니다.
-제목, 목록, 링크 같은 Markdown 기본 문법을 사용할 수 있습니다.
+제목, 목록, 링크, 코드 블록 같은 Markdown 기본 문법을 사용할 수 있습니다.
 안에 적은 HTML 과 어느 주소로든 가는 링크를 그대로 내므로 [InterpreterHtml] 과 같이 다룹니다 — 새로 넣거나 고치는 것은 그 사이트의 권한 표에 이름(email·domain)으로 오른 사람과 관리자만 할 수 있습니다([AccessControl] «HTML 을 새로 넣을 수 있는 사람»).
 
 [[[#!WikiSyntaxPreview Markdown
@@ -14,4 +14,23 @@ Hello, AhaWiki!
 
  * [AhaWiki](https://ahawiki.net)
  * `inline code`
+
+```js
+console.log('Hello, AhaWiki!');
+```
 ]]]
+
+== 규칙
+
+ * [https://spec.commonmark.org CommonMark] 의 규칙대로 그립니다(2026-12-26 부터). 그 밖의 확장 — 표, 취소선, 할 일 목록 — 은 없습니다. 표는 [InterpreterTable] 로 씁니다.
+ * 페이지 안의 `[[[#!Markdown` 블록에서는 백틱을 위키가 먼저 읽습니다. 하나로 감싸면 코드, 둘로 감싸면 복사 상자([MacroCopyable]), 그 앞에 `s` 를 붙이면 가린 값([MacroSecret])입니다. 코드 블록 — 백틱이나 `~` 셋으로 여닫는 것 — 안은 쓴 그대로 둡니다. 페이지 전체가 `#!Markdown` 이면 백틱도 모두 Markdown 이 읽습니다.
+  * 2026-12-26 전에는 블록 안의 코드 블록이 깨졌습니다. 여는 백틱 셋 가운데 둘을 위키가 짝으로 가져갔습니다.
+  * 블록 전체에서 위키가 백틱을 읽지 않게 하면 더 간단하지만 고르지 않았습니다. Markdown 블록 안에 가려 둔 값이 그대로 보이게 됩니다.
+
+== 무엇으로 그리나
+
+[https://github.com/commonmark/commonmark-java commonmark-java] 로 그립니다. 2026-12-26 전에는 txtmark 였습니다.
+
+ * 바꾼 까닭: txtmark 는 마지막 판이 2015년이고, 강조 표시를 만날 때마다 남은 글을 처음부터 다시 읽습니다. 그래서 수백 자로도 끝나지 않는 글이 있었습니다. 미리보기는 누가 보낸 글이든 그리는데, 라이브러리 안에서 도는 일은 밖에서 멈출 수 없습니다.
+ * commonmark-java 는 거의 모든 글을 한 번 훑고 끝냅니다. 그렇지 않은 경우는 표시의 수로 드는 비용을 미리 셈해, 너무 크면 그리지 않습니다(`InterpreterMarkdown.costOfMarks`, [Dev Page] «한 번 그리는 데 쓸 수 있는 것»).
+ * 바꾸기 전에 둘을 견줬습니다. 위키들의 Markdown 블록 32개 가운데 31개가 같게 그려지고, 나머지 하나는 코드 블록이 있는 것이라 이제 제대로 나옵니다. schema.org 용어 설명 3,031개 가운데 다르게 그려지는 것은 8개이고, 대부분 목록이 목록으로 나오게 된 것입니다([InterpreterSchema]).

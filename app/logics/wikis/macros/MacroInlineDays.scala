@@ -4,6 +4,8 @@ import com.aha00a.commons.Implicits._
 import logics.wikis.ExtractConvertInject
 import logics.wikis.InlinedSource
 import logics.wikis.RawHtml
+import logics.wikis.RenderLimit
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.interpreters.InterpreterWiki
 import models.ContextWikiPage
 import models.PageContent
@@ -36,7 +38,7 @@ import scala.util.matching.Regex
  */
 object MacroInlineDays extends TraitMacro {
   override def isBlock: Boolean = true
-  val regex: Regex = """^(\d{4})-(\d{2})$""".r
+  val regex: Regex = """^(\d{4})-(\d{2})$""".limited
 
   //noinspection ScalaUnusedSymbol
   @scala.annotation.tailrec
@@ -52,7 +54,9 @@ object MacroInlineDays extends TraitMacro {
       if (seq.isEmpty) {
         ""
       } else {
-        wikiContext.withConnection { implicit connection =>
+        // A day that shows its own month is spliced into it, and the month would begin again there.
+        // Until 2026-12-26 it did, for as long as there was stack.
+        def draw = wikiContext.withConnection { implicit connection =>
           val pages = models.tables.Page.selectLastRevision(seq)
           val assembled = assemble(pages)
           // The days' HTML as written, whatever this render does with the page's own: it is the day
@@ -63,6 +67,7 @@ object MacroInlineDays extends TraitMacro {
           val ofDays = new RawHtml.PartOf(pages.flatMap(day => RawHtml.written(day.content)(wikiContext.push(day.name))))
           InterpreterWiki.toHtmlStringInlined(assembled.markup, assembled.sourceAt)(wikiContext.withRawHtml(ofDays))
         }
+        RenderLimit.notInsideItself(macroCall(argument))(draw)(MacroError.toHtmlString(s"Circular InlineDays - ${macroCall(argument)}"))
       }
     case _ => argumentError(argument)
   }

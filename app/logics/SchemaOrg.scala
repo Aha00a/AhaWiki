@@ -95,17 +95,22 @@ object CalculatedSchemaOrg {
     case other => other
   }
 
-  def getHtmlTree(q:String, node:JsValue = jsonTree): NodeSeq = {
+  /** The classes with `q` in their names, whichever case it is in: each under its parents, and over all its children. */
+  def getHtmlTree(q: String): NodeSeq = htmlTreeOf(q.toLowerCase, jsonTree)
+
+  // `q` is in lower case already. Until 2026-12-26 it was put into it again for each class of the
+  // tree, some 900 times, and a block may name a class as long as the page.
+  private def htmlTreeOf(q: String, node: JsValue): NodeSeq = {
     val id = (node \ "id").as[String]
     val idWithNameSpace = withNameSpace(id)
     val children = (node \ "children").asOpt[Seq[JsValue]]
-    if(id.containsIgnoreCase(q)) {
+    if(id.toLowerCase.contains(q)) {
       <ul>
         <li><a href={s"/w/${logics.wikis.PageNameUrl.encode(idWithNameSpace)}"}>{id}</a></li>
-        {children.map(seq => seq.map(n => getHtmlTree("", n))).getOrElse(NodeSeq.Empty)}
+        {children.map(seq => seq.map(n => htmlTreeOf("", n))).getOrElse(NodeSeq.Empty)}
       </ul>
     } else {
-      val c: Seq[xml.Node] = children.map(seq => seq.map(n => getHtmlTree(q, n))).getOrElse(NodeSeq.Empty).flatten
+      val c: Seq[xml.Node] = children.map(seq => seq.map(n => htmlTreeOf(q, n))).getOrElse(NodeSeq.Empty).flatten
       if(c.isEmpty) {
         c
       } else {
@@ -259,7 +264,7 @@ object CalculatedSchemaOrg {
 
   def inverseOf(property: String): Option[String] = mapInverseOf.get(property)
 
-  def getHtmlProperties(schema:String, seqPropertyUsed:Seq[String]): Elem = {
+  def getHtmlProperties(schema:String, propertiesUsed: Set[String]): Elem = {
     val seqClass = getClassHierarchy(schema)
     <div>
       {
@@ -273,7 +278,7 @@ object CalculatedSchemaOrg {
                   <ol class="groupedProperties">
                     {
                       groupByFirstLetter(firstLetter)
-                        .map(p => <li>{p.toXmlSpan(toTitleCase = false, if(seqPropertyUsed.contains(p.id)){Seq("match")}else{Seq("")})}</li>)
+                        .map(p => <li>{p.toXmlSpan(toTitleCase = false, if(propertiesUsed.contains(p.id)){Seq("match")}else{Seq("")})}</li>)
                     }
                   </ol>
                 }
