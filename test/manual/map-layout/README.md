@@ -85,7 +85,7 @@ It ends in `PASS — N checks` or `FAIL — n of N`. To look at the page itself,
 ## Trusting it
 
 It has been seen to fail. On 2026-12-26 one rule or line was taken out at a time, the files on disk as
-they were, and each of the forty-three was found:
+they were, and each of the forty-four was found:
 
 | taken out | what failed |
 |---|---|
@@ -124,6 +124,7 @@ they were, and each of the forty-three was found:
 | what is between the buttons letting a press through | at the end of their second line a press is not theirs |
 | a window's room at the top, as high as the buttons there; at the right | a window opened from each corner is under none of them |
 | the look at whether a row's focus is seen | the dot of the row the keyboard is at is larger, and no other |
+| the look at whether a table is in sight, before it is said to fit | the table scrolls in its own box, at once: until the browser had told its size the page was as wide as the table |
 
 Eight of them got away at first -- the crowd, the names on dots, Google's buttons giving way, the day
 of the week, the logo, the buttons that come late, the field and how many are in sight -- and the

@@ -322,9 +322,13 @@ const underIt = (...sizes) => async function theListUnder() {
         w.doc.activeElement.blur();
         await w.still();
         namesApart(w, 'its last window closed, ');
-        await w.press(w.$('.mapViews').lastElementChild);
+        // At once too, before the browser has drawn it and told its size.
+        w.$('.mapViews').lastElementChild.click();
+        const page = w.doc.documentElement, wide = [page.scrollWidth];
+        await wait(120);
+        wide.push(page.scrollWidth);
         fields('table');
-        check(w.doc.documentElement.scrollWidth <= w.doc.documentElement.clientWidth, `${w.name}: the table scrolls in its own box, and the page is no wider`, `${w.doc.documentElement.scrollWidth}px`);
+        check(Math.max(...wide) <= page.clientWidth, `${w.name}: the table scrolls in its own box, and the page is no wider`, `${wide.join('px at once, and then ')}px`);
         w.close();
     }
 };

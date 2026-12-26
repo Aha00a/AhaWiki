@@ -62,7 +62,9 @@
         // scrollWidth counts what runs past the box whether it scrolls or not, so measuring
         // after the class has gone on gives the same answer and the two cannot chase each other.
         var fit = function () {
-            box.classList.toggle('fitsPage', box.scrollWidth <= box.clientWidth);
+            // Out of sight, as a map's table is behind the map, it has no size and stays as it was:
+            // it was said to fit, and shown so until the browser had told its new size.
+            if (box.clientWidth) box.classList.toggle('fitsPage', box.scrollWidth <= box.clientWidth);
         };
         fit();
         observe(box, fit);
