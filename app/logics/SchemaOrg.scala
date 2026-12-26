@@ -27,7 +27,8 @@ object CalculatedSchemaOrg {
                          supersededBy: Seq[String],
                          inverseOf: Seq[String] = Seq()
                        ) {
-    def toXmlSpan(toTitleCase: Boolean = true, classes: Seq[String] = Seq()): Elem = {
+    /** A link to the term's page, with its description as the title. Its words are `text`, or else the term's own name. */
+    def toXmlSpan(toTitleCase: Boolean = true, classes: Seq[String] = Seq(), text: Option[String] = None): Elem = {
       val (title, seqClass) = if (supersededBy.nonEmpty) (
         "Superseded by " + supersededBy.mkString(",") + "\n" + comment,
         classes :+ "supersededBy"
@@ -36,7 +37,7 @@ object CalculatedSchemaOrg {
         classes
       )
 
-      <a href={"/w/" + logics.wikis.PageNameUrl.encode("schema:" + id)} title={title} class={seqClass.mkString(" ")}>{if(toTitleCase) EnglishCaseConverter.camelCase2TitleCase(id) else id}</a>
+      <a href={"/w/" + logics.wikis.PageNameUrl.encode("schema:" + id)} title={title} class={seqClass.mkString(" ")}>{text.getOrElse(if(toTitleCase) EnglishCaseConverter.camelCase2TitleCase(id) else id)}</a>
     }
     def toAhaMarkLink(implicit wikiContext:ContextWikiPage): AhaMarkLink = {
       val title = if (id.matches("^[A-Za-z0-9]+$")) EnglishCaseConverter.pascalCase2TitleCase(id) else id

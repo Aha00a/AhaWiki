@@ -66,14 +66,8 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       val isSchema = uriNormalized.startsWith("schema:")
       val schemaTypeClass = if (isSchema) {
         uriNormalized.stripPrefix("schema:").trim match {
-          case "" => None
-          case schemaType =>
-            Some(
-              "schema-" + schemaType
-                .replaceAll("([a-z0-9])([A-Z])", "$1-$2")
-                .replaceAll("[^A-Za-z0-9]+", "-")
-                .toLowerCase
-            )
+          case "" => Some("schema-link")
+          case schemaType => Some(classMark(schemaType))
         }
       } else {
         None
@@ -116,7 +110,6 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       val countryFlagEmoji = toCountryFlagEmoji(uriNormalized)
       val classList = Seq(
         if (isSchema) Some("schema") else None,
-        if (isSchema) Some("schema-link") else None,
         schemaTypeClass,
         if (countryFlagEmoji.isDefined) Some("iso3166-alpha2-link") else None,
         if (isMissing) Some("missing") else None,
@@ -174,6 +167,11 @@ object AhaMarkLink {
   // Here rather than in each link: building the country set once per link was 6% of a render's
   // time (2026-10-07).
   private val iso3166Alpha2CodeSet: Set[String] = java.util.Locale.getISOCountries.toSet
+  /** The classes that have the stylesheet draw a schema.org term's mark before a link: 🎞️ for `Movie`. */
+  def classMark(term: String): String = "schema-link schema-" + term
+    .replaceAll("([a-z0-9])([A-Z])", "$1-$2")
+    .replaceAll("[^A-Za-z0-9]+", "-")
+    .toLowerCase
   private val regexAlpha2 = """[A-Z]{2}""".limited
   /** A country's two-letter code, `KR`: the kind a link draws a flag for. */
   def isIso3166Alpha2(code: String): Boolean = regexAlpha2.matches(code) && iso3166Alpha2CodeSet.contains(code)

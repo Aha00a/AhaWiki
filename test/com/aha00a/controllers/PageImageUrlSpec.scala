@@ -16,7 +16,7 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 
 /** A page's image as the adjacent-pages graph (/api/links) and a page preview (/api/pagePreview)
-  * hand it to the browser. They answer from the same function now (Api.pageImageUrl).
+  * hand it to the browser. They answer from the same function now (PageImageUrl.forReader).
   *
   * The graph used to have its own copy, which turned `/public/x.png` into
   * `https://<host>//public/x.png`. nginx merged the doubled slash until 2026-10-04; after that the

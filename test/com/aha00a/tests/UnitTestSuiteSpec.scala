@@ -45,6 +45,7 @@ class UnitTestSuiteSpec extends AnyFreeSpec with GuiceOneAppPerSuite with Before
     override val remoteAddress: String = "127.0.0.1"
     override def flashGet(key: String): Option[String] = None
     override def host: String = request.host
+    override def scheme: String = "http"
   }
 
   private implicit lazy val contextWikiPage: ContextWikiPage =

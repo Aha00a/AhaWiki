@@ -23,6 +23,7 @@ import logics.wikis.WikiSnippet
 import logics.wikis.SignedReadUrlLogic
 import logics.wikis.interpreters.Interpreters
 import logics.wikis.macros.MacroBacklinks
+import logics.wikis.macros.MacroOnThisDay
 import logics.wikis.macros.MacroTwinPages
 import models.RequestWrapper
 import models._
@@ -457,7 +458,7 @@ controllerComponents: ControllerComponents,
   private def ofRevisions(title: String)(made: => Result)(implicit contextWikiPage: ContextWikiPage): Result =
     Interpreters.limited(made)(reason => Ok(views.html.Wiki.notDrawn(title, reason))).withHeaderRobotNoIndexNoFollow
 
-  private case class MarkupContext(schema: String, backlinks: Boolean, twinPages: Boolean, similarPages: Boolean, adjacentPages: Int)
+  private case class MarkupContext(otherYears: Option[String], schema: String, backlinks: Boolean, twinPages: Boolean, similarPages: Boolean, adjacentPages: Int)
 
   def getAhaMarkAdditionalInfo(name: String)(implicit wikiContext: ContextWikiPage, connection: Connection, site: Site): String = {
     val schemaMarkup = getMarkupSchema(name)
@@ -467,6 +468,7 @@ controllerComponents: ControllerComponents,
     val adjacentPagesCount = Adjacent.getSeqLinkFiltered(name).length
 
     val context = MarkupContext(
+      otherYears = MacroOnThisDay.monthDayOfOtherYears,
       schema = schemaMarkup.toOption.map(generateSchemaMarkup).getOrElse(""),
       backlinks = hasBacklinks,
       twinPages = hasTwinPages(name),
@@ -475,8 +477,12 @@ controllerComponents: ControllerComponents,
     )
 
     // The titles in the reader's language (FrameText); the ids stay, so links to them hold.
-    if (isEmptyMarkup(context)) "" else generateFullMarkup(context, logics.ScreenLanguage.Language.current)
+    if (context.otherYears.isEmpty && isEmptyMarkup(context)) "" else generateFullMarkup(context, logics.ScreenLanguage.Language.current)
   }
+
+  /** With the blank line after it, so that a page without this section is drawn as if there were no such section. */
+  private def generateOtherYearsMarkup(t: String => String, monthDay: String): String =
+    s"=== ${t("otherYears").replace("{day}", monthDay)} === #Other-Years-Generated.generated\n[[OnThisDay]]\n\n"
 
   private def generateSchemaMarkup(schema: String): String =
     s"=== [schema:Schema Schema] === #Schema-Generated.generated\n$schema"
@@ -490,21 +496,27 @@ controllerComponents: ControllerComponents,
   private def generateSimilarPagesMarkup(t: String => String): String =
     s"=== ${t("similarPages")} === #Similar-Pages-Generated.generated\n${t("similarPages.note")}\n[[SimilarPages]]"
 
+  private def generateAdjacentPagesMarkup(t: String => String): String =
+    s"=== ${t("adjacentPages")} === #Adjacent-Pages-Generated.generated\n[[AdjacentPages]]"
+
   private def generateTwinPagesMarkup(t: String => String): String =
     s"=== ${t("twinPages")} === #Twin-Pages-Generated.generated\n[[TwinPages]]"
 
+  /** Whether no page is joined to this one: a day page that only shares its day with others has no graph to draw. */
   private def isEmptyMarkup(context: MarkupContext): Boolean =
     context.schema.isEmpty && !context.backlinks && !context.twinPages && !context.similarPages && context.adjacentPages == 0
 
   private def generateFullMarkup(context: MarkupContext, language: logics.ScreenLanguage.Language): String = {
     val t: String => String = key => logics.FrameText(key, language)
+    val otherYearsMarkup = context.otherYears.map(generateOtherYearsMarkup(t, _)).getOrElse("")
     val backlinksMarkup = if (context.backlinks) generateBacklinksMarkup(t) else ""
     val twinPagesMarkup = if (context.twinPages) generateTwinPagesMarkup(t) else ""
     val similarPagesMarkup = if (context.similarPages) generateSimilarPagesMarkup(t) else ""
+    val adjacentPagesMarkup = if (isEmptyMarkup(context)) "" else generateAdjacentPagesMarkup(t)
 
     s"""
        |== ${t("seeAlso")} == #See-Also-Generated.generated
-       |${context.schema}
+       |$otherYearsMarkup${context.schema}
        |
        |$backlinksMarkup
        |
@@ -513,8 +525,7 @@ controllerComponents: ControllerComponents,
        |$similarPagesMarkup
        |
        |[[Html(<div style="clear: both;"></div>)]]
-       |=== ${t("adjacentPages")} === #Adjacent-Pages-Generated.generated
-       |[[AdjacentPages]]
+       |$adjacentPagesMarkup
        |""".stripMargin
   }
 

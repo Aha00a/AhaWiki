@@ -32,6 +32,7 @@ trait RealContextWikiPage {
       override def flashGet(key: String): Option[String] = Some("")
 
       override def host: String = "localhost"
+      override def scheme: String = "http"
 
       override def getUserProfileImageUrl: Option[String] = None
     }

@@ -165,25 +165,26 @@ object CalculatedSchemaOrg {
   }
 
   /**
-   * The date properties whose value falls on this month and day, in any year or in none.
+   * The date properties whose value falls on one of these days, `MM-DD`, in any year or in none.
    *
    * `1815-12-10` is stored as itself and as `1815-12`; `--12-10`, which is how a date is written
    * when the year is not known (ISO 8601's reduced form), is stored as itself. So a day is either
-   * `--MM-DD` exactly or four characters of year and then `-MM-DD`. `LIKE` runs over the whole
-   * site's rows because the index leads with the value, which only an exact match can use; the
-   * `prop` test narrows it before the pattern is tried, and the caller applies
-   * `InterpreterSchema.isDateKey` to what comes back, so this need not agree with it to the letter.
+   * `--MM-DD` exactly or four characters of year and then `-MM-DD`. The index leads with the value,
+   * and a year is where a value begins, so the most it can do for a day of any year is to give the
+   * values that begin with a digit -- the two bounds, which until 2026-12-27 were not here: every
+   * row of the site was read, and for the three days around today three times. The caller applies
+   * `InterpreterSchema.isDateKey` to what comes back, so `prop` need not agree with it to the letter.
    */
-  def selectWhereDateOn(month: String, day: String)(implicit connection: Connection, site: Site): List[CalculatedSchemaOrg] = {
-    val withoutYear = s"--$month-$day"
-    val withYear = s"____-$month-$day"
+  def selectWhereDateOn(monthDays: Seq[String])(implicit connection: Connection, site: Site): List[CalculatedSchemaOrg] = if (monthDays.isEmpty) List() else {
+    val withoutYear = monthDays.map(monthDay => s"--$monthDay")
+    val afterYear = monthDays.map(monthDay => s"-$monthDay")
     SQL"""
         SELECT page, cls, prop, value
             FROM CalculatedSchemaOrg
             WHERE
                 site = ${site.seq} AND
                 (prop LIKE 'date%' OR prop LIKE '%Date') AND
-                (value = $withoutYear OR value LIKE $withYear)
+                (value IN ($withoutYear) OR (value >= '1' AND value < 'A' AND SUBSTRING(value, 5) IN ($afterYear)))
       """
       .as(str("page") ~ str("cls") ~ str("prop") ~ str("value") *).map(flatten)
       .map(tables.CalculatedSchemaOrg.tupled)

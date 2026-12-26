@@ -15,6 +15,8 @@ trait RequestWrapper {
   val remoteAddress: String
   def flashGet(key: String): Option[String]
   def host: String
+  /** `http` or `https`, as the reader's address has it. */
+  def scheme: String
 }
 
 object RequestWrapper {
@@ -26,6 +28,7 @@ object RequestWrapper {
     override val remoteAddress: String = requestHeader.remoteAddressWithXRealIp
     override def flashGet(key: String): Option[String] = requestHeader.flash.get(key)
     override def host: String = requestHeader.host
+    override def scheme: String = requestHeader.scheme
   }
 
   def forUser(user: User.SessionUser)(implicit requestHeader: RequestHeader): RequestWrapper = new RequestWrapper {
@@ -36,6 +39,7 @@ object RequestWrapper {
     override val remoteAddress: String = requestHeader.remoteAddressWithXRealIp
     override def flashGet(key: String): Option[String] = requestHeader.flash.get(key)
     override def host: String = requestHeader.host
+    override def scheme: String = requestHeader.scheme
   }
 
   def empty: RequestWrapper = new RequestWrapper {
@@ -46,5 +50,6 @@ object RequestWrapper {
     override val remoteAddress: String = "127.0.0.1"
     override def flashGet(key: String): Option[String] = None
     override def host: String = ""
+    override def scheme: String = "https"
   }
 }

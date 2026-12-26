@@ -28,7 +28,6 @@ import logics.wikis.SignedReadUrlLogic
 import logics.wikis.ExtractConvertInjectMacro
 import logics.wikis.interpreters.Interpreters
 import logics.wikis.interpreters.InterpreterWiki
-import logics.wikis.macros.S3AttachmentUrlLogic
 import models.Adjacent
 import models.ContextSite
 import models.ContextWikiPage
@@ -380,25 +379,6 @@ class Api @Inject()(
     if (normalized.length <= maxLength) normalized else normalized.take(maxLength).trim + "..."
   }
 
-  /** A page's image (`PageMeta.image`) as an address a browser can load: a page preview and the
-    * adjacent-pages graph both hand it out. The graph had a copy of its own that knew only full
-    * URLs and `attachment:`, and glued anything else after `https://<host>/` -- `/public/x.png`
-    * became `https://<host>//public/x.png`. nginx merged the two slashes until 2026-10-04, when
-    * proxy_pass stopped rewriting paths (wiki page Dev Deploying), and from then on that address was a
-    * 404. */
-  private def pageImageUrl(raw: String)(implicit request: RequestHeader, site: Site): String = {
-    val trimmed = Option(raw).map(_.trim).getOrElse("")
-    if (trimmed.isEmpty) {
-      ""
-    } else if (logics.AttachmentLogic.isUri(trimmed)) {
-      logics.AttachmentLogic.objectKeyFromUri(site.seq, trimmed)
-        .flatMap(S3AttachmentUrlLogic.generatePresignedUrl(applicationConf, _).toOption)
-        .getOrElse("")
-    } else {
-      logics.wikis.PageImageUrl.absolute(trimmed, request.scheme, request.host)
-    }
-  }
-
   def pagePreview(nameEncoded: String): Action[AnyContent] = Action { implicit request =>
     val name = PageNameUrl.decode(nameEncoded)
     database.withConnection { implicit connection =>
@@ -425,7 +405,7 @@ class Api @Inject()(
           val description = pageContent.redirect
             .map(target => s"Redirect: $target")
             .getOrElse(compactPreviewText(renderedText))
-          val image = models.tables.PageMeta.select(name).flatMap(_.image).map(image => pageImageUrl(image)).getOrElse("")
+          val image = models.tables.PageMeta.select(name).flatMap(_.image).map(logics.wikis.PageImageUrl.forReader).getOrElse("")
           val color = models.tables.CalculatedSchemaOrg.selectPageColorMap(Seq(name)).getOrElse(name, "")
 
           // A page that has neither words nor a picture has no preview, as a calendar has none: a year's
@@ -462,7 +442,7 @@ class Api @Inject()(
       val pageNamesForImages = links.flatMap(link => Seq(link.src, link.dst)).distinct
       val imageUrlByPageName = models.tables.PageMeta.selectImageMap(pageNamesForImages)
         .view
-        .mapValues(image => pageImageUrl(image))
+        .mapValues(logics.wikis.PageImageUrl.forReader)
         .toMap
       // Each page's own colour (logics.PageColor), looked up per request like the images: the
       // cached links above know nothing about either.

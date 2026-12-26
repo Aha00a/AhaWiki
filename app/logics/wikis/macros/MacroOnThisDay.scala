@@ -2,49 +2,85 @@ package logics.wikis.macros
 
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.DateTimeUtil
-import logics.ScreenLanguage
+import logics.ScreenLanguage.Language
+import logics.ScreenLanguage.Text
+import logics.wikis.PageImageUrl
+import logics.wikis.PageNameUrl
 import logics.wikis.interpreters.InterpreterSchema
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
 import models.tables.CalculatedSchemaOrg
+import models.tables.PageMeta
 import models.tables.Site
 
+import java.sql.Connection
+
 /**
- * The pages whose date properties fall on one month and day, whatever the year.
+ * What the wiki has on one month and day, whatever the year: the pages whose date properties fall on
+ * it, and the day pages (`2024-12-27`) of its years.
  *
- * This reads what the `#!Schema` blocks already put in the database — `birthDate 1815-12-10`
- * on a page makes that page an entry for December 10th — so nothing has to be written anywhere
- * for a page to appear. A date written without a year, `--10-23`, is an entry too: it is how a
- * birthday is written when the year is not the point, and it is listed after the dated ones.
+ * The first are read from what the `#!Schema` blocks already put in the database — `birthDate
+ * 1815-12-10` on a page makes that page an entry for December 10th — so nothing has to be written
+ * anywhere for a page to appear. A date written without a year, `--10-23`, is an entry too: it is how
+ * a birthday is written when the year is not the point, and it is listed after the dated ones.
  *
- * It answers "which pages have a date on this day", not "what happened". A page that was written
- * on the day, as a day page is, is a different question and not this macro's.
+ * The second came on 2026-12-27, at the owner's word. Until then this macro left them out as another
+ * question, «which pages have a date on this day» not being «what was written on it» -- and a wiki
+ * with a diary, where every day of the year has six of them, said nothing of it.
+ *
+ * It is drawn in two ways, since the same day. About today, it is a card for today with a picture for
+ * each page and a line for the day before and the day after (toCard, toLine). About one day, it is a
+ * list (toList); a day page gets one under its See Also without asking (monthDayOfOtherYears).
  */
 object MacroOnThisDay extends TraitMacro {
   override def isBlock: Boolean = true
 
-  /** A page, the property that put it on this day, and the full date — absent when the date had no year. */
-  case class Entry(date: Option[String], prop: String, page: String)
+  /**
+   * A page on a day: the full date — absent when the date had no year — the properties that put it
+   * there, and the class it declares them in.
+   */
+  case class Entry(date: Option[String], props: Seq[String], page: String, cls: String)
 
   /**
    * A day a call lists: its month and day, as two-digit strings, and -- when the call is about
    * today -- which of the days around today it is.
    */
-  case class Day(month: String, day: String, relative: Option[String] = None)
+  case class Day(month: String, day: String, relative: Option[String] = None) {
+    def monthDay: String = s"$month-$day"
+  }
 
   override def toHtmlString(argument: String)(implicit wikiContext: ContextWikiPage): String =
     days(argument) match {
       case None => argumentError(argument)
       case Some(days) =>
-        val rows = wikiContext.withConnection { implicit connection =>
+        val language = Language.current
+        wikiContext.withConnection { implicit connection =>
           implicit val site: Site = wikiContext.site
-          days.map(d => d -> CalculatedSchemaOrg.selectWhereDateOn(d.month, d.day))
+          val entries = entriesOn(days)
+          days match {
+            case Seq(day) => toList(entries(day), dayPages(day), language)
+            case _ =>
+              val (today, near) = days.partition(_.relative.contains(Today))
+              val pictures = PageMeta.selectImageMap(today.flatMap(entries).map(_.page))
+                .view.mapValues(PageImageUrl.forReader(_)).filter(_._2.nonEmpty).toMap
+              (today.map(d => toCard(d, entries(d), pictures, dayPages(d), language)) ++
+                near.map(d => toLine(d, entries(d), language))).mkString
+          }
         }
-        val lists = rows.map { case (d, r) => d -> toEntries(r).filter(e => wikiContext.pageCanSee(e.page)) }
-        lists match {
-          case Seq((_, entries)) => toList(entries)
-          case _ => lists.filter(_._2.nonEmpty).map { case (d, entries) => toDay(d, entries, ScreenLanguage.Language.current) }.mkString
-        }
+    }
+
+  /**
+   * The month and day of the day page being drawn, `12-27`, when other years have something on it
+   * that its reader may see: whether its See Also has a section of them (Wiki.getAhaMarkAdditionalInfo),
+   * which this macro then draws. Day pages are looked for first, among names the request already has;
+   * the database is asked only for a day that no other year has a page of.
+   */
+  def monthDayOfOtherYears(implicit wikiContext: ContextWikiPage, connection: Connection): Option[String] =
+    wikiContext.name match {
+      case DateTimeUtil.regexIsoLocalDate(_, m, d) =>
+        val day = Day(m, d)
+        Option.when(dayPages(day).nonEmpty || entriesOn(Seq(day)).values.exists(_.nonEmpty))(day.monthDay)
+      case _ => None
     }
 
   /**
@@ -60,13 +96,15 @@ object MacroOnThisDay extends TraitMacro {
     argument match {
       case "" | null => parse(wikiContext.name) match {
         case Some((m, d)) => Some(Seq(Day(m, d)))
-        case None => Some(Seq(-1 -> "yesterday", 0 -> "today", 1 -> "tomorrow").map { case (offset, word) =>
+        case None => Some(Seq(-1 -> "yesterday", 0 -> Today, 1 -> "tomorrow").map { case (offset, word) =>
           val date = wikiContext.localDateNow.plusDays(offset)
           Day(f"${date.getMonthValue}%02d", f"${date.getDayOfMonth}%02d", Some(word))
         })
       }
       case _ => parse(argument).map { case (m, d) => Seq(Day(m, d)) }
     }
+
+  private val Today = "today"
 
   private def parse(s: String): Option[(String, String)] = s match {
     case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some(m -> d)
@@ -75,66 +113,184 @@ object MacroOnThisDay extends TraitMacro {
   }
 
   /**
+   * What is on each of the days, in one question for all of them, of the pages the reader may see.
+   * On a day page not what is on that very date: this is about its other years, and the Schema list
+   * under the same See Also has that date's own. A date without a year is of every year, so the page
+   * `--12-27` keeps it.
+   */
+  private def entriesOn(days: Seq[Day])(implicit wikiContext: ContextWikiPage, connection: Connection): Map[Day, Seq[Entry]] = {
+    implicit val site: Site = wikiContext.site
+    val rows = CalculatedSchemaOrg.selectWhereDateOn(days.map(_.monthDay))
+      .filter(r => !dateOf(r.value).contains(wikiContext.name) && wikiContext.pageCanSee(r.page))
+    days.map(d => d -> toEntries(rows.filter(_.value.endsWith(s"-${d.monthDay}")))).toMap
+  }
+
+  /**
+   * The day pages of a day that the reader may see, newest first, but for the one this is drawn on.
+   * Their names are among those the request already has, so this asks the database nothing.
+   */
+  def dayPages(d: Day)(implicit wikiContext: ContextWikiPage): Seq[String] =
+    wikiContext.setPageNameByPermission.iterator
+      .filter(name => name.endsWith(s"-${d.monthDay}") && DateTimeUtil.regexIsoLocalDate.matches(name) && name != wikiContext.name)
+      .toSeq.sorted(Ordering.String.reverse)
+
+  /**
    * Dated entries newest first, then the undated ones; within one date, by page name.
    *
    * Newest first since 2026-11-21, at the owner's word -- it was oldest first, so the list began
    * with the most distant year and the recent ones were at the bottom.
    *
-   * The same page appears once per property, not once per class it declares — the database holds a
-   * row per class, and a page that is both a Person and a Thing was not born twice.
+   * A page is one entry a date, whatever number of its properties hold it. Until 2026-12-27 it was one
+   * a property, and a series published in one day was three rows: `startDate`, `datePublished` and
+   * `endDate`.
    */
   def toEntries(rows: Seq[CalculatedSchemaOrg]): Seq[Entry] =
     rows
-      .filter(r => InterpreterSchema.isDateKey(r.prop))
-      .map(r => Entry(dateOf(r.value), r.prop, r.page))
-      .distinct
-      .sortBy(e => (e.date.isEmpty, e.date.getOrElse(""), e.page, e.prop))(
-        Ordering.Tuple4(Ordering.Boolean, Ordering.String.reverse, Ordering.String, Ordering.String))
+      .filter(r => InterpreterSchema.isDateKey(r.prop) && parse(r.value).isDefined)
+      .groupBy(r => (dateOf(r.value), r.page))
+      .map { case ((date, page), of) =>
+        Entry(date, of.map(_.prop).distinct.sortBy(p => (propOrder.getOrElse(p, propWords.size), p)), page, of.map(_.cls).min)
+      }
+      .toSeq
+      .sortBy(e => (e.date.isEmpty, e.date.getOrElse(""), e.page))(
+        Ordering.Tuple3(Ordering.Boolean, Ordering.String.reverse, Ordering.String))
 
   // Every entry shares the month and day, so ordering the dates as strings is ordering the years.
-  private def dateOf(value: String): Option[String] = value match {
-    case DateTimeUtil.regexIsoLocalDate(_, _, _) => Some(value)
-    case _ => None
-  }
+  private def dateOf(value: String): Option[String] = Some(value).filter(DateTimeUtil.regexIsoLocalDate.matches(_))
 
-  private def toList(entries: Seq[Entry])(implicit wikiContext: ContextWikiPage): String =
-    if (entries.isEmpty) ""
-    else entries.map(toListItem).mkString("<ul class=\"OnThisDay\">", "", "</ul>")
+  private def yearOf(date: String): String = date.take(4)
 
   /**
    * The word that says where a day is, in the reader's language (ScreenLanguage), since 2026-12-21
-   * at the owner's word: until then it was the English word for everyone. The English word is also
-   * the day's class, which the stylesheet reads, and stays so whatever the reader's language.
+   * at the owner's word: until then it was the English word for everyone.
    */
-  private val relativeWords: Map[String, ScreenLanguage.Text] = Map(
-    "yesterday" -> ScreenLanguage.Text("어제", "yesterday"),
-    "today" -> ScreenLanguage.Text("오늘", "today"),
-    "tomorrow" -> ScreenLanguage.Text("내일", "tomorrow"),
+  private val relativeWords: Map[String, Text] = Map(
+    "yesterday" -> Text("어제", "yesterday"),
+    Today -> Text("오늘", "today"),
+    "tomorrow" -> Text("내일", "tomorrow"),
   )
 
   /**
-   * One of the days around today, under a line that says which; a day with nothing on it is left out.
-   * The month and day go to that day's own list, `--MM-DD`; the word beside it says where the day
-   * is, and goes nowhere.
+   * What a date says of a page, for the properties the wikis use, in the order one thing goes through
+   * them, which is the order an entry of several names them in. Until 2026-12-27 it was the property's
+   * name, `datePublished`; one that is not here still is.
    */
-  def toDay(d: Day, entries: Seq[Entry], language: ScreenLanguage.Language)(implicit wikiContext: ContextWikiPage): String = {
-    val word = d.relative.getOrElse("")
-    val said = d.relative.flatMap(relativeWords.get).map(_(language)).getOrElse(word)
-    val monthDay = AhaMarkLink(s"--${d.month}-${d.day}", s"${d.month}-${d.day}", noFollow = true).toHtmlString()
-    s"""<div class="OnThisDayDay $word"><div class="OnThisDayCaption"><span class="monthDay">$monthDay</span> <span class="relative">$said</span></div>${toList(entries)}</div>"""
+  private val propWords: Seq[(String, Text)] = Seq(
+    "birthDate" -> Text("출생", "born"),
+    "foundingDate" -> Text("설립", "founded"),
+    "dateCreated" -> Text("만듦", "created"),
+    "startDate" -> Text("시작", "began"),
+    "datePublished" -> Text("공개", "published"),
+    "releaseDate" -> Text("출시", "released"),
+    "uploadDate" -> Text("올림", "uploaded"),
+    "dateModified" -> Text("고침", "modified"),
+    "endDate" -> Text("끝", "ended"),
+    "dissolutionDate" -> Text("해산", "dissolved"),
+    "deathDate" -> Text("사망", "died"),
+  )
+  private val propText: Map[String, Text] = propWords.toMap
+  private val propOrder: Map[String, Int] = propWords.map(_._1).zipWithIndex.toMap
+
+  // The day pages of the years before this one, on today's card; and on a list, where the years after
+  // the page's own are among them.
+  private val pastRecords = Text("지난 기록", "Past days")
+  private val dayPagesLabel = Text("날짜 문서", "Day pages")
+
+  /**
+   * Today: a picture for each page on it, and under them the day pages of the years past. A day that
+   * has only day pages is only their line, and one with neither is not drawn.
+   */
+  def toCard(d: Day, entries: Seq[Entry], pictures: Map[String, String], dayPages: Seq[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val past = dayPages.filter(yearOf(_).toInt < wikiContext.localDateNow.getYear)
+    if (entries.isEmpty && past.isEmpty) ""
+    else {
+      val posters = if (entries.isEmpty) "" else entries.map(e => toPoster(e, pictures.get(e.page), language)).mkString("""<div class="posters">""", "", "</div>")
+      s"""<div class="today">${toCaption(d, language)}$posters${toYears(past, pastRecords, language)}</div>"""
+    }
+  }
+
+  /** The day before today or the day after, on one line, each page with its year; one with nothing on it is left out. */
+  def toLine(d: Day, entries: Seq[Entry], language: Language)(implicit wikiContext: ContextWikiPage): String =
+    if (entries.isEmpty) ""
+    else entries
+      .map(e => s"""<span class="entry">${toTitle(e)}${e.date.map(date => s""" <span class="year">${toYear(date)}</span>""").getOrElse("")}</span>""")
+      .mkString(s"""<div class="near">${toCaption(d, language)} """, " ", "</div>")
+
+  /** One day by itself: its day pages, and a row for each page on it. Nothing when it has neither. */
+  def toList(entries: Seq[Entry], dayPages: Seq[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val rows =
+      if (entries.isEmpty) ""
+      else entries
+        .map(e => s"""<li><span class="year">${e.date.map(toYear).getOrElse("")}</span> <span class="title">${toTitle(e)} <span class="what">${toWords(e, language)}</span></span></li>""")
+        .mkString("<ul>", "", "</ul>")
+    toYears(dayPages, dayPagesLabel, language) + rows
   }
 
   /**
-   * A row: the date, the property and the page, each a link since 2026-12-21, at the owner's word.
-   * The date goes to its day page and the property to the pages that have it, `schema:<property>`,
-   * with schema.org's description as its title, as the `#!Schema` box draws a property; the
-   * property keeps its own name, not the box's spaced one. A date without a year leaves its column
-   * empty, for the stylesheet's dash. Day pages are as many as there are days, so the date's link,
-   * like the page's, asks a crawler not to follow it.
+   * Which day it is. The month and day go to that day's own list, `--MM-DD`; the word before it says
+   * where the day is, and goes nowhere.
    */
-  def toListItem(e: Entry)(implicit wikiContext: ContextWikiPage): String = {
-    val date = e.date.map(AhaMarkLink(_, noFollow = true).toHtmlString()).getOrElse("")
-    val prop = logics.CalculatedSchemaOrg.mapProperty.get(e.prop).map(_.toXmlSpan(toTitleCase = false).toString).getOrElse(e.prop.escapeHtml())
-    s"""<li><span class="date">$date</span> <span class="prop">$prop</span> ${AhaMarkLink(e.page, noFollow = true).toHtmlString()}</li>"""
+  private def toCaption(d: Day, language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val said = d.relative.flatMap(relativeWords.get).map(text => s"<b>${text(language)}</b> ").getOrElse("")
+    s"""<span class="when">$said${AhaMarkLink(s"--${d.monthDay}", d.monthDay, noFollow = true).toHtmlString()}</span>"""
   }
+
+  private def toYears(dayPages: Seq[String], label: Text, language: Language)(implicit wikiContext: ContextWikiPage): String =
+    if (dayPages.isEmpty) ""
+    else dayPages.map(toYear).mkString(s"""<div class="dayPages"><span class="label">${label(language)}</span> """, " ", "</div>")
+
+  // A year that goes to its day page. Day pages are as many as there are days, so this link, like
+  // every one here, asks a crawler not to follow it.
+  private def toYear(date: String)(implicit wikiContext: ContextWikiPage): String =
+    AhaMarkLink(date, yearOf(date), noFollow = true).toHtmlString()
+
+  /**
+   * A page's picture (PageMeta.image), its name, and what the day is to it and how long ago. The
+   * picture is another way to the page the name links to, so it is kept out of the way of a keyboard
+   * and a screen reader.
+   *
+   * The stylesheet draws the mark of the page's class where the picture goes -- the mark is a link's
+   * `::before`, by its class, as on every link to a class -- so it is there for a page that names no
+   * picture, and for one whose picture does not come: that one takes itself out.
+   */
+  def toPoster(e: Entry, picture: Option[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val img = picture.map(src => s"""<img src="${src.escapeHtmlAttribute()}" alt="" loading="lazy" onerror="this.remove()"/>""").getOrElse("")
+    val ago = e.date.map(date => s"""&nbsp;· ${AhaMarkLink(date, saidAgo(yearOf(date).toInt, wikiContext.localDateNow.getYear, language), noFollow = true).toHtmlString()}""").getOrElse("")
+    s"""<div class="poster"><a class="picture ${AhaMarkLink.classMark(e.cls)}" href="/w/${PageNameUrl.encode(e.page)}" rel="nofollow" tabindex="-1" aria-hidden="true">$img</a>""" +
+      s"""<div class="name">${toName(e)}</div><div class="what">${toWords(e, language)}$ago</div></div>"""
+  }
+
+  /** `9년 전`; a date in this year is `올해`, and one still to come `2년 뒤`. */
+  def saidAgo(year: Int, thisYear: Int, language: Language): String = {
+    val years = (thisYear - year).abs
+    val inEnglish = if (years == 1) "1 year" else s"$years years"
+    val text =
+      if (year == thisYear) Text("올해", "this year")
+      else if (year < thisYear) Text(s"${years}년 전", s"$inEnglish ago")
+      else Text(s"${years}년 뒤", s"in $inEnglish")
+    text(language)
+  }
+
+  // The mark goes to the class's page, as it does wherever a class is linked, and says its name when
+  // pointed at. The space after it does not break, so no line ends between a mark and its name.
+  private def toTitle(e: Entry)(implicit wikiContext: ContextWikiPage): String = {
+    val mark =
+      if (logics.CalculatedSchemaOrg.mapClass.contains(e.cls))
+        s"""<a class="schema ${AhaMarkLink.classMark(e.cls)}" href="/w/${PageNameUrl.encode(logics.CalculatedSchemaOrg.withNameSpace(e.cls))}" title="${e.cls}" aria-label="${e.cls}" rel="nofollow"></a>&nbsp;"""
+      else ""
+    mark + toName(e)
+  }
+
+  private def toName(e: Entry)(implicit wikiContext: ContextWikiPage): String = AhaMarkLink(e.page, noFollow = true).toHtmlString()
+
+  /**
+   * What the day is to the page, `시작·공개`, with a place for a line to end after each dot, since a
+   * poster is narrower than three English words. Each word goes to the pages that have the property,
+   * `schema:<property>`, with schema.org's description as its title, as the `#!Schema` box draws a
+   * property. They have been links since 2026-12-21, at the owner's word.
+   */
+  private def toWords(e: Entry, language: Language): String = e.props.map { prop =>
+    val word = propText.get(prop).map(_(language)).getOrElse(prop)
+    logics.CalculatedSchemaOrg.mapProperty.get(prop).map(_.toXmlSpan(text = Some(word)).toString).getOrElse(word.escapeHtml())
+  }.mkString("·<wbr/>")
 }

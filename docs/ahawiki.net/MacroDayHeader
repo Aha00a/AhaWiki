@@ -22,4 +22,5 @@
  * [MacroLinkDate]
  * [MacroInclude]
  * [MacroInlineDays]
+ * [MacroOnThisDay] — 날짜 페이지 아래의 «다른 해의 같은 날»
  * [MacroWeekdayName]

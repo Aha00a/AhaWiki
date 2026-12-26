@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>[[OnThisDay]] harness</title>
+<script src="../lib/last-line.js"></script>
+<script src="../lib/framed-page.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    iframe { display: block; border: 0; outline: 1px dashed #999; margin: 16px; }
+</style>
+</head>
+<body>
+<h1>[[OnThisDay]] harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+<script>
+const out = [];
+const check = (ok, name, detail) => out.push((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' (' + detail + ')' : ''));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const text = async (file) => (await fetch(file)).text();
+const near = (a, b) => Math.abs(a - b) < 1;
+
+// The addresses OnThisDaySpec gives its pages: a poster, a logo, and one nothing answers.
+const local = (html) => html
+    .replaceAll('https://pictures.test/poster.png', '../page-picture/poster.png')
+    .replaceAll('https://pictures.test/logo.svg', '../page-picture/dark-letters.svg')
+    .replaceAll('https://pictures.test/gone.png', 'data:image/png;base64,AAAA');
+
+// The box a front page has floating at its right, over the section.
+const box = '<div class="InterpreterRenderMetaWrapper Schema"><div class="InterpreterRenderContent"><div class="schema InterpreterSchema" id="box"><dl vocab="https://schema.org/" typeof="WebSite"><h5 class="schemaClassTitle">WebSite</h5><div class="schemaFields"><div class="schemaFieldRow"><dt class="schemaFieldKey">Name</dt><dd class="schemaFieldValue">A wiki of made-up pages</dd></div></div></dl></div></div></div>';
+const page = (html) => '<div role="main" class="wikiContent"><div class="limitWidth">' + html + '</div></div>';
+
+/** A page in a frame, its pictures come or given up. */
+async function framed(width, body, theme) {
+    const { frame, doc, win } = framedPage(width, page(body), '', { theme });
+    frame.scrollIntoView();
+    if (doc.readyState !== 'complete') await new Promise((resolve) => win.addEventListener('load', resolve));
+    await doc.fonts.ready;
+    for (let i = 0; i < 100 && ![...doc.images].every((img) => img.complete && (img.naturalWidth || !img.src)); i++) await sleep(50);
+    frame.height = doc.documentElement.scrollHeight;
+    await sleep(50);
+    return { frame, doc, win };
+}
+
+const rects = (doc, selector) => [...doc.querySelectorAll(selector)].map((e) => e.getBoundingClientRect());
+/** The boxes of the words of an element, a line each. */
+function lines(node) {
+    const range = node.ownerDocument.createRange();
+    range.selectNodeContents(node);
+    return [...range.getClientRects()].filter((r) => r.width > 0);
+}
+
+/** What holds for both drawings: nothing sideways or out of its box, a mark beside its name, every link pressed. */
+function checkDrawn(name, doc, win) {
+    const macro = doc.querySelector('.Macro.OnThisDay');
+    const root = doc.documentElement;
+    check(root.scrollWidth <= root.clientWidth, `${name}: nothing to be scrolled sideways`, `${root.scrollWidth} of ${root.clientWidth}`);
+    const right = macro.getBoundingClientRect().right;
+    const past = [...macro.querySelectorAll('*')].filter((e) => lines(e).some((r) => r.right > right + 1));
+    check(!past.length, `${name}: no word past the macro's edge`, past.map((e) => e.textContent.slice(0, 20)).join(' | '));
+
+    const parted = [...macro.querySelectorAll('a.schema')].filter((mark) => {
+        const drawn = mark.getClientRects()[0], word = lines(mark.nextElementSibling)[0];
+        return !drawn || drawn.width < 8 || drawn.bottom <= word.top || drawn.top >= word.bottom || word.left < drawn.right;
+    });
+    check(!parted.length && macro.querySelector('a.schema'), `${name}: each mark is beside the first word of its page's name`, parted.map((e) => e.title).join(' '));
+
+    const pressed = (a) => [...a.getClientRects()].filter((r) => r.width > 0).some((r) => {
+        const hit = doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return hit && hit.closest('a') === a;
+    });
+    const links = [...macro.querySelectorAll('a')], dead = links.filter((a) => !pressed(a));
+    check(links.length && !dead.length, `${name}: each of its ${links.length} links can be pressed where it is drawn`, dead.map((a) => a.outerHTML.slice(0, 80)).join(' | '));
+}
+
+async function front(width, theme, html) {
+    const name = `front page, ${width}px, ${theme}`;
+    const { frame, doc, win } = await framed(width, box + local(html), theme);
+    checkDrawn(name, doc, win);
+    const style = (e) => win.getComputedStyle(e);
+    const macro = doc.querySelector('.Macro.OnThisDay').getBoundingClientRect(), card = doc.querySelector('.today').getBoundingClientRect();
+    const words = [...doc.querySelectorAll('.wikiContent p')].find((p) => p.textContent.startsWith('이 절의 글'));
+    check(near(macro.left, words.getBoundingClientRect().left) && near(card.left, macro.left), `${name}: it begins where the section's text does`, `${macro.left} and ${words.getBoundingClientRect().left}`);
+
+    const floating = doc.getElementById('box').getBoundingClientRect();
+    check(card.right <= floating.left + 1 || card.top >= floating.bottom - 1, `${name}: the card is not under the box that floats beside it`);
+
+    const posters = [...doc.querySelectorAll('.poster')], pictures = posters.map((p) => p.querySelector('.picture'));
+    const sizes = pictures.map((p) => p.getBoundingClientRect());
+    check(posters.length === 7 && sizes.every((r) => near(r.width, sizes[0].width) && near(r.height, r.width * 130 / 92)) && sizes[0].width >= 80, `${name}: every page's picture is as large as the others, with one or without`, `${Math.round(sizes[0].width)} by ${Math.round(sizes[0].height)}`);
+    const perRow = sizes.filter((r) => near(r.top, sizes[0].top)).length;
+    check(perRow === { 1100: 7, 360: 3, 320: 2 }[width], `${name}: as many beside each other as there is room for`, String(perRow));
+    const wide = posters.filter((p) => [...p.children].some((e) => lines(e).some((r) => r.right > p.getBoundingClientRect().right + 1)));
+    check(!wide.length, `${name}: no words of a poster run into the next`, wide.map((p) => p.textContent).join(' | '));
+    const ago = [...doc.querySelectorAll('.what > a')].filter((a) => a.getClientRects().length !== 1);
+    check(!ago.length, `${name}: how long ago is on one line`, ago.map((a) => a.textContent).join(' '));
+
+    // A page's class has its mark in the middle of the picture's place, and the picture is over it.
+    const markOf = (p) => win.getComputedStyle(p, '::before').content;
+    const [poster, gone, logo, none] = [0, 3, 4, 5].map((i) => pictures[i]);
+    check(!gone.querySelector('img') && markOf(gone) === '"📰"', `${name}: a picture that does not come leaves the class's mark`, markOf(gone));
+    check(!none.querySelector('img') && markOf(none).length > 2, `${name}: a page with no picture has its class's mark`, markOf(none));
+    const over = (p) => { const r = p.getBoundingClientRect(); return doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === p.querySelector('img') && style(p.querySelector('img')).backgroundColor !== 'rgba(0, 0, 0, 0)'; };
+    check(over(poster) && over(logo), `${name}: a picture covers the mark, on a ground of its own`);
+    check(style(poster.querySelector('img')).objectFit === 'cover' && style(logo.querySelector('img')).objectFit === 'contain', `${name}: a poster fills its place and a logo is whole`);
+
+    // The same page before its pictures have come: nothing is anywhere else.
+    const before = await framed(width, box + local(html).replace(/ src="[^"]*"/g, '').replace(/ onerror="[^"]*"/g, ''), theme);
+    const places = (d) => rects(d, '.Macro.OnThisDay, .Macro.OnThisDay *:not(img), .wikiContent p').map((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(' ')).join('\n');
+    check(places(before.doc) === places(doc), `${name}: nothing moves when the pictures come`);
+    before.frame.remove();
+    if (!new URLSearchParams(location.search).has('keep')) frame.remove();
+}
+
+async function list(width, theme, html) {
+    const name = `day page, ${width}px, ${theme}`;
+    const { frame, doc, win } = await framed(width, '<h2>이어진 문서</h2><h3>다른 해의 03-24</h3>' + html, theme);
+    checkDrawn(name, doc, win);
+    const begin = rects(doc, 'li .title').map((r) => Math.round(r.left)), years = rects(doc, 'li .year').map((r) => Math.round(r.right));
+    check(begin.length === 6 && new Set(begin).size === 1 && new Set(years).size === 1, `${name}: the names are in one column, and the years, the page of no year too`, begin.join(' '));
+    const dash = win.getComputedStyle([...doc.querySelectorAll('li .year')].pop(), '::before').content;
+    check(dash === '"—"', `${name}: a page of no year has a dash`, dash);
+    if (!new URLSearchParams(location.search).has('keep')) frame.remove();
+}
+
+(async () => {
+    const [frontHtml, dayHtml] = await Promise.all(['front.html', 'day.html'].map(text));
+    for (const [width, theme] of [[1100, 'light'], [1100, 'dark'], [360, 'light'], [360, 'dark'], [320, 'light']]) {
+        await front(width, theme, frontHtml);
+        await list(width, theme, dayHtml);
+    }
+    document.getElementById('result').textContent = withLastLine(out).join('\n');
+})().catch((e) => { document.getElementById('result').textContent = withLastLine([...out, 'FAIL ' + (e.stack || e)]).join('\n'); });
+</script>
+</body>
+</html>

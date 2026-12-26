@@ -56,6 +56,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       override val remoteAddress: String = "127.0.0.1"
       override def flashGet(key: String): Option[String] = None
       override def host: String = "localhost"
+      override def scheme: String = "http"
     }
     new ContextWikiPage(Seq("Places"), mode)(database, wikiActors, conf, cache, request, site)
   }

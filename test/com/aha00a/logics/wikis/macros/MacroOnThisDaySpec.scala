@@ -83,81 +83,111 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       ))
 
       assert(entries === Seq(
-        Entry(Some("1815-10-23"), "birthDate", "Ada"),
-        Entry(Some("1815-10-23"), "birthDate", "Bee"),
-        Entry(Some("1066-10-23"), "deathDate", "Old"),
-        Entry(None, "birthDate", "Me"),
+        Entry(Some("1815-10-23"), Seq("birthDate"), "Ada", "Person"),
+        Entry(Some("1815-10-23"), Seq("birthDate"), "Bee", "Person"),
+        Entry(Some("1066-10-23"), Seq("deathDate"), "Old", "Person"),
+        Entry(None, Seq("birthDate"), "Me", "Person"),
       ))
     }
 
-    "list a page once per property, not once per class" in {
+    "have a page once a date, whatever number of classes it declares" in {
       val entries = MacroOnThisDay.toEntries(Seq(
-        row("Ada", "birthDate", "1815-10-23", cls = "Person"),
         row("Ada", "birthDate", "1815-10-23", cls = "Thing"),
+        row("Ada", "birthDate", "1815-10-23", cls = "Person"),
       ))
 
-      assert(entries === Seq(Entry(Some("1815-10-23"), "birthDate", "Ada")))
+      assert(entries === Seq(Entry(Some("1815-10-23"), Seq("birthDate"), "Ada", "Person")))
     }
 
-    "keep a page that has two dates on this day under both" in {
-      val entries = MacroOnThisDay.toEntries(Seq(
-        row("Festival", "startDate", "2020-10-23", cls = "Event"),
-        row("Festival", "endDate", "2020-10-23", cls = "Event"),
-      ))
+    "have a page once a date, whatever number of properties hold it, in the order they come about" in {
+      val entries = MacroOnThisDay.toEntries(Seq("endDate", "datePublished", "dateOfNothing", "startDate")
+        .map(row("Series", _, "2020-10-23", cls = "TVSeries")))
 
-      assert(entries.map(_.prop) === Seq("endDate", "startDate"))
+      assert(entries === Seq(Entry(Some("2020-10-23"), Seq("startDate", "datePublished", "endDate", "dateOfNothing"), "Series", "TVSeries")))
     }
 
-    "ignore a property that is not a date, as the Schema renderer does" in {
-      val entries = MacroOnThisDay.toEntries(Seq(row("Ada", "description", "1815-10-23")))
+    "have a page twice that has the day in two years" in {
+      val entries = MacroOnThisDay.toEntries(Seq(row("Ada", "birthDate", "1815-10-23"), row("Ada", "deathDate", "1852-10-23")))
 
-      assert(entries.isEmpty)
+      assert(entries.map(e => e.date -> e.props) === Seq(Some("1852-10-23") -> Seq("deathDate"), Some("1815-10-23") -> Seq("birthDate")))
+    }
+
+    "ignore a property that is not a date, as the Schema renderer does, and a value that is none" in {
+      assert(MacroOnThisDay.toEntries(Seq(row("Ada", "description", "1815-10-23"), row("Ada", "birthDate", "18ab-10-23"))).isEmpty)
     }
   }
 
   "drawn" - {
-    "an entry links its date to the day's page and its property to the pages that have it, and keeps the property's name" in {
-      val html = MacroOnThisDay.toListItem(Entry(Some("2017-12-20"), "datePublished", "Some Film"))(on("FrontPage"))
+    val film = Entry(Some("2017-12-20"), Seq("datePublished"), "Some Film", "Movie")
+    val today = LocalDate.of(2026, 12, 20)
 
-      assert(html.contains("""<span class="date"><a href="/w/2017-12-20" rel="nofollow">2017-12-20</a></span>"""))
-      assert(html.contains("""<a href="/w/schema:datePublished" title=""""))
-      assert(html.contains(""">datePublished</a></span>"""))
+    def poster(e: Entry, picture: Option[String] = None, language: Language = Language.Korean) = MacroOnThisDay.toPoster(e, picture, language)(on("FrontPage", today))
+    def list(entries: Seq[Entry], dayPages: Seq[String] = Seq(), language: Language = Language.Korean) = MacroOnThisDay.toList(entries, dayPages, language)(on("--12-20", today))
+
+    "a page's name goes to it, its mark to its class, and what the day is to it to the pages that have the property" in {
+      val html = list(Seq(film))
+
       assert(html.contains("""<a href="/w/Some%20Film" rel="nofollow">Some Film</a>"""))
+      assert(html.contains("""<a class="schema schema-link schema-movie" href="/w/schema:Movie" title="Movie" aria-label="Movie" rel="nofollow"></a>&nbsp;<a """))
+      assert(html.contains("""<a href="/w/schema:datePublished" title=""""))
+      assert(html.contains(""">공개</a></span>"""))
+      assert(html.contains("""<span class="year"><a href="/w/2017-12-20" rel="nofollow">2017</a></span>"""))
     }
 
-    "an entry without a year leaves its date empty, for the stylesheet's dash" in {
-      val html = MacroOnThisDay.toListItem(Entry(None, "birthDate", "Me"))(on("FrontPage"))
+    "a class schema.org does not know has no mark, and a property it does not know is its name, not a link" in {
+      val html = list(Seq(Entry(Some("2017-12-20"), Seq("dateOfNothing"), "Some Film", "Nothing")))
 
-      assert(html.contains("""<span class="date"></span>"""))
+      assert(html.contains("""<span class="title"><a href="/w/Some%20Film" rel="nofollow">Some Film</a> <span class="what">dateOfNothing</span></span>"""))
     }
 
-    "a property schema.org does not know is its name, not a link" in {
-      val html = MacroOnThisDay.toListItem(Entry(Some("2017-12-20"), "dateOfNothing", "Some Film"))(on("FrontPage"))
+    "an entry without a year leaves its year empty, for the stylesheet's dash, and says nothing of how long ago" in {
+      val undated = Entry(None, Seq("birthDate"), "Me", "Person")
 
-      assert(html.contains("""<span class="prop">dateOfNothing</span>"""))
+      assert(list(Seq(undated)).contains("""<span class="year"></span>"""))
+      assert(poster(undated).endsWith(""">출생</a></div></div>"""))
     }
 
-    "a day's month and day go to that day's own list; the word beside it goes nowhere" in {
-      val html = MacroOnThisDay.toDay(Day("12", "20", Some("today")), Seq(Entry(Some("2017-12-20"), "datePublished", "Some Film")), Language.English)(on("FrontPage"))
-
-      assert(html.contains("""<span class="monthDay"><a href="/w/--12-20" rel="nofollow">12-20</a></span> <span class="relative">today</span>"""))
+    "how long ago is in the reader's language, a year to come too, and goes to that date's page" in {
+      assert(poster(film).contains("""&nbsp;· <a href="/w/2017-12-20" rel="nofollow">9년 전</a>"""))
+      val said = Seq(2017, 2025, 2026, 2028).map(year => MacroOnThisDay.saidAgo(year, 2026, _: Language))
+      assert(said.map(_(Language.Korean)) === Seq("9년 전", "1년 전", "올해", "2년 뒤"))
+      assert(said.map(_(Language.English)) === Seq("9 years ago", "1 year ago", "this year", "in 2 years"))
     }
 
-    "the word beside it is in the reader's language; the day's class stays English for the stylesheet" in {
-      val entries = Seq(Entry(Some("2017-12-20"), "datePublished", "Some Film"))
-      val words = Seq("yesterday", "today", "tomorrow").map { w =>
-        val html = MacroOnThisDay.toDay(Day("12", "20", Some(w)), entries, Language.Korean)(on("FrontPage"))
-        assert(html.startsWith(s"""<div class="OnThisDayDay $w">"""))
-        """<span class="relative">([^<]*)</span>""".r.findFirstMatchIn(html).map(_.group(1)).getOrElse("")
-      }
+    "a picture takes itself out when it does not come, and leaves the mark that is there without one" in {
+      val without = """<a class="picture schema-link schema-movie" href="/w/Some%20Film" rel="nofollow" tabindex="-1" aria-hidden="true"></a>"""
 
-      assert(words === Seq("어제", "오늘", "내일"))
+      assert(poster(film).contains(without))
+      assert(poster(film, Some("https://pictures.test/a.png?b=1&c=\"")).contains(without.replace("></a>",
+        """><img src="https://pictures.test/a.png?b=1&amp;c=&quot;" alt="" loading="lazy" onerror="this.remove()"/></a>""")))
     }
 
-    "the date of the page it is on is bold, not a link" in {
-      val html = MacroOnThisDay.toListItem(Entry(Some("2017-12-20"), "datePublished", "Some Film"))(on("2017-12-20"))
+    "today's month and day go to that day's own list; the word beside it, in the reader's language, goes nowhere" in {
+      val html = MacroOnThisDay.toLine(Day("12", "20", Some("yesterday")), Seq(film), Language.Korean)(on("FrontPage"))
 
-      assert(html.contains("""<span class="date"><b>2017-12-20</b></span>"""))
+      assert(html.startsWith("""<div class="near"><span class="when"><b>어제</b> <a href="/w/--12-20" rel="nofollow">12-20</a></span> """))
+      assert(MacroOnThisDay.toLine(Day("12", "20", Some("tomorrow")), Seq(film), Language.English)(on("FrontPage")).contains("<b>tomorrow</b>"))
+    }
+
+    "today's card has the day pages of the years past, and a list has every one it is given" in {
+      val dayPages = Seq("2027-12-20", "2026-12-20", "2021-12-20", "2019-12-20")
+      val card = MacroOnThisDay.toCard(Day("12", "20", Some("today")), Seq(), Map(), dayPages, Language.Korean)(on("FrontPage", today))
+
+      assert(card.endsWith("""<div class="dayPages"><span class="label">지난 기록</span> <a href="/w/2021-12-20" rel="nofollow">2021</a> <a href="/w/2019-12-20" rel="nofollow">2019</a></div></div>"""))
+      assert("""rel="nofollow">(\d+)</a>""".r.findAllMatchIn(list(Seq(), dayPages)).map(_.group(1)).toSeq === Seq("2027", "2026", "2021", "2019"))
+    }
+
+    "a day with nothing on it is not drawn" in {
+      assert(MacroOnThisDay.toCard(Day("12", "20", Some("today")), Seq(), Map(), Seq("2026-12-20"), Language.Korean)(on("FrontPage", today)) === "")
+      assert(MacroOnThisDay.toLine(Day("12", "19", Some("yesterday")), Seq(), Language.Korean)(on("FrontPage", today)) === "")
+      assert(list(Seq()) === "")
+    }
+
+    "a page's name is text, whatever it is" in {
+      val html = poster(Entry(Some("2017-12-20"), Seq("datePublished"), "<b>&\"", "Movie"))
+
+      assert(!html.contains("<b>"))
+      assert(html.contains("&lt;b&gt;&amp;"))
     }
   }
 

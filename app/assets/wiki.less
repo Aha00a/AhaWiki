@@ -62,6 +62,7 @@
 			&.schema-periodical::before { content: "🗞️"; }
 			&.schema-comic-series::before { content: "🦸"; }
 			&.schema-tvseries::before { content: "📺"; }
+			&.schema-tvseason::before { content: "📺"; }
 			&.schema-game::before { content: "🎮"; }
 			&.schema-video-game::before { content: "🕹️"; }
 			&.schema-how-to::before { content: "🛠️"; }
@@ -896,104 +897,177 @@
 			color: var(--color-flash-error-text);
 		}
 
-		// [[OnThisDay]]: a card of rows, date | property | page. Not floated like the boxes above — it
-		// is the content of a day page, not a margin note. A date written without a year has an
-		// empty .date, which gets a dash so the column still reads as a column.
-		// No `clear`: the front page has a Schema box floated right, and clearing it pushed this card
-		// below the box and left a gap under the heading. The list is overflow:hidden, so it forms
-		// its own block context and sits beside a float, narrower, instead.
-		// The date column is as wide as the widest date in the card, and the rows share it: the card
-		// is the grid and each row a subgrid of it. Until 2026-12-21 it was 6em, which a bold
-		// 2022-12-21 fitted in Noto Sans and not in Pretendard: the day the type changed, the front
-		// page's dates broke after their second hyphen. A browser without subgrid keeps a fixed column,
-		// wide enough for Pretendard's. Rows of data, as a table's: @lineUi (_mixins.less).
+		// [[OnThisDay]]: what the wiki has on a day (MacroOnThisDay). Not floated like the boxes above —
+		// it is the content of a page, not a margin note.
 		// margin-top and -bottom, not `margin: 12px 0`: its 0 took the indent .Macro.BlockMacro (below)
 		// gives every block macro, and the card stood 30px to the left of its section's text until
 		// 2026-12-27. test/less.block-macro-indent.test.mjs keeps every macro's box from that.
 		div.Macro.OnThisDay {
 			margin-top: 12px;
 			margin-bottom: 12px;
+			line-height: @lineUi;
 
-			// Today and the days around it (MacroOnThisDay.days), each under a line saying which.
-			.OnThisDayDay + .OnThisDayDay {
-				margin-top: 10px;
-			}
-			.OnThisDayCaption {
-				margin: 0 0 4px 2px;
-				font-size: 0.85em;
+			// The words around a page's name are grey, the links among them too: the page is what the
+			// line is about. Underlined as a link is, more faintly.
+			.when, .what, .year, .label {
 				color: var(--color-muted);
-				.monthDay {
-					.tabularFigures();
-					font-weight: bold;
+				a {
+					color: var(--color-muted-strong);
+					text-decoration-color: var(--color-border);
 				}
 			}
-			.OnThisDayDay.today .OnThisDayCaption {
-				color: var(--color-muted-strong);
+			.when {
+				font-size: 0.9em;
+				white-space: nowrap;
+				b {
+					color: var(--color-text);
+				}
+			}
+			.what {
+				font-size: 0.85em;
+				// `9년 전` stays whole, wherever its line ends.
+				> a {
+					white-space: nowrap;
+				}
+			}
+			.when, .year, .dayPages {
+				font-variant-numeric: tabular-nums;
+			}
+			// A class's mark, in the line rather than a box of its own: a browser may end a line at the
+			// edge of an inline-block whatever stands beside it, and the space after the mark is one
+			// that does not break. In the line, it would be underlined as a word is.
+			a.schema {
+				text-decoration: none;
+				&::before {
+					display: inline;
+					margin: 0;
+				}
 			}
 
-			ul.OnThisDay {
-				list-style: none;
-				margin: 0;
-				padding: 0;
+			// The day pages of the day, a year each.
+			.dayPages {
+				font-size: 0.9em;
+				line-height: 1.7;
+				.label {
+					margin-right: 0.4em;
+				}
+				a {
+					margin-right: 0.35em;
+				}
+			}
+
+			// Today, a card. No `clear`: the front page has a Schema box floated right, and clearing it
+			// pushed this below the box and left a gap under the heading. The card is overflow:hidden, so
+			// it forms its own block context and sits beside a float, narrower, instead.
+			.today {
+				margin-bottom: 7px;
+				padding: 9px 14px 10px;
 				border: 1px solid var(--color-border-subtle);
 				border-radius: 8px;
 				background: var(--color-surface-panel-frosted);
 				overflow: hidden;
-				line-height: @lineUi;
-				display: grid;
-				grid-template-columns: max-content auto 1fr;
-				column-gap: 12px;
 
+				.dayPages {
+					margin-top: 3px;
+				}
+				.posters + .dayPages {
+					margin-top: 8px;
+					padding-top: 7px;
+					border-top: 1px solid var(--color-border-subtle);
+				}
+			}
+			// As many beside each other as there is room for at 80px, and as wide as that leaves them:
+			// three on a phone 360px wide.
+			.posters {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+				gap: 12px;
+				margin-top: 7px;
+			}
+			.poster {
+				font-size: 0.9em;
+				line-height: 1.3;
+				.name {
+					margin-top: 4px;
+				}
+			}
+			// As large before its picture comes as after, so nothing under it moves. The mark of the
+			// page's class is in its middle, and the picture lies over it, on a ground of its own as the
+			// card of a link has (adjacent.less): so the mark is what a page without a picture shows, and
+			// one whose picture did not come.
+			a.picture {
+				position: relative;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				box-sizing: border-box;
+				aspect-ratio: 92 / 130;
+				border: 1px solid var(--color-border-subtle);
+				border-radius: 6px;
+				overflow: hidden;
+				font-size: 34px;
+				text-decoration: none;
+				&::before {
+					margin: 0;
+				}
+				img {
+					position: absolute;
+					inset: 0;
+					width: 100%;
+					height: 100%;
+					background-color: var(--color-picture-bg, var(--color-surface-alt));
+					object-fit: cover;
+					.whenALogo({
+						object-fit: contain;
+					});
+				}
+			}
+
+			// The day before today and the day after, a line each, from where the card's words begin.
+			.near {
+				padding: 2px 15px;
+				font-size: 0.95em;
+				line-height: 1.65;
+				.when {
+					margin-right: 0.7em;
+				}
+				.entry {
+					margin-right: 0.9em;
+				}
+				.year {
+					font-size: 0.85em;
+				}
+			}
+
+			// One day by itself: a row for each page on it, its year first. A date written without a year
+			// has an empty .year, which gets a dash so the column still reads as one. The rows share the
+			// column: the list is the grid and each row a subgrid of it, so it is as wide as a year in
+			// whatever typeface there is. A browser without subgrid keeps a fixed one.
+			ul {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				display: grid;
+				grid-template-columns: max-content 1fr;
+				column-gap: 12px;
 				li {
 					grid-column: 1 / -1;
 					display: grid;
-					grid-template-columns: 7em auto 1fr;
+					grid-template-columns: 2.8em 1fr;
 					grid-template-columns: subgrid;
 					column-gap: 12px;
 					align-items: baseline;
-					padding: 6px 14px;
-
-					& + li {
-						border-top: 1px solid var(--color-border-subtle);
-					}
+					padding: 3px 0;
 				}
-
-				.date {
+				.year {
 					.tabularFigures();
-					font-weight: bold;
-					white-space: nowrap;
-					color: var(--color-muted-strong);
-
-					&:empty:before {
+					&:empty::before {
 						content: '\2014';
-						font-weight: normal;
-						color: var(--color-muted);
 					}
 				}
-
-				.prop {
-					justify-self: start;
-					padding: 0 0.6em;
-					border: 1px solid var(--color-border-subtle);
-					border-radius: 999px;
-					font-size: 0.8em;
-					color: var(--color-muted);
-					white-space: nowrap;
-				}
-
-				@media screen and @widthTablet {
-					grid-template-columns: max-content 1fr;
-
-					li {
-						grid-template-columns: 7em auto;
-						grid-template-columns: subgrid;
-						row-gap: 2px;
-
-						a {
-							grid-column: 1 / -1;
-						}
-					}
-				}
+			}
+			.dayPages + ul {
+				margin-top: 4px;
 			}
 		}
 
