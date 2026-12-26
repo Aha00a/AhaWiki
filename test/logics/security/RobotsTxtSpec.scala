@@ -1,6 +1,9 @@
 package logics.security
 
+import com.aha00a.tests.CpuTime
 import org.scalatest.freespec.AnyFreeSpec
+
+import scala.concurrent.duration._
 
 class RobotsTxtSpec extends AnyFreeSpec {
   import RobotsTxt._
@@ -56,14 +59,11 @@ class RobotsTxtSpec extends AnyFreeSpec {
   // 2026-12-26 the patterns that take an address out of it went over the rest of it at each of its
   // characters: eight thousand took more than a second.
   "a User-Agent of eight thousand characters is read at once" in {
-    val threads = java.lang.management.ManagementFactory.getThreadMXBean
     for (piece <- Seq("a", "a.", "http", "https://", "://", "a@", "(", "; ", "+", " ", "compatible", "bot")) {
       val ua = piece * (8000 / piece.length)
       refuses(ua, "/w/FrontPage")
-      val before = threads.getCurrentThreadCpuTime
-      refuses(ua, "/w/FrontPage")
-      val milliseconds = (threads.getCurrentThreadCpuTime - before) / 1000000
-      assert(milliseconds < 300, s"$piece $milliseconds")
+      val (_, took) = CpuTime.of(refuses(ua, "/w/FrontPage"))
+      assert(took < 300.millis, s"$piece ${took.toMillis}")
     }
   }
 

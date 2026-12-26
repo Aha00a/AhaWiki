@@ -1,5 +1,6 @@
 package com.aha00a.tests.unit
 
+import com.aha00a.tests.CpuTime
 import com.aha00a.tests.TestUtil
 import logics.wikis.interpreters.InterpreterVim
 import models.ContextWikiPage
@@ -7,6 +8,7 @@ import play.api.mvc.{AnyContent, Request}
 
 import java.io.File
 import java.nio.file.Files
+import scala.concurrent.duration._
 
 object InterpreterVimUnit {
   def run(testUtil: TestUtil)(implicit request: Request[AnyContent], contextWikiPage: ContextWikiPage): Unit = {
@@ -119,10 +121,11 @@ object InterpreterVimUnit {
       ).foreach(vim => assertEquals(InterpreterVim.linked(vim), vim))
       // Every line by itself, and one long line in one pass.
       assertEquals(InterpreterVim.linked(s"${same("http://h/")}\n${number("1")}\n"), s"${same("http://h/")}\n${number("1")}\n")
-      val started = System.nanoTime()
-      InterpreterVim.linked(s"${same("http://")}${number("1")} " * 50000)
-      InterpreterVim.linked(s"${same("http://")}<span class='P'>$$H</span>" * 50000)
-      assertEquals((System.nanoTime() - started) / 1000000000L < 10, true)
+      val (_, took) = CpuTime.of {
+        InterpreterVim.linked(s"${same("http://")}${number("1")} " * 50000)
+        InterpreterVim.linked(s"${same("http://")}<span class='P'>$$H</span>" * 50000)
+      }
+      assertEquals(took < 10.seconds, true)
     }
 
     // An entry that is drawn again is marked as used, at a day's grain, for the cleanup to read.

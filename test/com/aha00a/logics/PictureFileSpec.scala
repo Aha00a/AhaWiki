@@ -1,5 +1,6 @@
 package com.aha00a.logics
 
+import com.aha00a.tests.CpuTime
 import logics.PictureFile
 import logics.PictureFile.Size
 import org.scalatest.freespec.AnyFreeSpec
@@ -13,6 +14,7 @@ import java.nio.file.Paths
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
+import scala.concurrent.duration._
 
 /** The size of a picture by the beginning of its file. What Java can write is written by Java here,
   * and read back by our reader; a WebP and an SVG, which it cannot, are spelled out. */
@@ -102,18 +104,19 @@ class PictureFileSpec extends AnyFreeSpec {
 
     "is not kept long by a file written to keep it" in {
       val long = PictureFile.HeadBytes
-      val began = System.nanoTime()
-      Seq(
-        "<svg" + " width" * (long / 6),
-        "<svg width" + " " * long,
-        "<svg" + (" width" + " " * 500) * (long / 506),
-        "<svg width='" + "1" * long + "'>",
-        "<svg" + " width='1" * (long / 9) + ">",
-        "<!" * (long / 2),
-      ).foreach(svg => assert(PictureFile.sizeOf(text(svg)) === None))
-      // A JPEG of nothing but empty segments.
-      assert(PictureFile.sizeOf(bytes(0xff, 0xd8) ++ Array.fill(long / 4)(bytes(0xff, 0xe0, 0, 0)).flatten) === None)
-      assert((System.nanoTime() - began) / 1000000 < 5000)
+      val (_, took) = CpuTime.of {
+        Seq(
+          "<svg" + " width" * (long / 6),
+          "<svg width" + " " * long,
+          "<svg" + (" width" + " " * 500) * (long / 506),
+          "<svg width='" + "1" * long + "'>",
+          "<svg" + " width='1" * (long / 9) + ">",
+          "<!" * (long / 2),
+        ).foreach(svg => assert(PictureFile.sizeOf(text(svg)) === None))
+        // A JPEG of nothing but empty segments.
+        assert(PictureFile.sizeOf(bytes(0xff, 0xd8) ++ Array.fill(long / 4)(bytes(0xff, 0xe0, 0, 0)).flatten) === None)
+      }
+      assert(took < 5.seconds)
     }
   }
 }

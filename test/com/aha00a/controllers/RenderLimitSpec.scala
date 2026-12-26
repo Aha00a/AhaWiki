@@ -1,6 +1,7 @@
 package com.aha00a.controllers
 
 import anorm._
+import com.aha00a.tests.CpuTime
 import com.aha00a.tests.TestApplication
 import com.aha00a.tests.TestSchema
 import logics.AhaWikiCache
@@ -38,7 +39,6 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import services.ServicePageCalculator
 
-import java.lang.management.ManagementFactory
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -137,16 +137,13 @@ class RenderLimitSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
     new ContextWikiPage(Seq("Somewhere"), mode)
   }
 
-  private val clock = ManagementFactory.getThreadMXBean
-
   /** `f` on a thread of its own with the stack production's have, the processor's time it took, and Left when it broke or did not come back. */
   private def alone[A](f: => A): (FiniteDuration, Either[String, A]) = {
     @volatile var took = 0.seconds
     @volatile var outcome: Option[Either[String, A]] = None
     val thread = new Thread(null, () => {
-      val start = clock.getCurrentThreadCpuTime
-      val made = try Right(f) catch { case e: Throwable => Left(e.toString) }
-      took = (clock.getCurrentThreadCpuTime - start).nanos
+      val (made, time) = CpuTime.of(try Right(f) catch { case e: Throwable => Left(e.toString) })
+      took = time
       outcome = Some(made)
     }, "a drawing", 1024 * 1024)
     thread.setDaemon(true)
