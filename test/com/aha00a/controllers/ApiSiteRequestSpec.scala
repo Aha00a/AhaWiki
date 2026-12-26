@@ -87,22 +87,14 @@ class ApiSiteRequestSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
       SiteRequestLogic.validateSubdomain("a.b.c").isLeft mustBe true
       SiteRequestLogic.validateSubdomain("www") mustBe Left(SiteRequestLogic.SiteRequestError.SubdomainReserved)
     }
-  }
 
-  "a page asked for at an address with no wiki" should {
-    def view(host: String, path: String) = route(app, FakeRequest(GET, path).withHeaders(HOST -> host)).get
-
-    "be told that there is none" in {
-      val answer = view(s"nobody.$parent", "/w/FrontPage")
-      status(answer) mustBe NOT_FOUND
-      contentAsString(answer) mustBe "There is no wiki at this address."
-      status(view(s"www.nobody.$parent", "/w/FrontPage")) mustBe NOT_FOUND
-    }
-
-    "be looked for at the wiki whose address it is with www. before it" in {
-      val answer = view(s"www.$parent", "/w/schema:Movie?action=raw")
-      status(answer) mustBe MOVED_PERMANENTLY
-      redirectLocation(answer) mustBe Some(s"http://$parent/w/schema:Movie?action=raw")
+    // With `www.` before it, a wiki's address is another's: the owner's decision of 2026-12-19, wiki page Setup.
+    "have a wiki of its own, or none" in {
+      for (host <- Seq(s"nobody.$parent", s"www.$parent")) withClue(s"$host ") {
+        val answer = route(app, FakeRequest(GET, "/w/FrontPage").withHeaders(HOST -> host)).get
+        status(answer) mustBe NOT_FOUND
+        contentAsString(answer) mustBe "There is no wiki at this address."
+      }
     }
   }
 
