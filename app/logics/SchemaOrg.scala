@@ -172,11 +172,11 @@ object CalculatedSchemaOrg {
 
   /**
    * Terms this vocabulary carries that are not schema.org's, and must not reach the class browser
-   * or the property suggestions. Both filters are no-ops on 26.0 — they leave its counts exactly
-   * as they were — and both bite from 27.0 onwards.
+   * or the property suggestions. Neither filter has anything to drop before 29.4: the releases
+   * from 26.0 to 29.3 carry no such term.
    *
-   *  - A namespaced id. From 27.0 the release bundles other vocabularies: `bibo:`, `cmns-*:`,
-   *    `fibo-*:`, `gs1:`, `unece:`, `eli:`. 30.1 brings 231 of them, every one typed Class or
+   *  - A namespaced id. The release bundles other vocabularies: `bibo:`, `cmns-*:`, `fibo-*:`,
+   *    `gs1:`, `unece:`, `eli:` and more. 30.1 brings 231 of them, every one typed Class or
    *    Property, so without this they land in mapClass and mapProperty as if they were ours.
    *
    *  - No comment. SchemaOrgTransform strips the `rdf:` and `rdfs:` prefixes along with

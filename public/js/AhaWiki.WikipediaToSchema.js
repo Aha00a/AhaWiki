@@ -80,13 +80,13 @@
      * 안 넣는 것보다 나쁘다''' — 통과한 이름은 사람이 보고 고치지만, 잘못 매핑된 이름은 맞는
      * 것처럼 보인다.
      *
-     * ⓘ '''소유(Owner·소유자)는 30.1 에서 드디어 매핑된다.''' 26.0 까지는 schema.org 에 장소의
-     * 소유자를 가리키는 속성이 없어 비워 두었다 — `owns` 는 range 가 Product, domain 이
-     * Person·Organization 이라 "사람/조직이 소유한 물건" 으로 방향이 반대였고, `ownedFrom`·
-     * `ownedThrough` 는 OwnershipInfo 라는 별도 구조의 것이며 `additionalProperty` 는 중첩
-     * 객체라 이 평평한 표로는 못 만든다. 30.1 이 `owner` 를 추가했고(domain `Thing`, range
-     * `Organization`·`Person`, "A person or organization who owns this Thing.") 뜻이 정확히
-     * 맞는다. 테스트에 «생기면 다시 보라» 고 걸어 둔 줄이 2026-09-20 어휘 교체에서 터져서 안 것이다.
+     * ⓘ '''소유(Owner·소유자)는 어휘를 30.1 로 올린 뒤로 매핑된다.''' 26.0 을 쓰던 동안은 장소의
+     * 소유자를 가리키는 속성이 없어 비워 두었다 — `owns` 는 domain 이 Person·Organization 이라
+     * "사람/조직이 소유한 것" 으로 방향이 반대였고, `ownedFrom`·`ownedThrough` 는 OwnershipInfo
+     * 라는 별도 구조의 것이며 `additionalProperty` 는 중첩 객체라 이 평평한 표로는 못 만든다.
+     * schema.org 는 29.4 에서 `owner` 를 추가했고(domain `Thing`, range `Organization`·`Person`,
+     * "A person or organization who owns this Thing.") 뜻이 정확히 맞는다. 테스트에 «생기면 다시
+     * 보라» 고 걸어 둔 줄이 2026-09-20 어휘 교체에서 터져서 안 것이다.
      *
      * ⓘ '''`Country` 는 애매하다.''' 여기서는 `countryOfOrigin`(Product·CreativeWork) 으로 둔다 —
      * 영화·드라마 infobox 가 압도적으로 많아서다. 건물·장소라면 `addressCountry` 가 맞지만,
@@ -199,8 +199,8 @@
         "Organization": "sourceOrganization",
         "Organizer": "organizer",
         "Origin": "birthPlace",
-        // Added in schema.org 30.1: domain Thing, range Organization|Person. Left unmapped for as
-        // long as the vocabulary had nothing that meant it; the header comment has the history.
+        // Domain Thing, range Organization|Person. Left unmapped for as long as the vocabulary had
+        // nothing that meant it; the header comment has the history.
         "Owner": "owner",
         "Owners": "owner",
         "Original author": "creator",

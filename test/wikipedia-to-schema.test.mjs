@@ -23,9 +23,9 @@ function loadWikipediaToSchema() {
 
 /**
  * Property ids from the vocabulary the app renders with — the same file SchemaOrg.scala reads,
- * through the same two filters it applies. Without them, from 27.0 this set would hold the
- * bundled `bibo:`/`gs1:`/`unece:` properties, and the table could be "validated" against a name
- * the class browser will never offer.
+ * through the same two filters it applies. Without them this set would hold the `bibo:`/`gs1:`/
+ * `unece:` properties the release bundles, and the table could be "validated" against a name the
+ * class browser will never offer.
  */
 function schemaOrgProperties() {
     const vocabulary = readVocabularyFile('schemaorg-current-https.jsonld');
@@ -65,9 +65,9 @@ test('ownership maps, now that the vocabulary has somewhere to put it', () => {
     // revisit this`. Raising the vocabulary to 30.1 on 2026-09-20 made it fail, which is the
     // whole reason it was written that way.
     //
-    // Until then there was no property for "this Thing is owned by X": `owns` is the inverse,
-    // domain Person/Organization and range Product, so mapping Owner to it would have read as
-    // correct while meaning the opposite.
+    // Until then the vocabulary the app loads had no property for "this Thing is owned by X":
+    // `owns` is the inverse, written on the Person or Organization that owns, so mapping Owner
+    // to it would have read as correct while meaning the opposite.
     assert.ok(schemaOrgProperties().has('owner'), 'owner should be in the vocabulary the app loads');
     for (const label of ['Owner', 'Owners', '소유자', '소유주', '소유기관'])
         assert.equal(convertProperty(label), 'owner', `${label} should map to owner`);
@@ -153,7 +153,7 @@ test('the labels ko.wikipedia actually uses are mapped, not the ones I assumed',
     // mapped to yearBuilt can only keep the year.
     assert.equal(convertProperty('설립일'), 'foundingDate');
 
-    // Ownership reaches `owner` whichever word the article uses, since 30.1 added the property.
+    // Ownership reaches `owner` whichever word the article uses, now that the vocabulary has it.
     for (const label of ['소유주', '소유기관'])
         assert.equal(convertProperty(label), 'owner');
 
@@ -297,9 +297,9 @@ test('a date row collapses to the ISO date Wikipedia puts in brackets', () => {
 });
 
 test('an unmapped label keeps its own name and its value', () => {
-    // The example was `Owner` until 30.1 gave that one a property. Cinematography is a steadier
-    // choice: schema.org has no cinematographer and the header comment says so, so this stays an
-    // unmapped label rather than one waiting to be mapped.
+    // The example was `Owner` until the raise to 30.1 gave that one a property. Cinematography is
+    // a steadier choice: schema.org has no cinematographer and the header comment says so, so this
+    // stays an unmapped label rather than one waiting to be mapped.
     const output = convertWikipediaToSchemaOrg([['Cinematography', 'Hoyte van Hoytema']], true);
     assert.match(output, /^Cinematography\tHoyte van Hoytema$/m);
 });

@@ -56,7 +56,7 @@ test('the counts match what SchemaOrgUnit pins, so the two cannot drift apart', 
 });
 
 test('the terms that are not schema.org are the ones the filter drops', () => {
-    // From 27.0 the release bundles other vocabularies, and the transform strips only schema.org's
+    // From 29.4 the release bundles other vocabularies, and the transform strips only schema.org's
     // prefixes, so these arrive namespaced. Without the filter they would be offered by the class
     // browser and the property suggestions as if they were ours.
     const foreign = graph.filter((node) => String(node.id ?? '').includes(':'));
@@ -105,7 +105,8 @@ test('the tree names no term the maps have thrown away, bar the one known stray'
     // schema.org's own test fixture, which its docs tree lists and no layer of the vocabulary
     // defines. Pinned rather than filtered, so a change in the disagreement fails rather than the
     // disagreement itself. On 26.0 this list also held ProductReturnEnumeration and
-    // ProductReturnPolicy, retired to the attic; 30.1's tree no longer names them.
+    // ProductReturnPolicy, which the vocabulary had retired to the attic. The tree names them
+    // still; it is the vocabulary that has them again, superseded, since 30.1.
     assert.deepEqual(missing.sort(), ['StupidType']);
 });
 
