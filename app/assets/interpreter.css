@@ -18,48 +18,39 @@
 .AhaWiki .interpreterMap > .mapArea .mapPlaceName {
   text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
 }
-.AhaWiki .interpreterMap > .mapArea > .poi,
-.AhaWiki .interpreterMap > .mapArea > .sheetLink,
-.AhaWiki .interpreterMap > .mapArea > .refreshLink {
+.AhaWiki .interpreterMap > .mapArea > .mapButtons {
   position: absolute;
-  background: none #ffffff;
-  border: 0;
-  margin: 0;
-  cursor: pointer;
-  user-select: none;
-  border-radius: 2px;
-  box-shadow: rgba(0, 0, 0, 0.3) 0 1px 4px -1px;
-  padding: 9px 12px;
-  color: #333;
-}
-.AhaWiki .interpreterMap > .mapArea > .poi a,
-.AhaWiki .interpreterMap > .mapArea > .sheetLink a,
-.AhaWiki .interpreterMap > .mapArea > .refreshLink a {
-  color: #333;
-}
-.AhaWiki .interpreterMap > .mapArea > .poi {
-  top: 10px;
-  left: 160px;
-}
-.AhaWiki .interpreterMap > .mapArea > .poi .fas.fa-store {
-  display: none;
-}
-.AhaWiki .interpreterMap > .mapArea > .poi .fas.fa-store-slash {
-  display: inherit;
-}
-.AhaWiki .interpreterMap > .mapArea > .poi.on .fas.fa-store {
-  display: inherit;
-}
-.AhaWiki .interpreterMap > .mapArea > .poi.on .fas.fa-store-slash {
-  display: none;
-}
-.AhaWiki .interpreterMap > .mapArea > .sheetLink {
-  top: 10px;
-  right: 110px;
-}
-.AhaWiki .interpreterMap > .mapArea > .refreshLink {
   top: 10px;
   right: 60px;
+  display: flex;
+  gap: 10px;
+}
+@media (max-width: 767px) {
+  .AhaWiki .interpreterMap > .mapArea > .mapButtons {
+    top: 60px;
+    right: 10px;
+  }
+}
+.AhaWiki .interpreterMap > .mapArea > .mapButtons > .poi,
+.AhaWiki .interpreterMap > .mapArea > .mapButtons > .sheetLink,
+.AhaWiki .interpreterMap > .mapArea > .mapButtons > .refreshLink {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: rgba(0, 0, 0, 0.3) 0 1px 4px -1px;
+  color: #333;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+.AhaWiki .interpreterMap > .mapArea > .mapButtons > .poi:not(.on) .fa-store,
+.AhaWiki .interpreterMap > .mapArea > .mapButtons > .poi.on .fa-store-slash {
+  display: none;
 }
 .AhaWiki .interpreterMap > .tableArea .circle {
   display: inline-block;
@@ -77,6 +68,9 @@
 .AhaWiki .interpreterMap > .tableArea .distance,
 .AhaWiki .interpreterMap > .tableArea .count {
   text-align: right;
+}
+.AhaWiki [data-wiki-writable="false"] .interpreterMap > .mapArea > .mapButtons > .refreshLink {
+  display: none;
 }
 .AhaWiki svg.MacroSparkline {
   width: 4em;

@@ -21,48 +21,38 @@
 			.mapPlaceName {
 				text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
 			}
-			>.poi, >.sheetLink, >.refreshLink {
+			// The wiki's own buttons: a row beside Google's at the top right, as high as those are, and on a
+			// phone the row below. Until 2026-12-26 each had its place in px, for words of one length:
+			// the first lay over the end of `Satellite`, and on a phone the link lay over both.
+			>.mapButtons {
 				position: absolute;
-				background: none rgb(255, 255, 255);
-				border: 0;
-				margin: 0;
-				cursor: pointer;
-				user-select: none;
-				border-radius: 2px;
-				box-shadow: rgba(0, 0, 0, 0.3) 0 1px 4px -1px;
-                padding: 9px 12px;
-				color: #333;
-				a { color: #333; }
-			}
-			>.poi {
-				top: 10px;
-				left: 160px;
-				.fas {
-					&.fa-store {
-						display: none;
-					}
-					&.fa-store-slash {
-						display: inherit;
-					}
-				}
-				&.on {
-					.fas {
-						&.fa-store {
-							display: inherit;
-						}
-						&.fa-store-slash {
-							display: none;
-						}
-					}
-				}
-			}
-			>.sheetLink {
-				top: 10px;
-				right: 110px;
-			}
-			>.refreshLink {
 				top: 10px;
 				right: 60px;
+				display: flex;
+				gap: 10px;
+				@media @widthTablet {
+					top: 60px;
+					right: 10px;
+				}
+				>.poi, >.sheetLink, >.refreshLink {
+					display: flex;
+					align-items: center;
+					box-sizing: border-box;
+					height: 40px;
+					padding: 0 12px;
+					border: 0;
+					background: #fff;
+					border-radius: 2px;
+					box-shadow: rgba(0, 0, 0, 0.3) 0 1px 4px -1px;
+					color: #333;
+					font: inherit;
+					cursor: pointer;
+					user-select: none;
+				}
+				// Crossed out while the shops Google knows of are not on the map.
+				>.poi:not(.on) .fa-store, >.poi.on .fa-store-slash {
+					display: none;
+				}
 			}
 		}
 		>.tableArea {
@@ -87,6 +77,11 @@
 				text-align: right;
 			}
 		}
+	}
+
+	// To who may not write the page the server refuses to read its sheet again.
+	[data-wiki-writable="false"] .interpreterMap >.mapArea >.mapButtons >.refreshLink {
+		display: none;
 	}
 
 	// [[Sparkline(...)]]: a line the size of a word, in the link colour so it follows the theme

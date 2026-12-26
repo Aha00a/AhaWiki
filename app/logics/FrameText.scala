@@ -5,8 +5,8 @@ import logics.ScreenLanguage.{Language, Text, TextTable}
 /**
  * The words every page wears, in both languages (ScreenLanguage): the navigation bar and the
  * account menu (`_base.scala.html`), the page's created/modified line (`Wiki/action.scala.html`),
- * the sections a page view adds under the content (`Wiki.getAhaMarkAdditionalInfo`), and the
- * buttons `js.js` puts on each section -- those it reads from `window.AhaWikiFrameText`, the
+ * the sections a page view adds under the content (`Wiki.getAhaMarkAdditionalInfo`), the buttons
+ * over a map drawn from a sheet (`Wiki/map.scala.html`), and the buttons `js.js` puts on each section -- those it reads from `window.AhaWikiFrameText`, the
  * `js.` keys, which the frame writes into every page.
  *
  * The edit screen's own words are EditScreen's. What stays as it is: the wiki's name AhaWiki, key
@@ -107,6 +107,14 @@ object FrameText extends TextTable("FrameText", Map(
     "This is revision {revision}, saved {time} by {author}. The latest is revision {latest}."),
   "oldRevision.latest" -> Text("최신 보기", "View the latest"),
   "oldRevision.changesSince" -> Text("그 뒤의 변경", "Changes since"),
+
+  // The buttons over a map drawn from a Google Spreadsheet (Wiki/map.scala.html).
+  "map.shops" -> Text("구글이 아는 가게 보이기·숨기기", "Show or hide the shops Google knows"),
+  "map.sheet" -> Text("원본 시트", "Data Source"),
+  "map.sync" -> Text("시트를 다시 읽기", "Read the sheet again"),
+  "map.sync.confirm" -> Text("시트를 다시 읽어 이 문서에 저장할까요?", "Read the sheet again and save it on this page?"),
+  "map.sync.unchanged" -> Text("시트에 바뀐 것이 없습니다.", "Nothing in the sheet has changed."),
+  "map.sync.failed" -> Text("시트를 읽어 저장하지 못했습니다.", "The sheet could not be read and saved."),
 
   // js.js and AhaWiki.PageView.js, through window.AhaWikiFrameText.
   "js.edit" -> Text("편집", "Edit"),

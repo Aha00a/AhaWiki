@@ -9,6 +9,7 @@
         query: Map[String, String],
         columns: InterpreterMap.Columns
 )(implicit wikiContext: ContextWikiPage)
+@f(key: String) = @{ logics.FrameText(key, logics.ScreenLanguage.Language.current(wikiContext)) }
 @for(id <- Seq(com.aha00a.commons.utils.UuidUtil.newString)) {
     <div class="interpreterMap">
         <div class="mapArea">
@@ -19,10 +20,11 @@
                 </div>
             </div>
             @if(url && sheetName) {
-                <div class="poi" id="store@id">
+                <div class="mapButtons">
+                <button type="button" class="poi" id="store@id" title="@f("map.shops")" aria-label="@f("map.shops")">
                     <i class="fas fa-store"></i>
                     <i class="fas fa-store-slash"></i>
-                </div>
+                </button>
                 <script type="text/javascript">
                     $(function () {
                         var id = '@id';
@@ -48,18 +50,17 @@
                 @* A link only to a web address: the block's first word was a link whatever it was,
                    `javascript:` too, until 2026-12-01. *@
                 @if(url.matches("(?i)https?://\\S+")) {
-                <div class="sheetLink">
-                    <a href="@url" target="_blank" rel="noopener">Data Source</a>
-                </div>
+                <a class="sheetLink" href="@url" target="_blank" rel="noopener">@f("map.sheet")</a>
                 }
                 @if(wikiContext.renderingMode == logics.wikis.RenderingMode.Normal) {
-                    <div class="refreshLink" id="sync@id" data-url="@url" data-sheet="@sheetName">
+                    @* Not shown to who may not write the page (interpreter.less): the server refuses them. *@
+                    <button type="button" class="refreshLink" id="sync@id" title="@f("map.sync")" aria-label="@f("map.sync")">
                         <i class="fas fa-sync"></i>
-                    </div>
+                    </button>
                     <script type="text/javascript">
                         $(function () {
                             $('#sync@id').click(function () {
-                                if(!confirm('Do you want re-fetch data from data source?'))
+                                if(!confirm(@Html(logics.HtmlJson.string(f("map.sync.confirm")))))
                                     return false;
 
                                 $.ajax({
@@ -83,19 +84,20 @@
                                             success: function (data, textStatus, jqXHR) {
                                                 AhaWiki.Loader.close();
                                                 if(data === 'NotChanged') {
-                                                    alert('Content is not changed.');
+                                                    alert(@Html(logics.HtmlJson.string(f("map.sync.unchanged"))));
                                                     return;
                                                 }
                                                 location.reload();
                                             },
                                             error: function (jqXHR, textStatus, errorThrown) {
-                                                debugger;
                                                 AhaWiki.Loader.close();
+                                                @* A refusal comes with its reason, unless it is that the page may not be written. *@
+                                                alert(jqXHR.status === 403 && jqXHR.responseText || @Html(logics.HtmlJson.string(f("map.sync.failed"))));
                                             }
                                         });
                                     },
                                     error: function(jqXHR, textStatus, errorThrown) {
-                                        debugger;
+                                        alert(@Html(logics.HtmlJson.string(f("map.sync.failed"))));
                                     }
                                 });
 
@@ -104,6 +106,7 @@
                         });
                     </script>
                 }
+                </div>
             }
         </div>
         <div class="tableArea">

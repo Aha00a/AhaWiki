@@ -38,6 +38,7 @@ const tables = [
             ['../app/views/_base.scala.html', /@f\("([^"]+)"\)/g, ''],
             ['../app/views/_base.scala.html', /@kbdHotKey\("([A-Z])"\)/g, 'hotkey.'],
             ['../app/views/Wiki/action.scala.html', /@f\("([^"]+)"\)/g, ''],
+            ['../app/views/Wiki/map.scala.html', /\bf\("([^"]+)"\)/g, ''],
             ['../app/controllers/Wiki.scala', /\bt\("([^"]+)"\)/g, ''],
         ],
     },

@@ -62,4 +62,17 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
     // The window a press opens: no «0.0» for a place nobody has rated.
     assert("""<div class="score">([^<]*)</div>""".r.findAllMatchIn(html).map(_.group(1)).toSeq === Seq("9.0"))
   }
+
+  // Each had its place in px until 2026-12-26, and on a phone one lay over another (interpreter.less).
+  "the buttons over a map from a sheet are one row, each with a name" in {
+    def draw(url: String, sheet: String): String =
+      views.html.Wiki.map("", url, sheet, Seq("Name", "Score"), Seq(placed("Nine", "9")), Map.empty, InterpreterMap.Columns()).toString
+    val html = draw("https://docs.example/sheet", "Places")
+    val row = html.substring(html.indexOf("<div class=\"mapButtons\">"), html.indexOf("<div class=\"tableArea\">"))
+    assert("class=\"(poi|sheetLink|refreshLink)\"".r.findAllMatchIn(row).map(_.group(1)).toSeq === Seq("poi", "sheetLink", "refreshLink"))
+    assert("<button type=\"button\"[^>]*title=\"[^\"]+\" aria-label=\"[^\"]+\"".r.findAllMatchIn(row).size === 2)
+    assert(row.contains("href=\"https://docs.example/sheet\""))
+    assert(!draw("", "").contains("mapButtons"))
+    assert(!draw("javascript:alert(1)", "Places").contains("class=\"sheetLink\""), "a link to a web address only")
+  }
 }
