@@ -2395,19 +2395,18 @@ function editText(key) {
                             lineStart,
                             lineEnd,
                             span: Math.max(1, lineEnd - lineStart),
-                            isRangeWrapper: node.classList.contains('InterpreterRenderMetaWrapper'),
-                            isHeading: node.parentElement.className.startsWith('HeadingWrapper') && !node.previousElementSibling
+                            isRangeWrapper: node.classList.contains('InterpreterRenderMetaWrapper')
                         };
                     })
                     .filter(Boolean);
 
-                // What is being written is shown: the section the cursor is in, the last heading's at
-                // or above it, is held open with those around it, and the others are as they are
-                // written or as the reader left them. On a heading's own line its section is one of
-                // the others, so `==>` is seen folded as it is written.
+                // What is being written is shown: the section the cursor is in, which is that of the last
+                // thing drawn from its line or a line above, is held open with those around it, and the
+                // others are as they are written or as the reader left them. On a heading's own line its
+                // section is one of the others, so `==>` is seen folded as it is written.
                 if (previewFolds) {
-                    const section = candidates.filter((item) => item.isHeading && item.lineStart <= line).pop();
-                    previewFolds.follow(section && section.node, { keepOwnFold: !!section && section.lineStart === line });
+                    const last = candidates.filter((item) => item.lineStart <= line).pop();
+                    previewFolds.follow(last && last.node, { keepOwnFold: !!last && last.lineStart === line });
                 }
 
                 const containing = candidates

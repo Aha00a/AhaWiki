@@ -45,6 +45,7 @@ window.AhaWikiFrameText = { 'js.fold': 'FOLD', 'js.unfold': 'UNFOLD', 'js.edit':
     <div>
         <p><b>The page</b> (js.js)</p>
         <div id="page"></div>
+        <div id="pageOfBlocks"></div>
     </div>
     <div>
         <p><b>The editor and its preview</b> (Wiki/edit.page.js)</p>
@@ -64,7 +65,8 @@ window.AhaWikiFrameText = { 'js.fold': 'FOLD', 'js.unfold': 'UNFOLD', 'js.edit':
 // The text, and what POST /preview answers for it (HeadingFoldPreviewSpec fails when the two part),
 // read before the scripts below: js.js sets up the folds there are when the page has loaded. The
 // page half is the same markup; the server writes a page as it writes a preview, less the line
-// numbers, which nothing on a page reads. The second text and its preview are for the editor alone.
+// numbers, which nothing on a page reads. The second text and its preview are for the editor alone,
+// the third for both.
 function read(path) {
     const request = new XMLHttpRequest();
     request.open('GET', path, false);
@@ -75,7 +77,10 @@ const SOURCE = read('source.txt');
 const PREVIEW = read('preview.html');
 const SEVERAL = read('several.txt');
 const SEVERAL_PREVIEW = read('several.html');
+const BLOCKS = read('blocks.txt');
+const BLOCKS_PREVIEW = read('blocks.html');
 document.getElementById('page').innerHTML = PREVIEW.replace('wikiContent preview', 'wikiContent');
+document.getElementById('pageOfBlocks').innerHTML = BLOCKS_PREVIEW.replace('wikiContent preview', 'wikiContent');
 document.getElementById('text').defaultValue = SOURCE;
 // What a page does about its folds before its text is there: the lines of _base.scala.html's first
 // script with this class in them, run here as they are run there.
@@ -113,6 +118,7 @@ function say(s) { out.push(s); document.getElementById('result').textContent = o
 function check(name, ok, detail) { checks++; if (!ok) bad++; say((ok ? 'OK   ' : 'FAIL ') + name + (ok || !detail ? '' : '\n     ' + detail)); }
 
 const page = document.getElementById('page');
+const pageOfBlocks = document.getElementById('pageOfBlocks');
 const pane = () => document.querySelector('.previewPane');
 const editor = () => window.AhaWikiCodeMirrorEditor;
 const BODIES = ['Open body.', 'Open child body.', 'Folded body.', 'folded item', 'Inside body.', 'Deep body.', 'Last body.'];
@@ -131,6 +137,10 @@ function arrow(root, id) {
 const headingsOf = (root) => root.querySelectorAll('.InterpreterRenderContent > :is(h2, h3, h4, h5, h6)');
 const headings = (root) => headingsOf(root).length;
 const toggle = (root, id) => heading(root, id).querySelector('.InterpreterRenderFoldToggle');
+// Everything of a text that can be seen, its headings in brackets, by their own words.
+const wordsOf = (element) => [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('').trim();
+const shown = (root) => [...root.querySelectorAll(':is(h1, h2, h3, h4, h5, h6), p, li')].filter((e) => e.getClientRects().length > 0)
+    .map((e) => /^H/.test(e.tagName) ? '[' + wordsOf(e) + ']' : wordsOf(e)).join(' ');
 
 // The cursor on a line, counted from 1 as the preview counts them. The preview follows it at once.
 async function cursorTo(line) {
@@ -150,18 +160,23 @@ async function redraw(transform, edit = editFarAway) {
 }
 
 // The sections of a text, worked out from the text alone: the line of each one's heading, whether it
-// is written folded, the sections around it and the text in it.
-const isText = (line) => line !== '' && !/^(#!|\[\[|\]\]\])/.test(line);
+// is written folded, the sections around it and the text in it. A heading in a block starts none;
+// what one folds there is folded whatever the cursor does, and is kept apart.
+const isText = (line) => line !== '' && !/^(#|\[\[|\]\]\])/.test(line);
 function sectionsOf(text) {
     const sections = [];
     const around = [];
+    let block = null;
     text.split('\n').forEach((line, i) => {
         const heading = /^(=+)(>?) /.exec(line);
-        if (heading) {
+        if (line.startsWith('[[[')) block = { isFolded: false };
+        else if (line === ']]]') block = null;
+        else if (heading && block) block.isFolded = heading[2] === '>';
+        else if (heading) {
             while (around.length && around.at(-1).level >= heading[1].length) around.pop();
-            sections.push({ line: i + 1, level: heading[1].length, isFolded: heading[2] === '>', around: [...around], texts: [] });
+            sections.push({ line: i + 1, level: heading[1].length, isFolded: heading[2] === '>', around: [...around], texts: [], foldedInBlock: [] });
             around.push(sections.at(-1));
-        } else if (isText(line)) sections.at(-1).texts.push(line.replace(' * ', ''));
+        } else if (isText(line)) sections.at(-1)[block && block.isFolded ? 'foldedInBlock' : 'texts'].push(line.replace(' * ', ''));
     });
     return sections;
 }
@@ -169,7 +184,13 @@ function sectionsOf(text) {
 // written, or as the reader left it -- foldedByReader, by which of the headings it is -- and those the
 // cursor is in open. On a heading's own line it is in the sections around that one. Only the text the
 // preview was drawn from is asked for: what a check has typed since is not in it.
-const SEVERAL_TEXTS = sectionsOf(SEVERAL).flatMap((section) => section.texts);
+const textsOf = (text) => sectionsOf(text).flatMap((section) => [...section.texts, ...section.foldedInBlock]);
+let drawnTexts = [];
+// The editor is given a text, and the preview is drawn from it.
+function drawText(text, preview) {
+    drawnTexts = textsOf(text);
+    return redraw(() => preview, () => editor().setValue(text));
+}
 function wrongFolds(line, foldedByReader) {
     const sections = sectionsOf(editor().getValue());
     const last = sections.filter((section) => section.line <= line).pop();
@@ -177,8 +198,8 @@ function wrongFolds(line, foldedByReader) {
     const isOpen = (section, nth) => isCursorIn(section) || !(nth in foldedByReader ? foldedByReader[nth] : section.isFolded);
     const open = sections.filter(isOpen);
     const toBeSeen = open.filter((section) => section.around.every((one) => open.includes(one)))
-        .flatMap((section) => section.texts).filter((text) => SEVERAL_TEXTS.includes(text)).join(' | ');
-    const isSeen = seen(pane(), SEVERAL_TEXTS);
+        .flatMap((section) => section.texts).filter((text) => drawnTexts.includes(text)).join(' | ');
+    const isSeen = seen(pane(), drawnTexts);
     return isSeen === toBeSeen ? '' : 'line ' + line + ' shows ' + isSeen + '\n     and is to show ' + toBeSeen;
 }
 // The preview marks what it follows. The two #! lines the text begins with are not in its numbers.
@@ -211,7 +232,7 @@ const withLinesAfter = (html, line, count) =>
     html.replace(/(data-line-(?:start|end)=")(\d+)/g, (all, name, number) => name + (number > line ? Number(number) + count : number));
 
 // Where each heading that can be seen is, how high, and how strong its letters are.
-const drawn = (root) => [...root.querySelectorAll('h2, h3')].filter((h) => h.getClientRects().length).map((h) => {
+const drawn = (root) => [...root.querySelectorAll('h1, h2, h3')].filter((h) => h.getClientRects().length).map((h) => {
     const { left, top, width, height } = h.getBoundingClientRect();
     return h.id + ' ' + [left, top - root.getBoundingClientRect().top, width, height].map(Math.round).join(',') + ' ' + getComputedStyle(h).opacity;
 }).join(' | ');
@@ -219,21 +240,28 @@ const root = document.documentElement;
 // As the page is once js.js has set it up, before anything else of it has loaded: this is asked after
 // js.js, which asks to be told before it.
 let atReady;
-document.addEventListener('DOMContentLoaded', () => { atReady = { seen: seen(page), drawn: drawn(page), toCome: root.classList.contains('foldsToCome') }; });
+document.addEventListener('DOMContentLoaded', () => { atReady = { seen: seen(page), drawn: drawn(page), blocks: shown(pageOfBlocks), drawnBlocks: drawn(pageOfBlocks), toCome: root.classList.contains('foldsToCome') }; });
 
 (async () => {
     const FOLDED_AT_FIRST = ['Folded body.', 'folded item', 'Inside body.', 'Deep body.'];
 
     // The page as the server writes it: js.js has not set it up yet.
-    const atFirst = { seen: seen(page), drawn: drawn(page) };
+    const atFirst = { seen: seen(page), drawn: drawn(page), blocks: shown(pageOfBlocks), drawnBlocks: drawn(pageOfBlocks) };
     check('page: before its scripts, a section written ==> is drawn folded, with what is under it', atFirst.seen === seenOpen(...FOLDED_AT_FIRST), atFirst.seen);
+    const BLOCKS_AT_FIRST = '[Notes] Notes text. [Marked] Marked text. [Quotes] [Part] Part text. [Third] [Rest] Rest text.';
+    check('page: and one with headings in its blocks and a = after it', atFirst.blocks === BLOCKS_AT_FIRST, atFirst.blocks);
     const toCome = root.classList.contains('foldsToCome');
     root.classList.remove('foldsToCome');
     check('page: to a reader without scripts every section is open', seen(page) === seenOpen(), seen(page));
     root.classList.toggle('foldsToCome', toCome);
-    for (const [where, box] of [['a Paper', '<div class="paperContent"></div>'], ['a slide deck', '<div class="slideDeck"></div>'], ['an example', '<div data-render-inert></div>']]) {
-        const unfolded = page.appendChild(Object.assign(document.createElement('div'), { innerHTML: box }));
-        unfolded.firstChild.innerHTML = PREVIEW;
+    const NOTHING_FOLDS_IN = { 'a Paper': '<div class="paperContent"></div>', 'a slide deck': '<div class="slideDeck"></div>', 'an example': '<div data-render-inert></div>' };
+    const drawnIn = (where) => {
+        const box = page.appendChild(Object.assign(document.createElement('div'), { innerHTML: NOTHING_FOLDS_IN[where] }));
+        box.firstChild.innerHTML = PREVIEW;
+        return box;
+    };
+    for (const where of Object.keys(NOTHING_FOLDS_IN)) {
+        const unfolded = drawnIn(where);
         check('page: nor in ' + where + ', where nothing folds', seen(unfolded) === seenOpen(), seen(unfolded));
         unfolded.remove();
     }
@@ -268,7 +296,63 @@ document.addEventListener('DOMContentLoaded', () => { atReady = { seen: seen(pag
     await sleep(200);
     check('page: an address naming a section inside folded ones opens them all',
         seen(page) === seenOpen(), seen(page));
+
+    // The third text: headings that a block of the section has -- a Markdown block's, in a section that
+    // is open and in a folded one, and a quote's, whose own text has sections -- and a `=` after the
+    // folded section.
+    const blocksMoved = atReady.blocks === atFirst.blocks && atReady.drawnBlocks === atFirst.drawnBlocks;
+    check('page: a section with headings in its blocks is folded as the stylesheet had it, and no heading has moved', blocksMoved, atFirst.blocks + '\n     ' + atReady.blocks + '\n     ' + atFirst.drawnBlocks + '\n     ' + atReady.drawnBlocks);
+    check('page: its own title is there to open it by', shown(pageOfBlocks).includes('[Quotes]'), shown(pageOfBlocks));
+    check('page: and a = after it is open, with what is under that', shown(pageOfBlocks).endsWith('[Part] Part text. [Third] [Rest] Rest text.'), shown(pageOfBlocks));
+    const pressed = (id) => { heading(pageOfBlocks, id).click(); return shown(pageOfBlocks); };
+    const QUOTES_OPEN = BLOCKS_AT_FIRST.replace('[Quotes]', '[Quotes] Quotes text. [Quoted] Quoted text. [Quoted folded] [Marked too] Marked too text. After the blocks. [Under] Under text.');
+    const opened = pressed('Quotes');
+    check('page: pressing it opens the section and what is under it, up to the =', opened === QUOTES_OPEN, opened);
+    const quotedShut = pressed('Quoted');
+    check('page: a heading in the quote folds what is under it there, and nothing outside the quote', quotedShut === QUOTES_OPEN.replace('Quoted text. ', ''), quotedShut);
+    const quotedOpen = pressed('Quoted') && pressed('Quoted-folded');
+    check('page: and one written ==> in it opens there', quotedOpen === QUOTES_OPEN.replace('[Quoted folded]', '[Quoted folded] Quoted folded text.'), quotedOpen);
+    pressed('Quoted-folded');
+    const shutAgain = pressed('Quotes');
+    check('page: pressing the section\'s title again folds it', shutAgain === BLOCKS_AT_FIRST, shutAgain);
+    const marked = [...pageOfBlocks.querySelectorAll('.Markdown h2')];
+    check('page: a heading that Markdown writes folds nothing: no button, nor room for one', marked.length === 2 && marked.every((h) =>
+        !h.querySelector('.InterpreterRenderFoldToggle') && !h.hasAttribute('role') && parseFloat(getComputedStyle(h).paddingLeft) < 15),
+        marked.map((h) => h.outerHTML.slice(0, 160) + ' ' + getComputedStyle(h).paddingLeft).join('\n     '));
+    // Two #!Schema boxes, one in a quote, as a page the quote includes brings one: a block in a block,
+    // and one title. Written here in short, since the server's has the whole vocabulary in it. A box's
+    // title is an h5: only of a `======` could it be taken to be the section above.
+    const block = (name, content) => '<div class="InterpreterRenderMetaWrapper ' + name + '"><div class="InterpreterRenderContent">' + content + '</div></div>';
+    const boxOf = (name) => block('Schema', '<div class="schema InterpreterSchema"><dl><h5 class="schemaClassTitle" id="' + name + '">' + name + '</h5><div class="schemaFields"><p>' + name + ' fields.</p></div></dl></div>');
+    const film = pageOfBlocks.appendChild(document.createElement('div'));
+    film.innerHTML = '<div class="HeadingWrapperFilm">' + block('', '<h2 id="Film">Film</h2>') + boxOf('Movie') + block('Quote', '<blockquote>' + boxOf('Book') + '</blockquote>') + '</div>'
+        + '<div class="HeadingWrapperCast">' + block('', '<h6 id="Cast">Cast</h6>') + '<p>Cast text.</p></div>';
+    const filmFolds = window.AhaWiki.Fold.init(film, {});
+    heading(film, 'Book').click();
+    check('page: the title of a box in a quote folds the box', shown(film) === '[Film] [Movie] Movie fields. [Book] [Cast] Cast text.', shown(film));
+    heading(film, 'Movie').click();
+    filmFolds.reveal(heading(film, 'Cast'));
+    check('page: an address naming a section after a box leaves the box as it is', shown(film) === '[Film] [Movie] [Book] [Cast] Cast text.', shown(film));
+    film.remove();
+    location.hash = '#Third';
+    await sleep(200);
+    check('page: an address naming a section after the = opens that, and not the section before the =',
+        shown(pageOfBlocks) === BLOCKS_AT_FIRST.replace('[Third]', '[Third] Third text.'), shown(pageOfBlocks));
+    pressed('Third');
+    location.hash = '#Quoted-folded';
+    await sleep(200);
+    check('page: one naming a heading in the quote opens the section around the quote too',
+        shown(pageOfBlocks) === QUOTES_OPEN.replace('[Quoted folded]', '[Quoted folded] Quoted folded text.'), shown(pageOfBlocks));
     history.replaceState(null, '', location.pathname + location.search);
+
+    const withButtons = Object.keys(NOTHING_FOLDS_IN).filter((where) => {
+        const box = drawnIn(where);
+        window.AhaWiki.Fold.init(box, {});
+        const isLeft = seen(box) === seenOpen() && !box.querySelector('.InterpreterRenderFoldToggle');
+        box.remove();
+        return !isLeft;
+    });
+    check('page: nor does AhaWiki.Fold.js fold anything where nothing folds', withButtons.length === 0, 'it does in ' + withButtons.join(', '));
 
     // The editor: its preview of the same text.
     // For the preview to be drawn, not for its buttons: a preview without them is what is checked
@@ -330,9 +414,8 @@ document.addEventListener('DOMContentLoaded', () => { atReady = { seen: seen(pag
     // one in it, another of its title, one with an included page and a quote in it. The numbers of the
     // lines it has are not all the text's: those of its contents, of the page and of the quote begin
     // at 1 again, and those of the text are counted from after its two #! lines.
-    const drawSeveral = () => SEVERAL_PREVIEW;
     const [MEN, WOMEN, LATER_RESULT, END] = [2, 3, 7, 9]; // which of its headings
-    await redraw(drawSeveral, () => editor().setValue(SEVERAL));
+    await drawText(SEVERAL, SEVERAL_PREVIEW);
     let wrong = walk();
     check('preview: of several sections written ==> the ones the cursor is in are open and no other, on every line down the text and up', !wrong.folds, wrong.folds);
     check('preview: and what it follows is the cursor\'s line, by the text\'s own numbers', !wrong.mark, wrong.mark);
@@ -352,17 +435,24 @@ document.addEventListener('DOMContentLoaded', () => { atReady = { seen: seen(pag
     wrong = walk();
     check('preview: and from then on it goes by the new numbers', !wrong.folds && !wrong.mark, wrong.folds + wrong.mark);
 
-    await redraw(drawSeveral, () => editor().setValue(SEVERAL));
+    await drawText(SEVERAL, SEVERAL_PREVIEW);
     [WOMEN, LATER_RESULT, END].forEach((nth) => headingsOf(pane())[nth].click());
     const byReader = { [WOMEN]: false, [LATER_RESULT]: false, [END]: true };
     wrong = walk(byReader);
     check('preview: what the reader opened and folded stays so wherever the cursor goes, the later of two headings of one title too', !wrong.folds, wrong.folds);
-    await redraw(drawSeveral);
+    await redraw(() => SEVERAL_PREVIEW);
     wrong = walk(byReader);
     check('preview: and when it is drawn again', !wrong.folds, wrong.folds);
     await cursorTo(lastOfMen);
     headingsOf(pane())[MEN].click();
-    check('preview: the reader can fold the section the cursor is in', !seen(pane(), SEVERAL_TEXTS).includes('Men text.'), seen(pane(), SEVERAL_TEXTS));
+    check('preview: the reader can fold the section the cursor is in', !seen(pane(), drawnTexts).includes('Men text.'), seen(pane(), drawnTexts));
+
+    // The third text, with headings in its blocks and a `=` after a folded section.
+    await drawText(BLOCKS, BLOCKS_PREVIEW);
+    wrong = walk();
+    check('preview: with headings in a section\'s blocks and a = after it, the same on every line', !wrong.folds, wrong.folds);
+    check('preview: and in a block it follows the block', !wrong.mark, wrong.mark);
+    check('preview: at the top again it is as the page is at first, every title there', shown(pane()) === BLOCKS_AT_FIRST, shown(pane()));
 
     say(bad === 0 ? 'PASS — ' + checks + ' checks' : 'FAIL — ' + bad + ' of ' + checks);
     document.title = 'done';

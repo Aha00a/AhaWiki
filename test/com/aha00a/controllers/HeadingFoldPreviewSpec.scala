@@ -20,12 +20,14 @@ import java.nio.file.Paths
 
 /** The previews test/manual/heading-fold/ draws are those `POST /preview` answers.
   *
-  * That harness gives the real editor scripts a preview of its `source.txt`, and one of its
-  * `several.txt`, and checks the folds they set up in them. It has no server to ask, so the previews
-  * are files beside the texts, `preview.html` and `several.html` (HarnessFixture): the sections, the
-  * class `==>` writes, the line numbers the preview follows the cursor by. The second text is for
-  * those numbers above all: they are counted from after the `#!` lines it begins with, and the
-  * contents, a page it includes and a quote in it have numbers of their own, from 1.
+  * That harness gives the real editor scripts a preview of its `source.txt`, one of its
+  * `several.txt` and one of its `blocks.txt`, and checks the folds they set up in them. It has no
+  * server to ask, so the previews are files beside the texts, `preview.html`, `several.html` and
+  * `blocks.html` (HarnessFixture): the sections, the class `==>` writes, the line numbers the
+  * preview follows the cursor by. The second text is for those numbers above all: they are counted
+  * from after the `#!` lines it begins with, and the contents, a page it includes and a quote in it
+  * have numbers of their own, from 1. The third is for the headings a block has, which start no
+  * section of the text's: a quote's start sections of its own, and Markdown's start none.
   *
   * The site has a seq and host of its own, because the memory caches are shared by every spec in
   * the JVM and keyed by site.
@@ -92,6 +94,13 @@ class HeadingFoldPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       html must include ("<li data-line-start=\"1\"><a href=\"#Season\">Season</a></li>")
       html must include ("<p data-line-start=\"1\">Included text.</p>")
       html must include ("<p data-line-start=\"1\">Quoted text.</p>")
+    }
+
+    "be what it answers for its text of headings in blocks" in {
+      val html = previewOf("blocks.txt", "blocks.html")
+      html must include ("<div class=\"InterpreterRenderContent\"><h2>Marked</h2>")
+      html must include ("<blockquote><div></div><div class=\"HeadingWrapperQuoted\">")
+      html must include ("</div><div class=\"HeadingWrapperPart\">")
     }
   }
 }

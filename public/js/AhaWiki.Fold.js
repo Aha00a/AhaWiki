@@ -15,18 +15,38 @@
 (function () {
     if (typeof window.AhaWiki === 'undefined') window.AhaWiki = {};
 
-    var sectionHeadingSelector = ['h2', 'h3', 'h4', 'h5', 'h6'].map(function (tag) {
-        return ':scope > .InterpreterRenderMetaWrapper .InterpreterRenderContent ' + tag;
-    }).join(', ');
-
     function levelOf(heading) {
         return parseInt(heading.tagName.replace('H', ''), 10);
     }
 
-    // The level of the heading a section starts with; null for what is not a section.
+    // Whether a block is a section's heading, which is what a section begins with. The stylesheet
+    // knows one by the same (wiki.less, @toGetFold).
+    function isSectionHeading(block) {
+        return block.matches('[class^="HeadingWrapper"] > :first-child');
+    }
+
+    // The level of the heading a section starts with; null for what is not a section. One of `=` is
+    // a section too: it folds nothing, but it is where the sections before it end. Until 2026-12-27
+    // it was taken for none, and a folded section took every `=` after it along.
     function sectionHeadingLevel(element) {
-        var heading = element.querySelector(sectionHeadingSelector);
+        var block = element.firstElementChild;
+        var heading = block && isSectionHeading(block) && block.querySelector('h1, h2, h3, h4, h5, h6');
         return heading ? levelOf(heading) : null;
+    }
+
+    // The heading a block folds by, or null: a section's own, or the class title of a #!Schema box.
+    // A heading that is in a block otherwise -- what #!Markdown and #!Html write, a group of a
+    // #!Query -- is no section's, and there is nothing it could fold; one in the wiki text of a
+    // #!Quote is the heading of a section there, and folds that by a block of its own. Until
+    // 2026-12-27 the first heading in a block was given the section the block is in: pressing it hid
+    // that section but for the block, its title too, and a section written `==>` had no title from
+    // the start, and so nothing to open it by.
+    function headingOf(block) {
+        if (isSectionHeading(block)) {
+            return block.querySelector('h2, h3, h4, h5, h6');
+        }
+        var title = block.querySelector('.InterpreterSchema > dl > .schemaClassTitle');
+        return title && title.closest('.InterpreterRenderMetaWrapper') === block ? title : null;
     }
 
     // What one block's heading folds, or null for a block that folds nothing.
@@ -34,24 +54,18 @@
     //   options.memory    what has become of each fold, by heading, kept across drawings (see init)
     //   options.onToggle  told of the block each time its section is folded or opened
     function foldOf(wrapper, keyOf, options) {
-        var content = wrapper.querySelector('.InterpreterRenderContent');
-        // Drawn as an example, not part of the page (the editor's formatting help).
-        if (!content || wrapper.closest('[data-render-inert]')) {
-            return null;
-        }
-        var heading = content.querySelector('h2, h3, h4, h5, h6');
-        // Not in a Paper, nor in a slide deck (2026-11-18): it put a faint button before every
-        // `==` title on a slide, and folding a slide's only section would leave it empty. It is the
-        // heading that must not be in a deck, not only the block: the block of a [[[#!Slide]]]
-        // holds the deck, and the heading lookup above reaches the deck's first `==` title.
-        // The stylesheet asks the same (wiki.less, @toGetFold), to keep the button's room in a
-        // heading until the button is there: change both.
-        if (!heading || wrapper.closest('.paperContent') || heading.closest('.slideDeck')) {
+        // Not in what is drawn as an example, which is not part of the page (the editor's formatting
+        // help), nor in a Paper, nor in a slide deck (2026-11-18): it put a faint button before every
+        // `==` title on a slide, and folding a slide's only section would leave it empty.
+        // The stylesheet asks the same as this and headingOf (wiki.less, @noFoldIn and @toGetFold), to
+        // keep the button's room in a heading until the button is there: change both.
+        var heading = wrapper.closest('[data-render-inert], .paperContent, .slideDeck') ? null : headingOf(wrapper);
+        if (!heading) {
             return null;
         }
         var key = keyOf(heading);
 
-        var foldToggle = wrapper.querySelector('.InterpreterRenderFoldToggle');
+        var foldToggle = heading.querySelector('.InterpreterRenderFoldToggle');
         if (!foldToggle) {
             foldToggle = document.createElement('button');
             foldToggle.type = 'button';
@@ -86,9 +100,10 @@
         var section = wrapper.parentElement;
         var foldRoot = isSchemaHeading ? schemaContainer : section;
         var headingLevel = levelOf(heading);
+        // The sections under this one; none for a box.
         var getChildSections = function () {
             var childSections = [];
-            var sibling = section.nextElementSibling;
+            var sibling = isSchemaHeading ? null : section.nextElementSibling;
             while (sibling) {
                 var siblingHeadingLevel = sectionHeadingLevel(sibling);
                 if (siblingHeadingLevel !== null && siblingHeadingLevel <= headingLevel) {
@@ -221,106 +236,24 @@
 
         return {
             wrapper: wrapper,
-            heading: heading,
-            section: section,
-            level: headingLevel,
-            isSchemaHeading: isSchemaHeading,
-            foldRoot: foldRoot,
+            // Whether an element is in the section or in one under it, or in the box; the heading too.
+            isOver: function (element) {
+                return [foldRoot].concat(getChildSections()).some(function (folded) {
+                    return folded.contains(element);
+                });
+            },
             isCollapsed: isCollapsedNow,
             setCollapsed: setSectionFold,
             setHeldOpen: setHeldOpen
         };
     }
 
-    // The fold an element is in, or that it is the heading of.
-    function controllerForElement(controllers, element) {
-        var match = null;
-        controllers.forEach(function (controller) {
-            if (!controller.isSchemaHeading && controller.section === element) {
-                match = controller;
-                return;
-            }
-
-            if (controller.heading === element || (controller.foldRoot && controller.foldRoot.contains(element))) {
-                match = controller;
-            }
-        });
-        return match;
-    }
-
-    function closestHeadingSection(element) {
-        var node = element;
-        while (node && node !== document.body) {
-            if (node.classList && Array.prototype.some.call(node.classList, function (className) {
-                return className.indexOf('HeadingWrapper') === 0;
-            })) {
-                return node;
-            }
-            node = node.parentElement;
-        }
-        return null;
-    }
-
-    function controllerForTarget(controllers, target) {
-        var direct = controllerForElement(controllers, target);
-        if (direct) {
-            return direct;
-        }
-        var section = closestHeadingSection(target);
-        return section ? controllerForElement(controllers, section) : null;
-    }
-
     // The folds that lie over the target, open or not, the outermost first: those of the sections
-    // around it, and that of its own unless withoutOwn.
+    // around it, and that of its own unless withoutOwn -- the one whose heading it is.
     function foldsOver(controllers, target, withoutOwn) {
-        var targetController = controllerForTarget(controllers, target);
-        var over = [];
-        var ancestorControllers = {};
-        var ancestorLevels = [];
-
-        controllers.forEach(function (controller) {
-            if (controller === targetController) {
-                ancestorLevels.sort(function (a, b) {
-                    return a - b;
-                });
-                ancestorLevels.forEach(function (level) {
-                    over.push(ancestorControllers[level]);
-                });
-                if (!withoutOwn) {
-                    over.push(controller);
-                }
-                return;
-            }
-
-            if (!targetController || controller.isSchemaHeading || targetController.isSchemaHeading) {
-                if (controller.foldRoot && controller.foldRoot.contains(target)) {
-                    over.push(controller);
-                }
-                return;
-            }
-
-            // Heading sections are siblings, so keep the current document-outline
-            // ancestors while walking toward the target's section.
-            if (controller.level >= targetController.level) {
-                return;
-            }
-
-            Object.keys(ancestorControllers).forEach(function (level) {
-                if (parseInt(level, 10) >= controller.level) {
-                    delete ancestorControllers[level];
-                    ancestorLevels = ancestorLevels.filter(function (storedLevel) {
-                        return storedLevel !== parseInt(level, 10);
-                    });
-                }
-            });
-
-            ancestorControllers[controller.level] = controller;
-            if (ancestorLevels.indexOf(controller.level) === -1) {
-                ancestorLevels.push(controller.level);
-            }
+        return controllers.filter(function (controller) {
+            return controller.isOver(target) && !(withoutOwn && controller.wrapper.contains(target));
         });
-
-        return over;
     }
 
     // Opens what hides the target, for good. Answers how many folds lie over the target, open or

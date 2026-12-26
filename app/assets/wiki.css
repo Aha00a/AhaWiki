@@ -3691,14 +3691,14 @@
 }
 @media screen {
   .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3):has(> .InterpreterRenderFoldToggle),
-  .AhaWiki .InterpreterRenderMetaWrapper :is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h2, h3) {
+  .AhaWiki .InterpreterRenderMetaWrapper :is([class^='HeadingWrapper'] > :first-child > .InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h2, h3) {
     padding-left: calc(5px + 12px + 0.625em);
   }
   .AhaWiki .InterpreterRenderMetaWrapper :is(h4, h5, h6):has(> .InterpreterRenderFoldToggle),
-  .AhaWiki .InterpreterRenderMetaWrapper :is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h4, h5, h6) {
+  .AhaWiki .InterpreterRenderMetaWrapper :is([class^='HeadingWrapper'] > :first-child > .InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h4, h5, h6) {
     padding-left: calc(3px + 12px + 0.625em);
   }
-  .AhaWiki .InterpreterRenderMetaWrapper :is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h2, h3, h4, h5, h6)::before {
+  .AhaWiki .InterpreterRenderMetaWrapper :is([class^='HeadingWrapper'] > :first-child > .InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h2, h3, h4, h5, h6)::before {
     content: "";
     display: inline-block;
   }

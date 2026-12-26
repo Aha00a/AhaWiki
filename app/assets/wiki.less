@@ -1507,11 +1507,12 @@
 		// at it, and in a phone's width one title in forty took a line more, which moved all that is
 		// under it. These say what js.js and AhaWiki.Fold.js ask before they put one in: neither goes
 		// into a slide deck or an example, Edit not into the editor's preview, a fold not into a
-		// Paper; and a fold goes into a #!Schema box's title too. The two are one selector here and
+		// Paper; and a fold goes into a section's heading and a #!Schema box's title, not into a
+		// heading that a block writes, #!Markdown's for one. The two are one selector here and
 		// one condition there because the room has to be there before the scripts are.
 		// test/manual/phone-layout/ draws a page without its scripts, then with them, and compares.
 		@toGetEdit: ~"[data-edit-link] > .InterpreterRenderContent > :first-child:not(:has(> a.InterpreterRenderEditLink), .slideDeck *, .previewPane *, [data-render-inert] *)";
-		@toGetFold: ~":is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), @{noFoldIn})";
+		@toGetFold: ~":is([class^='HeadingWrapper'] > :first-child > .InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), @{noFoldIn})";
 		// The Edit button's height, and on a phone, where it is its icon alone, its width and how far
 		// it stands from the title's end: said to the button and to what keeps its place.
 		@editHeight: 20px;
