@@ -80,6 +80,8 @@ td .interpreterMapBox {
 	@beside: ~"(min-width: 800px)";
 	@mapOver: ~"max(44vh, 300px)";
 	.mapLooks();
+	--map-ground: #f3f2ef;
+	html.theme-ahawiki-dark & { --map-ground: #1a1e25; }
 	// The bars and buttons over one another stay among themselves, and under the page's own bar.
 	isolation: isolate;
 	margin: .5em 0;
@@ -226,7 +228,18 @@ td .interpreterMapBox {
 		display: flex;
 		flex-direction: column;
 		&[hidden] { display: none; }
+		// The map's place is written after the list and stands over it, and a page comes a piece at a
+		// time. Until that piece has come this keeps its place: until 2026-12-27 the list was drawn there
+		// and then went down under the map, on four of ten first visits with a slow phone.
+		@noMapYet: ~":not(:has(> .mapArea, > .mapNotDrawn))";
+		&@{noMapYet}::before {
+			content: "";
+			order: -1;
+			height: @mapOver;
+			.mapGround();
+		}
 		@container interpreterMap @beside {
+			&@{noMapYet}::before { content: none; }
 			display: grid;
 			grid-template-columns: var(--side) minmax(0, 1fr);
 			column-gap: 14px;
@@ -265,9 +278,7 @@ td .interpreterMapBox {
 			> .map {
 				height: 100%;
 				overflow: hidden;
-				border-radius: 12px;
-				background: #f3f2ef;
-				html.theme-ahawiki-dark & { background: #1a1e25; }
+				.mapGround();
 			}
 			// Until Google's map has them.
 			> .mapOver { display: none; }
@@ -275,6 +286,10 @@ td .interpreterMapBox {
 		> .mapNotDrawn { order: -1; }
 	}
 	td & > .mapBody > .mapArea { container-type: normal; }
+	.mapGround() {
+		border-radius: 12px;
+		background: var(--map-ground);
+	}
 	.mapNotDrawn {
 		margin: 0 0 8px;
 		padding: 2em 1em;

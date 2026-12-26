@@ -16,6 +16,8 @@
     .harnessHalves { display: flex; gap: 24px; align-items: flex-start; }
     .harnessHalves > * { flex: 1; min-width: 0; }
     .harnessHalves .CodeMirror { height: 300px; }
+    /* The sections are measured open and folded, and are to be as wide in both. */
+    html { overflow-y: scroll; }
 </style>
 <script>
 // edit.page.js reads this. The candidate lists are empty; nothing here needs them.
@@ -73,6 +75,10 @@ const SOURCE = read('source.txt');
 const PREVIEW = read('preview.html');
 document.getElementById('page').innerHTML = PREVIEW.replace('wikiContent preview', 'wikiContent');
 document.getElementById('text').value = SOURCE;
+// What a page does about its folds before its text is there: the lines of _base.scala.html's first
+// script with this class in them, run here as they are run there.
+const FOLDS_TO_COME = (read('/app/views/_base.scala.html').match(/^.*'foldsToCome'.*$/gm) || []).join('\n');
+(0, eval)(FOLDS_TO_COME);
 </script>
 
 <!-- The code under test, straight off disk, in the order a page loads it. -->
@@ -139,10 +145,47 @@ async function redraw(transform) {
     return previews > before;
 }
 
+// Where each heading that can be seen is, how high, and how strong its letters are.
+const drawn = (root) => [...root.querySelectorAll('h2, h3')].filter((h) => h.getClientRects().length).map((h) => {
+    const { left, top, width, height } = h.getBoundingClientRect();
+    return h.id + ' ' + [left, top - root.getBoundingClientRect().top, width, height].map(Math.round).join(',') + ' ' + getComputedStyle(h).opacity;
+}).join(' | ');
+const root = document.documentElement;
+// As the page is once js.js has set it up, before anything else of it has loaded: this is asked after
+// js.js, which asks to be told before it.
+let atReady;
+document.addEventListener('DOMContentLoaded', () => { atReady = { seen: seen(page), drawn: drawn(page), toCome: root.classList.contains('foldsToCome') }; });
+
 (async () => {
     const FOLDED_AT_FIRST = ['Folded body.', 'folded item', 'Inside body.', 'Deep body.'];
+
+    // The page as the server writes it: js.js has not set it up yet.
+    const atFirst = { seen: seen(page), drawn: drawn(page) };
+    check('page: before its scripts, a section written ==> is drawn folded, with what is under it', atFirst.seen === seenOpen(...FOLDED_AT_FIRST), atFirst.seen);
+    const toCome = root.classList.contains('foldsToCome');
+    root.classList.remove('foldsToCome');
+    check('page: to a reader without scripts every section is open', seen(page) === seenOpen(), seen(page));
+    root.classList.toggle('foldsToCome', toCome);
+    for (const [where, box] of [['a Paper', '<div class="paperContent"></div>'], ['a slide deck', '<div class="slideDeck"></div>'], ['an example', '<div data-render-inert></div>']]) {
+        const unfolded = page.appendChild(Object.assign(document.createElement('div'), { innerHTML: box }));
+        unfolded.firstChild.innerHTML = PREVIEW;
+        check('page: nor in ' + where + ', where nothing folds', seen(unfolded) === seenOpen(), seen(unfolded));
+        unfolded.remove();
+    }
+
     // js.js sets the page up when it has loaded.
     await new Promise((resolve) => document.readyState === 'complete' ? resolve() : window.addEventListener('load', resolve));
+
+    check('page: when they have come, the same is folded and no heading has moved or changed', atReady.seen === atFirst.seen && atReady.drawn === atFirst.drawn, atFirst.drawn + '\n     ' + atReady.drawn);
+    check('page: and from then on AhaWiki.Fold.js says what is folded, not the stylesheet', toCome && !atReady.toCome, toCome + ', then ' + atReady.toCome);
+    // Should the scripts not come: the same lines, and a window that tells them the page has loaded.
+    const classes = new Set(), listeners = {};
+    new Function('document', 'window', FOLDS_TO_COME)(
+        { documentElement: { classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) } } },
+        { addEventListener: (type, listener) => { listeners[type] = listener; } });
+    const waiting = [...classes].join();
+    if (listeners.load) listeners.load();
+    check('page: if they never come, every section is opened once the page has loaded', waiting === 'foldsToCome' && classes.size === 0, waiting + ', then ' + [...classes].join());
 
     // The page, as js.js leaves it when the page has loaded.
     check('page: a section written ==> is folded, with what is under it', seen(page) === seenOpen(...FOLDED_AT_FIRST), seen(page));

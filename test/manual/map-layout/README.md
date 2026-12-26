@@ -26,7 +26,8 @@ It checks:
   the top of the window while the list scrolls under it, unless the window is less than 600px high;
   every field 16px or more;
 - in all of them: the bar, the list and the map standing where the server's page has them before a
-  script has run, the page no wider than the window, no button on another or under the block's Edit,
+  script has run, and the bar and the list there even before the map's place, which is written after
+  them, has come; the page no wider than the window, no button on another or under the block's Edit,
   the field to look in saying so whole, the list of exactly the places whose dots are in sight, and
   what the keyboard reaches in it and in its heading stopping where it can be seen;
 - on the map: the wiki's buttons written as the rest of the page and not as Google's are; the one for

@@ -38,6 +38,18 @@ object InterpreterWikiUnit {
       assert(withMacro.contains("""<h2 id="저장" class="">"""), withMacro)
       assert(withMacro.contains("""<kbd>Ctrl</kbd>"""), withMacro)
     }
+    // A section written `==>` says so in its class, and so does each one under it, up to a heading as
+    // high: the stylesheet draws them folded until AhaWiki.Fold.js is there. `=>` folds nothing.
+    locally {
+      val folds = """class="HeadingWrapper([^" ]+) ?([^"]*)"""".r.findAllMatchIn(InterpreterWiki.toHtmlString(
+        "=> Title\n== Open\n=== Child\n==> Folded\n=== Under\n===> Own\n==== Deep\n=== After own\n== Next\n=== Last\n===> A\n===> B\n==== Under B\n=== C"
+      )).map(m => m.group(1) -> m.group(2)).toSeq
+      assertEquals(folds, Seq(
+        "Title" -> "", "Open" -> "", "Child" -> "",
+        "Folded" -> "sectionCollapsed", "Under" -> "sectionUnderCollapsed", "Own" -> "sectionCollapsed sectionUnderCollapsed",
+        "Deep" -> "sectionUnderCollapsed", "After-own" -> "sectionUnderCollapsed",
+        "Next" -> "", "Last" -> "", "A" -> "sectionCollapsed", "B" -> "sectionCollapsed", "Under-B" -> "sectionUnderCollapsed", "C" -> ""))
+    }
     // A link to the page it is on is bold text. Its label reaches it with `<` already escaped by
     // the line's renderer, so no tag in it is drawn (checked 2026-11-21, when it was suspected).
     locally {

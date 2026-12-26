@@ -3538,6 +3538,18 @@
     display: inline-block;
   }
 }
+.AhaWiki .InterpreterRenderMetaWrapper :is(h2, h3, h4, h5, h6)[aria-expanded="false"] {
+  opacity: 0.5;
+}
+html.foldsToCome .AhaWiki .sectionCollapsed:not(.slideDeck *, .paperContent *, [data-render-inert] *) > :not(:first-child) {
+  display: none;
+}
+html.foldsToCome .AhaWiki .sectionCollapsed:not(.slideDeck *, .paperContent *, [data-render-inert] *) > :first-child :is(h2, h3, h4, h5, h6) {
+  opacity: 0.5;
+}
+html.foldsToCome .AhaWiki .sectionUnderCollapsed:not(.slideDeck *, .paperContent *, [data-render-inert] *) {
+  display: none;
+}
 @media print {
   .AhaWiki .header,
   .AhaWiki .footer,

@@ -42,7 +42,11 @@
        body, and with no script but itself. Until 2026-12-18 the script further down did it once the
        page was ready, which by then is after the text has been shown, and the page would have
        been laid out again under the reader's eyes. That script still draws the controls, and works
-       the choices through this object. _themeClass.scala.html does the same for the theme. *@
+       the choices through this object. _themeClass.scala.html does the same for the theme.
+       And that AhaWiki.Fold.js is to come: with this class the stylesheet draws a section written `==>`
+       folded from the first (wiki.less). That file takes it away. If it never comes the sections are
+       opened when the page has loaded, and without scripts they are open. test/manual/heading-fold/
+       runs these two lines. *@
     <script>
         window.AhaWikiLook = {
             widthKey: 'ahawiki-limit-width',
@@ -72,6 +76,8 @@
         };
         AhaWikiLook.applyWidthStep(AhaWikiLook.storedWidthStep());
         try { AhaWikiLook.applyHue(localStorage.getItem(AhaWikiLook.hueKey)); } catch (e) { AhaWikiLook.applyHue(null); }
+        document.documentElement.classList.add('foldsToCome');
+        window.addEventListener('load', function () { document.documentElement.classList.remove('foldsToCome'); });
     </script>
     <a class="skipToContent" href="#mainContent">@f("skipToContent")</a>
     <nav class="topNavbar">

@@ -9,6 +9,9 @@
 // `==>` with the class sectionCollapsed (InterpreterWiki.heading). The sections are siblings: what
 // is under a section is the sections after it, up to one whose heading is as high. A #!Schema
 // box's class title folds the box the same way.
+//
+// A page is drawn before this file has come. Until it has, the stylesheet folds what the server
+// wrote folded (wiki.less, foldsToCome); from init on, what is hidden is said here, element by element.
 (function () {
     if (typeof window.AhaWiki === 'undefined') window.AhaWiki = {};
 
@@ -134,7 +137,6 @@
                     });
                 }
             }
-            heading.style.opacity = isCollapsed ? '0.5' : '';
             foldToggle.innerHTML = isCollapsed ? '<i class="fas fa-chevron-right fa-fw"></i>' : '<i class="fas fa-chevron-down fa-fw"></i>';
             foldToggle.setAttribute('aria-label', frameText(isCollapsed ? 'js.unfold' : 'js.fold'));
             foldToggle.setAttribute('aria-expanded', (!isCollapsed).toString());
@@ -320,6 +322,7 @@
         // its title, and by which of the headings of that title it is.
         init: function (root, options) {
             options = options || {};
+            document.documentElement.classList.remove('foldsToCome');
             var seen = {};
             var keyOf = function (heading) {
                 var name = heading.id || heading.textContent.trim();

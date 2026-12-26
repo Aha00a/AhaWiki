@@ -1408,6 +1408,9 @@
 		max-width: 100%;
 	}
 
+	// Where no heading folds: AhaWiki.Fold.js asks the same.
+	@noFoldIn: ~".slideDeck *, .paperContent *, [data-render-inert] *";
+
 	// The buttons on a rendered block: Edit and a code block's Copy (js.js), a heading's fold (AhaWiki.Fold.js).
 	// Until 2026-11-23 js.js set each of these styles inline, the same dozen three times, and
 	// nothing here could change them for a phone. js.js still sets where Edit and Copy sit (top,
@@ -1425,7 +1428,7 @@
 		// one condition there because the room has to be there before the scripts are.
 		// test/manual/phone-layout/ draws a page without its scripts, then with them, and compares.
 		@toGetEdit: ~"[data-edit-link] > .InterpreterRenderContent > :first-child:not(:has(> a.InterpreterRenderEditLink), .slideDeck *, .previewPane *, [data-render-inert] *)";
-		@toGetFold: ~":is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *)";
+		@toGetFold: ~":is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), @{noFoldIn})";
 		// The Edit button's height, and on a phone, where it is its icon alone, its width and how far
 		// it stands from the title's end: said to the button and to what keeps its place.
 		@editHeight: 20px;
@@ -1571,6 +1574,27 @@
 				display: inline-block;
 			}
 		}
+		// A folded section's title is faint. AhaWiki.Fold.js says in the title which it is.
+		:is(h2, h3, h4, h5, h6)[aria-expanded="false"] {
+			.foldedTitle();
+		}
+	}
+	.foldedTitle() {
+		opacity: .5;
+	}
+
+	// A section written `==>`, and each one under it, is drawn folded from the first. The server says
+	// which they are (InterpreterWiki.heading), and this folds them while AhaWiki.Fold.js is still to
+	// come. The class on <html> is the page's word that it is (_base.scala.html); that file takes it
+	// away, and from then on hides what is folded itself. Until 2026-12-27 they were drawn open and
+	// closed as the reader looked on: one section of aha00a.com's Boycott went from 6,579px to 37.
+	// test/manual/heading-fold/ looks at a page before its scripts and after.
+	html.foldsToCome & {
+		.sectionCollapsed:not(@{noFoldIn}) {
+			> :not(:first-child) { display: none; }
+			> :first-child :is(h2, h3, h4, h5, h6) { .foldedTitle(); }
+		}
+		.sectionUnderCollapsed:not(@{noFoldIn}) { display: none; }
 	}
 
 	// A code block's language name and its Copy and Edit buttons lie over its top right corner and

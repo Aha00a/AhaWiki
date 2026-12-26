@@ -8,6 +8,7 @@
 .AhaWiki .interpreterMap {
   --under-bar: var(--navbar-height, 55px);
   --side: 372px;
+  --map-ground: #f3f2ef;
   isolation: isolate;
   margin: 0.5em 0;
   font-size: 14px;
@@ -61,6 +62,9 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .wish {
 html.theme-ahawiki-dark .AhaWiki .interpreterMap .home {
   --look: #e6e9ee;
   --look-text: #14171c;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap {
+  --map-ground: #1a1e25;
 }
 @media (min-height: 600px) {
   .AhaWiki .interpreterMap {
@@ -329,12 +333,22 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap > .mapBar .mapKinds button:not(
 .AhaWiki .interpreterMap > .mapBody[hidden] {
   display: none;
 }
+.AhaWiki .interpreterMap > .mapBody:not(:has(> .mapArea, > .mapNotDrawn))::before {
+  content: "";
+  order: -1;
+  height: max(44vh, 300px);
+  border-radius: 12px;
+  background: var(--map-ground);
+}
 @container interpreterMap (min-width: 800px) {
   .AhaWiki .interpreterMap > .mapBody {
     display: grid;
     grid-template-columns: var(--side) minmax(0, 1fr);
     column-gap: 14px;
     align-items: start;
+  }
+  .AhaWiki .interpreterMap > .mapBody:not(:has(> .mapArea, > .mapNotDrawn))::before {
+    content: none;
   }
 }
 .AhaWiki .interpreterMap > .mapBody > .mapSide {
@@ -374,10 +388,7 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap > .mapBar .mapKinds button:not(
   height: 100%;
   overflow: hidden;
   border-radius: 12px;
-  background: #f3f2ef;
-}
-html.theme-ahawiki-dark .AhaWiki .interpreterMap > .mapBody > .mapArea > .map {
-  background: #1a1e25;
+  background: var(--map-ground);
 }
 .AhaWiki .interpreterMap > .mapBody > .mapArea > .mapOver {
   display: none;

@@ -47,13 +47,15 @@ const loaded = (frame) => frame.contentDocument.readyState === 'complete' && fra
 const partsAt = (doc) => Object.fromEntries([...doc.querySelectorAll('.mapFind, .mapBar button, .mapBar a, .mapHead, .mapSort, .mapSide, .mapArea')]
     .filter((e) => e.getClientRects().length && !e.closest('.mapArea > *'))
     .map((e) => { const { left, top, width } = e.getBoundingClientRect(); return [e.className + ' ' + (e.getAttribute('aria-label') || e.dataset.value || e.dataset.kind || ''), [left, top, width]]; }));
-/** Where they are in the page as the server writes it, before any script has run. */
+/** Where they are in the page as the server writes it, before any script has run; and where its list is while the page is still coming, the map's place, which is written after it, not there yet. */
 async function asWritten(width, height, query) {
     const frame = inFrame(width, height, 'scripts=no&' + query);
     for (let i = 0; i < 400 && !(loaded(frame) && frame.contentDocument.querySelector('.mapSide')); i++) await wait(25);
     const at = partsAt(frame.contentDocument);
+    frame.contentDocument.querySelector('.mapArea').remove();
+    const coming = partsAt(frame.contentDocument);
     frame.parentNode.removeChild(frame);
-    return at;
+    return { at, coming };
 }
 
 /** The page in a window of a size, once its map is drawn, and what a reader finds in it. */
@@ -121,10 +123,13 @@ function listFollows(w, when = '') {
 
 /** What holds in every window. */
 async function anyWindow(w) {
-    const before = await asWritten(w.width, w.height, w.query), now = partsAt(w.doc);
+    const { at: before, coming } = await asWritten(w.width, w.height, w.query), now = partsAt(w.doc);
     const moved = Object.keys(before).filter((part) => !now[part] || before[part].some((n, i) => !near(n, now[part][i])));
     check(Object.keys(before).length > 12 && moved.length === 0, `${w.name}: the bar, the list and the map stand where the server's page has them`,
         moved.slice(0, 4).map((part) => `${part}: ${before[part].map(px).join(' ')}, then ${(now[part] || []).map(px).join(' ')}`).join('; '));
+    const strays = Object.keys(before).filter((part) => part !== 'mapArea ' && (!coming[part] || before[part].some((n, i) => !near(n, coming[part][i]))));
+    check('mapSide ' in before && strays.length === 0, `${w.name}: and before the map's place has come, the bar and the list are already there`,
+        strays.slice(0, 3).map((part) => `${part}: ${(coming[part] || []).map(px).join(' ')}, then ${before[part].map(px).join(' ')}`).join('; '));
     const { scrollWidth, clientWidth } = w.doc.documentElement;
     check(scrollWidth <= clientWidth, `${w.name}: the page is no wider than the window`, `${scrollWidth}px of ${clientWidth}px`);
     listFollows(w);

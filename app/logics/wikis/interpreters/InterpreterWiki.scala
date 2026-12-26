@@ -134,6 +134,8 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     private def put(html: String): Unit = arrayBuffer += RenderLimit.made(html)
     val arrayBufferHeading: ArrayBuffer[String] = ArrayBuffer[String]()
     val headingNumber = new HeadingNumber()
+    /** The level of the folded section (`==>`) being written, until a heading as high ends it. */
+    private var foldedLevel: Option[Int] = None
     private val revision = PartialEdit.revision
     private val headingLineRangeByLineStart: Map[Int, Int] = InterpreterWiki.buildHeadingLineRangeByLineStart(variableExtractedContent)
 
@@ -238,7 +240,18 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       val headingClasses = rawHeadingClasses.map("Heading" + _)
       val idNotEmpty = headingId.getOrElse(withoutKeys(titleForToc).trim.replaceAll("""\s+""", "-"))
       val isGeneratedHeading = rawHeadingClasses.contains("generated")
-      val wrapperClass = Seq("HeadingWrapper" + idNotEmpty, if (isInitiallyCollapsed) "sectionCollapsed" else "", if (isGeneratedHeading) "generatedSection" else "").filter(_.nonEmpty).mkString(" ")
+      // A folded section says so in its class, and so does each section under it: the stylesheet draws
+      // them folded until AhaWiki.Fold.js is there to fold them itself (wiki.less). `=>` folds nothing:
+      // a level-one heading gets no fold.
+      val isFolded = isInitiallyCollapsed && headingLength > 1
+      val isUnderFolded = foldedLevel.exists(_ < headingLength)
+      if (!isUnderFolded) foldedLevel = Option.when(isFolded)(headingLength)
+      val wrapperClass = Seq(
+        "HeadingWrapper" + idNotEmpty,
+        if (isFolded) "sectionCollapsed" else "",
+        if (isUnderFolded) "sectionUnderCollapsed" else "",
+        if (isGeneratedHeading) "generatedSection" else "",
+      ).filter(_.nonEmpty).mkString(" ")
       val normalizedHeadingClasses = if (isGeneratedHeading) headingClasses :+ "generated" else headingClasses
       val headingClassAttribute = normalizedHeadingClasses.distinct.mkString(" ")
       val lineEndExclusive = headingLineRangeByLineStart.getOrElse(lineNumber, lineNumber) + 1
