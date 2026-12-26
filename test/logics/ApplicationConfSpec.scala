@@ -1,5 +1,6 @@
 package logics
 
+import com.aha00a.tests.TestApplication
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
 import play.api.Configuration
@@ -37,6 +38,20 @@ class ApplicationConfSpec extends AnyFreeSpec with Matchers {
     "does not whitelist an address nobody configured" in {
       whitelistOf().contains("203.0.113.9") mustBe false
       whitelistOf("AhaWiki.ipWhitelist" -> Seq("203.0.113.9")).contains("198.51.100.4") mustBe false
+    }
+  }
+
+  // Nothing says so when the key is not the one that is read: the jobs run, and now and then a
+  // spec has no connection.
+  "The scheduled jobs" - {
+    def areOn(values: Map[String, Any]): Boolean = new ApplicationConf(Configuration.from(values)).AhaWiki.schedule.enabled()
+
+    "run when nobody has said otherwise" in {
+      areOn(Map.empty) mustBe true
+    }
+
+    "do not in the applications of the specs" in {
+      areOn(TestApplication.baseConfiguration("any")) mustBe false
     }
   }
 }

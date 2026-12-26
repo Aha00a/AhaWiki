@@ -61,9 +61,14 @@ object TestApplication {
     s"jdbc:h2:mem:$dbName;MODE=MySQL;NON_KEYWORDS=USER,VALUE;DB_CLOSE_DELAY=-1"
 
   /**
-   * Configuration shared by every spec: H2 instead of MySQL, no evolutions, and the modules
-   * that reach outside the JVM disabled. Add to it or override a key to say how one spec
-   * differs.
+   * Configuration shared by every spec: H2 instead of MySQL, no evolutions, the module that
+   * reaches for Redis disabled, and no scheduled jobs. Add to it or override a key to say how one
+   * spec differs.
+   *
+   * The jobs took the one connection below from whatever a spec was asking for just then, and ask
+   * other people's servers about pictures. Until 2026-12-27 ApplicationLifecycleHook stood in
+   * `play.modules.disabled`, which does nothing: it is no module but a binding of Module.scala,
+   * and the controllers want it. A job failed three tests of RenderLimitSpec that day.
    *
    * And a pool of one connection that gives up after a second. A request that opens a second
    * connection while it holds one waits for itself and fails here, where a pool of ten in
@@ -78,10 +83,8 @@ object TestApplication {
     "db.default.username" -> "sa",
     "db.default.password" -> "",
     "play.evolutions.db.default.enabled" -> false,
-    "play.modules.disabled" -> Seq(
-      "play.api.cache.redis.RedisCacheModule",
-      "services.ApplicationLifecycleHook",
-    ),
+    "play.modules.disabled" -> Seq("play.api.cache.redis.RedisCacheModule"),
+    "AhaWiki.schedule.enabled" -> false,
     "play.http.filters" -> "play.api.http.NoHttpFilters",
     "play.http.secret.key" -> "test-secret-key-for-testing-only",
     "AhaWiki.accessLog.sampleRate" -> 0,

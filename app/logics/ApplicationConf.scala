@@ -33,6 +33,11 @@ class ApplicationConf @Inject()(configuration: Configuration) {
       def sampleRate(): Double = configuration.getOptional[Double](fqn).getOrElse(0.5)
     }
 
+    object schedule {
+      // Whether ApplicationLifecycleHook's jobs run. Off in the applications the specs start.
+      def enabled(): Boolean = configuration.getOptional[Boolean](fqn).getOrElse(true)
+    }
+
     object google {
       object credentials {
         object oAuth {
