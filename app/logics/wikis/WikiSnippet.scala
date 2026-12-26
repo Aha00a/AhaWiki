@@ -92,9 +92,12 @@ object WikiSnippet {
    * The heading of a class among others: a link to `page`, how many pages the class has, and the
    * class's own name for the id. Left to itself the id is the title, number and all, and a link to
    * `#Restaurant-(27)` leads nowhere once there is a 28th.
+   *
+   * `idSuffix` is for a heading of the class the page itself is of: the title of `schema:Article` is
+   * Article, and so is its id, and of two places with one id a link goes to the first.
    */
-  def classHeading(mark: String, page: String, cls: String, count: Int): String =
-    s"$mark ${pageLink(page, EnglishCaseConverter.pascalCase2TitleCase(cls))} ($count) $mark #${headingId(cls)}"
+  def classHeading(mark: String, page: String, cls: String, count: Int, idSuffix: String = ""): String =
+    s"$mark ${pageLink(page, EnglishCaseConverter.pascalCase2TitleCase(cls))} ($count) $mark #${headingId(cls)}$idSuffix"
 
   /**
    * A link as an Html macro, for a name that may hold anything: the address comes escaped -- a

@@ -484,7 +484,7 @@ object DefaultPageLogic {
     val below = (pagesByClass - cls).toSeq.sortBy { case (c, of) => (-of.size, c) }
     val groups = pagesByClass.get(cls).map(cls -> _).toSeq ++ below
     groups.map { case (c, of) =>
-      if (below.isEmpty) listOf(c, of) else WikiSnippet.classHeading(heading, nameOf(c), c, of.size) + "\n" + listOf(c, of)
+      if (below.isEmpty) listOf(c, of) else WikiSnippet.classHeading(heading, nameOf(c), c, of.size, if (c == cls) "-Own" else "") + "\n" + listOf(c, of)
     }.mkString("\n")
   }
 

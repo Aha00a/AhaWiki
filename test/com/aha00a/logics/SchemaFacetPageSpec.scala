@@ -417,7 +417,8 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
 
       assert(section.linesIterator.filter(line => line.startsWith("==") || line.startsWith(" 1. ")).toSeq === Seq(
         "== Pages (7) == #Pages",
-        """=== ["schema:Place" Place] (1) === #Place""", """ 1. ["Moon"]""",
+        // Not #Place, which is the id of the title of the page this is on.
+        """=== ["schema:Place" Place] (1) === #Place-Own""", """ 1. ["Moon"]""",
         """=== ["schema:Restaurant" Restaurant] (3) === #Restaurant""", """ 1. ["Bread"]""", """ 1. ["Noodles"]""", """ 1. ["Rice"]""",
         """=== ["schema:City" City] (2) === #City""", """ 1. ["Busan"]""", """ 1. ["Seoul"]""",
         """=== ["schema:Park" Park] (1) === #Park""", """ 1. ["Green"]"""))
@@ -487,7 +488,7 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(page.contains("""["schema:Place:address" All values]"""))
 
       assert(places(Some("Sky")).linesIterator.filter(line => line.startsWith("== ") || line.startsWith(" 1. ")).toSeq === Seq(
-        """== ["schema:Place:address:Sky" Place] (1) == #Place""", """ 1. ["Moon"]""",
+        """== ["schema:Place:address:Sky" Place] (1) == #Place-Own""", """ 1. ["Moon"]""",
         """== ["schema:Restaurant:address:Sky" Restaurant] (1) == #Restaurant""", """ 1. ["Star"]"""))
     }
 
