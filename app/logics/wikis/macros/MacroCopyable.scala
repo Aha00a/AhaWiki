@@ -11,12 +11,15 @@ object MacroCopyable extends TraitMacro {
     s"""<span class="MacroCopyable">${field(argument)}$copyButton</span>"""
 
   /**
-   * The read-only field a copy button copies from, its value escaped for the attribute.
+   * The read-only field a copy button copies from, its value escaped for the attribute and for more
+   * than that, the other kind of quote and the angle brackets: the short form of either macro is a
+   * code span, whose HTML is put back wherever it was written (ExtractConvertInjectBackQuote), inside
+   * an attribute too.
    * `attributes` (with a leading space) go before the value. Shared with MacroSecret, which draws
    * the same field masked, so the two cannot come to escape a value differently.
    */
   private[macros] def field(value: String, attributes: String = ""): String = {
-    val escapedValue = value.replace("&", "&amp;").replace("\"", "&quot;")
+    val escapedValue = value.replace("&", "&amp;").replace("\"", "&quot;").replace("'", "&#39;").replace("<", "&lt;").replace(">", "&gt;")
     s"""<input class="auto resizeInputToContent"$attributes value="$escapedValue" readonly="readonly"/>"""
   }
 

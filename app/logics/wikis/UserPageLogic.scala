@@ -8,8 +8,6 @@ import java.nio.charset.StandardCharsets
 object UserPageLogic {
   def pageName(nickname: String): String = s"User:$nickname"
 
-  def wikiMarkup(nickname: String): String = s"""["${pageName(nickname)}" $nickname]"""
-
   def href(nickname: String): String =
     "/w/" + PageNameUrl.encode(pageName(nickname))
 
@@ -22,7 +20,7 @@ object UserPageLogic {
       .map { imageUrl =>
         s"""<span class="userInlineProfile"><img src="${imageUrl.escapeHtmlAttribute()}" alt="${nickname.escapeHtmlAttribute()}" class="userInlineProfileImage"/><a href="${href(nickname).escapeHtmlAttribute()}">${nickname.escapeHtml()}</a></span>"""
       }
-      .getOrElse(logics.wikis.interpreters.InterpreterWiki.inlineToHtmlString(wikiMarkup(nickname)))
+      .getOrElse(logics.wikis.interpreters.ahaMark.AhaMarkLink(pageName(nickname), nickname).toHtmlString(wikiContext.setPageNameByPermission))
 
   /** Who saved a revision. A revision with no user behind it -- saved while signed out -- has no
     * nickname, and the pages that list revisions all call it Anonymous. */

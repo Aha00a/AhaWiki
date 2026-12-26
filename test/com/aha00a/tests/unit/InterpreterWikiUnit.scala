@@ -33,7 +33,7 @@ object InterpreterWikiUnit {
       assert(code.contains("<code>JsonResults</code></h3>"), code)
       val quoted = InterpreterWiki.toHtmlString("""== `git commit -m "x"` ==""")
       assert(quoted.contains("""<h2 id="git-commit--m-&quot;x&quot;" class="">"""), quoted)
-      assert(quoted.contains("""<code>git commit -m "x"</code></h2>"""), quoted)
+      assert(quoted.contains("""<code>git commit -m &quot;x&quot;</code></h2>"""), quoted)
       val withMacro = InterpreterWiki.toHtmlString("== [[Kbd(Ctrl S)]] 저장 ==")
       assert(withMacro.contains("""<h2 id="저장" class="">"""), withMacro)
       assert(withMacro.contains("""<kbd>Ctrl</kbd>"""), withMacro)

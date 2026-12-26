@@ -20,6 +20,13 @@ class HtmlJsonSpec extends AnyFreeSpec with Matchers {
     HtmlJson.string(value) must not include "\u2028"
   }
 
+  "what goes between the quotes of a string reads back the same, and holds no quote of any kind" in {
+    val value = "x \"y\" 'z' `w` \\\" \\ </script> \n end"
+    val inside = HtmlJson.inString(value)
+    Json.parse("\"" + inside + "\"").as[String] mustBe value
+    inside.filter("\"'`<>&\n".contains(_)) mustBe ""
+  }
+
   "an object is escaped all the way through" in {
     HtmlJson.stringify(Json.obj("name" -> "</script>", "n" -> 1)) mustBe "{\"name\":\"\\u003c/script\\u003e\",\"n\":1}"
   }

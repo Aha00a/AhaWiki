@@ -31,8 +31,11 @@ object PageRating {
   /** What a rating is out of when the block does not say. Every rating written so far is out of 10. */
   val defaultBestRating: String = "10"
 
+  /** The class of the block that holds a page's rating, beside the block of what the page is about. */
+  val Cls: String = "Rating"
+
   /** Only Rating itself: AggregateRating and the other subclasses mean something else. */
-  def isRating(parseResult: InterpreterSchema.ParseResult): Boolean = parseResult.schemaClasses == Seq("Rating")
+  def isRating(parseResult: InterpreterSchema.ParseResult): Boolean = parseResult.schemaClasses == Seq(Cls)
 
   /**
    * The Review the block stands for. `itemReviewed` is the page URL, which is the `@id` every other

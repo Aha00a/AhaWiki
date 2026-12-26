@@ -46,6 +46,9 @@ class WikiViewScriptSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
         "INSERT INTO Site (seq, name, abbr, mainDomain) VALUES (57, 'ViewScript', 'ViewScript', 'view-script.test')",
         "INSERT INTO SiteDomain (site, domain) VALUES (57, 'view-script.test')",
         "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (57, '', 'All', '', 'All', 1)",
+        "INSERT INTO `User` (seq, nickname) VALUES (1, 'admin')",
+        "INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (57, 'schema:Book:genre:Saved:countryOfOrigin:KR', 1, NOW(), 1, '127.0.0.1', '', 'x')",
+        "INSERT INTO PageMeta (site, name, revision) VALUES (57, 'schema:Book:genre:Saved:countryOfOrigin:KR', 1)",
       ).foreach(sql => SQL(sql).execute())
     }
     TestApplication.resetMemoryCaches()
@@ -85,6 +88,17 @@ class WikiViewScriptSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
       view("schema:Book:genre:Drama:countryOfOrigin:KR") must include (canonical)
       view("schema:Book:countryOfOrigin:KR:genre:Drama") must include (canonical)
       view("schema:Book:genre:Drama") must include ("""href="https://view-script.test/w/schema:Book:genre:Drama" />""")
+      // A condition said again is the one, and a page somebody wrote is the one at its own address.
+      view("schema:Book:genre:Drama:countryOfOrigin:KR:genre:Drama") must include (canonical)
+      view("schema:Book:genre:Saved:countryOfOrigin:KR") must include ("""href="https://view-script.test/w/schema:Book:genre:Saved:countryOfOrigin:KR" />""")
+    }
+
+    // The engine's default pages are files beside its settings, and a name was once a path to one:
+    // from 2026-08-03 to 2026-12-26 `/w/..%2Froutes` showed conf/routes.
+    "find no page in a name that is a path out of the default pages" in {
+      for (name <- Seq("..%2Froutes", "..%2Fapplication.conf", "..", ".", ".%2FFrontPage", "x%2F..%2FFrontPage", "..%5Croutes", "%2FFrontPage"))
+        withClue(name) { status(route(app, FakeRequest(GET, s"/w/$name").withHeaders(HOST -> host)).get) mustBe NOT_FOUND }
+      status(route(app, FakeRequest(GET, "/w/FrontPage").withHeaders(HOST -> host)).get) mustBe OK
     }
   }
 }

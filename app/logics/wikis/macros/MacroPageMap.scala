@@ -4,6 +4,7 @@ import logics.DefaultPageLogic
 import logics.ScreenLanguage
 import logics.ScreenLanguage.Text
 import logics.wikis.PageGroups
+import logics.wikis.PageRating
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
 import models.tables.CalculatedCosineSimilarity
@@ -165,7 +166,7 @@ object MacroPageMap extends TraitMacro {
     val ties = weigh((linked.toSeq.map(_ -> 1d) ++ shares).groupMapReduce(_._1)(_._2)(_ + _), alike)
 
     val isSmall = ties.keysIterator.flatMap { case (a, b) => Seq(a, b) }.toSet.size <= PagesOfSmallWiki
-    val classOf = classes.filter(_._2 != "Rating").groupMap(_._1)(_._2)
+    val classOf = classes.filter(_._2 != PageRating.Cls).groupMap(_._1)(_._2)
     val sharedOf = sharing.flatten.groupMapReduce(identity)(_ => 1)(_ + _)
     val smallest = if (isSmall) 2 else SmallestGroupOfLargeWiki
     val (groups, titles) = byKind(PageGroups.of(ties, if (isSmall) 1 else FinenessOfLargeWiki), ties, directed, facts, classOf, pages, smallest).filter(_._1.size >= smallest).unzip

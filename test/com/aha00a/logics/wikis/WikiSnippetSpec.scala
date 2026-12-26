@@ -11,6 +11,38 @@ import org.scalatest.freespec.AnyFreeSpec
  * templates leaves the list exactly as it was, and offering some adds items inside it.
  */
 class WikiSnippetSpec extends AnyFreeSpec {
+  // HostileTextSpec draws such names wherever the engine has a place for one; here is what is written.
+  "a link to a page is written in the form that can hold its name" in {
+    Seq(
+      "Forrest Gump" -> """["Forrest Gump"]""",
+      "schema:Movie" -> """["schema:Movie"]""",
+      """Benjamin "Ben" Whittaker""" -> """[Benjamin "Ben" Whittaker|Benjamin "Ben" Whittaker]""",
+      "\"x|y" -> """[[Html(<a href="/w/%22x%7Cy" rel="nofollow">"x|y</a>)]]""",
+      "a]b" -> """[[Html(<a href="/w/a%5Db" rel="nofollow">a&#93;b</a>)]]""",
+      "`a`" -> """[[Html(<a href="/w/%60a%60" rel="nofollow">&#96;a&#96;</a>)]]""",
+      "{{a}}" -> """[[Html(<a href="/w/%7B%7Ba%7D%7D" rel="nofollow">&#123;&#123;a}}</a>)]]""",
+      "a\nb" -> """[[Html(<a href="/w/a%0Ab" rel="nofollow">a&#10;b</a>)]]""",
+      // Read as an address, and as a place on this page: neither is the page of that name.
+      "schema:url:https://example.com" -> """[[Html(<a href="/w/schema:url:https:%2F%2Fexample.com" rel="nofollow">schema:url:https://example.com</a>)]]""",
+      "#1" -> """[[Html(<a href="/w/%231" rel="nofollow">#1</a>)]]""",
+    ).foreach { case (name, markup) => assert(WikiSnippet.pageLink(name) === markup, name) }
+
+    assert(WikiSnippet.pageLink("Foo", "Foo(a label)") === """["Foo" Foo(a label)]""")
+    assert(WikiSnippet.pageLink("Foo", "a]b") === """[[Html(<a href="/w/Foo" rel="nofollow">a&#93;b</a>)]]""")
+  }
+
+  "text from outside has nothing in it that the markup reads" in {
+    assert(WikiSnippet.asLiteralText("[[Html(<b>x</b>)]] `a` {{b}} {c}") === "((Html(<b>x</b>))) 'a' ((b)) {c}")
+    // Each ends a line, for one reader of lines or another.
+    assert(WikiSnippet.asLiteralText("a\nb\rc\u000Bd\u0085e\u2028f\u2029g\th") === "a b c d e f g h")
+  }
+
+  "a heading's id made of a name ends nothing" in {
+    assert(WikiSnippet.headingId("TVSeries") === "TVSeries")
+    assert(WikiSnippet.headingId("영화 (Movie)") === "영화-Movie-")
+    assert(WikiSnippet.headingId("x\" onload=\"a.b#c") === "x-onload-a-b-c")
+  }
+
   "without templates" - {
     val text = WikiSnippet.notFound("Missing", Seq.empty, Language.English)
 
@@ -62,6 +94,10 @@ class WikiSnippetSpec extends AnyFreeSpec {
       assert(text.contains("== 할 수 있는 것"))
       assert(text.contains("""rel="nofollow">이 문서 만들기</a>)]]"""))
       assert(text.contains("틀로 만들기: Person</a>)]]"))
+    }
+
+    "keeps the search links whole for a name with a quote" in {
+      assert(WikiSnippet.notFound("a \"b\" c", Seq.empty, Language.Korean).contains("""["https://google.com/search?q=a %22b%22 c" a "b" c]"""))
     }
 
     "keeps the search links whole" in {

@@ -211,6 +211,21 @@ object BackQuoteBlockUnit {
       assertEquals(out.contains("s``"), false)
     }
 
+    // A #!Graph and a #!Map are read as data, and keep the backticks they were written with.
+    for (name <- Seq("Graph", "Map https://example.com/ Sheet `1`", "map")) {
+      val block = s"[[[#!$name\na `b` -> ``c``\n]]]"
+      assertEquals(new ExtractConvertInjectBackQuote().extract(s"x $block y"), s"x $block y")
+    }
+
+    // In a script, what a span says and not its HTML: here the JSON-LD of a #!Schema. A Secret says nothing.
+    {
+      val html = Interpreters.toHtmlString("`before`\n[[[#!Schema Movie\nname\tThe `\"x\"` ``</script>'y'`` s``pw``\n]]]\n`after`")
+      val document = org.jsoup.Jsoup.parse(html)
+      val jsonLd = play.api.libs.json.Json.parse(document.select("script[type=application/ld+json]").first.data)
+      assertEquals((jsonLd \ "name").as[String], "The \"x\" </script>'y' ******")
+      assertEquals(document.select("code").eachText().toArray.toSeq, Seq("before", "\"x\"", "after"))
+    }
+
     // End to end: the value is in the masked field, not in the page's text.
     {
       val html = Interpreters.toHtmlString("id ``user`` / s``Fake!pw``")

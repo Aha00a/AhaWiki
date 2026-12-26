@@ -1,5 +1,7 @@
 package logics.wikis
 
+import models.ContextWikiPage
+
 import java.time.LocalDate
 
 /**
@@ -28,9 +30,31 @@ object PageTemplate {
    * and they are filled once, when the page is created. A `{{name}}` that is not one of them is left
    * alone, because it may be a variable the new page means to use ([Variable]); a template that
    * filled every `{{...}}` would break those silently.
+   *
+   * The name goes in as text, its markup taken out (WikiSnippet.asLiteralText), since it is whatever
+   * the address held.
    */
   def fill(template: String, pageName: String, today: LocalDate): String =
-    template
-      .replace("{{PageName}}", pageName)
-      .replace("{{Date}}", today.toString)
+    fillDate(template.replace(PageNameToken, WikiSnippet.asLiteralText(pageName)), today)
+
+  private val PageNameToken = "{{PageName}}"
+  private def fillDate(template: String, today: LocalDate): String = template.replace("{{Date}}", today.toString)
+
+  /**
+   * What the editor of a new page called `pageName` opens with, from `template`: `fill`, but with the
+   * name left out, the token standing where it was, when filling it in would put out HTML as written
+   * (RawHtml) that the template does not. The name is what an address held, and the editor draws the
+   * preview of what it opens with by itself. `[[{{PageName}}(<img src=x onerror=...>)]]` puts out
+   * nothing until a page is called `Html`, so anyone who may write a page may save it as a template;
+   * and a name that stands inside a template's own HTML is HTML there.
+   */
+  def start(template: String, pageName: String)(implicit wikiContext: ContextWikiPage): String = {
+    val today = wikiContext.localDateNow
+    val filled = fill(template, pageName, today)
+    val own = RawHtml.written(template)
+    val isMarkup = pageName.exists(c => "<>&\"'".indexOf(c) >= 0)
+    val isSafe = RawHtml.written(filled) == own.map { case (kind, source) => kind -> fill(source, pageName, today) } &&
+      !(isMarkup && own.exists(_._2.contains(PageNameToken)))
+    if (isSafe) filled else fillDate(template, today)
+  }
 }

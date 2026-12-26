@@ -1,5 +1,6 @@
 package logics.wikis.macros
 
+import logics.wikis.WikiSnippet
 import logics.wikis.interpreters.InterpreterWiki
 import models.ContextWikiPage
 import models.tables.CalculatedLink
@@ -14,7 +15,7 @@ object MacroBacklinks extends TraitMacro {
       import com.aha00a.commons.Implicits._
       implicit val site: Site = wikiContext.site
       val markup = visibleLinksTo(wikiContext.name)
-        .map(l => s""" 1. ["${l.src}" ${l.src}${l.alias.toOption.map(v => s"($v)").getOrElse("")}]""")
+        .map(l => s" 1. ${WikiSnippet.pageLink(l.src, l.src + l.alias.toOption.map(v => s"($v)").getOrElse(""))}")
         .mkString("\n")
       markup
         .toOption

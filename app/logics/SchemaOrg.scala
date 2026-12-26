@@ -3,6 +3,7 @@ package logics
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.EnglishCaseConverter
 import com.aha00a.commons.utils.Using
+import logics.wikis.WikiSnippet
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
 import play.api.libs.json.JsLookupResult
@@ -128,7 +129,7 @@ object CalculatedSchemaOrg {
          |
          |= Custom
          |${mapCustom.toSeq.sortBy(_._1).map(k =>
-      s"""== ["schema:${k._1}" ${EnglishCaseConverter.pascalCase2TitleCase(k._1)}] (${k._2.distinct.size}) == #${schemaHeadingId(k._1)}
+      s"""== ${WikiSnippet.pageLink(s"schema:${k._1}", EnglishCaseConverter.pascalCase2TitleCase(k._1))} (${k._2.distinct.size}) == #${WikiSnippet.headingId(k._1)}
          |${renderPageListColumns(k._2)}
          |""".stripMargin).mkString(System.lineSeparator)}
          |""".stripMargin
@@ -151,24 +152,14 @@ object CalculatedSchemaOrg {
     if(pages.isEmpty) {
       ("", Set())
     } else {
-      (s"""${"=" * depth} ["schema:$id" ${EnglishCaseConverter.pascalCase2TitleCase(id)}] (${pages.size}) ${"=" * depth} #${schemaHeadingId(id)}
+      (s"""${"=" * depth} ${WikiSnippet.pageLink(s"schema:$id", EnglishCaseConverter.pascalCase2TitleCase(id))} (${pages.size}) ${"=" * depth} #${WikiSnippet.headingId(id)}
          |${renderPageListColumns(seq)}
          |${seqNodeSeq.mkString(System.lineSeparator)}
          |""".stripMargin, pages)
     }
   }
 
-  private def renderPageListColumns(seq: Seq[String]): String = {
-    if(seq.isEmpty) {
-      ""
-    } else {
-      s"""<Columns count="3" gap="16" minWidth="220">
-         |${seq.map(s => s""" 1. ["$s"]""").mkString(System.lineSeparator)}
-         |</Columns>""".stripMargin
-    }
-  }
-
-  private def schemaHeadingId(id: String): String = id.replaceAll("""\s+""", "-").replaceAll("""[#.]+""", "-")
+  private def renderPageListColumns(seq: Seq[String]): String = if (seq.isEmpty) "" else WikiSnippet.pageColumns(seq)
 
 
 

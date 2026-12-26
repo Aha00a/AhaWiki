@@ -2,6 +2,7 @@ package logics.wikis.macros
 
 import com.aha00a.commons.Implicits.RichString
 import logics.wikis.PageSection
+import logics.wikis.RawHtml
 import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
 import models.tables.CalculatedLink
@@ -41,8 +42,11 @@ object MacroInclude extends TraitMacro {
         val included: ContextWikiPage = wikiContext.push(pageName)
         pageLastRevision.map(w => heading match {
           case None => Interpreters.toHtmlString(preprocessor(w.content))(included)
+          // The section is drawn as wiki text, whatever the page is: a page that is #!text shows what
+          // its own section would run (RawHtml.PartOf).
           case Some(title) => PageSection.extract(w.content, title)(included)
-            .map(section => Interpreters.toHtmlString(preprocessor(section))(included))
+            .map(section => Interpreters.toHtmlString(preprocessor(section))(
+              included.withRawHtml(new RawHtml.PartOf(RawHtml.written(w.content)(included)))))
             .getOrElse(MacroError.toHtmlString(s"Section Not Found - ${macroCall(argument)}"))
         }).getOrElse("Error: " + argument.escapeHtml())
       } else {

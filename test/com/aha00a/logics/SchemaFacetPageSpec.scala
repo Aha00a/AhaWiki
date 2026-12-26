@@ -63,6 +63,22 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       Seq("schema:publisher:JTBC", "schema:TVSeries:publisher", "schema:TVSeries", "FrontPage", "a:genre:b:name:c").foreach(other => assert(DefaultPageLogic.canonicalName(other) === other))
     }
 
+    // `:actor:a` 254 times fits an address, and until 2026-12-26 read every actor of the wiki as often.
+    "a name holds eight conditions at most, each of them once" in {
+      def named(conditions: Seq[(String, String)]) = "schema:Movie:" + conditions.map { case (prop, value) => s"$prop:$value" }.mkString(":")
+      val eight = (1 to 8).map(i => "actor" -> s"a$i")
+
+      assert(DefaultPageLogic.parseSchemaFacet(named(eight)).map(_.having) === Some(eight))
+      assert(DefaultPageLogic.parseSchemaFacet(named(eight :+ ("genre" -> "Drama"))) === None)
+      assert(!DefaultPageLogic.isDefined(named(eight :+ ("genre" -> "Drama"))))
+
+      val again = named(Seq.fill(254)("actor" -> "a"))
+      assert(DefaultPageLogic.parseSchemaFacet(again) === Some(SchemaFacet(Some("Movie"), "actor", Some("a"))))
+      assert(DefaultPageLogic.canonicalName(again) === "schema:Movie:actor:a")
+      assert(DefaultPageLogic.parseSchemaFacet(named(Seq("actor" -> "a", "genre" -> "Drama", "actor" -> "a", "genre" -> "Drama"))).map(_.having) ===
+        Some(Seq("actor" -> "a", "genre" -> "Drama")))
+    }
+
     "an empty value is the page without one" in {
       assert(DefaultPageLogic.parseSchemaFacet("schema:TVSeries:publisher:") === Some(SchemaFacet(Some("TVSeries"), "publisher", None)))
     }
@@ -155,7 +171,7 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
     // The value is in a block's text there. One that would end the block, or that a query reads
     // as something else, is not put there: its pages are listed by name, as before.
     "lists by name a value that a query's text cannot hold" in {
-      Seq("a]]]b", "[[[a", "today").foreach { value =>
+      Seq("a]]]b", "[[[a", "a `b` c", "today").foreach { value =>
         val page = content(Some(value), Seq(row("B", value)))
 
         assert(!page.contains("#!Query"), value)
@@ -203,10 +219,15 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(everyClass("JTBC", Seq(row("A", "JTBC"))).linesIterator.next() === """= ["schema:publisher" Publisher] ["JTBC" JTBC]""")
     }
 
-    "has a value as text when no page wrote it, or when no form of a link can hold it" in {
+    "has a value as text when no page wrote it" in {
       val names = """= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] """
       assert(content(Some("Nobody")).linesIterator.next() === names + "Nobody")
-      Seq("a]b" -> "a)b", "[a" -> "(a", "a\"b|c" -> "a\"b|c").foreach { case (value, written) =>
+      assert(content(Some("a]b")).linesIterator.next() === names + "a)b")
+    }
+
+    "has a value that is an address as a link to it, or as text when a link cannot hold it" in {
+      val names = """= ["schema:TVSeries" TV Series] ["schema:publisher" Publisher] """
+      Seq("https://example.com/a|b" -> """["https://example.com/a|b" https://example.com/a|b]""", "https://example.com/a\"b" -> "https://example.com/a\"b", "https://example.com/[a" -> "https://example.com/(a").foreach { case (value, written) =>
         assert(content(Some(value), Seq(row("B", value))).linesIterator.next() === names + written, value)
       }
     }
@@ -234,10 +255,10 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
     def of(page: String, cls: String, prop: String, value: String) = CalculatedSchemaOrg(page, cls, prop, value)
     val genre = Seq(of("Novel", "BookSeries", "genre", "무협"), of("Comic", "ComicSeries", "genre", "무협"), of("Chinese", "BookSeries", "genre", "무협"), of("Other", "BookSeries", "genre", "Drama"), of("Thing", "Article", "genre", "무협"))
     val country = Seq(of("Novel", "BookSeries", "countryOfOrigin", "KR"), of("Comic", "ComicSeries", "countryOfOrigin", "KR"), of("Chinese", "BookSeries", "countryOfOrigin", "CN"), of("Other", "BookSeries", "countryOfOrigin", "KR"), of("Thing", "Article", "countryOfOrigin", "KR"))
-    def shown(name: String) = {
+    def shown(name: String, rows: Seq[CalculatedSchemaOrg] = genre ++ country) = {
       val facet = DefaultPageLogic.parseSchemaFacet(name).get
-      def in(rows: Seq[CalculatedSchemaOrg]) = rows.filter(row => facet.cls.forall(_ == row.cls))
-      DefaultPageLogic.schemaConditionsPageContent(facet, facet.having.map { case (prop, _) => if (prop == "genre") in(genre) else in(country) })
+      val declaring = rows.filter(row => facet.cls.contains(row.cls)).map(_.page).toSet
+      DefaultPageLogic.schemaConditionsPageContent(facet, facet.having.map { case (prop, value) => rows.filter(row => row.prop == prop && row.value == value) }, declaring)
     }
 
     "are a table of the class's pages that meet them all" in {
@@ -266,6 +287,30 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(page.contains(""" * ["schema:BookSeries:genre:Drama" Genre Drama] (1)"""))
       assert(page.contains(""" * ["schema:BookSeries:countryOfOrigin:CN" Country Of Origin CN] (1)"""))
       assert(!page.contains("#!Query"))
+    }
+
+    // Until 2026-12-26 a page had to have them all in one block, and a rating is in a block of its own.
+    "are met by a page whichever of its blocks says each" in {
+      val rows = Seq(
+        of("Film", "Movie", "countryOfOrigin", "KR"), of("Film", "Rating", "ratingValue", "9.0"),
+        of("Unrated", "Movie", "countryOfOrigin", "KR"),
+        of("Show", "TVSeries", "countryOfOrigin", "KR"), of("Show", "Rating", "ratingValue", "9.0"),
+        of("Rated alone", "Rating", "ratingValue", "9.0"),
+      )
+
+      val films = shown("schema:Movie:countryOfOrigin:KR:ratingValue:9.0", rows)
+      assert(films.contains("[[[#!Query Movie\nwhere\tcountryOfOrigin\t=\tKR\nwhere\tratingValue\t=\t9.0\nshow\tdatePublished\tdirector\nsort"))
+
+      // Listed as what they are, and not a second time as ratings.
+      assert(shown("schema:countryOfOrigin:KR:ratingValue:9.0", rows).linesIterator.filter(_.startsWith("== ")).toSeq === Seq(
+        """== ["schema:Movie:countryOfOrigin:KR:ratingValue:9.0" Movie]""",
+        """== ["schema:TVSeries:countryOfOrigin:KR:ratingValue:9.0" TV Series]"""))
+      assert(shown("schema:Rating:countryOfOrigin:KR:ratingValue:9.0", rows).contains(""" 1. ["Film"]"""))
+
+      // How many films have each. The page of the rating in the class Movie would list none: it is the Rating's.
+      val none = shown("schema:Movie:countryOfOrigin:CN:ratingValue:9.0", rows)
+      assert(none.contains(" * Country Of Origin CN (0)"))
+      assert(none.contains(""" * ["schema:ratingValue:9.0" Rating Value 9.0] (1)"""))
     }
 
     "never turn a value from the address into markup" in {
@@ -368,21 +413,17 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(content(None, Seq(row("B", "JTBC"), row("B", "JTBC"), row("C", "JTBC"))).contains("JTBC] (2)"))
     }
 
-    // A value is whatever a page wrote, and the quoted form of a link, which these pages write,
-    // is cut short by a quote. The form with a bar holds one; an address goes in the quoted form,
-    // which the other reads as an address itself.
-    "links a value in the form of a link that can hold it" in {
-      assert(content(None, Seq(row("B", "Benjamin \"Ben\" Whittaker"))).contains(
-        """ 1. [schema:TVSeries:publisher:Benjamin "Ben" Whittaker|Benjamin "Ben" Whittaker] (1)"""))
-      assert(content(None, Seq(row("B", "https://example.com/a|b"))).contains(
-        """ 1. ["schema:TVSeries:publisher:https://example.com/a|b" https://example.com/a|b] (1)"""))
-    }
-
-    "writes as text a value that no form of a link can hold" in {
-      Seq("a]b" -> "a)b", "[a" -> "(a", "a\"b|c" -> "a\"b|c", "\"x\" https://example.com" -> "\"x\" https://example.com").foreach { case (value, written) =>
-        assert(content(None, Seq(row("B", value))).contains(s" 1. $written (1)"), value)
-      }
-      assert(!content(None, Seq(row("B", "[[Html(<b>x</b>)]]"))).contains("[[Html"))
+    // A value is whatever a page wrote, and is linked in the form that can hold it (WikiSnippet.pageLink).
+    // Until 2026-12-26 a value with a bracket was text, and the link of an address went nowhere: a
+    // name with `://` in it is read as an address, `schema:TVSeries:publisher:https://...` too.
+    "links a value whatever it holds" in {
+      Seq(
+        "Benjamin \"Ben\" Whittaker" -> """[schema:TVSeries:publisher:Benjamin "Ben" Whittaker|Benjamin "Ben" Whittaker]""",
+        "https://example.com/a|b" -> """[[Html(<a href="/w/schema:TVSeries:publisher:https:%2F%2Fexample.com%2Fa%7Cb" rel="nofollow">https://example.com/a|b</a>)]]""",
+        "a]b" -> """[[Html(<a href="/w/schema:TVSeries:publisher:a%5Db" rel="nofollow">a&#93;b</a>)]]""",
+        "a\"b|c" -> """[[Html(<a href="/w/schema:TVSeries:publisher:a%22b%7Cc" rel="nofollow">a"b|c</a>)]]""",
+        "[[Html(<b>x</b>)]]" -> """[[Html(<a href="/w/schema:TVSeries:publisher:%5B%5BHtml(%3Cb%3Ex%3C%2Fb%3E&#41;%5D%5D" rel="nofollow">&#91;&#91;Html(&lt;b&gt;x&lt;/b&gt;&#41;&#93;&#93;</a>)]]""",
+      ).foreach { case (value, link) => assert(content(None, Seq(row("B", value))).contains(s" 1. $link (1)"), value) }
     }
 
     "with no rows says so" in {

@@ -101,6 +101,13 @@ object CalculatedSchemaOrg {
       .map(tables.CalculatedSchemaOrg.tupled)
   }
 
+  /** MySQL ignores spaces at a value's end, so the caller compares the values once more. */
+  def selectWherePropAndValue(prop: String, value: String)(implicit connection: Connection, site: Site): List[CalculatedSchemaOrg] = {
+    SQL"SELECT page, cls, prop, value FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND prop = $prop AND value = $value"
+      .as(str("page") ~ str("cls") ~ str("prop") ~ str("value") *).map(flatten)
+      .map(tables.CalculatedSchemaOrg.tupled)
+  }
+
   /**
    * Each named page's colour (logics.PageColor): its own, else the one it inherits from a page it
    * is part of, else its class's (logics.PageColor.resolve). Four queries for any number of pages

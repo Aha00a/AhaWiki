@@ -110,8 +110,9 @@ class RawHtmlSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterA
     }
     put("OwnersHtml", ownersHtml)
     put("Plain", "plain text")
-    // Here, before any page is drawn: the list of page names a map asks is kept once drawn.
+    // Here, before any page is drawn: the list of page names a map and a month ask is kept once drawn.
     put("javascript:pwn41()", "a page with a name like an address")
+    put("2026-10-01", s"a day\n$ownersLine")
     TestApplication.resetMemoryCaches()
   }
 
@@ -185,6 +186,26 @@ class RawHtmlSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterA
       document.select("b.owner").size mustBe 1
       document.select("i.ownerBlock").size mustBe 1
       document.select("u.ownerMarkdown").size mustBe 1
+    }
+  }
+
+  private lazy val ownersLine = "[[Html(<b class=\"owner\">of the `owner`</b>)]]"
+
+  // Drawn by itself, a part of a page puts out as HTML only what the page puts out as such
+  // (RawHtml.PartOf). HostileTextSpec has the pages that put out none and would, in part.
+  "a part of a page of the owner's" should {
+    "keep its HTML: a section another page includes, a day in its month, lines open in the editor" in {
+      put("OwnersSection", s"= T\n== A\n$ownersLine\n== B\nx")
+      put("IncludesSection", "[[Include(OwnersSection#A)]]")
+      put("OwnersMonth", "[[InlineDays(2026-10)]]")
+      TestApplication.resetMemoryCaches()
+      Jsoup.parse(view("IncludesSection")).select("b.owner").size mustBe 1
+      Jsoup.parse(view("OwnersMonth")).select("b.owner").size mustBe 1
+
+      def previewOfLine3(text: String): String = contentAsString(route(app, as("admin")(POST, "/preview")
+        .withFormUrlEncodedBody("name" -> "OwnersSection", "text" -> text, "lineStart" -> "3", "lineEnd" -> "4").withCSRFToken).get)
+      Jsoup.parse(previewOfLine3(ownersLine)).select("b.owner").size mustBe 1
+      Jsoup.parse(previewOfLine3(s"$ownersLine [[Html(<i class=\"new\">new</i>)]]")).select("b.owner, i.new").size mustBe 2
     }
   }
 

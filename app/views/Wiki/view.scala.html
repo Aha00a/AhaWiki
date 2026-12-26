@@ -4,8 +4,9 @@
    Everything else here (revisionInfo, the menus) describes the latest, so this is the only
    thing that says the content is not it. See the wiki page Dev Page. *@
 @oldRevision = @{ for (shown <- wikiShown; last <- wikiLast if shown.revision != last.revision) yield (shown, last) }
-@* A schema: name of several conditions is one page however they are ordered (DefaultPageLogic.canonicalName). *@
-@canonicalUrl = @{ s"https://${wikiContext.requestWrapper.host}/w/${logics.wikis.PageNameUrl.encode(logics.DefaultPageLogic.canonicalName(title))}" }
+@* A schema: name of several conditions is one page however they are ordered (DefaultPageLogic.canonicalName),
+   unless somebody saved a page of that name: that one is itself. *@
+@canonicalUrl = @{ s"https://${wikiContext.requestWrapper.host}/w/${logics.wikis.PageNameUrl.encode(if (wikiLast.isDefined) title else logics.DefaultPageLogic.canonicalName(title))}" }
 @* The database keeps KST and says so nowhere in the value (Dev Database). *@
 @publishedDateTime = @{ wikiFirst.map(page => s"${page.dateTime}+09:00") }
 @modifiedDateTime = @{ wikiLast.map(page => s"${page.dateTime}+09:00") }

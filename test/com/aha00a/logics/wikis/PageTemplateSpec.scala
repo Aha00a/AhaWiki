@@ -37,6 +37,11 @@ class PageTemplateSpec extends AnyFreeSpec {
       assert(PageTemplate.fill("{{price}} for {{PageName}}", "X", today) === "{{price}} for X")
     }
 
+    // Whether it goes in at all, where the template has HTML of its own, is PageTemplate.start's (HostileTextSpec).
+    "puts the name in as text, its markup taken out" in {
+      assert(PageTemplate.fill("= {{PageName}}", "[[Html(x)]] `y`", today) === "= ((Html(x))) 'y'")
+    }
+
     "does not interpret the page name: a name with a dollar sign or backslash comes through as written" in {
       assert(PageTemplate.fill("= {{PageName}}", """Cost $1 \ more""", today) === """= Cost $1 \ more""")
     }

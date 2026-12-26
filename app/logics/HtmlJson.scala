@@ -32,4 +32,11 @@ object HtmlJson {
 
   /** A JavaScript string literal, quotes included. */
   def string(value: String): String = stringify(JsString(value))
+
+  /**
+   * What goes between the quotes of a string already written there, whichever quotes those are. Holds
+   * no quote and no angle bracket itself, so it is only text in a script of type text/html, too.
+   */
+  def inString(value: String): String =
+    string(value).drop(1).dropRight(1).replace("\\\"", "\\u0022").replace("'", "\\u0027").replace("`", "\\u0060")
 }

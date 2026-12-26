@@ -71,7 +71,7 @@ object WikiMacrosUnit {
     // The value is an attribute, so the text taken from a page (its description) never holds it.
     {
       val html = MacroSecret.toHtmlString("p\"w&<x")
-      assertEquals(html.startsWith("""<span class="MacroCopyable MacroSecret"><input class="auto resizeInputToContent" type="password" autocomplete="off" value="p&quot;w&amp;<x" readonly="readonly"/><button type="button" aria-label="Copy" """), true)
+      assertEquals(html.startsWith("""<span class="MacroCopyable MacroSecret"><input class="auto resizeInputToContent" type="password" autocomplete="off" value="p&quot;w&amp;&lt;x" readonly="readonly"/><button type="button" aria-label="Copy" """), true)
       assertEquals(html.contains("""aria-label="Show" aria-pressed="false""""), true)
       assertEquals(org.jsoup.Jsoup.parse(html).text().contains("p\"w"), false)
       assertEquals(MacroSecret.toHtmlString(""), """<div class="error">Argument Error - [[Secret()]]</div>""")

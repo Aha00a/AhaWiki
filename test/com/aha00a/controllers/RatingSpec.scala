@@ -335,6 +335,18 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
     }
   }
 
+  // A rating is in a block of its own, with a class of its own, so until 2026-12-26 no page met these two.
+  "the schema page of a class's pages that share a value and a rating" should {
+    "be a table of them, whichever block says each" in {
+      put("Rated", rated)
+      val table = rows(anonymous(GET, "/w/schema:Movie:countryOfOrigin:KR:ratingValue:9.0"))
+      // Without the column in which every row would say the 9.0 asked for.
+      table.select("tbody tr").eachText().toArray.toSeq mustBe Seq("Rated 2019-05-30")
+      val none = Jsoup.parse(contentAsString(route(app, anonymous(GET, "/w/schema:Movie:countryOfOrigin:KR:ratingValue:1.0")).get))
+      none.select(".InterpreterQuery table").size() mustBe 0
+    }
+  }
+
   // `schema:countryOfOrigin:KR`: whatever is from there, a heading for each class. Until 2026-12-18
   // each was names, and the table was a click away on the class's own page.
   "the schema page of every class's pages that share a value" should {

@@ -40,9 +40,18 @@ import scala.collection.mutable
  *   - AsText: text nobody vouches for -- what `/api/renderAhaMark` draws for a Kanban card, sent
  *     by the browser of whoever is looking at the board. Shown as written, as text.
  *   - Recording: what `refusal` draws a text with, to list what it puts out.
+ *   - PartOf: a piece of a page's text, or several pages' joined, drawn by itself. `refusal` drew
+ *     each page whole, and in the whole a piece may be the inside of a `#!Vim` block, which shows
+ *     `[[Html(...)]]` as text; by itself the piece would run it. So of a piece's HTML goes out as
+ *     written only what a whole page puts out itself. Until 2026-12-26 all of it did, and a page
+ *     that was `#!text` ran its text for whoever saw a section of it, by `[[Include(Page#Heading)]]`,
+ *     or its day in a month, by `[[InlineDays]]`, or previewed a part of it in the editor.
  *
- * A page drawn inside another, by `[[Include]]` or `[[InlineDays]]`, is drawn AsWritten: its HTML
- * is its own, and went through `refusal` when that page was saved.
+ * A whole page drawn inside another, by `[[Include(Page)]]`, is drawn AsWritten: its HTML is its
+ * own, and went through `refusal` when that page was saved.
+ *
+ * What the engine writes into markup itself -- a page's name, a value, a label -- goes in through
+ * WikiSnippet, which lets nothing of it be read as markup. Nothing here looks at a name.
  */
 sealed trait RawHtml {
   /** `html`, the HTML the construct puts out for `source`, the text its author wrote, as this render puts it. */
@@ -67,19 +76,33 @@ object RawHtml {
       if (kind.isBlock) s"<pre>${source.escapeHtml()}</pre>" else source.escapeHtml()
   }
 
+  // A code span inside the construct stands as a placeholder key while the text is drawn
+  // (ExtractConvertInject), a new one every time, so the same text would never record the same
+  // twice. The key stands for the span's own HTML, which is escaped, so which key it is does not
+  // matter: one word for all of them.
+  private def recorded(kind: Kind, source: String): (Kind, String) =
+    kind -> ExtractConvertInject.regexKey.replaceAllIn(source, "(code)")
+
   final class Recording extends RawHtml {
     private val buffer = mutable.ArrayBuffer[(Kind, String)]()
 
     def written: Seq[(Kind, String)] = buffer.toSeq
 
-    // A code span inside the construct stands as a placeholder key while the text is drawn
-    // (ExtractConvertInject), a new one every time, so the same text would never record the same
-    // twice. The key stands for the span's own HTML, which is escaped, so which key it is does not
-    // matter: one word for all of them.
     override def apply(kind: Kind, source: String, html: => String): String = {
-      buffer += kind -> ExtractConvertInject.regexKey.replaceAllIn(source, "(code)")
+      buffer += recorded(kind, source)
       html
     }
+  }
+
+  /**
+   * `whole` is what the whole pages put out as written (`written`). It is asked for the first time
+   * the piece has any such HTML, which most have not: drawing the pages for it costs as much again.
+   */
+  final class PartOf(whole: => Seq[(Kind, String)]) extends RawHtml {
+    private lazy val ofWhole: Set[(Kind, String)] = whole.toSet
+
+    override def apply(kind: Kind, source: String, html: => String): String =
+      if (ofWhole.contains(recorded(kind, source))) html else AsText(kind, source, html)
   }
 
   /** What `text` puts out as written, in the order it does. */

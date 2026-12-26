@@ -312,10 +312,13 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     override def result(): String = {
       variableHolderState := State.Normal
       val suppressTocFinal = suppressToc || extractConvertInjectVariable.variables.get("toc").exists(_.toLowerCase == "false")
+      // The list is markup made of the headings' words, read once more, and two links' words may make
+      // a macro between them. The page is drawn without the list when it is saved with few headings,
+      // and the engine's own (See Also) bring one later, so HTML that comes of it is text.
       if (!suppressTocFinal && arrayBufferHeading.length > 6)
         arrayBuffer.insert(0,
           """<div class="toc" data-default-collapsed-mobile="true"><button type="button" class="tocToggle" aria-label="Toggle table of contents" aria-expanded="true"><i class="fas fa-chevron-down fa-fw"></i></button><div class="tocBody">""" +
-            InterpreterWiki.toHtmlString(arrayBufferHeading.mkString("\n")) +
+            InterpreterWiki.toHtmlString(arrayBufferHeading.mkString("\n"))(wikiContext.withRawHtml(RawHtml.AsText)) +
             """</div></div>""")
 
       val str = arrayBuffer.mkString("<div>", "\n", "</div>")

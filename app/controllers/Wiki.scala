@@ -263,8 +263,12 @@ controllerComponents: ControllerComponents,
             .filter(PageTemplate.isTemplate)
             .flatMap(templateName => Page.selectLastRevision(templateName)
               .filter(template => wikiPermission.isReadable(templateName)))
-            .map(template => PageTemplate.fill(template.content, name, contextWikiPage.localDateNow))
-          val content = fromTemplate.getOrElse(DefaultPageLogic.getOption(name).getOrElse(s"""= $name\n"""))
+            .map(template => PageTemplate.start(template.content, name))
+          // The name as text (WikiSnippet.asLiteralText): the editor draws the preview of what it opens
+          // with by itself, and the name is whatever the address held. Until 2026-12-26 a link to the
+          // editor of a page called `[[Html(<img src=x onerror=...>)]]` ran that in the browser of
+          // whoever followed it and may write there -- the wiki's owner, on a wiki of one.
+          val content = fromTemplate.getOrElse(DefaultPageLogic.getOption(name).getOrElse(s"= ${WikiSnippet.asLiteralText(name)}\n"))
           val page = Page(name, 0, LocalDateTime.now(), Some("AhaWiki"), None, "127.0.0.1", "", isMinorEdit = false, content)
           val (initialEditorText, partialRange) = buildEditFormState(page.content, request)
           Ok(views.html.Wiki.edit(
@@ -386,7 +390,7 @@ controllerComponents: ControllerComponents,
               ("Paper", Interpreters.toHtmlString(pageContent) +
                 s"""<div class="paperAdditionalSection">${Interpreters.toHtmlString(additionalInfo)}</div>""")
             case Some(other) =>
-              (other, s"""<h1>$name</h1>""" + Interpreters.toHtmlString(pageContent) + Interpreters.toHtmlString(additionalInfo))
+              (other, s"""<h1>${name.escapeHtml()}</h1>""" + Interpreters.toHtmlString(pageContent) + Interpreters.toHtmlString(additionalInfo))
           }
           // `page` is the revision asked for, which is not always the latest: the view tells an old
           // revision apart by comparing it with pageLastRevision.
@@ -511,7 +515,7 @@ controllerComponents: ControllerComponents,
     // schema: page found two). It is a word, as the #!Schema box shows it
     // (InterpreterSchema.renderPropertyTitle). The other one found, `designer`, was given a page
     // the same day, in custom.jsonld.
-    def term(t: String): String = if (logics.DefaultPageLogic.isDefined(s"schema:$t")) s"[schema:$t $t]" else t
+    def term(t: String): String = if (logics.DefaultPageLogic.isDefined(s"schema:$t")) s"[schema:$t $t]" else WikiSnippet.asLiteralText(t)
     // A page that points here, read from here: by the name schema.org gives the property from this
     // end where it gives one, so the series a film says it `isPartOf` lists it as `hasPart <film>`.
     // Otherwise `director of <film>`, which reads well for a property that is a noun. Until
@@ -519,14 +523,12 @@ controllerComponents: ControllerComponents,
     // A verb with no inverse (`isBasedOn`, `inLanguage`) still reads `of`: putting the page first
     // for those alone would put two word orders in one list, and the owner chose not to.
     def line(t: CalculatedSchemaOrg): String = logics.CalculatedSchemaOrg.inverseOf(t.prop) match {
-      case Some(inverse) => s"""${term(inverse)} ["${t.page}"]"""
-      case None => s"""${term(t.prop)} of ["${t.page}"]"""
+      case Some(inverse) => s"${term(inverse)} ${WikiSnippet.pageLink(t.page)}"
+      case None => s"${term(t.prop)} of ${WikiSnippet.pageLink(t.page)}"
     }
     mapClsList.keys.toSeq.sorted.map(k => {
-      s"""==== ${term(k)} ==== #$k-Generated.generated
-         |<Columns count="3" gap="16" minWidth="220">
-         |${mapClsList(k).map(t => s" 1. ${line(t)}").mkString("\n")}
-         |</Columns>
+      s"""==== ${term(k)} ==== #${WikiSnippet.headingId(k)}-Generated.generated
+         |${WikiSnippet.columns(mapClsList(k).map(line))}
          |""".stripMargin
     }).mkString("\n")
   }
@@ -837,8 +839,18 @@ controllerComponents: ControllerComponents,
     ))) { case (name, body, partialLineStart, partialLineEnd) =>
     database.withConnection { implicit connection =>
       implicit val site: Site = SiteLogic.get(request.host)
-      implicit val contextWikiPage: ContextWikiPage = ContextWikiPage.preview(name).holding(connection)
-      val isPartialEditPreview = partialLineStart.isDefined && partialLineEnd.isDefined
+      val pageContext: ContextWikiPage = ContextWikiPage.preview(name).holding(connection)
+      val part = for (lineStart <- partialLineStart; lineEnd <- partialLineEnd) yield (lineStart, lineEnd)
+      val isPartialEditPreview = part.isDefined
+      // A part of the page is drawn by itself, out of the block it may stand in, so of its HTML goes out
+      // as written only what the page puts out with the part as it is now (RawHtml.PartOf).
+      implicit val contextWikiPage: ContextWikiPage = part.fold(pageContext) { case (lineStart, lineEnd) =>
+        pageContext.withRawHtml(new RawHtml.PartOf(
+          Some(name).filter(pageContext.wikiPermission.isReadable(_)).flatMap(Page.selectLastRevision(_))
+            .flatMap(saved => mergePartialBody(saved.content, body, lineStart, lineEnd).toOption)
+            .fold(Seq.empty[(RawHtml.Kind, String)])(whole => RawHtml.written(whole)(pageContext))
+        ))
+      }
       val hasPaperContent = body.contains("#!Paper")
       val hasGanttContent = body.trim.toLowerCase.startsWith("#!gantt")
       val hasKanbanContent = body.trim.toLowerCase.startsWith("#!kanban")

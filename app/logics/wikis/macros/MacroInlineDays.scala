@@ -53,10 +53,15 @@ object MacroInlineDays extends TraitMacro {
         ""
       } else {
         wikiContext.withConnection { implicit connection =>
-          val assembled = assemble(models.tables.Page.selectLastRevision(seq))
-          // The days' HTML as written, whatever this render does with the page's own: it is the
-          // day pages', which RawHtml.refusal let through when each was saved -- as for an Include.
-          InterpreterWiki.toHtmlStringInlined(assembled.markup, assembled.sourceAt)(wikiContext.withRawHtml(RawHtml.AsWritten))
+          val pages = models.tables.Page.selectLastRevision(seq)
+          val assembled = assemble(pages)
+          // The days' HTML as written, whatever this render does with the page's own: it is the day
+          // pages', which RawHtml.refusal let through when each was saved. Only what a day puts out
+          // when it is read by itself, though: here its first lines are gone and it stands among the
+          // others, so a day that is #!text is markup here, and a block one day leaves open ends in
+          // the next.
+          val ofDays = new RawHtml.PartOf(pages.flatMap(day => RawHtml.written(day.content)(wikiContext.push(day.name))))
+          InterpreterWiki.toHtmlStringInlined(assembled.markup, assembled.sourceAt)(wikiContext.withRawHtml(ofDays))
         }
       }
     case _ => argumentError(argument)

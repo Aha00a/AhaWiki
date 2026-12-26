@@ -1,6 +1,7 @@
 package logics.wikis
 
 import com.aha00a.commons.Implicits._
+import logics.HtmlJson
 import logics.wikis.macros.{MacroCopyable, MacroSecret}
 import models.ContextWikiPage
 
@@ -18,18 +19,19 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
   //     bare [[[...]]] which defaults to Text. A code span there is not what the page said, and a
   //     Vim block's cache key (md5 of its body) shifted every render because the body held a fresh
   //     placeholder.
-  //   - What the block HANDS ON as source -- #!Kanban, #!Gantt, #!Mermaid, #!Math, #!Html. The body
-  //     goes to a client-side consumer or straight into the page, so <code> lands inside a Mermaid
-  //     diagram, a MathJax expression or the author's own HTML. Worst is Kanban: the board reads its
-  //     source with textContent, which drops the tags, so the next board save wrote the page back
-  //     with the backticks silently gone. Its card text is rendered as AhaMark by the client anyway,
-  //     which is where a backtick there becomes a code span -- as the author meant.
+  //   - What the block HANDS ON as source -- #!Kanban, #!Gantt, #!Mermaid, #!Math, #!Html, #!Map,
+  //     #!Graph. The body goes to a client-side consumer or straight into the page, so <code> lands
+  //     inside a Mermaid diagram, a MathJax expression, the author's own HTML or a map's data. Worst
+  //     is Kanban: the board reads its source with textContent, which drops the tags, so the next
+  //     board save wrote the page back with the backticks silently gone. Its card text is rendered
+  //     as AhaMark by the client anyway, which is where a backtick there becomes a code span -- as
+  //     the author meant.
   //
   // Wiki-like blocks (#!Quote, #!Table, #!Fold, #!Paper, #!Wiki, ...) re-render their body as wiki
   // and turn the backtick into a code span either way, so they are left exactly as before: pulling
   // the backtick here rather than in the nested render keeps their <p> wrapping and line breaks
   // unchanged. #!Markdown is left alone too -- txtmark makes the same code span out of what it is
-  // handed. #!Graph and #!Map parse their body as data, where a backtick has never appeared.
+  // handed.
   //
   // So the text is read once, left to right: a literal block's [[[...]]] is set aside untouched,
   // everything else (plain text and non-literal blocks) keeps having its backticks pulled. Backtick
@@ -55,25 +57,53 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
   private def extractBackQuotes(s: String): String = {
     val s1 = regexDoubleBackquote.replaceAllIn(s, _ match {
       case regexDoubleBackquote(secret, _) if secret != null =>
-        val uniqueKey = getUniqueKey
-        arrayBuffer += uniqueKey -> MacroSecret.doToHtmlString(secret)
-        uniqueKey
+        hold(MacroSecret.doToHtmlString(secret), MacroSecret.placeholder)
       case regexDoubleBackquote(_, body) =>
-        val uniqueKey = getUniqueKey
-        arrayBuffer += uniqueKey -> MacroCopyable.doToHtmlString(body)
-        uniqueKey
+        hold(MacroCopyable.doToHtmlString(body), body)
       case _ => "error"
     })
     regexSingleBackquote.replaceAllIn(s1, _ match {
       case regexSingleBackquote(body) =>
-        val uniqueKey = getUniqueKey
-        arrayBuffer += uniqueKey -> s"<code>${body.escapeHtml()}</code>"
-        uniqueKey
+        // Its quotes escaped too, unlike other text's. The key may have ended up inside an attribute
+        // -- a link's address, a heading's id, a #!Schema value's class -- and the span's HTML is put
+        // back wherever the key is. Until 2026-12-26 a quote went out as it was written and ended the
+        // attribute there, so [a`" onmouseover="..."`] ran a script when the pointer passed over the link:
+        // anyone with an account could write one on an open wiki, past RawHtml, which sees the three
+        // constructs that are for HTML.
+        hold(s"<code>${body.escapeXml()}</code>", body)
       case _ => "error"
     })
   }
 
+  // What each span says, for where its HTML has no place.
+  private val textInScript = ArrayBuffer[(String, String)]()
+
+  private def hold(html: String, text: String): String = {
+    val key = getUniqueKey
+    arrayBuffer += key -> html
+    textInScript += key -> HtmlJson.inString(text)
+    key
+  }
+
   override def convert(s: String)(implicit wikiContext: ContextWikiPage): String = s
+
+  /**
+   * Each key replaced by its span's HTML, and in a script by what the span says, written as the
+   * string around it holds it: the JSON-LD of a #!Schema, the name of a #!Map's sheet. Until
+   * 2026-12-26 the HTML went in there too: its quotes ended the string, and one whose text held
+   * `</script>` ended the script, with whatever came after it read as markup.
+   */
+  override def inject(s: String)(implicit wikiContext: ContextWikiPage): String = {
+    val scripts = regexScript.findAllMatchIn(s).map(m => (m.start, m.end)).toSeq
+    if (scripts.isEmpty) super.inject(s)
+    else {
+      val ends = 0 +: scripts.map(_._2)
+      val starts = scripts.map(_._1) :+ s.length
+      ends.zip(starts).map { case (from, until) => super.inject(s.substring(from, until)) }
+        .zipAll(scripts.map { case (from, until) => replaceKeys(s.substring(from, until), textInScript) }, "", "")
+        .map { case (outside, script) => outside + script }.mkString
+    }
+  }
 }
 
 object ExtractConvertInjectBackQuote {
@@ -83,8 +113,11 @@ object ExtractConvertInjectBackQuote {
   private val regexSingleBackquotePrefix = """`.+?`""".r
   private val literalInterpreters = Set(
     "text", "vim", "wikisyntaxpreview", // shown verbatim
-    "kanban", "gantt", "mermaid", "math", "html", // handed on as source
+    "kanban", "gantt", "mermaid", "math", "html", "map", "graph", // handed on as source
   )
+
+  // A script element, to its end or the text's: possessive, so that a long one takes no stack.
+  private val regexScript = """(?i)<script\b(?:[^<]|<(?!/script))*+""".r
 
   // The interpreter a [[[block]]] body reads as, matching how Interpreters/ShebangUtil resolve it:
   // a body with no shebang is Text, a body that has only directives (#!read etc.) is Wiki, otherwise

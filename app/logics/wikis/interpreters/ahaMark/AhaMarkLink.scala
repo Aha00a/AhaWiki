@@ -192,6 +192,14 @@ object AhaMarkLink {
   private val regexAnchorOrQuery = """#.+$|\?(?=[^#]*=).*$""".r
 
   /**
+   * Whether a link written with `name` goes to the page of that very name, and not to an address, to
+   * a place on the page the link is on, or to the page whose name ends where an anchor or a query
+   * begins. For what writes links to pages it has the names of (WikiSnippet.pageLink).
+   */
+  def goesToPage(name: String): Boolean =
+    !logics.wikis.PageNameLogic.isExternal(name) && !name.startsWith("wiki:") && !name.startsWith("?") && splitSuffix(name)._2.isEmpty
+
+  /**
    * Whether following `uri` runs a script in the page: a `javascript:` address -- or `vbscript:` or
    * `data:`, which no wiki link needs -- read as a browser's URL parser reads an href, which first
    * drops leading spaces and control characters and every tab and line break, wherever they are.
