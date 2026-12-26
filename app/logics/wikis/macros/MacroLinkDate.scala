@@ -24,14 +24,14 @@ object MacroLinkDate extends TraitMacro {
       ).mkString("<br/>")
       val seqLinkAround: Seq[AhaMarkLink] = getSeqLinkAround(argument)
       val linkAroundHtml = seqLinkAround.map(_.toHtmlString()).mkString("<br/>")
-      s"""
+      sm"""
          |<div class="MacroLinkDate around" data-nosnippet>
          |$linkAroundHtml
          |</div>
          |<div class="MacroLinkDate" data-nosnippet>
          |$links
          |</div>
-         |""".stripMargin
+         |"""
     case _ => argumentError(argument)
   }
 

@@ -141,6 +141,25 @@ object InterpreterBlockUnit {
       assertEquals(Interpreters.toText(board).contains("Of the front page."), true)
     }; testSnippetOfABoard()
 
+    // What a block holds is on the page as it is written, the lines that begin with a bar too, as a
+    // shell's do. From 2026-04-27 to 12-27 a block lost those bars as it was put into the page, and
+    // lost one more on a sheet of a #!Paper, on a slide and in an example.
+    def testLinesThatBeginWithABar(): Unit = {
+      val body = "cat log \\\n  | sort \\\n| uniq -c\n\t|| echo none\n|"
+      def timesOnPage(page: String): Int =
+        org.jsoup.Jsoup.parseBodyFragment(Interpreters.toHtmlString(page)).wholeText.split(java.util.regex.Pattern.quote(body), -1).length - 1
+
+      Seq("", "#!Text", "#!Vim text", "#!Mermaid", "#!Math", "#!Html", "#!Kanban", "#!Gantt").foreach { named =>
+        assertEquals(named -> timesOnPage(s"Before.\n[[[$named\n$body\n]]]\nAfter."), named -> 1)
+      }
+      val block = s"[[[#!Text\n$body\n]]]"
+      Seq(
+        s"#!Paper\n= Sheet\n$block" -> 1,
+        s"#!Slide\n= Slide\n$block\n???\n$block" -> 2,
+        s"[[[#!WikiSyntaxPreview Text\n$body\n]]]" -> 2,
+      ).foreach { case (page, times) => assertEquals(page -> timesOnPage(page), page -> times) }
+    }; testLinesThatBeginWithABar()
+
     // A section's Edit link, followed to the edit screen, opens that section and nothing else --
     // on a #!Paper page, where `#!Paper` and `#!var` are directive lines. Until 2026-11-21 those
     // lines were counted by the link and again by the edit screen: `== A` opened `== B`, and the

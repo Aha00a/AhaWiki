@@ -132,15 +132,15 @@ object CalculatedSchemaOrg {
     if(mapCustom.isEmpty) {
       defined
     } else {
-      s"""
+      sm"""
          |$defined
          |
          |= Custom
          |${mapCustom.toSeq.sortBy(_._1).map(k =>
-      s"""${WikiSnippet.classHeading("==", s"schema:${k._1}", k._1, k._2.distinct.size)}
+      sm"""${WikiSnippet.classHeading("==", s"schema:${k._1}", k._1, k._2.distinct.size)}
          |${renderPageListColumns(k._2)}
-         |""".stripMargin).mkString(System.lineSeparator)}
-         |""".stripMargin
+         |""").mkString(System.lineSeparator)}
+         |"""
     }
 
   }
@@ -164,10 +164,10 @@ object CalculatedSchemaOrg {
     } else {
       val children = childrenOf(node)
       val listedElsewhere = children.isEmpty && parentsInTree(id)
-      s"""${WikiSnippet.classHeading("=" * depth, s"schema:$id", id, pages.size)}
+      sm"""${WikiSnippet.classHeading("=" * depth, s"schema:$id", id, pages.size)}
          |${if (listedElsewhere) "" else renderPageListColumns(map.getOrElse(id, Seq()))}
          |${children.map(renderSchemaClassTreeWithExistingPages(map, _, depth + 1)).filter(_.nonEmpty).mkString(System.lineSeparator)}
-         |""".stripMargin
+         |"""
     }
   }
 

@@ -53,5 +53,11 @@ object PartialEdit {
    * whose they are, when they are another page's, as a day's are on its month's page.
    */
   def editTitle(edit: String, lines: PageLines)(implicit wikiContext: ContextWikiPage): String =
-    s"${if (lines.page == wikiContext.name) edit else s"Edit ${lines.page}"} (r${lines.revision}, L${lines.start}-L${lines.end - 1})"
+    s"${if (lines.page == wikiContext.name) edit else s"Edit ${lines.page}"} (r${lines.revision}, ${range(lines.start, lines.end)})"
+
+  /**
+   * The lines `start` until `end` as a reader is told them, on the button and then on the edit screen it
+   * opens. The screen wrote them itself until 2026-12-27, and said one line more than the button had.
+   */
+  def range(start: Int, end: Int): String = s"L$start-L${end - 1}"
 }

@@ -91,18 +91,18 @@ class Home @Inject() (
       .map { page =>
         val loc = s"https://$host/w/${PageNameUrl.encode(page.name)}".escapeXml()
         val lastmod = page.dateTime.toLocalDate.toString.escapeXml()
-        s"""  <url>
+        sm"""  <url>
            |    <loc>$loc</loc>
            |    <lastmod>$lastmod</lastmod>
-           |  </url>""".stripMargin
+           |  </url>"""
       }.mkString("\n")
 
     val xml =
-      s"""<?xml version="1.0" encoding="UTF-8"?>
+      sm"""<?xml version="1.0" encoding="UTF-8"?>
          |<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
          |$urls
          |</urlset>
-         |""".stripMargin
+         |"""
 
     Ok(xml).as("application/xml; charset=utf-8")
   }

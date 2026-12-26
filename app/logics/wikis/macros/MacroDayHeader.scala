@@ -1,5 +1,6 @@
 package logics.wikis.macros
 
+import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.DateTimeUtil
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
@@ -25,15 +26,15 @@ object MacroDayHeader extends TraitMacro {
         val ymd = s"$y-$m-$d"
         val ymLink = AhaMarkLink(s"$y-$m", s"$y-$m", noFollow = true).toHtmlString()
         val weekday = MacroWeekdayName.toHtmlString(ymd)
-        s"""
+        sm"""
            |${MacroLinkDate.toHtmlString(ymd)}
            |<h1>${ymLink}-$d $weekday</h1>
-           |""".stripMargin
+           |"""
       case DateTimeUtil.regexIsoLocalDate(y, m, d) =>
         val weekday = MacroWeekdayName.toHtmlString(s"$y-$m-$d")
-        s"""
+        sm"""
            |<h2>${wikiContext.name} $weekday</h2>
-           |""".stripMargin
+           |"""
       case _ => argumentError(argument)
     }
   }

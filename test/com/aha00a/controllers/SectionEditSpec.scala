@@ -174,9 +174,13 @@ class SectionEditSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
       .withHeaders(HOST -> host, ACCEPT_LANGUAGE -> "en-US")
       .withSession(SessionLogic.sessionKeySeq -> "84", SessionLogic.sessionKeyNickname -> "editor").withCSRFToken).get))
 
-  /** What an Edit button is on: a section, said by its heading's words, or a block, by its `#!` word. */
-  private case class Button(on: String, link: String) {
-    lazy val opens: String = get(link).selectFirst("textarea[name=text]").wholeText
+  /** What an Edit button is on: a section, said by its heading's words, or a block, by its `#!` word. `says` is what it says when pointed at. */
+  private case class Button(on: String, link: String, says: String) {
+    private lazy val screen: Document = get(link)
+    lazy val opens: String = screen.selectFirst("textarea[name=text]").wholeText
+    /** The lines the button says it opens, and those the screen says are open, if it says that only some are. */
+    def linesSaid: (Option[String], Option[String]) = (linesIn(says), linesIn(screen.select(".flashMessage.warning").text))
+    private def linesIn(words: String): Option[String] = """L\d+-L\d+""".r.findFirstIn(words)
     def page: String = link.stripPrefix("/w/").takeWhile(_ != '?')
     def revision: Int = """[?&]revision=(\d+)""".r.findFirstMatchIn(link).get.group(1).toInt
   }
@@ -186,6 +190,7 @@ class SectionEditSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
     Button(
       heading.map { h => h.select(".headingNumber").remove(); h.text }.getOrElse("#!" + (wrapper.classNames.asScala.toSet - "InterpreterRenderMetaWrapper").mkString(" ")),
       wrapper.attr("data-edit-link"),
+      wrapper.attr("data-edit-title"),
     )
   }
 
@@ -262,6 +267,16 @@ class SectionEditSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
         "Night" -> "== Night\nWent home.\n[[[#!Text\nthe last line of the day\n]]]",
         "#!Text" -> "[[[#!Text\nthe last line of the day\n]]]",
       )
+    }
+
+    // The screen's last line was one too many until 2026-12-27.
+    "say the lines the edit screen says" in {
+      Seq("/w/Examples", "/w/Blocks", "/w/Sentence", "/w/Including", "/w/2026-03").foreach { address =>
+        val said = buttons(address).tail.map(button => button.on -> button.linesSaid)
+        said must not be empty
+        said.foreach { case (on, (button, screen)) => (address, on, screen) mustBe (address, on, button) }
+      }
+      buttons("/w/Sentence").map(_.linesSaid._1) mustBe Seq(Some("L1-L4"), Some("L2-L4"), Some("L5-L6"))
     }
 
     "open the revision that is drawn: the one asked for of the page, the last of one it includes" in {

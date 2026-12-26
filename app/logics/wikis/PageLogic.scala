@@ -279,7 +279,7 @@ object PageLogic {
     site: Site,
   ): Unit = {
     val verbose = false;
-    val seqStopWord: Seq[String] = """at in on of by to is the gmail com http https""".stripMargin.split("""\s""").toSeq
+    val seqStopWord: Seq[String] = """at in on of by to is the gmail com http https""".split("""\s""").toSeq
 
     Page.selectLastRevision(name) foreach { page =>
       implicit val contextWikiPage: ContextWikiPage = new ContextWikiPage(Seq(page.name), RenderingMode.Normal).holding(connection)

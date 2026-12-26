@@ -1,5 +1,6 @@
 package logics.wikis.interpreters
 
+import com.aha00a.commons.Implicits._
 import logics.wikis.RenderLimit
 import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.macros.PictureTag
@@ -57,25 +58,25 @@ object InterpreterSlide extends TraitInterpreter {
       val sectionClass = (Seq("slide") ++ orient ++ c.classes ++ laid.classes).mkString(" ")
       // The backdrop before the content, so the content is drawn over it.
       val backdrop = laid.backdrop.map(b => "\n  <div class=\"slideBackdrop\">" + b + "</div>").getOrElse("")
-      s"""<section class="$sectionClass" data-index="${c.index}">
+      sm"""<section class="$sectionClass" data-index="${c.index}">
          |  <div class="slideNumber" data-nosnippet>${c.pageNo} / ${c.pageTotal}</div>$backdrop
          |  <div class="slideContent"><div>${laid.html}</div></div>${c.notesHtml.map(n => "\n  <aside class=\"slideNotes\" data-nosnippet>" + n + "</aside>").getOrElse("")}
-         |</section>""".stripMargin
+         |</section>"""
     }
 
     // The notes and presenter-window buttons only where a slide has notes to read.
     val notesButtons =
       if (!chunks.exists(_.notesHtml.isDefined)) ""
       else
-        """
+        sm"""
           |      <button type="button" class="slideNotesToggle" title="Speaker notes (N)" aria-label="Speaker notes" aria-pressed="false">&#9998;</button>
-          |      <button type="button" class="slidePresenter" title="Presenter window (P)" aria-label="Presenter window">&#9707;</button>""".stripMargin
+          |      <button type="button" class="slidePresenter" title="Presenter window (P)" aria-label="Presenter window">&#9707;</button>"""
 
     // tabindex makes the deck focusable so keyboard navigation is scoped to it (a click focuses it),
     // rather than hijacking the arrow keys of the whole page. Without JS the deck degrades to the
     // slides stacked and readable; AhaWiki.Slide.js adds the `presenting` class to switch to one at
     // a time. data-total lets the script show the counter before it has measured anything.
-    s"""<div class="slideDeck $cssClass" tabindex="0" data-total="$total">
+    sm"""<div class="slideDeck $cssClass" tabindex="0" data-total="$total">
        |${slides.mkString("\n")}
        |  <div class="slideChrome" data-nosnippet>
        |    <div class="slideChromeGroup">
@@ -93,7 +94,7 @@ object InterpreterSlide extends TraitInterpreter {
        |      <button type="button" class="slideKeys" title="Keys (?)" aria-label="Keys" aria-pressed="false">?</button>
        |    </div>
        |  </div>
-       |</div>""".stripMargin
+       |</div>"""
   }
 
   override def toSeqLink(content: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] =

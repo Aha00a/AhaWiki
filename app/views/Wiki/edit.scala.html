@@ -3,6 +3,8 @@
 @permissionSelected(mode: String) = @{ if(pagePermissionDefault == mode) "selected" else "" }
 @screenLanguage = @{ logics.ScreenLanguage.Language.current }
 @t(key: String) = @{ logics.EditScreen(key, screenLanguage) }
+@* What an Edit link leaves out of its count (Wiki.partialEdit): the screen says the lines the button said. *@
+@linesBeforeContent = @{ models.PageContent(page.content).linesBeforeContent }
 @hotKeyDescription(key: String) = @{ t("hotkey." + key.toUpperCase) }
 @kbdHotKeyAlt(key: String) = {
     <span class="hotkeyHint" title="@hotKeyDescription(key)" data-hotkey-tooltip="@hotKeyDescription(key)">
@@ -61,7 +63,7 @@
             <h1>@t("title") - <a href="?">@page.name</a></h1>
             @partialRange.map { case (lineStart, lineEnd) =>
                 <div class="flashMessage warning">
-                    @t("partialEdit") (L@lineStart-L@lineEnd)
+                    @t("partialEdit") (@logics.wikis.PartialEdit.range(lineStart - linesBeforeContent, lineEnd - linesBeforeContent))
                     <a href="#" class="toggleTableEditor" rel="nofollow">@t("switchToTable")</a>
                 </div>
             }

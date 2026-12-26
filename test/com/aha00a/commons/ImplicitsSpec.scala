@@ -64,4 +64,27 @@ class ImplicitsSpec extends AnyFreeSpec {
       assert("""a&b<c>d"e'f""".escapeXml() === "a&amp;b&lt;c&gt;d&quot;e&apos;f")
     }
   }
+
+  "RichStringContext" - {
+    val value = "a\n  | b\n|| c\n\t|"
+
+    "sm takes the margin off what is written, and leaves the values as they are" in {
+      assert(sm"""|$value
+                  |  <i>$value</i> |d
+                 ||e
+                  |$value$value|""" === s"$value\n  <i>$value</i> |d\n|e\n$value$value|")
+      assert(sm"$value" === value)
+      // Which is what this one does not do.
+      assert(s"""|$value""".stripMargin === "a\n b\n| c\n")
+    }
+
+    "sm is as s in the rest: what is computed, escapes, a line with no margin, a text of one line" in {
+      assert(sm"""a\tb ${1 + 1}
+                 |$$ ${Seq(1, 2).map(i => sm"""<$i>
+                                             |""").mkString}
+        c""" === "a\tb 2\n$ <1>\n<2>\n\n        c")
+      assert(sm"one line" === "one line")
+      assert(sm"" === "")
+    }
+  }
 }

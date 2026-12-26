@@ -189,38 +189,38 @@ object DefaultPageLogic {
 
       case DateTimeUtil.regexYearDashMonth(y, m) =>
         lazySome(
-          s"""= [$y]-$m
+          sm"""= [$y]-$m
              |[[NavigationYearMonth]]
              |[[InlineDays]]
-             |""".stripMargin
+             |"""
         )
 
       case DateTimeUtil.regexYear(_) =>
         lazySome(
-          s"""= $title
+          sm"""= $title
              |[[NavigationYear]]
              |[[Calendar]]
-             |""".stripMargin
+             |"""
         )
 
       case DateTimeUtil.regexDashDashMonthDashDay(mm, dd) =>
         lazySome(
-          s"""= $mm-$dd
+          sm"""= $mm-$dd
              |[--$mm|$mm]-[---$dd|$dd]
              |[[OnThisDay]]
              |[[[#!Html
              |${renderMonthDaysTable(mm)}
              |]]]
-             |""".stripMargin
+             |"""
         )
 
       case DateTimeUtil.regexDashDashMonth(mm) =>
         lazySome(
-          s"""= [[MonthName]]
+          sm"""= [[MonthName]]
              |[[[#!Html
              |${renderMonthDaysTable(mm)}
              |]]]
-             |""".stripMargin
+             |"""
         )
 
       case "schema:Schema" =>
@@ -285,10 +285,10 @@ object DefaultPageLogic {
     val listSchemaOrgWithPermission = listSchemaOrg.filter(s => wikiContext.setPageNameByPermission.contains(s.page))
     val mapSchemaOrg = listSchemaOrgWithPermission.groupBy(_.cls)
 
-    s"""= Schema
+    sm"""= Schema
        |${pageCount(listSchemaOrgWithPermission)}
        |${CalculatedSchemaOrg.renderExistingPages(mapSchemaOrg.view.mapValues(s => s.map(_.page)).toMap)}
-       |""".stripMargin
+       |"""
   }
 
   private def schemaPageContent(schema: String, schemaType: CalculatedSchemaOrg.SchemaType)(implicit wikiContext: ContextWikiPage, connection: Connection): String =
@@ -450,13 +450,13 @@ object DefaultPageLogic {
     val pages = models.tables.CalculatedSchemaOrg.selectWhereClsIn(classes).filter(s => wikiContext.setPageNameByPermission.contains(s.page))
     val properties = models.tables.CalculatedSchemaOrg.selectPropertiesWhereClsIn(classes).filter { case (page, _) => wikiContext.setPageNameByPermission.contains(page) }
 
-    s"""= ${EnglishCaseConverter.pascalCase2TitleCase(schemaType.id)}
+    sm"""= ${EnglishCaseConverter.pascalCase2TitleCase(schemaType.id)}
        |${schemaClassPaths(schema)}
        |${schemaCommentBlock(schemaType)}
        |${schemaSourceLine(schemaType)}
        |${schemaClassPropertiesSection(schema, properties)}
        |${schemaClassPagesSection(schema, pages)}
-       |""".stripMargin
+       |"""
   }
 
   /**
@@ -468,8 +468,8 @@ object DefaultPageLogic {
    * everything else there.
    */
   def schemaClassPagesSection(cls: String, rows: Seq[models.tables.CalculatedSchemaOrg]): String =
-    s"""== Pages (${pagesOf(rows)}) == #Pages
-       |${ratedList(cls).getOrElse(ownThenBelow(cls, rows.map(row => row.page -> row.cls), "===", c => s"schema:$c")((_, pages) => WikiSnippet.pageColumns(pages)))}""".stripMargin
+    sm"""== Pages (${pagesOf(rows)}) == #Pages
+       |${ratedList(cls).getOrElse(ownThenBelow(cls, rows.map(row => row.page -> row.cls), "===", c => s"schema:$c")((_, pages) => WikiSnippet.pageColumns(pages)))}"""
 
   /**
    * The pages of `cls` as `listOf` writes them, and then those of each class under it, the one with
@@ -632,10 +632,10 @@ object DefaultPageLogic {
 
     facet.value match {
       case None =>
-        s"""${title()}
+        sm"""${title()}
            |
            |${if (rows.isEmpty) noPagesWithProperty else valueCounts(rows)(listedOn)}
-           |""".stripMargin
+           |"""
 
       case Some(v) =>
         val matching = rows.filter(_.value == v)
@@ -650,13 +650,13 @@ object DefaultPageLogic {
           else if (rows.isEmpty)
             noPagesWithProperty
           else
-            s"""$noPagesWithValue Values in use:
-               |${valueCounts(rows)(listedOn)}""".stripMargin
+            sm"""$noPagesWithValue Values in use:
+               |${valueCounts(rows)(listedOn)}"""
 
-        s"""${title(valueName)}
+        sm"""${title(valueName)}
            |
            |$body
-           |""".stripMargin
+           |"""
     }
   }
 
@@ -675,9 +675,9 @@ object DefaultPageLogic {
     facet.cls match {
       case Some(cls) => ratedList(cls, facet.having).getOrElse(ownThenBelow(cls, pages, "==", nameOf)(listOf))
       case None => pages.groupMap(_._2)(_._1).toSeq.sortBy(_._1).map { case (cls, of) =>
-        s"""== ${WikiSnippet.pageLink(nameOf(cls), EnglishCaseConverter.pascalCase2TitleCase(cls))}
+        sm"""== ${WikiSnippet.pageLink(nameOf(cls), EnglishCaseConverter.pascalCase2TitleCase(cls))}
            |${listOf(cls, of)}
-           |""".stripMargin
+           |"""
       }.mkString("\n")
     }
   }
@@ -750,10 +750,10 @@ object DefaultPageLogic {
           s" * $name (${pagesOf(matching)})"
         }).mkString("\n")
       else listOfPages(facet, pages)
-    s"""= ${(facet.cls.map(classLink).toSeq ++ names).mkString(" ")}
+    sm"""= ${(facet.cls.map(classLink).toSeq ++ names).mkString(" ")}
        |
        |$body
-       |""".stripMargin
+       |"""
   }
 
   private def schemaPropertyPageContent(schema: String, schemaType: CalculatedSchemaOrg.SchemaType)(implicit wikiContext: ContextWikiPage, connection: Connection): String = {
@@ -761,11 +761,11 @@ object DefaultPageLogic {
     val listSchemaOrg: List[models.tables.CalculatedSchemaOrg] = models.tables.CalculatedSchemaOrg.selectWhereProp(schema)
     val listSchemaOrgWithPermission = listSchemaOrg.filter(s => wikiContext.setPageNameByPermission.contains(s.page))
 
-    s"""= ${EnglishCaseConverter.camelCase2TitleCase(schemaType.id)}
+    sm"""= ${EnglishCaseConverter.camelCase2TitleCase(schemaType.id)}
        |${schemaCommentBlock(schemaType)}
        |${schemaSourceLine(schemaType)}
        |${schemaPropertyValuesByClass(schema, listSchemaOrgWithPermission)}
-       |""".stripMargin
+       |"""
   }
 
   /**
@@ -775,8 +775,8 @@ object DefaultPageLogic {
    */
   def schemaPropertyValuesByClass(prop: String, rows: Seq[models.tables.CalculatedSchemaOrg]): String =
     rows.groupBy(_.cls).toSeq.sortBy(_._1).map { case (cls, of) =>
-      s"""== ${WikiSnippet.pageLink(s"schema:$cls:$prop", EnglishCaseConverter.pascalCase2TitleCase(cls))}
+      sm"""== ${WikiSnippet.pageLink(s"schema:$cls:$prop", EnglishCaseConverter.pascalCase2TitleCase(cls))}
          |${valueCounts(of)((value, _) => SchemaFacet(Some(cls), prop, None).withValue(value))}
-         |""".stripMargin
+         |"""
     }.mkString("\n")
 }

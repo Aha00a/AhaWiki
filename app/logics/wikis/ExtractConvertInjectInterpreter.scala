@@ -126,13 +126,13 @@ class ExtractConvertInjectInterpreter() extends ExtractConvertInject {
             s"""data-edit-link="${PartialEdit.editUrl(lines)}"""",
             s"""data-edit-title="${PartialEdit.editTitle("Edit", lines).escapeHtmlAttribute()}"""",
           )}
-          s"""<div class="InterpreterRenderMetaWrapper ${maybeInterpreter.map(_.name).getOrElse("")}" style="position: relative;"
+          sm"""<div class="InterpreterRenderMetaWrapper ${maybeInterpreter.map(_.name).getOrElse("")}" style="position: relative;"
              |  $editLink
              |  data-line-start="${chunk.lineStart}"
              |  data-line-end="$lineEndExclusive"
              |  $editTitle>
              |  <div class="InterpreterRenderContent">$converted</div>
-             |</div>""".stripMargin
+             |</div>"""
         case None =>
           convert(value)
       }

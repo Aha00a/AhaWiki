@@ -70,6 +70,27 @@ object Implicits {
     def splitTabsSeq(): Seq[String] = s.splitTabs().toSeq
   }
 
+  implicit class RichStringContext(context: StringContext) {
+    /**
+     * A text written over several lines, each after a `|`: the margin comes off what is written there, and
+     * the values go in as they are.
+     *
+     * `s"""...""".stripMargin` takes the margin off when the values are in already, and so takes it off
+     * them too: a line of one that begins with a bar loses the bar and the blanks before it. Until
+     * 2026-12-27 every block of a page was drawn so, a shell's `  | sort` in it with it.
+     * test/strip-margin.test.mjs fails when it is written again.
+     */
+    def sm(values: Any*): String = {
+      // What stands behind a value goes on in its line, and has no margin there.
+      def withoutMargin(behindValue: String): String = {
+        val (restOfLine, lines) = behindValue.span(_ != '\n')
+        restOfLine + lines.stripMargin
+      }
+      val parts = context.parts.head.stripMargin +: context.parts.tail.map(withoutMargin)
+      StringContext.standardInterpolator(StringContext.processEscapes, values, parts)
+    }
+  }
+
   implicit class RichDate(date:Date) {
     def toLocalDateTime: LocalDateTime = LocalDateTimeUtil.convert(date)
   }

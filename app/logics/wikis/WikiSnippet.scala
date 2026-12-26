@@ -75,9 +75,9 @@ object WikiSnippet {
 
   /** A numbered list in three columns: what the engine draws a list of pages, or of values, as. */
   def columns(items: Seq[String]): String =
-    s"""<Columns count="3" gap="16" minWidth="220">
+    sm"""<Columns count="3" gap="16" minWidth="220">
        |${items.map(item => s" 1. $item").mkString("\n")}
-       |</Columns>""".stripMargin
+       |</Columns>"""
 
   def pageColumns(pages: Seq[String]): String = columns(pages.map(page => pageLink(page)))
 
@@ -147,7 +147,7 @@ object WikiSnippet {
     // The address ends at a quote in this form of a link; the label may hold one.
     def search(url: String, label: String, engine: String): String =
       " * " + t("notFound.search").replace("{link}", s"""["${url.replace("\"", "%22")}" $label]""").replace("{engine}", engine)
-    s"""= $safeName
+    sm"""= $safeName
        |${t("notFound.body")}
        |${similarLinks(similar, language)}== ${t("notFound.actions")}
        | * [[Html(<a href="?action=edit" rel="nofollow">${t("notFound.create")}</a>)]]${templateLinks(templates, language)}
@@ -156,7 +156,7 @@ object WikiSnippet {
        |${search(s"https://google.com/search?q=$safeName wiki", s"$safeName wiki", "Google")}
        |${search(s"https://duckduckgo.com/?q=$safeName", safeName, "DuckDuckGo")}
        |${search(s"https://duckduckgo.com/?q=$safeName wiki", s"$safeName wiki", "DuckDuckGo")}
-       |""".stripMargin
+       |"""
   }
 
   def notFoundWithDayHeader(name: String, language: Language): String = "[[DayHeader]]\n" + notFound(name, Seq.empty, language)

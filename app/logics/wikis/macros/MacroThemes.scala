@@ -287,7 +287,7 @@ object MacroThemes extends TraitMacro {
     val previews = themes.map(renderPreview).mkString
     val rows = renderTokenRows()
 
-    s"""<div class="MacroThemes">
+    sm"""<div class="MacroThemes">
        |<div class="MacroThemesPreviewGrid">$previews</div>
        |<div class="MacroThemesTableWrapper">
        |<table class="MacroThemesTable wikiTableSimple">
@@ -295,7 +295,7 @@ object MacroThemes extends TraitMacro {
        |<tbody>$rows</tbody>
        |</table>
        |</div>
-       |</div>""".stripMargin.replaceAll("\n", "")
+       |</div>""".replaceAll("\n", "")
   }
 
   private def renderPreview(theme: ThemePalette): String = {
@@ -310,12 +310,12 @@ object MacroThemes extends TraitMacro {
       "--theme-preview-code-border" -> theme.value("--color-code-border")
     ).map { case (key, value) => s"$key: ${value.escapeHtmlAttribute()}" }.mkString("; ")
 
-    s"""<section class="MacroThemesPreview ${theme.className.escapeHtmlAttribute()}" style="$style">
+    sm"""<section class="MacroThemesPreview ${theme.className.escapeHtmlAttribute()}" style="$style">
        |<div class="MacroThemesPreviewTitle">${theme.name.escapeHtml()}</div>
        |<p>Body text sample with <span class="MacroThemesPreviewLink">link text</span>.</p>
        |<code class="MacroThemesPreviewCode">code sample</code>
        |<div class="MacroThemesContrast">Body contrast ${bodyContrast(theme).escapeHtml()}</div>
-       |</section>""".stripMargin.replaceAll("\n", "")
+       |</section>""".replaceAll("\n", "")
   }
 
   private def renderTokenRows(): String = {
@@ -331,11 +331,11 @@ object MacroThemes extends TraitMacro {
   }
 
   private def renderTokenRow(token: ThemeToken): String =
-    s"""<tr>
+    sm"""<tr>
        |<th><code>${token.key.escapeHtml()}</code></th>
        |<td>${token.usage.escapeHtml()}</td>
        |${themes.map(theme => renderValueCell(theme.value(token.key), token.preview)).mkString}
-       |</tr>""".stripMargin.replaceAll("\n", "")
+       |</tr>""".replaceAll("\n", "")
 
   private def renderValueCell(value: String, preview: Preview): String =
     s"""<td><span class="MacroThemesValue">${renderSwatch(value, preview)}${MacroCopyable.doToHtmlString(value)}</span></td>"""

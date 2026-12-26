@@ -44,11 +44,11 @@ object MacroPercentLinkTitle extends TraitMacro {
 
   private def draw(ratio: Double, resolvedLink: ResolvedLink, title: String): String = {
     val percentString = "%2.2f".format(ratio * 100) + "%"
-    s"""<a href="${resolvedLink.href.escapeHtmlAttribute()}"${targetAttributes(resolvedLink.external)}><span class="percentTotal">
+    sm"""<a href="${resolvedLink.href.escapeHtmlAttribute()}"${targetAttributes(resolvedLink.external)}><span class="percentTotal">
        |        <span class="percentBar" style="width: ${percentString.escapeHtmlAttribute()}"></span>
        |        <span class="percentLabel">${percentString.escapeHtml()}</span>
        |    </span>${resolvedLink.displayLink.escapeHtml()}</a>
-       |    <span>${title.escapeHtml()}</span>""".stripMargin
+       |    <span>${title.escapeHtml()}</span>"""
   }
 
   private val twinLinkRegex: Regex = """([^:]+):(.+)""".limited

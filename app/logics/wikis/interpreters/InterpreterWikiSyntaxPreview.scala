@@ -1,5 +1,6 @@
 package logics.wikis.interpreters
 
+import com.aha00a.commons.Implicits._
 import models.{PageContent, ContextWikiPage}
 
 object InterpreterWikiSyntaxPreview extends TraitInterpreter {
@@ -25,7 +26,7 @@ object InterpreterWikiSyntaxPreview extends TraitInterpreter {
   }
 
   private def render(raw: String, preview: String): String = {
-    s"""<table class="wikiTableSimple wikiSyntax">
+    sm"""<table class="wikiTableSimple wikiSyntax">
        |    <thead>
        |        <tr>
        |            <th>Raw</th>
@@ -38,7 +39,7 @@ object InterpreterWikiSyntaxPreview extends TraitInterpreter {
        |            <td class="preview">$preview</td>
        |        </tr>
        |    </tbody>
-       |</table>""".stripMargin
+       |</table>"""
   }
 
   // The links of what the Preview side draws. Until 2026-10-03 the body was read as wiki text

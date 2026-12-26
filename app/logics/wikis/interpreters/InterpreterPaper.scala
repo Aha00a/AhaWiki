@@ -39,7 +39,7 @@ object InterpreterPaper extends TraitInterpreter {
       // (the core left it at the last chunk's). {{pageTotal}} is constant and already set.
       eciv.variables("pageNo") = c.pageNo.toString
       val pageExtraClass = if (c.isLandscape) " landscape" else if (c.isPortrait) " portrait" else ""
-      s"""<div class="page$pageExtraClass">
+      sm"""<div class="page$pageExtraClass">
          |  <!-- ${c.index} -->
          |  <div class="pageHeader">
          |    <div class="topLeft">${place(topLeftRaw)}</div>
@@ -57,7 +57,7 @@ object InterpreterPaper extends TraitInterpreter {
          |    </div>
          |  </div>
          |  <!-- ${c.index} -->
-         |</div>""".stripMargin
+         |</div>"""
     }
 
     s"""<div class="paperContent $cssClass">""" +

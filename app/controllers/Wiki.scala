@@ -488,10 +488,10 @@ controllerComponents: ControllerComponents,
     s"=== [schema:Schema Schema] === #Schema-Generated.generated\n$schema"
 
   private def generateBacklinksMarkup(t: String => String): String =
-    s"""=== ${t("backlinks")} === #Backlinks-Generated.generated
+    sm"""=== ${t("backlinks")} === #Backlinks-Generated.generated
       |<Columns count="3" gap="16" minWidth="220">
       |[[Backlinks]]
-      |</Columns>""".stripMargin
+      |</Columns>"""
 
   private def generateSimilarPagesMarkup(t: String => String): String =
     s"=== ${t("similarPages")} === #Similar-Pages-Generated.generated\n${t("similarPages.note")}\n[[SimilarPages]]"
@@ -514,7 +514,7 @@ controllerComponents: ControllerComponents,
     val similarPagesMarkup = if (context.similarPages) generateSimilarPagesMarkup(t) else ""
     val adjacentPagesMarkup = if (isEmptyMarkup(context)) "" else generateAdjacentPagesMarkup(t)
 
-    s"""
+    sm"""
        |== ${t("seeAlso")} == #See-Also-Generated.generated
        |$otherYearsMarkup${context.schema}
        |
@@ -526,7 +526,7 @@ controllerComponents: ControllerComponents,
        |
        |[[Html(<div style="clear: both;"></div>)]]
        |$adjacentPagesMarkup
-       |""".stripMargin
+       |"""
   }
 
   private def hasTwinPages(name: String)(implicit wikiContext: ContextWikiPage, connection: Connection): Boolean =
@@ -560,9 +560,9 @@ controllerComponents: ControllerComponents,
       case None => s"${term(t.prop)} of ${WikiSnippet.pageLink(t.page)}"
     }
     mapClsList.keys.toSeq.sorted.map(k => {
-      s"""==== ${term(k)} ==== #${WikiSnippet.headingId(k)}-Generated.generated
+      sm"""==== ${term(k)} ==== #${WikiSnippet.headingId(k)}-Generated.generated
          |${WikiSnippet.columns(mapClsList(k).map(line))}
-         |""".stripMargin
+         |"""
     }).mkString("\n")
   }
 
