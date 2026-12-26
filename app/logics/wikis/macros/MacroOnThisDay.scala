@@ -33,8 +33,9 @@ import scala.util.Try
  * with a diary, where every day of the year has six of them, said nothing of it.
  *
  * Both are posters, since the same day: a page's picture, or what a day page says, and its name under
- * it. About today it is a card of three days, one under another (toCard); about one day, that day's
- * posters alone. A day page gets those under its See Also without asking (monthDayOfOtherYears).
+ * it. On a day's own page, `--12-27`, and about today anywhere else, they are a card of three days, one
+ * under another (toCard). On a day page they are that day's alone, and it has them under its See Also
+ * without asking (monthDayOfOtherYears).
  */
 object MacroOnThisDay extends TraitMacro {
   override def isBlock: Boolean = true
@@ -49,10 +50,11 @@ object MacroOnThisDay extends TraitMacro {
   case class DayPage(date: String, words: String, picture: Option[String])
 
   /**
-   * A day a call lists: its month and day, as two-digit strings, and -- when the call is about
-   * today -- which of the days around today it is.
+   * A day a call lists: its month and day, as two-digit strings; in a card, the word that says where it is
+   * from the day the card is about, and whether it is that one; and the year to say how long ago from.
+   * Without that year the year itself is said.
    */
-  case class Day(month: String, day: String, relative: Option[String] = None) {
+  case class Day(month: String, day: String, word: Option[Text] = None, isMain: Boolean = false, countedFrom: Option[Int] = None) {
     def monthDay: String = s"$month-$day"
   }
 
@@ -63,9 +65,9 @@ object MacroOnThisDay extends TraitMacro {
         val language = Language.current
         wikiContext.withConnection { implicit connection =>
           val entries = entriesOn(days)
-          val names = days.map(d => d -> dayPagesDrawnOn(d)).toMap
+          val names = days.map(d => d -> dayPages(d)).toMap
           val (dayPageOf, pictureOf) = read(names.values.flatten.toSeq, entries.values.flatten.map(_.page).toSeq)
-          val posters = days.map(d => toPosters(entries(d), names(d).map(dayPageOf), pictureOf, countedFrom(d), language))
+          val posters = days.map(d => toPosters(entries(d), names(d).map(dayPageOf), pictureOf, d.countedFrom, language))
           days match {
             case Seq(_) => posters.head
             case _ => toCard(days.zip(posters).map { case (d, of) => toDay(d, of, language) })
@@ -93,28 +95,44 @@ object MacroOnThisDay extends TraitMacro {
    * With no argument it is the page's own day when the page is named for one — `2026-10-24` or
    * `--10-24` — and today otherwise, so the same line placed on a day page, on a `--MM-DD` page
    * and on the front page each says what is natural there. Today comes with the day before and the
-   * day after since 2026-12-21, at the owner's word. A full date is accepted and its year ignored,
-   * which lets a day page pass its own name along.
+   * day after since 2026-12-21, and a `--MM-DD` page's day since 2026-12-27, at the owner's word. A full
+   * date is accepted and its year ignored, which lets a day page pass its own name along.
    */
   def days(argument: String)(implicit wikiContext: ContextWikiPage): Option[Seq[Day]] =
     argument match {
-      case "" | null => parse(wikiContext.name) match {
-        case Some((m, d)) => Some(Seq(Day(m, d)))
-        case None => Some(aroundToday.map { case (word, _) =>
-          val date = dateOf(word)
-          Day(f"${date.getMonthValue}%02d", f"${date.getDayOfMonth}%02d", Some(word))
-        })
+      case "" | null => wikiContext.name match {
+        case DateTimeUtil.regexIsoLocalDate(_, m, d) => Some(Seq(alone(m, d)))
+        case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some(aroundMonthDay(m, d))
+        case _ => Some(around(wikiContext.localDateNow, Text("어제", "yesterday"), Some(Text("오늘", "today")), Text("내일", "tomorrow"), _.getYear))
       }
-      case _ => parse(argument).map { case (m, d) => Seq(Day(m, d)) }
+      case _ => parse(argument).map { case (m, d) => Seq(alone(m, d)) }
     }
 
-  private val Today = "today"
+  /**
+   * A day by itself. On a day page the year is said, not how long ago: a reader could not tell whether it
+   * was counted from the page's year or from this one.
+   */
+  private def alone(month: String, day: String)(implicit wikiContext: ContextWikiPage): Day =
+    Day(month, day, countedFrom = Option.when(!DateTimeUtil.regexIsoLocalDate.matches(wikiContext.name))(wikiContext.localDateNow.getYear))
 
-  /** The days a call about today lists, in the order they are drawn in: each by how many days it is from today. */
-  private val aroundToday: Seq[(String, Int)] = Seq("yesterday" -> -1, Today -> 0, "tomorrow" -> 1)
+  /**
+   * A month and day of no year with the days beside it, by the calendar of a leap year, or February 29th
+   * would be beside no day. A day no month has, `--02-30`, is by itself.
+   */
+  private def aroundMonthDay(month: String, day: String)(implicit wikiContext: ContextWikiPage): Seq[Day] =
+    Try(LocalDate.of(2000, month.toInt, day.toInt)).toOption
+      .map(around(_, Text("전날", "the day before"), None, Text("다음 날", "the day after"), _ => wikiContext.localDateNow.getYear))
+      .getOrElse(Seq(alone(month, day)))
 
-  private def dateOf(relative: String)(implicit wikiContext: ContextWikiPage): LocalDate =
-    wikiContext.localDateNow.plusDays(aroundToday.toMap.getOrElse(relative, 0).toLong)
+  /**
+   * A day with the one before it and the one after it, in the order they are drawn in. About today each is
+   * counted from its own year, which is not today's for the day after December 31st.
+   */
+  private def around(date: LocalDate, before: Text, itself: Option[Text], after: Text, countedFrom: LocalDate => Int): Seq[Day] =
+    Seq(-1L -> Some(before), 0L -> itself, 1L -> Some(after)).map { case (days, word) =>
+      val day = date.plusDays(days)
+      Day(f"${day.getMonthValue}%02d", f"${day.getDayOfMonth}%02d", word, isMain = days == 0, Some(countedFrom(day)))
+    }
 
   private def parse(s: String): Option[(String, String)] = s match {
     case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some(m -> d)
@@ -143,23 +161,6 @@ object MacroOnThisDay extends TraitMacro {
     wikiContext.setPageNameByPermission.iterator
       .filter(name => name.endsWith(s"-${d.monthDay}") && DateTimeUtil.regexIsoLocalDate.matches(name) && name != wikiContext.name)
       .toSeq.sorted(Ordering.String.reverse)
-
-  /**
-   * Of the days around today, today alone has its day pages, those of the years before its own. A day by
-   * itself has all of them, where the years after the page's own are among them.
-   */
-  private def dayPagesDrawnOn(d: Day)(implicit wikiContext: ContextWikiPage): Seq[String] = d.relative match {
-    case None => dayPages(d)
-    case Some(Today) => dayPages(d).filter(yearOf(_).toInt < dateOf(Today).getYear)
-    case _ => Seq()
-  }
-
-  /**
-   * The year to say how long ago from: that of the day a call about today draws, which is not today's for
-   * the day after December 31st. None for a day by itself, where a reader could not tell whether it was
-   * counted from the page's year or from this one, so the year is said instead.
-   */
-  private def countedFrom(d: Day)(implicit wikiContext: ContextWikiPage): Option[Int] = d.relative.map(dateOf(_).getYear)
 
   /**
    * What the day pages are drawn with, and the address of any page's picture. The pages' pictures and
@@ -241,16 +242,6 @@ object MacroOnThisDay extends TraitMacro {
   private def yearOf(date: String): String = date.take(4)
 
   /**
-   * The word that says where a day is, in the reader's language (ScreenLanguage), since 2026-12-21
-   * at the owner's word: until then it was the English word for everyone.
-   */
-  private val relativeWords: Map[String, Text] = Map(
-    "yesterday" -> Text("어제", "yesterday"),
-    Today -> Text("오늘", "today"),
-    "tomorrow" -> Text("내일", "tomorrow"),
-  )
-
-  /**
    * What a date says of a page, for the properties the wikis use, in the order one thing goes through
    * them, which is the order an entry of several names them in. Until 2026-12-27 it was the property's
    * name, `datePublished`; one that is not here still is.
@@ -271,20 +262,20 @@ object MacroOnThisDay extends TraitMacro {
   private val propText: Map[String, Text] = propWords.toMap
   private val propOrder: Map[String, Int] = propWords.map(_._1).zipWithIndex.toMap
 
-  /** The days around today that have something on them, or nothing when none has. */
+  /** The days of a card that have something on them, or nothing when none has. */
   def toCard(days: Seq[String]): String =
     if (days.forall(_.isEmpty)) "" else days.mkString("""<div class="days">""", "", "</div>")
 
   /**
-   * One of the days around today, or nothing when nothing is on it.
+   * One of a card's days, or nothing when nothing is on it. All of them have the same.
    *
-   * For some hours of 2026-12-27 the day before and the day after were a line each, of names and years,
-   * and for some more today's day pages were a line of years. The owner had chosen both from a drawing,
-   * and then missed what they left out: it was to be had only by going to each.
+   * For some hours of 2026-12-27 the day before and the day after were a line each, of names and years;
+   * for some more today's day pages were a line of years; and then the two days had no day pages. The
+   * owner missed each time what was left out: it was to be had only by going to each.
    */
   def toDay(d: Day, posters: String, language: Language)(implicit wikiContext: ContextWikiPage): String =
     if (posters.isEmpty) ""
-    else s"""<div class="${if (d.relative.contains(Today)) "day today" else "day"}">${toCaption(d, language)}$posters</div>"""
+    else s"""<div class="${if (d.isMain) "day main" else "day"}">${toCaption(d, language)}$posters</div>"""
 
   /** What is on a day: the pages that have it as a date, and then its day pages. */
   def toPosters(entries: Seq[Entry], dayPages: Seq[DayPage], pictureOf: String => Option[String], countedFrom: Option[Int], language: Language)(implicit wikiContext: ContextWikiPage): String = {
@@ -293,11 +284,11 @@ object MacroOnThisDay extends TraitMacro {
   }
 
   /**
-   * Which day it is. The month and day go to that day's own list, `--MM-DD`; the word before it says
-   * where the day is, and goes nowhere.
+   * Which day it is. The month and day go to that day's own page, `--MM-DD`; the word before it, in the
+   * reader's language since 2026-12-21, says where the day is, and goes nowhere.
    */
   private def toCaption(d: Day, language: Language)(implicit wikiContext: ContextWikiPage): String = {
-    val said = d.relative.flatMap(relativeWords.get).map(text => s"<b>${text(language)}</b> ").getOrElse("")
+    val said = d.word.map(text => s"<b>${text(language)}</b> ").getOrElse("")
     s"""<span class="when">$said${AhaMarkLink(s"--${d.monthDay}", d.monthDay, noFollow = true).toHtmlString()}</span>"""
   }
 

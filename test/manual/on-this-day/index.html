@@ -122,13 +122,13 @@ async function front(width, theme, html) {
     const days = [...doc.querySelectorAll('.day')], boxes = days.map((d) => d.getBoundingClientRect());
     const stacked = boxes.every((r, i) => near(r.left, boxes[0].left) && near(r.width, boxes[0].width) && (!i || r.top >= boxes[i - 1].bottom + 10));
     check(days.length === 3 && stacked && boxes.every((r) => r.left >= card.left && r.right <= card.right), `${name}: the three days are in the card, one under another`);
-    const [yesterday, today, tomorrow] = days.map((d) => style(d).borderLeftColor);
-    check(yesterday === tomorrow && today !== yesterday, `${name}: today's line is of another colour`, `${yesterday}, ${today}`);
+    const [before, main, after] = days.map((d) => style(d).borderLeftColor);
+    check(before === after && main !== before, `${name}: today's line is of another colour`, `${before}, ${main}`);
     const said = [...doc.querySelectorAll('.poster')].filter((p) => p.querySelector('.what').textContent.trim() && p.querySelector('.name').textContent.trim());
-    check(said.length === 13 && days.every((d) => d.querySelector('.poster')), `${name}: every page of the three days says what the day is to it, and every day page how long ago it was`, String(said.length));
+    check(said.length === 16 && days.every((d) => d.querySelector('.poster')), `${name}: every page of the three days says what the day is to it, and every day page how long ago it was`, String(said.length));
 
-    const tops = rects(doc, '.today .poster').map((r) => r.top), perRow = tops.filter((top) => near(top, tops[0])).length;
-    check(tops.length === 10 && perRow === { 1100: 7, 360: 3, 320: 2 }[width], `${name}: as many beside each other as there is room for`, `${perRow} of ${tops.length}`);
+    const tops = rects(doc, '.main .poster').map((r) => r.top), perRow = tops.filter((top) => near(top, tops[0])).length;
+    check(tops.length === 12 && perRow === { 1100: 7, 360: 3, 320: 2 }[width], `${name}: as many beside each other as there is room for`, `${perRow} of ${tops.length}`);
     const none = win.getComputedStyle([...doc.querySelectorAll('.dayPage .picture')].pop(), '::before');
     check(none.content === '"📅"' && parseFloat(none.fontSize) > 30, `${name}: a day page with nothing written has a mark`, none.content);
     if (!new URLSearchParams(location.search).has('keep')) frame.remove();

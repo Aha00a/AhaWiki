@@ -935,7 +935,7 @@
 				}
 			}
 
-			// The days around today, a card. One under another however wide the page is, at the owner's word:
+			// A day and the days around it, a card. One under another however wide the page is, at the owner's word:
 			// for some hours of 2026-12-27 they were beside each other where there was room.
 			// No `clear`: the front page has a Schema box floated right, and clearing it pushed this below
 			// the box and left a gap under the heading. The card is overflow:hidden, so it forms its own
@@ -950,11 +950,11 @@
 				background: var(--color-surface-panel-frosted);
 				overflow: hidden;
 			}
-			// The line at a day's left says where it begins, and which is today.
+			// The line at a day's left says where it begins, and which the card is about.
 			.day {
 				padding-left: 9px;
 				border-left: 3px solid var(--color-border-subtle);
-				&.today {
+				&.main {
 					border-left-color: var(--color-link);
 				}
 				.posters {

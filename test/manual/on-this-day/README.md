@@ -12,8 +12,9 @@ What is checked:
 
  * **It begins where the text of its section does**, and the card stands beside a box that floats at
    the right, not under it.
- * **The three days are one under another at any width**, and have the same of each page: its picture's
-   place, its name and what the day is to it. Today's line is of another colour.
+ * **The three days are one under another at any width**, and have the same: of each page its picture's
+   place, its name and what the day is to it, and every day page. Today's line is of another colour. The
+   card of a `--MM-DD` page is this one with other words for its days, so it is not drawn here.
  * **Every page's picture has the same place, in a poster's shape, and three are beside each other on a
    phone 360px wide**, and nothing is anywhere else once the pictures have come: the same page is drawn
    without them and every box compared.
@@ -29,9 +30,9 @@ What is checked:
 It exists because the drawing was chosen by the owner from pictures on 2026-12-27, of which the
 logo's was wrong -- cut to its middle -- and because the card it replaced had stood 30px left of its
 section's text since the day it was made, where no server-side spec could see it. For some hours of
-that day the day before and the day after were a line each, without what the day is to a page, and for
-some more the day pages were a line of years; the owner missed both. What the macro shows and why it
-looks so is on the wiki page MacroOnThisDay.
+that day the day before and the day after were a line each, without what the day is to a page, for
+some more the day pages were a line of years, and then only today had them; the owner missed each.
+What the macro shows and why it looks so is on the wiki page MacroOnThisDay.
 
 ## Running it
 
