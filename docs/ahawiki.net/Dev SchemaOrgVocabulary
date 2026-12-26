@@ -139,7 +139,7 @@ property	쓰는 class	쓰는 곳(aha00a.com)	제안할 만한가
 어휘를 올리면 새 class 의 페이지(`schema:OperatingSystem`)와 추천 property, JSON-LD 는 저절로 된다. '''색과 아이콘은 아니다.''' 둘 다 적힌 class 의 이름으로만 찾고 상위 class 로 올라가지 않는다(이유는 [InterpreterSchema] «클래스 색»). 그래서 페이지에 쓰기 전에 이름을 더한다.
 
  * 색: `PageColor.ClassColours` 의 맞는 묶음. 빠지면 정보 상자에 띠가 없고, 그래프의 점도 색을 받지 못한다.
- * 아이콘: `app/assets/wiki.less` 의 `schema-operating-system` 같은 줄. 빠지면 링크 앞에 기본 🧩 가 붙는다. 이름은 `AhaMarkLink` 가 만드는 대로 소문자와 `-` 로 쓴다. 틀린 이름은 오류 없이 🧩 가 될 뿐이라, 줄마다 그 이름의 class 가 있는지 `InterpreterBlockUnit` 이 본다 — `Cognac` 의 줄은 위키에서 철자를 고친 뒤에도 `cognag` 로 남아 2026-12-26 까지 🧩 였다.
+ * 아이콘: `app/assets/wiki.less` 의 `schema-operating-system` 같은 줄. 빠지면 링크 앞에 기본 🧩 가 붙는다. 이름은 `AhaMarkLink` 가 만드는 대로 소문자와 `-` 로 쓴다. 틀린 이름은 오류 없이 🧩 가 될 뿐이라, 줄마다 그 이름의 class 가 있는지 `InterpreterBlockUnit` 이 본다 — `Cognac` 의 줄은 위키에서 철자를 고친 뒤에도 `cognag` 로 남아 2026-12-26 까지 🧩 였다. 그 줄의 아이콘은 🍷 다(같은 날 소유자가 정함 — 그전에는 `Whiskey` 와 같은 🥃 로 적혀 있었다).
 
 '''있던 페이지의 class 를 하위 class 로 바꾸면 상위 class 의 목록에서 빠진다.''' `schema:SoftwareApplication` 같은 class 의 페이지와 `#!Query` 는 적힌 class 만 모은다. 하위 class 까지 세는 것은 `schema:Schema` 의 계층뿐이다. 그래서 바꾸기 전에 그 class 를 적은 `#!Query` 가 있는지 검색한다. 상위 class 를 함께 적어 그 목록에 남기지는 않는다 — `WebApplication` 페이지는 `SoftwareApplication` 을, `Restaurant` 페이지는 `LocalBusiness` 를 함께 적지 않는다.
 

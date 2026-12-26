@@ -80,8 +80,10 @@ CanvasRenderingContext2D.prototype.clearRect = function () {
     picture.posters = [];
     return clearRect.apply(this, arguments);
 };
-CanvasRenderingContext2D.prototype.drawImage = function (image, sx, sy, sw, sh, x, y, size) {
-    pictureOf(this.canvas).posters.push({ x: x + size / 2, y: y + size / 2, r: size / 2 });
+CanvasRenderingContext2D.prototype.drawImage = function (image, ...at) {
+    // Where it is drawn is what it is given last, whether or not it is told what part of it to draw.
+    const [x, y, width, height] = at.slice(-4);
+    pictureOf(this.canvas).posters.push({ x: x + width / 2, y: y + height / 2, r: Math.min(width, height) / 2 });
     return drawImage.apply(this, arguments);
 };
 async function perSecond(graph, seconds) {

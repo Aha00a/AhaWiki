@@ -308,26 +308,16 @@ window.AhaWikiAdjacentPagesGraph = {
 
 
 
+            // Fills the square with the middle of the picture, as the card of a link does
+            // (`object-fit: cover`), and leaves what is outside it to the caller's clip. The whole
+            // picture is drawn, and not a part of it taken: a part is measured in the picture's own
+            // pixels, and an .svg that says no size (a viewBox only) has none. Chrome measured it in
+            // the canvas's, and until 2026-12-26 Telegram's dot was the top left corner of its logo.
             function drawImageCover(img, dx, dy, dSize) {
-                var srcW = img.naturalWidth || img.width;
-                var srcH = img.naturalHeight || img.height;
-                if(!srcW || !srcH) {
-                    ctx.drawImage(img, dx, dy, dSize, dSize);
-                    return;
-                }
-                var srcX = 0;
-                var srcY = 0;
-                var cropW = srcW;
-                var cropH = srcH;
-                var srcRatio = srcW / srcH;
-                if(srcRatio > 1) {
-                    cropW = srcH;
-                    srcX = (srcW - cropW) / 2;
-                } else if(srcRatio < 1) {
-                    cropH = srcW;
-                    srcY = (srcH - cropH) / 2;
-                }
-                ctx.drawImage(img, srcX, srcY, cropW, cropH, dx, dy, dSize, dSize);
+                var ratio = (img.naturalWidth / img.naturalHeight) || 1;
+                var width = dSize * Math.max(1, ratio);
+                var height = dSize * Math.max(1, 1 / ratio);
+                ctx.drawImage(img, dx - (width - dSize) / 2, dy - (height - dSize) / 2, width, height);
             }
 
             function hasLoadedNodeImage(node) {

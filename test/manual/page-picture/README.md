@@ -16,12 +16,21 @@ What is checked:
    for it.
  * **A poster is as large as in the light theme**, with nothing around it. It covers its ground.
  * **The words in place of a picture that did not load** can be read on the ground.
+ * **The graph cuts a logo whose file says no size as it cuts one that does**, in both themes. The
+   two are one drawing, `dark-letters.svg` with a width and a height and `dark-letters-no-size.svg`
+   with a `viewBox` only, each the picture of a graph's first page, and the letters have to begin
+   equally far from the middle.
 
 It exists because until 2026-12-26 the letters of macOS's, GitHub's, Node.js's and some thirty more
 pages' logos could not be seen in the dark theme, on the pages themselves, in the cards or in the
 graph, and nothing said so. How the ground was chosen, and what was not, is on the wiki page Dev
 Theme Support, «그림의 바탕»; that black and white letters both show on it at every hue is
 `test/theme.oklch-contrast.test.mjs`'s to check.
+
+The last check is there because until the same day the graph drew the top left corner of a logo that
+says no size -- eighteen of aha00a.com's, in either theme, and Go's dot was blank. It told the canvas
+which part of the picture to draw, in the picture's own pixels, and such a file has none; Chrome
+measured the part in the canvas's. The wiki page MacroAdjacentPages has the rest, «점의 그림».
 
 ## Running it
 
@@ -42,8 +51,9 @@ done
 node scripts/harnesses.mjs "page-picture?from=_old/"
 ```
 
-it says `FAIL — 5 of 9`: every check of the dark theme but the poster's and the missing picture's.
-Delete the directory afterwards.
+it says `FAIL — 6 of 10`: every check of the dark theme but the poster's and the missing picture's,
+and the logo without a size. With the files of `231fc653`, only the last. Delete the directory
+afterwards.
 
 ## What it cannot see
 
