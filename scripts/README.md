@@ -536,6 +536,10 @@ What it decides, that a person reading a page does not have to:
    was read as done without that line. So `map-layout`, being written anew that day, passed with a
    part of its checks not run: it was waiting for a page that never came up, and would have said
    so ten seconds later.
+ * **The page has the focus**, as the one in front of a reader has. Headless, Chrome gives a page
+   none on Windows and gives it on CI's Linux. So on 2026-12-26 `map-layout` passed on the one and
+   failed on the other, and the other was right: a place's window, closed, gave its row the focus,
+   and that left its dot as large as one pointed at, for every reader with a mouse.
  * **A page that threw has failed**, whatever its checks said. One that threw has not run all of
    them.
  * **A dialog is accepted.** A page with one open answers nothing, and the editor's scripts open

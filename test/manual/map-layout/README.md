@@ -35,15 +35,17 @@ It checks:
 - and its names, at first, a zoom nearer, a zoom farther out and after a drag: none on another name or
   on another place's dot, and each whole or not there -- none cut by the map's edge, none under a
   button or the logo;
-- with all forty in sight, no dot under a button; and each place's window, on seven sizes of map: whole, on the map, under none of the
-  buttons on it, and nothing in it to scroll, but for one place on the smallest phone;
+- with all forty in sight, no dot under a button; and each place's window, on seven sizes of map: whole,
+  on the map, under none of the buttons on it, and nothing in it to scroll, but for one place on the
+  smallest phone; every link and button in it to be pressed; the same with the dot in each corner of the
+  map, under two lines of buttons; and between those buttons a press being the map's;
 - what is asked for -- a score, a tag, been there or not, open now, words, a filter of the table --
   giving the same places in the list, on the map and in the table, and being in the page's address;
   an address that asks for something; the map going to what is found elsewhere, and back; which places
   are open now, reckoned here from the hours in the table;
 - the map dragged, taken to a part of the city, loaded again; the dots small with all forty in sight,
-  and large with four; a place pointed at, opened, closed
-  with Escape, and rated; the table in the map's stead; the reader's own place; Google not coming, or
+  and large with four; a place pointed at, reached with the keyboard, opened, closed with Escape, and
+  rated; the table in the map's stead; the reader's own place; Google not coming, or
   refusing the site's key; the dark theme, of the map and of Google's buttons, and the theme changed.
 
 The frames are drawn small, so that all of each is in the harness's own window: a map is loaded when it
@@ -56,6 +58,12 @@ five things were wrong. The wiki's buttons were 11px Arial, the one for the plac
 map's edge over Google's, every third name on a phone was cut or covered, Google's logo wore the mark
 for outer links, and its buttons were white in the dark theme. The stand-in does as Google's map did
 since, and each has its check. Fullscreen itself is not checked either: a headless Chrome refuses it.
+Nor what only a real mouse does. A window closed with one gives its row a focus that is not to be seen,
+and until later that evening the row's dot stayed as large as one pointed at, with its ring and its name;
+the harness says itself whether the focus is seen, and the mouse was sent through the DevTools protocol.
+That mouse found that some windows could not be closed at all: with nine buttons for the parts of the
+country, on two lines, the box around them lay over the window's own button, and nothing showed it. The
+harness had asked whether a button lay over a window and not whether what is in one can be pressed.
 
 ## Why it exists
 
@@ -77,7 +85,7 @@ It ends in `PASS — N checks` or `FAIL — n of N`. To look at the page itself,
 ## Trusting it
 
 It has been seen to fail. On 2026-12-26 one rule or line was taken out at a time, the files on disk as
-they were, and each of the thirty-eight was found:
+they were, and each of the forty-two was found:
 
 | taken out | what failed |
 |---|---|
@@ -112,6 +120,9 @@ they were, and each of the thirty-eight was found:
 | the field's own button hidden while it is empty | the field to look in says so whole, on the smallest phone |
 | how many are in sight, for the size of the dots | four in sight have large ones |
 | the room for the buttons at a map's right | with all forty in sight, none is under a button |
+| what is between the buttons letting a press through | at the end of their second line a press is not theirs |
+| a window's room at the top, as high as the buttons there; at the right | a window opened from each corner is under none of them |
+| the look at whether a row's focus is seen | the dot of the row the keyboard is at is larger, and no other |
 
 Eight of them got away at first -- the crowd, the names on dots, Google's buttons giving way, the day
 of the week, the logo, the buttons that come late, the field and how many are in sight -- and the

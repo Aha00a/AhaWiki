@@ -599,6 +599,7 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .placeOpen {
 .AhaWiki .interpreterMap .map .mapOver {
   display: flex;
   margin: 10px 0 0 10px;
+  pointer-events: none;
   font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-size: 14px;
 }
@@ -622,6 +623,7 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .placeOpen {
   cursor: pointer;
   border: 0;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
 }
 .AhaWiki .interpreterMap .map .mapOver > button > small {
   font-size: 0.86em;

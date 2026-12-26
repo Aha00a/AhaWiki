@@ -403,8 +403,10 @@
             } else showList();
         }
 
+        const edge = 50;                // the buttons at a map's top and at its right are 40px, and 10 from its edge
+
         /** Shows these places, all of them, and none under a button. At first the map may go on under the window's edge, and they do not. */
-        const clear = 66;               // the buttons at the top and at the right are 40px and 10 from the edge; and half a dot
+        const clear = edge + 16;        // and half a dot
         function fit(which, margin = 40) {
             const { width, height } = size();
             if (!which.length || !width) return;
@@ -536,26 +538,29 @@
             map.setOptions(googleButtons());
             if (!place) return;
             const { width, height } = size(), tight = isSmall(), opened = popupOf(place), dot = pins.dot(place);
+            // On a map that is not small the buttons stay, over whatever is on it, and a window is clear of them: under
+            // those at the top, where the parts of the country take a line or two, and beside those at the right.
+            const top = tight ? 0 : Math.max(edge, $('.mapAreas').getBoundingClientRect().bottom - frame().getBoundingClientRect().top + 6);
+            const right = tight ? 0 : edge;
             // What a window can take of the map's height: over the dot there are its edge and its arrow, and under
             // it the dot's name, but for a small map's.
-            opened.style.setProperty('--room', Math.max(160, height - dot * 1.2 - (tight ? 48 : 76)) + 'px');
+            opened.style.setProperty('--room', Math.max(160, height - dot * 1.2 - (tight ? 48 : 76 + top)) + 'px');
             popup.append(opened);
             api.OverlayView.preventMapHitsAndGesturesFrom(opened);
             Object.assign(place, projection.fromLatLngToDivPixel(place.latLng));
             placePopup();
             // Into sight, with room for what has opened over it. The list stays as the reader has it.
             const at = projection.fromLatLngToContainerPixel(place.latLng);
-            // On a map with buttons at its top, under them.
-            const tall = opened.offsetHeight + dot / 2 + 20 + (tight ? 0 : 50), half = opened.offsetWidth / 2 + 4, low = dot * .7 + (tight ? 4 : 28);
-            const across = at.x < half ? at.x - half : at.x > width - half ? at.x - width + half : 0;
+            const tall = opened.offsetHeight + dot / 2 + 20 + top, half = opened.offsetWidth / 2 + 4, low = dot * .7 + (tight ? 4 : 28);
+            const across = at.x < half ? at.x - half : at.x > width - right - half ? at.x - width + right + half : 0;
             const down = at.y > height - low ? at.y - height + low : at.y < tall ? at.y - Math.min(tall, height - low) : 0;
             if (across || down) {
                 mover = 'pick';
                 map.panBy(across, down);
             }
             // The map itself, where it does not stay in the window: on a phone on its side.
-            const { top, bottom } = canvas.getBoundingClientRect();
-            if (bottom < 100 || top > window.innerHeight - 100) canvas.scrollIntoView({ block: 'nearest' });
+            const shown = canvas.getBoundingClientRect();
+            if (shown.bottom < 100 || shown.top > window.innerHeight - 100) canvas.scrollIntoView({ block: 'nearest' });
             if (byKey) opened.querySelector('.popupClose').focus({ preventScroll: true });
         }
         function close() {
@@ -803,7 +808,8 @@
         const placeAt = (e) => { const card = e.target.closest('.mapPlace'); return card ? places[card.dataset.i] : null; };
         list.addEventListener('pointerover', (e) => point(placeAt(e)));
         list.addEventListener('pointerleave', () => point(null));
-        list.addEventListener('focusin', (e) => point(placeAt(e)));
+        // Where the keyboard is. A window closed with the mouse gives its row the focus too, and its dot is not to stay as one pointed at.
+        list.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) point(placeAt(e)); });
         list.addEventListener('focusout', () => point(null));
         list.addEventListener('click', (e) => {
             const place = placeAt(e);

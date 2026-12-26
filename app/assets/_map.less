@@ -461,6 +461,9 @@ td .interpreterMapBox {
 	.map .mapOver {
 		display: flex;
 		margin: 10px 0 0 10px;
+		// Between the buttons are the map and what is on it: their box took the presses meant for those,
+		// the button that closes a place's window among them.
+		pointer-events: none;
 		// Google's rule for all that is on its map is 11px Arial.
 		.defaultFont();
 		font-size: 14px;
@@ -468,6 +471,7 @@ td .interpreterMapBox {
 			.mapButton();
 			border: 0;
 			box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+			pointer-events: auto;
 		}
 		> .mapNear {
 			height: 40px;

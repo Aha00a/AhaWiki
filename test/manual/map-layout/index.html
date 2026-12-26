@@ -81,7 +81,7 @@ async function open(width, height, query = '') {
         $$: (selector) => [...frame.contentDocument.querySelectorAll(selector)],
         box: (selector) => frame.contentDocument.querySelector(selector).getBoundingClientRect(),
         async press(target) { (typeof target === 'string' ? w.$(target) : target).click(); await wait(120); await w.still(); },
-        /** A dot that grows or shrinks has come to its size: on a slow machine that is later than its .12s. */
+        /** What was growing or shrinking has its size: on a slow machine that is later than the .12s it takes. */
         still: () => Promise.all(w.doc.getAnimations().filter((a) => a instanceof w.win.CSSTransition).map((a) => a.finished.catch(() => {}))),
         button: (group, text) => w.$$(`${group} button`).find((b) => b.textContent.trim().startsWith(text)),
         async write(text) {
@@ -233,27 +233,68 @@ async function over(w, stays) {
 }
 
 /** Every place's window: whole, on the map, and with no scrolling in it. */
+/** What is wrong with the window that is open, of the place or the corner named: each kind of fault is a list. */
+const faults = () => ({ outside: [], cut: [], covered: [], dead: [] });
+function amiss(w, found, name) {
+    const opened = w.box('.popupBox'), map = w.box('.map'), text = w.$('.popupText'), read = text.getBoundingClientRect();
+    if (opened.top < map.top || opened.left < map.left || opened.right > map.right || opened.bottom > map.bottom) found.outside.push(name);
+    if (text.scrollHeight > text.clientHeight + 1) found.cut.push(`${name} ${text.scrollHeight - text.clientHeight}px`);
+    // Google draws its buttons, and the wiki's among them, over whatever is on the map.
+    const over = w.$$('.map .gm-own, .map .mapOver > *').find((button) => button.getClientRects().length && crossing(opened, button.getBoundingClientRect()));
+    if (over) found.covered.push(`${name} by ${over.title || over.textContent.trim()}`);
+    // And the box the buttons are in, of which nothing is to be seen.
+    for (const e of w.$$('.popupBox a, .popupBox button')) {
+        const { left, top, width, height } = e.getClientRects()[0], x = left + width / 2, y = top + height / 2, hit = w.doc.elementFromPoint(x, y);
+        if (text.contains(e) && (y < read.top || y > read.bottom)) continue;
+        if (!hit || !e.contains(hit)) found.dead.push(`${name}: ${e.className || e.textContent.trim()} under ${hit ? hit.className || hit.tagName : 'nothing'}`);
+    }
+}
+
 async function windows(w) {
     if (w.$('.mapBeyond')) await w.press('.mapBeyond');
     const on = standing(w).map((e) => e.getBoundingClientRect());
     const hidden = w.pins().filter((pin) => { const { left, top, width } = pin.firstElementChild.getBoundingClientRect(), x = left + width / 2, y = top + width / 2; return on.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom); });
     check(w.pins().length === 40 && hidden.length === 0, `${w.name}: with all 40 in sight, none is under a button`, hidden.map(nameOfPin).join(', '));
-    const outside = [], cut = [], covered = [];
+    const found = faults(), { outside, cut, covered, dead } = found;
+    w.$('.mapArea').scrollIntoView({ block: 'nearest' });
     for (const card of w.$$('.mapList > .mapPlace')) {
         card.querySelector('.placeFacts').dispatchEvent(new w.win.MouseEvent('click', { bubbles: true, detail: 1 }));
         await wait(0);
-        const opened = w.box('.popupBox'), map = w.box('.map'), text = w.$('.popupText');
-        if (opened.top < map.top || opened.left < map.left || opened.right > map.right || opened.bottom > map.bottom) outside.push(nameOf(card));
-        if (text.scrollHeight > text.clientHeight + 1) cut.push(`${nameOf(card)} ${text.scrollHeight - text.clientHeight}px`);
-        // Google draws its buttons, and the wiki's among them, over whatever is on the map.
-        const over = w.$$('.map .gm-own, .map .mapOver > *').find((button) => button.getClientRects().length && crossing(opened, button.getBoundingClientRect()));
-        if (over) covered.push(`${nameOf(card)} by ${over.title || over.textContent.trim()}`);
+        amiss(w, found, nameOf(card));
     }
+    await w.scrollTo(0);
     check(outside.length === 0, `${w.name}: the window over each of the 40 dots is on the map, whole`, outside.join(', '));
     check(covered.length === 0, `${w.name}: and under none of the buttons`, `${covered.length}: ${covered.slice(0, 4).join('; ')}`);
+    check(dead.length === 0, `${w.name}: and every link and button in it can be pressed`, `${dead.length}: ${dead.slice(0, 4).join('; ')}`);
     // On the smallest phone the one with the most to say has a line or two more than there is room for, and scrolls.
     check(cut.length <= (w.height < 600 && w.box('.map').width < 320 ? 1 : 0), `${w.name}: and what it says is in it, with nothing to scroll`, cut.join(', '));
 }
+
+/** The window of a place whose dot is in each corner of the map, on a map with as many parts of the country as take two lines. */
+const inTheCorners = (...sizes) => async function theWindowsInTheCorners() {
+    for (const [width, height] of sizes) {
+        const w = await open(width, height), map = w.win.StandInMaps[0], found = faults();
+        const pin = w.$$('.mapPin').find((one) => nameOfPin(one) === '라온 돈까스집');
+        w.$('.mapAreas').style.maxWidth = '260px';
+        w.$('.mapArea').scrollIntoView({ block: 'nearest' });
+        await wait(60);
+        const { right, bottom } = w.box('.mapAreas'), between = w.doc.elementFromPoint(right - 8, bottom - 8);
+        check(between && !between.closest('.mapOver'), `${w.name}: at the end of the buttons' second line a press is not theirs`, between ? between.className : 'nothing there');
+        const at = w.box('.map'), far = [at.width - 20, at.height - 20];
+        for (const [corner, x, y] of [['top left', 20, 20], ['top right', far[0], 20], ['bottom left', 20, far[1]], ['bottom right', ...far]]) {
+            const dot = pin.firstElementChild.getBoundingClientRect();
+            map.panBy(dot.left + dot.width / 2 - at.left - x, dot.top + dot.height / 2 - at.top - y);
+            await wait(40);
+            pin.click();
+            await wait(40);
+            amiss(w, found, corner);
+            await w.press('.popupClose');
+        }
+        check(w.$('.mapAreas').offsetHeight > 70 && Object.values(found).every((names) => names.length === 0),
+            `${w.name}: opened from each corner of a map with two lines of buttons, a window is whole, under none of them, and all in it can be pressed`, JSON.stringify(found));
+        w.close();
+    }
+};
 
 const besideIt = (...sizes) => async function theListBeside() {
     for (const [width, height] of sizes) {
@@ -277,6 +318,9 @@ const underIt = (...sizes) => async function theListUnder() {
         await windows(w);
         // On a small map the buttons went for the window, and are back.
         await w.press('.popupClose');
+        // As a mouse leaves it. Pressed by a script, as by a key, it gives its row a focus that is seen, and the row's dot is larger.
+        w.doc.activeElement.blur();
+        await w.still();
         namesApart(w, 'its last window closed, ');
         await w.press(w.$('.mapViews').lastElementChild);
         fields('table');
@@ -440,6 +484,16 @@ async function aPlace() {
     check(w.doc.activeElement === w.$('.popupClose'), 'opened by the keyboard, the window has it');
     w.doc.activeElement.dispatchEvent(new w.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     check(!w.$('.popupBox') && w.doc.activeElement === badge, 'and Escape closes it and gives it back to the list');
+    // Whether a focus is seen is the browser's to say -- after a mouse it is not -- and no script presses as a mouse does: the row says it here.
+    const largerWhen = (seen) => {
+        badge.matches = () => seen;
+        badge.dispatchEvent(new w.win.FocusEvent('focusin', { bubbles: true }));
+        const larger = pinOf(name).classList.contains('hot');
+        badge.dispatchEvent(new w.win.FocusEvent('focusout', { bubbles: true }));
+        delete badge.matches;
+        return larger;
+    };
+    check(largerWhen(true) && !largerWhen(false), 'the dot of the row the keyboard is at is larger, and not of one that has the focus from a mouse');
 
     // A page's rating, set from here (AhaWiki.Rating.js; test/manual/rating-edit/ is of its field).
     await w.press(badge);
@@ -545,7 +599,7 @@ async function otherPlaces() {
         run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap),
         // The third, a narrow column of a high screen, has its easternmost places by the buttons at the map's right.
         run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs),
-        run(underIt([320, 568, false], [844, 390, false]), aLowWindow, whatIsAskedFor, otherPlaces),
+        run(underIt([320, 568, false], [844, 390, false]), aLowWindow, whatIsAskedFor, otherPlaces, inTheCorners([1280, 860], [768, 1024])),
     ]);
     document.getElementById('windows').replaceChildren();
     await run(aPlace);

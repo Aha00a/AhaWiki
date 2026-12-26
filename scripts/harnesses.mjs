@@ -115,6 +115,9 @@ try {
     domains: ['Page', 'Runtime', 'Network'],
     flags: ['--disable-popup-blocking'],
   });
+  // The page has the focus, as the one in front of a reader has. Headless, Chrome gives it none on
+  // Windows and gives it on CI's Linux, and what a script does on `focusin` is seen only there.
+  await browser.send('Emulation.setFocusEmulationEnabled', { enabled: true });
 } catch (e) {
   server.close();
   cannotRun(`Could not start Chrome: ${e.message}`);
