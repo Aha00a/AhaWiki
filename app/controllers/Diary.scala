@@ -48,11 +48,12 @@ class Diary @Inject()(implicit val
       val latestPage = models.tables.Page.selectLastRevision(name)
       val (latestText: String, latestRevision: Long) = latestPage.map(w => (w.content, w.revision)).getOrElse(("", 0L))
       val permission: WikiPermission = WikiPermission()
-      val body =
+      val body = PageLogic.withoutControlCharacters(
         if (latestText == "")
           s"[[DayHeader]]\n * $q"
         else
           s"$latestText\n * $q"
+      )
       // HTML the page did not have, from someone the site's permissions do not name (RawHtml).
       lazy val refusal = RawHtml.refusal(name, latestPage.map(_.content), body)
       // A missing page is a creation and needs Create, as it does everywhere else. Until

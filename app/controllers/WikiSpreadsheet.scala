@@ -71,7 +71,7 @@ class WikiSpreadsheet @Inject()(
             }
             // Case 1: embedded [[[#!Map url sheetName\ncontent]]] form
             val updatedBodyContent = WikiSpreadsheet.syncEmbeddedBlocks(pageContent.content, url, sheetName, fetchTsv)
-            val newPageBody = if (updatedBodyContent != pageContent.content) {
+            val newPageBody = PageLogic.withoutControlCharacters(if (updatedBodyContent != pageContent.content) {
               // embedded form updated — reconstruct full page preserving page-level directives
               if (pageContent.directives.isEmpty) updatedBodyContent
               else pageContent.directives.map("#!" + _).mkString("\n") + "\n" + updatedBodyContent
@@ -86,7 +86,7 @@ class WikiSpreadsheet @Inject()(
               }
             } else {
               page.content
-            }
+            })
             // A sheet is text from wherever its owner shares it from: a cell can close the block
             // and open another. HTML the page did not have, from someone the site's permissions do
             // not name, is refused here as from the editor (RawHtml).

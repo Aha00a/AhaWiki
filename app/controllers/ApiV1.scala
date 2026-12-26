@@ -374,7 +374,7 @@ class ApiV1 @Inject()(
         case Some(body) =>
           val name = decodePageName(nameEncoded)
           val revisionOpt = (body \ "revision").asOpt[Long]
-          val textOpt = (body \ "text").asOpt[String]
+          val textOpt = (body \ "text").asOpt[String].map(PageLogic.withoutControlCharacters)
           val comment = (body \ "comment").asOpt[String].getOrElse("")
           val isMinorEdit = (body \ "minorEdit").asOpt[Boolean].getOrElse(false)
 

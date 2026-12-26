@@ -202,6 +202,11 @@ class RawHtmlSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterA
       "[[Html]] in a quote" -> "plain text\n[[[#!Quote\n[[Html(<img src=x onerror=pwn6()>)]]\n]]]",
       "[[Html]] in a table" -> "plain text\n[[[#!Table tsv\n[[Html(<img src=x onerror=pwn7()>)]]\tb\n]]]",
       "[[Html]] in a paper" -> "plain text\n[[[#!Paper\nbody [[Html(<img src=x onerror=pwn8()>)]]\n]]]",
+      // Control characters are taken out of what is saved (PageLogic.withoutControlCharacters), and
+      // each of these is one of the three without its own.
+      "[[Html]] behind a control character" -> "plain text\n[[Ht\u0001ml(<img src=x onerror=pwn90()>)]]",
+      "#!Html behind a control character" -> "plain text\n[[[#!Ht\u007fml\n<img src=x onerror=pwn91()>\n]]]",
+      "#!Markdown behind a control character" -> "plain text\n[[\u001d[#!Markdown\n<img src=x onerror=pwn92()>\n]]]",
     )
 
     for ((label, text) <- additions) {
@@ -219,10 +224,12 @@ class RawHtmlSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterA
     }
 
     "be refused from the editor too, and say why" in {
-      val result = webSave("stranger", "Plain", "plain text\n[[Html(<img src=x onerror=pwn9()>)]]")
-      status(result) mustBe FORBIDDEN
-      contentAsString(result) must include("[[Html]]")
-      latest("Plain").map(_.content) mustBe Some("plain text")
+      for (macroName <- Seq("Html", "Ht\u0001ml")) {
+        val result = webSave("stranger", "Plain", s"plain text\n[[$macroName(<img src=x onerror=pwn9()>)]]")
+        status(result) mustBe FORBIDDEN
+        contentAsString(result) must include("[[Html]]")
+        latest("Plain").map(_.content) mustBe Some("plain text")
+      }
     }
 
     "be refused when it makes a page that has some" in {
@@ -231,9 +238,11 @@ class RawHtmlSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterA
     }
 
     "be refused from the diary" in {
-      val result = route(app, as("stranger")(POST, "/diary").withFormUrlEncodedBody("q" -> "[[Html(<img src=x onerror=pwn11()>)]]")).get
-      status(result) mustBe SEE_OTHER
-      latest(java.time.LocalDate.now().toString) mustBe None
+      for (macroName <- Seq("Html", "Ht\u0001ml")) {
+        val result = route(app, as("stranger")(POST, "/diary").withFormUrlEncodedBody("q" -> s"[[$macroName(<img src=x onerror=pwn11()>)]]")).get
+        status(result) mustBe SEE_OTHER
+        latest(java.time.LocalDate.now().toString) mustBe None
+      }
     }
 
     "go through when it changes the words around the owner's HTML, moves it, or takes it out" in {
@@ -252,6 +261,12 @@ class RawHtmlSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterA
       status(apiSave("stranger", "OwnersHtml", ownersHtml.replace("<b class=\"owner\">", "<b class=\"owner\" onclick=\"pwn12()\">"))) mustBe FORBIDDEN
       status(apiSave("stranger", "OwnersHtml", ownersHtml + "\n[[Html(<b class=\"owner\">owner</b>)]]")) mustBe FORBIDDEN
       latest("OwnersHtml").map(_.content) mustBe Some(ownersHtml)
+    }
+
+    "change nothing when all it adds is a control character" in {
+      status(apiSave("stranger", "Plain", "plain\u001d text")) mustBe BAD_REQUEST
+      status(webSave("stranger", "Plain", "plain text\u0008")) mustBe BAD_REQUEST
+      latest("Plain").map(_.revision) mustBe Some(1)
     }
 
     "go through when it includes the owner's page: that HTML is the owner's" in {

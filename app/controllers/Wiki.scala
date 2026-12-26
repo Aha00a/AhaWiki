@@ -576,14 +576,14 @@ controllerComponents: ControllerComponents,
         } else if (revision != latestRevision) {
           Conflict("revision != latestRevision")
         } else {
-          val mergedBodyEither = (partialLineStart, partialLineEnd) match {
+          val mergedBodyEither = ((partialLineStart, partialLineEnd) match {
             case (Some(lineStart), Some(lineEnd)) =>
               mergePartialBody(latestText, body, lineStart, lineEnd)
             case (None, None) =>
               Right(body)
             case _ =>
               Left("partial line range mismatch")
-          }
+          }).map(PageLogic.withoutControlCharacters)
           // HTML the page did not have, from someone the site's permissions do not name (RawHtml).
           lazy val refusal = mergedBodyEither.toOption.filter(_ != latestText)
             .flatMap(body => RawHtml.refusal(name, latestPage.map(_.content), body))
