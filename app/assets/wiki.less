@@ -761,6 +761,14 @@
 				text-align: left;
 				background: var(--color-table-header-bg);
 			}
+			// A group's heading is a tbody of its own over the group's (InterpreterQuery.renderTable),
+			// and the filter leaves it alone. With every row under it filtered out it stood over
+			// nothing, one heading under another; it goes with them. By its class, not by the
+			// tr.queryGroup in it: a page drawn before 2026-12-26 has headings and rows in one tbody,
+			// and all of that would go. test/manual/table-data-bars/ filters such a table.
+			tbody.tablesorter-infoOnly:not(:has(+ tbody > tr:not(.filtered))) {
+				display: none;
+			}
 			h4.queryGroup {
 				margin: 12px 0 2px;
 			}

@@ -180,6 +180,28 @@ object InterpreterQuery extends TraitInterpreter {
     if (prop == PageRating.RatingValue) s"""<th class="ratingHeading" title="$prop" aria-label="$prop">★</th>"""
     else s"<th>${prop.escapeHtml()}</th>"
 
+  /**
+   * The rows as a view writes them: all as one `body`, or with `group` a body for each group under
+   * its `title`, which is handed the value the group's pages share -- a link, as any value is -- or a
+   * dash for the pages without one.
+   */
+  private def inGroups(spec: QueryEngine.Spec, rows: Seq[Row])(title: String => String)(body: Seq[Row] => String)(implicit wikiContext: ContextWikiPage): String =
+    spec.group match {
+      case None => body(rows)
+      case Some(prop) => QueryEngine.groups(rows, prop).map { case (group, inGroup) =>
+        title(group.map(value(prop, _)).getOrElse("—")) + body(inGroup)
+      }.mkString
+    }
+
+  /**
+   * With `group`, each group's rows are a tbody of their own, under the group's heading in another.
+   * tablesorter sorts every tbody by itself and neither sorts nor filters one of the class
+   * `tablesorter-infoOnly` (its cssInfoBlock), so a click on a column's heading sorts inside each
+   * group. Until 2026-12-26 headings and rows were one tbody and the first click scattered them: a
+   * writer's books, grouped by their series, were sorted by date with the series' names all at the
+   * bottom. The stylesheet hides a heading when the filter has hidden every row under it (wiki.less).
+   * test/manual/table-data-bars/ clicks and filters such a table.
+   */
   private def renderTable(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
     val head = ("Name" +: spec.show).map(heading).mkString
     val columns = 1 + spec.show.size
@@ -189,50 +211,22 @@ object InterpreterQuery extends TraitInterpreter {
     // Not tablesorter's own data-sortlist: that sorts again in the browser, which orders a
     // missing value, a date and Hangul otherwise than QueryEngine does.
     val sorted = spec.sortedColumn.map { case (i, descending) => s""" data-sorted-column="$i" data-sorted-order="${if (descending) 1 else 0}"""" }.getOrElse("")
-    val sb = new StringBuilder
-    sb.append(s"""<table class="wikiTableSimple tablesorter"$sorted><thead><tr>$head</tr>${TablesorterMarkup.filterRowPlaceholder(columns)}</thead><tbody>""")
-    var previousGroup: Option[Option[String]] = None
-    rows.foreach { row =>
-      spec.group.foreach { prop =>
-        val group = row.first(prop)
-        if (!previousGroup.contains(group)) {
-          sb.append(s"""<tr class="queryGroup"><th colspan="$columns">${group.map(g => value(prop, g)).getOrElse("—")}</th></tr>""")
-          previousGroup = Some(group)
-        }
-      }
-      sb.append("<tr><td><strong>").append(link(row.page)).append("</strong></td>")
-      spec.show.foreach(prop => sb.append(td(row, prop, rateable)))
-      sb.append("</tr>")
-    }
-    sb.append("</tbody></table>").result()
+    val bodies = inGroups(spec, rows)(name =>
+      s"""<tbody class="tablesorter-infoOnly"><tr class="queryGroup"><th colspan="$columns">$name</th></tr></tbody>"""
+    )(_.map(row =>
+      s"<tr><td><strong>${link(row.page)}</strong></td>${spec.show.map(td(row, _, rateable)).mkString}</tr>"
+    ).mkString("<tbody>", "", "</tbody>"))
+    s"""<table class="wikiTableSimple tablesorter"$sorted><thead><tr>$head</tr>${TablesorterMarkup.filterRowPlaceholder(columns)}</thead>$bodies</table>"""
   }
 
-  private def renderList(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String = {
-    val sb = new StringBuilder
-    var previousGroup: Option[Option[String]] = None
-    var open = false
-    rows.foreach { row =>
-      spec.group.foreach { prop =>
-        val group = row.first(prop)
-        if (!previousGroup.contains(group)) {
-          if (open) sb.append("</ul>")
-          sb.append(s"""<h4 class="queryGroup">${group.map(g => value(prop, g)).getOrElse("—")}</h4><ul>""")
-          open = true
-          previousGroup = Some(group)
-        }
-      }
-      if (!open) { sb.append("<ul>"); open = true }
+  private def renderList(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String =
+    inGroups(spec, rows)(name => s"""<h4 class="queryGroup">$name</h4>""")(_.map { row =>
       val extra = spec.show.flatMap { prop =>
         val values = cell(row, prop, rateable, lineBreak = " / ")
         if (values.isEmpty) None else Some(s"""<span class="queryProp">${prop.escapeHtml()}</span> $values""")
       }
-      sb.append("<li>").append(link(row.page))
-      if (extra.nonEmpty) sb.append(" — ").append(extra.mkString(" · "))
-      sb.append("</li>")
-    }
-    if (open) sb.append("</ul>")
-    sb.result()
-  }
+      s"<li>${link(row.page)}${if (extra.isEmpty) "" else extra.mkString(" — ", " · ", "")}</li>"
+    }.mkString("<ul>", "", "</ul>"))
 
   private val WebAddress = """(?i)^https?://\S+$""".limited
   private val Keywords = "keywords"

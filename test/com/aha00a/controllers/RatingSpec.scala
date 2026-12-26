@@ -23,6 +23,7 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 
 import scala.concurrent.Future
+import scala.jdk.CollectionConverters._
 
 /**
  * A rating set from where it is shown: `POST /actions/rating`, and the button that sends it.
@@ -304,6 +305,42 @@ class RatingSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAl
       cells("EveryKind", "Rated").get(1).text mustBe "Movie, Rating"
       cells("EveryKind", "Rated").get(1).hasClass("several") mustBe true
       cells("EveryKind", "Notes").get(1).text mustBe "Article"
+    }
+  }
+
+  // As above, this site has the rows for it. The browser sorts and filters the table, and what it
+  // does with these tbodies is test/manual/table-data-bars/'s: headings and pages were one tbody
+  // until 2026-12-26, and a click on a column's heading scattered the groups.
+  "a #!Query with groups" should {
+    def drawn(name: String, lines: String) = {
+      put(name, s"= $name\n[[[#!Query Movie\n$lines\n]]]\n")
+      put("Rated", rated)
+      val result = route(app, anonymous(GET, s"/w/$name")).get
+      status(result) mustBe OK
+      Jsoup.parse(contentAsString(result)).select(".InterpreterQuery")
+    }
+
+    "have each group's pages in a tbody of their own, under its heading in one that is not sorted" in {
+      val table = drawn("Grouped", "show\tactor\ngroup\tdatePublished").select("table")
+      val bodies = table.select("tbody")
+      bodies.eachText().toArray.toSeq mustBe Seq("2019-05-30", "Rated An Actor", "—", "Film An Actor, Another Actor")
+      // tablesorter's own name for a tbody it leaves where it is.
+      bodies.asScala.map(_.className).toSeq mustBe Seq("tablesorter-infoOnly", "", "tablesorter-infoOnly", "")
+      table.select("tbody.tablesorter-infoOnly > tr.queryGroup > th").eachAttr("colspan").toArray.toSeq mustBe Seq("2", "2")
+      // By name inside each, for the column to be marked.
+      table.attr("data-sorted-column") mustBe "0"
+      table.attr("data-sorted-order") mustBe "0"
+    }
+
+    "have each group's pages in a list of their own, in the list view" in {
+      val query = drawn("GroupedList", "group\tdatePublished\nview\tlist")
+      query.select("h4.queryGroup, ul").asScala.map(e => e.tagName -> e.text).toSeq mustBe
+        Seq("h4" -> "2019-05-30", "ul" -> "Rated", "h4" -> "—", "ul" -> "Film")
+    }
+
+    "be one tbody and one list without them" in {
+      drawn("Ungrouped", "show\tactor").select("tbody").eachText().toArray.toSeq mustBe Seq("Film An Actor, Another Actor Rated An Actor")
+      drawn("UngroupedList", "view\tlist").select("ul").eachText().toArray.toSeq mustBe Seq("Film Rated")
     }
   }
 

@@ -47,10 +47,16 @@
         // knows only the sorts it did itself, so it is told this one without sorting again: the
         // column is marked, and its first click turns the order round. Call it once the table is
         // set up. Until 2026-12-20 no column of a query's table was marked.
+        //
+        // Told by updateHeaderSortCount, which is how tablesorter tells itself, and not by setting
+        // its sortList: a click takes the order after the one it counts for the column, and only
+        // that sets the count. Until 2026-12-26 the list alone was set, so a column that came sorted
+        // upwards -- a table without a `sort` line comes so by name -- was sorted upwards once more
+        // by its first click, and nothing was seen to happen.
         markServerSort: function (table) {
             var config = table.config;
             if (!config || !table.hasAttribute('data-sorted-column')) return;
-            config.sortList = [[+table.getAttribute('data-sorted-column'), +table.getAttribute('data-sorted-order')]];
+            $.tablesorter.updateHeaderSortCount(config, [[+table.getAttribute('data-sorted-column'), +table.getAttribute('data-sorted-order')]]);
             $.tablesorter.setHeadersCss(config);
         }
     };

@@ -109,19 +109,36 @@ if (!new URLSearchParams(location.search).has('unescaped')) document.write('<scr
 <tr><td><strong>A</strong></td><td>9.0</td><td>1980-05-18</td></tr>
 <tr><td><strong>B</strong></td><td>7.5</td><td>1979-12-12</td></tr></tbody></table>
 
+<h2>A #!Query table with groups</h2>
+<p>What InterpreterQuery writes for `group isPartOf` and `sort datePublished`: each group's works are a body of their own, under the group's heading in another. A click on a heading sorts inside each group, and a filter that leaves a group no work takes its heading away too.</p>
+<div class="InterpreterQuery"><table id="grouped" class="wikiTableSimple tablesorter" data-sorted-column="2" data-sorted-order="0"><thead><tr><th>Name</th><th class="ratingHeading" title="ratingValue" aria-label="ratingValue">★</th><th>datePublished</th></tr><tr class="tablesorter-filter-row filterRowPlaceholder" aria-hidden="true"><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td></tr></thead>
+<tbody class="tablesorter-infoOnly"><tr class="queryGroup"><th colspan="3">Moon</th></tr></tbody><tbody><tr><td><strong>C</strong></td><td>8.0</td><td>1999-05-03</td></tr>
+<tr><td><strong>A</strong></td><td>9.0</td><td>2001-07-09</td></tr>
+<tr><td><strong>B</strong></td><td>7.5</td><td>2004-11-20</td></tr></tbody>
+<tbody class="tablesorter-infoOnly"><tr class="queryGroup"><th colspan="3">Sun</th></tr></tbody><tbody><tr><td><strong>E</strong></td><td>6.0</td><td>1998-02-01</td></tr>
+<tr><td><strong>D</strong></td><td>8.5</td><td>2003-03-15</td></tr></tbody>
+<tbody class="tablesorter-infoOnly"><tr class="queryGroup"><th colspan="3">—</th></tr></tbody><tbody><tr><td><strong>G</strong></td><td>7.0</td><td>2000-10-10</td></tr>
+<tr><td><strong>F</strong></td><td></td><td></td></tr></tbody></table></div>
+
 </div>
 </div>
 </div>
 <pre id="result">running…</pre>
 <script>
 const text = td => td.textContent.trim();
-// The filter widget hides a row with a class, not an inline style.
-const column = (table, index) => [...table.tBodies[0].rows].filter(tr => getComputedStyle(tr).display !== 'none').map(tr => text(tr.cells[index]));
+// The rows in sight, of every body the table has. The filter widget hides a row with a class, not
+// an inline style, and a group's heading goes with its whole body: neither has a box then.
+const column = (table, index) => [...table.tBodies].flatMap(body => [...body.rows]).filter(tr => tr.getClientRects().length).map(tr => text(tr.cells[index]));
 
 // The sort and the filter both finish later than the call that asks for them.
 const sort = (table, index, direction) => new Promise(resolve => {
     $(table).one('sortEnd', () => resolve());
     $(table).trigger('sorton', [[[index, direction]]]);
+});
+// As a click on the heading does: a column not sorted upwards first, a sorted one the other way.
+const press = th => new Promise(resolve => {
+    $(th).closest('table').one('sortEnd', () => resolve());
+    $(th).trigger('sort');
 });
 const filter = (table, filters) => new Promise(resolve => {
     $(table).one('filterEnd', () => resolve());
@@ -148,6 +165,13 @@ async function check() {
     // AhaWiki.Tablesorter.js, so it does the same here by hand, without the file.
     // ?noplaceholder takes the server's row away first, as a page was until 2026-12-21, to see the first check fail.
     if (new URLSearchParams(location.search).has('noplaceholder')) $('tr.filterRowPlaceholder').remove();
+    // ?onebody puts the grouped table's headings and works into one body, as a #!Query table had
+    // them until 2026-12-26, to see the checks of the groups fail.
+    if (new URLSearchParams(location.search).has('onebody')) {
+        const [first, ...rest] = document.getElementById('grouped').tBodies;
+        first.classList.remove('tablesorter-infoOnly');
+        for (const body of rest) { first.append(...body.rows); body.remove(); }
+    }
     const bodyTops = () => $('.tablesorter').get().map(table => table.tBodies[0].getBoundingClientRect().top);
     const before = bodyTops();
     if (window.AhaWiki && window.AhaWiki.Tablesorter) window.AhaWiki.Tablesorter.setUp($('.tablesorter'));
@@ -332,9 +356,34 @@ async function check() {
     expect('query: a column not sorted shows both arrows', arrows(queryHeads[0]), [true, true]);
     expect('query: the downward column shows the lower one only', arrows(queryHeads[2]), [false, true]);
     expect('query: the two ways are told apart by colour too', getComputedStyle(queryHeads[2], '::after').borderTopColor !== getComputedStyle(queryHeads[0], '::after').borderTopColor, true);
-    await new Promise(resolve => { $(query).one('sortEnd', () => resolve()); $(queryHeads[2]).trigger('sort'); });
+    await press(queryHeads[2]);
     expect('query: its first click turns the order round', [state(queryHeads[2]), column(query, 0)], ['asc', ['B', 'A', 'C']]);
     expect('query: the upward column shows the upper one only', arrows(queryHeads[2]), [true, false]);
+
+    // Its groups. tablesorter sorts each body by itself and leaves a tablesorter-infoOnly one where
+    // it is. Until 2026-12-26 headings and works were one body, and a click scattered them: by name
+    // the headings stood among the works, by date all of them at the bottom, or at the top.
+    const grouped = document.getElementById('grouped');
+    if (window.AhaWiki.Tablesorter) window.AhaWiki.Tablesorter.markServerSort(grouped);
+    const groupedHeads = [...grouped.tHead.rows[0].cells];
+    expect('groups: the column each is sorted by is marked', groupedHeads.map(state), ['none', 'none', 'asc']);
+    await press(groupedHeads[2]);
+    expect('groups: a click turns the order round inside each, what has no date last', column(grouped, 0), ['Moon', 'B', 'A', 'C', 'Sun', 'D', 'E', '—', 'G', 'F']);
+    await press(groupedHeads[0]);
+    expect('groups: sorted by name inside each', column(grouped, 0), ['Moon', 'A', 'B', 'C', 'Sun', 'D', 'E', '—', 'F', 'G']);
+    // A rating set in the page, as AhaWiki.Rating.js tells the table of it: in the second group, for
+    // the table to have to find the cell's own body.
+    const rated = [...grouped.tBodies].flatMap(body => [...body.rows]).find(tr => text(tr.cells[0]) === 'E').cells[1];
+    rated.textContent = '9.5';
+    $(grouped).trigger('updateCell', [rated, false]);
+    await sort(grouped, 1, 1);
+    expect('groups: sorted by rating inside each, one of them set since', column(grouped, 0), ['Moon', 'A', 'C', 'B', 'Sun', 'E', 'D', '—', 'G', 'F']);
+    await filter(grouped, ['', '', '2003']);
+    expect('groups: a filter leaves the heading of the group it finds something in, and no other', column(grouped, 0), ['Sun', 'D']);
+    await filter(grouped, ['', '', '1890']);
+    expect('groups: and none when it finds nothing', column(grouped, 0), []);
+    await filter(grouped, ['', '', '']);
+    expect('groups: every one is back with the filter empty', column(grouped, 0), ['Moon', 'A', 'C', 'B', 'Sun', 'E', 'D', '—', 'G', 'F']);
 
     document.getElementById('result').textContent = withLastLine(out).join('\n');
     console.log(out.join('\n'));

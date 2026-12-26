@@ -31,6 +31,16 @@ argued from tablesorter's minified source when the numeric columns went in, by r
    sorted was the downward arrow alone, so every heading read as sorted downwards. `?unescaped`
    leaves the script out, and these fail with it.
 
+ * **A `#!Query` table with groups** (`InterpreterQuery.renderTable`) keeps them. Each group's rows
+   are a tbody of their own under its heading in another, which tablesorter leaves where it is: a
+   click on a column's heading sorts inside each group, also by a rating set since the table was
+   set up, and a filter that leaves a group no row takes its heading out of sight. Until 2026-12-26
+   headings and rows were one tbody, and the first click put the headings among the rows, or all
+   of them at the bottom. `?onebody` draws it so again, and five of its checks fail.
+   This table comes sorted upwards, which the one above does not, and its first check with a click
+   found a second fault that day: the first click on a column marked upwards sorted it upwards
+   again, and nothing was seen to happen.
+
  * **A drop-down whose choices the table gives itself** keeps them. A map's table is set up with
    `filter_functions` -- `>=9` for ratings, `<=100` for distances, and since 2026-12-22 a
    `#!Query` map's values one by one (`InterpreterQuery`, `view map`) -- and the drop-down source
@@ -74,6 +84,8 @@ python -m http.server 9998
 
 and open `http://localhost:9998/test/manual/table-data-bars/`. `.claude/launch.json` has this
 as `static`. `?theme=dark` draws the dark theme; nothing is stored.
+
+`?onebody` draws the table with groups as it was until 2026-12-26 (above).
 
 `?strip` takes `sorter-digit` off the headers and `data-text` off the placeholders before
 tablesorter starts. The parser, sort, placeholder and filter checks then fail, which shows they

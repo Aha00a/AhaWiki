@@ -174,6 +174,19 @@ class QueryEngineSpec extends AnyFreeSpec {
       val s = spec(Seq("group", "birthPlace"))
       assert(names(s) === Seq("Ada", "Grace", "Me", "NoDate").sortBy(n => (n match { case "Ada" => "London"; case "Grace" => "New York"; case "NoDate" => "Nowhere"; case _ => "~~" }, n)))
     }
+
+    // What a table and a list draw them from (InterpreterQuery.inGroups).
+    "gives each group's value and its rows, both in the order of the rows" in {
+      val works = Map(
+        "A" -> Map("series" -> Seq("Moon"), "date" -> Seq("2001")),
+        "B" -> Map("series" -> Seq("Sun"), "date" -> Seq("2000")),
+        "C" -> Map("series" -> Seq("Moon"), "date" -> Seq("1999")),
+        "D" -> Map("date" -> Seq("1998")),
+      )
+      val rows = QueryEngine.run(spec(Seq("group", "series"), Seq("sort", "date")), works, Some(works.keySet), today).rows
+      assert(QueryEngine.groups(rows, "series").map { case (group, inGroup) => group -> inGroup.map(_.page) } ===
+        Seq(Some("Moon") -> Seq("C", "A"), Some("Sun") -> Seq("B"), None -> Seq("D")))
+    }
   }
 
   "a date is grouped by its month and sorted by its day within the group" in {
@@ -287,8 +300,14 @@ class QueryEngineSpec extends AnyFreeSpec {
       assert(spec(Seq("show", "score"), Seq("sort", "birthDate")).sortedColumn === None)
     }
 
-    "is none with groups: the rows are ordered by group first" in {
-      assert(spec(Seq("show", "score"), Seq("sort", "score"), Seq("group", "birthPlace")).sortedColumn === None)
+    "is the order inside each group" in {
+      assert(spec(Seq("show", "score"), Seq("sort", "score", "desc"), Seq("group", "birthPlace")).sortedColumn === Some((1, true)))
+      assert(spec(Seq("show", "score"), Seq("group", "birthPlace")).sortedColumn === Some((0, false)))
+    }
+
+    "is none on a map with groups: they order its table's rows, and it draws none of them" in {
+      assert(spec(Seq("show", "score"), Seq("sort", "score"), Seq("group", "birthPlace"), Seq("view", "map")).sortedColumn === None)
+      assert(spec(Seq("show", "score"), Seq("sort", "score"), Seq("view", "map")).sortedColumn === Some((1, false)))
     }
   }
 

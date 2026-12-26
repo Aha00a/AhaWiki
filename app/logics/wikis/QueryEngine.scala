@@ -64,11 +64,13 @@ object QueryEngine {
 
     /**
      * The column of a table (the page's name, then `show`) the rows come sorted by, and whether
-     * downwards -- for the table to mark it. None when no column says the order: a sort by a
-     * property the table does not show, or groups, whose rows are ordered by group first.
+     * downwards -- for the table to mark it. With groups it is the order inside each, which is what
+     * a click on the column's heading makes too (InterpreterQuery.renderTable). None when no column
+     * says the order: a sort by a property the table does not show, or groups on a map, which put
+     * its table's rows in their order and are not drawn there.
      */
     def sortedColumn: Option[(Int, Boolean)] =
-      if (group.isDefined) None
+      if (group.isDefined && view == "map") None
       else sortBy match {
         case None => Some((0, false))
         case Some((prop, descending)) => show.indexOf(prop) match {
@@ -179,6 +181,15 @@ object QueryEngine {
         having.groupBy(_.first(prop).get).toSeq.sortBy(_._1).flatMap(_._2) ++ lacking
       case None => sorted
     }
+  }
+
+  /**
+   * The rows `run` gave back, group by group: the value each group's pages share -- None for the
+   * pages without one -- and those rows, in the order `run` has put both in.
+   */
+  def groups(rows: Seq[Row], prop: String): Seq[(Option[String], Seq[Row])] = {
+    val inGroup = rows.groupBy(_.first(prop))
+    rows.map(_.first(prop)).distinct.map(group => group -> inGroup(group))
   }
 
   /**

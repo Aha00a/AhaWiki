@@ -871,6 +871,9 @@
   text-align: left;
   background: var(--color-table-header-bg);
 }
+.AhaWiki .wikiContent div.InterpreterQuery tbody.tablesorter-infoOnly:not(:has( + tbody > tr:not(.filtered))) {
+  display: none;
+}
 .AhaWiki .wikiContent div.InterpreterQuery h4.queryGroup {
   margin: 12px 0 2px;
 }
@@ -1888,6 +1891,9 @@
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery tr.queryGroup th {
   text-align: left;
   background: var(--color-table-header-bg);
+}
+.AhaWiki .paperContent .page .pageContent div.InterpreterQuery tbody.tablesorter-infoOnly:not(:has( + tbody > tr:not(.filtered))) {
+  display: none;
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterQuery h4.queryGroup {
   margin: 12px 0 2px;
