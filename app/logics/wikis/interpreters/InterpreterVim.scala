@@ -10,6 +10,7 @@ import play.api.Logging
 import java.io.File
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
+import scala.annotation.tailrec
 import scala.io.Codec
 import scala.sys.process._
 import scala.util.control.NonFatal
@@ -99,7 +100,7 @@ object InterpreterVim extends TraitInterpreter with Logging {
       // freshly written Vim block did: a block already in the cache rendered, a new one 500'd.
       val cachedHtml = try {
         buildCacheEntry(cacheDir, cacheFileHtml, cacheFileHtmlRaw, md5, body, syntax, colorscheme)
-        Using(scala.io.Source.fromFile(cacheFileHtml))(_.mkString)
+        linked(Using(scala.io.Source.fromFile(cacheFileHtml))(_.mkString))
       } catch {
         case NonFatal(e) =>
           logger.error(s"Vim highlighting unavailable, falling back to plain text (md5=$md5, cacheDir=${cacheDir.getPath}): $e")
@@ -108,6 +109,85 @@ object InterpreterVim extends TraitInterpreter with Logging {
 
       s"""<div data-md5="$md5" data-delete="${controllers.routes.Dev.deleteVimCache(md5)}" class="class_$md5 Interpreter Vim vim notranslate" data-lang="$syntax">""" + cachedHtml + """</div>"""
     }
+  }
+
+  private val regexScheme = """https?://""".r
+  // `https://<your wiki>` and `http://$HOST/` in an example name none.
+  private val regexNamesAHost = """(?s)https?://[\p{L}\p{N}\[].*""".r
+  private val regexTag = """<[^>]*>""".r
+  private val regexSpan = """<span[^>]*>|</span>""".r
+
+  /**
+   * The highlighted block with its addresses as links: every one that names a host.
+   *
+   * 2html.vim makes links too, and they are taken out here. It looks for addresses after it has
+   * written the colours, and ends one at the first `<`. A colour is a tag: `http://127.0.0.1:9000`
+   * in a shell command, where numbers have a colour, came out as a link to `http://`, and a page's
+   * `/lib/1.8/lib.js` as one to `/lib/`. Here an address goes on over the tags.
+   *
+   * It is done when a block is read, not when it is cached: an entry lasts for as long as it is
+   * drawn, and those from before 2026-12-26 would keep the links Vim made.
+   */
+  def linked(html: String): String =
+    if (!html.contains("://")) html
+    else html.split("\n", -1).map(line => if (line.contains("://")) linkedLine(line.replaceAll("<a [^>]*>|</a>", "")) else line).mkString("\n")
+
+  // By the line: 2html.vim closes its spans at the end of each, and puts none inside another.
+  private def linkedLine(line: String): String = {
+    // The colour that is open after `html`, when `open` was before it.
+    def openAfter(open: String, html: String): String =
+      regexSpan.findAllIn(html).foldLeft(open)((_, tag) => if (tag == "</span>") "" else tag)
+
+    val out = new StringBuilder
+    var at = 0
+    var open = ""
+    for (scheme <- regexScheme.findAllMatchIn(line) if scheme.start >= at) {
+      val before = line.substring(at, scheme.start)
+      at = addressEnd(line, scheme.end)
+      val text = line.substring(scheme.start, at)
+      val address = regexTag.replaceAllIn(text, "")
+      val openBefore = openAfter(open, before)
+      open = openAfter(openBefore, text)
+      out ++= before
+      if (!regexNamesAHost.matches(address)) out ++= text
+      else if (address == text) out ++= s"""<a href="$address">$text</a>"""
+      else {
+        // The link holds whole colours: one that is open where it begins or ends is closed there
+        // and opened again on the other side.
+        if (openBefore.nonEmpty) out ++= "</span>"
+        out ++= s"""<a href="$address">$openBefore$text"""
+        out ++= (if (open.isEmpty) "</a>" else s"</span></a>$open")
+      }
+    }
+    out ++= line.substring(at)
+    out.toString.replaceAll("<span[^>]*></span>", "")
+  }
+
+  /** Where the address whose scheme ends at `from` ends, tags passed over. */
+  private def addressEnd(line: String, from: Int): Int = {
+    def ends(i: Int): Boolean = line.charAt(i) match {
+      case '"' | '\'' | '`' | '<' | '>' | '\\' => true
+      case '&' => Seq("&quot;", "&lt;", "&gt;", "&#39;").exists(line.startsWith(_, i))
+      case c => c.isWhitespace
+    }
+    def textEnd(i: Int): Int = Iterator.range(i, line.length).find(ends).getOrElse(line.length)
+    @tailrec def pastTags(i: Int): Int = {
+      val close = if (line.startsWith("<", i)) line.indexOf('>', i) else -1
+      if (close < 0) i else pastTags(close + 1)
+    }
+    // Right after a colour, a bracket or a comma is the language's own, not the address's.
+    @tailrec def goOn(end: Int): Int = {
+      val next = pastTags(end)
+      if (next == end || next == line.length || ends(next) || ")]},;|*".indexOf(line.charAt(next)) >= 0) end
+      else goOn(textEnd(next))
+    }
+    @tailrec def beforeTags(i: Int): Int =
+      if (i > from && line.charAt(i - 1) == '>') beforeTags(line.lastIndexOf('<', i - 1)) else i
+    val end = goOn(textEnd(from))
+    // Nor is a mark that ends the sentence.
+    val following = pastTags(end)
+    val endsASentence = following == line.length || line.charAt(following).isWhitespace
+    if (end > from && endsASentence && ".,;:}".indexOf(line.charAt(end - 1)) >= 0) beforeTags(end - 1) else end
   }
 
   /**

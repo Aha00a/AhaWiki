@@ -77,6 +77,50 @@ object InterpreterVimUnit {
       }
     }
 
+    // 2html.vim ends an address at the first colour inside it. Its links are taken out when a block
+    // is read, and made over whole colours: what one holds is closed inside it.
+    locally {
+      def number(n: String): String = s"""<span class="Constant">$n</span>"""
+      def link(href: String, html: String): String = s"""<a href="$href">$html</a>"""
+      def same(address: String): String = link(address, address)
+      val local = Seq("127", "0", "0", "1").map(number).mkString(".") + ":" + number("9000")
+      Seq(
+        // Numbers have a colour in a shell command; the `;` is the command's.
+        s"curl ${same("http://")}$local/api; echo" -> s"curl ${link("http://127.0.0.1:9000/api", s"http://$local/api")}; echo",
+        s"${same("http://")}${number("1")}.${number("2")}." -> s"${link("http://1.2", s"http://${number("1")}.${number("2")}")}.",
+        // A colour open where the link begins, and another open where it ends.
+        s"""<span class="A">x ${same("http://h/")}</span><span class="B">1 y</span>""" ->
+          s"""<span class="A">x </span><a href="http://h/1"><span class="A">http://h/</span><span class="B">1</span></a><span class="B"> y</span>""",
+        s"""<span class="A">${same("http://h/")}</span>${number("1")}<span class="A">/z</span>""" ->
+          link("http://h/1/z", s"""<span class="A">http://h/</span>${number("1")}<span class="A">/z</span>"""),
+        s"${same("http://h/?a=")}${number("1")}&amp;b=${number("2")}&quot;" -> s"${link("http://h/?a=1&amp;b=2", s"http://h/?a=${number("1")}&amp;b=${number("2")}")}&quot;",
+        // An address inside another is a part of it.
+        s"${same("http://a/")}${number("1")}/${same("http://b/c")} d" -> s"${link("http://a/1/http://b/c", s"http://a/${number("1")}/http://b/c")} d",
+        // No host, no link.
+        s"${same("https://")}&lt;host&gt; ${same("http://h/a")}" -> s"https://&lt;host&gt; ${same("http://h/a")}",
+        s"""${same("http://")}<span class="PreProc">$$HOST</span>/${number("1")}""" -> s"""http://<span class="PreProc">$$HOST</span>/${number("1")}""",
+      ).foreach { case (vim, whole) => assertEquals(InterpreterVim.linked(vim), whole) }
+      // A mark that ends a comment is not the address's, and 2html.vim took it in; nor a backtick.
+      assertEquals(InterpreterVim.linked(s"""<span class="Comment"># ${same("http://h/a.")}</span>"""), s"""<span class="Comment"># ${same("http://h/a")}.</span>""")
+      assertEquals(InterpreterVim.linked(s"`${same("http://h/a`")}"), s"`${same("http://h/a")}`")
+      // What Vim got right comes out as Vim wrote it.
+      Seq(
+        s"See ${same("http://h/a")}. Then",
+        s"""<span class="Comment"># ${same("http://h/a")}</span>""",
+        s"""<span class="Comment"># ${same("http://h/a")}</span>.""",
+        s"(${same("http://h/a?b=1&amp;c")}&lt;br&gt; ${same("https://h")}, ${same("http://h/한글")}; ",
+        s"""url(${same("http://h/a.png")}<span class="Function">)</span>;""",
+        s"""<span class="A">'${same("http://h/a")}'</span>, ${number("1")}""",
+        s"no address\n\n${number("1")}\n",
+      ).foreach(vim => assertEquals(InterpreterVim.linked(vim), vim))
+      // Every line by itself, and one long line in one pass.
+      assertEquals(InterpreterVim.linked(s"${same("http://h/")}\n${number("1")}\n"), s"${same("http://h/")}\n${number("1")}\n")
+      val started = System.nanoTime()
+      InterpreterVim.linked(s"${same("http://")}${number("1")} " * 50000)
+      InterpreterVim.linked(s"${same("http://")}<span class='P'>$$H</span>" * 50000)
+      assertEquals((System.nanoTime() - started) / 1000000000L < 10, true)
+    }
+
     // An entry that is drawn again is marked as used, at a day's grain, for the cleanup to read.
     locally {
       val dir = Files.createTempDirectory("vim-cache-used").toFile
@@ -84,10 +128,11 @@ object InterpreterVimUnit {
         val raw = "#!Vim scala\nval used = 1\n"
         val md5 = java.security.MessageDigest.getInstance("MD5").digest(("ron" + raw).getBytes).map("%02x".format(_)).mkString
         val entry = InterpreterVim.getCacheFileHtml(dir, md5)
-        Files.write(entry.toPath, ("<style>" + ("x" * 400) + "</style><pre>val used = 1</pre>").getBytes("UTF-8"))
+        Files.write(entry.toPath, ("<style>" + ("x" * 400) + "</style><pre>val used = 1 // <a href=\"http://\">http://</a><span>1</span>.2</pre>").getBytes("UTF-8"))
         val longAgo = System.currentTimeMillis() - 400L * 24 * 60 * 60 * 1000
         entry.setLastModified(longAgo)
-        InterpreterVim.toHtmlString(raw, dir)
+        // An entry holds what Vim wrote; its links are put right each time it is read.
+        assertEquals(InterpreterVim.toHtmlString(raw, dir).contains("<a href=\"http://1.2\">http://<span>1</span>.2</a></pre>"), true)
         assertEquals(entry.lastModified() > longAgo + 300L * 24 * 60 * 60 * 1000, true)
         // Within a day it is left alone, so a page drawn often does not write to the disk each time.
         val recently = System.currentTimeMillis() - 60L * 60 * 1000
