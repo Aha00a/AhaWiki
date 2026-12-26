@@ -1,6 +1,7 @@
 package logics
 
 import org.jsoup.Connection
+import org.jsoup.HttpStatusException
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import com.aha00a.commons.Implicits._
@@ -9,6 +10,7 @@ import play.api.Logger
 import java.io.IOException
 import java.net.URL
 import scala.annotation.tailrec
+import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
 
 class Crawler(document: Document) {
@@ -49,6 +51,13 @@ class Crawler(document: Document) {
 object Crawler {
   private val MaxRedirects = 10
 
+  private val StatusTooManyRequests = 429
+
+  /** The server at `url` says it is asked too often. `retryAfter` is how long it asks to be left
+    * alone, None when it does not say so in seconds. Jsoup's own exception has the status alone. */
+  class TooManyRequests(url: String, val retryAfter: Option[FiniteDuration])
+    extends HttpStatusException(s"Too many requests, Retry-After ${retryAfter.fold("not said")(_.toString)}", StatusTooManyRequests, url)
+
   def fromUrl(url: String)(implicit logger: Logger): Crawler = {
     logger.info(s"Crawler\t$url")
     new Crawler(fetch(url, CrawlerUrlSafety.validateResolved))
@@ -62,15 +71,22 @@ object Crawler {
 
   // The server is asked for that much and no more, and for the file as it is: the beginning of a
   // compressed one could not be unpacked. One that does not know `Range` sends all of it, and the
-  // reading stops at maxBytes. Wikimedia's also refuses those who ask for whole files far more
-  // often (wiki page Dev Cache, «PictureSize»).
-  private[logics] def fetchHead(url: String, maxBytes: Int, validate: String => Either[String, Unit]): Array[Byte] =
-    answer(url, validate, _
+  // reading stops at maxBytes. Wikimedia's refuses many requests for whole files and hardly any for
+  // their beginnings (wiki page Dev Cache, «PictureSize»).
+  private[logics] def fetchHead(url: String, maxBytes: Int, validate: String => Either[String, Unit]): Array[Byte] = {
+    val response = answer(url, validate, _
       .maxBodySize(maxBytes)
       .ignoreContentType(true)
+      .ignoreHttpErrors(true)
       .header("Range", s"bytes=0-${maxBytes - 1}")
       .header("Accept-Encoding", "identity")
-    ).bodyAsBytes()
+    )
+    response.statusCode() match {
+      case StatusTooManyRequests => throw new TooManyRequests(url, Option(response.header("Retry-After")).flatMap(_.trim.toIntOption).map(_.seconds))
+      case status if status >= 400 => throw new HttpStatusException("HTTP error fetching URL", status, url)
+      case _ => response.bodyAsBytes()
+    }
+  }
 
   /**
    * What `url` answers, with every hop on the way to it checked.

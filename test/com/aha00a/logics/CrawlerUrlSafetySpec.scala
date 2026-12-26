@@ -8,6 +8,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import java.io.IOException
 import java.net.{InetAddress, InetSocketAddress}
 import java.util.concurrent.ConcurrentLinkedQueue
+import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
 
 /**
@@ -150,6 +151,7 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
               exchange.close()
             case _ => answer(exchange, 400, Seq.empty, "<html><body>all of it?</body></html>")
           }
+        case "/too-often" => answer(exchange, 429, Option(exchange.getRequestURI.getQuery).map("Retry-After" -> _).toSeq, "<html><body>later</body></html>")
         case "/cookie" => answer(exchange, 302, Seq("Set-Cookie" -> "seen=1; Path=/", "Location" -> "/wants-cookie"), "")
         case "/wants-cookie" =>
           val sent = Option(exchange.getRequestHeaders.getFirst("Cookie")).getOrElse("")
@@ -228,6 +230,13 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
 
     "says of a picture that is gone that it is" in {
       assert(intercept[HttpStatusException](Crawler.fetchHead(s"$base/nothing", 1000, onlyTheStandIn)).getStatusCode === 404)
+    }
+
+    "says for how long one who is asked too often wants to be left alone" in {
+      def said(retryAfter: String) = intercept[Crawler.TooManyRequests](Crawler.fetchHead(s"$base/too-often$retryAfter", 1000, onlyTheStandIn)).retryAfter
+      assert(said("?600") === Some(600.seconds))
+      assert(said("") === None)
+      assert(said("?Fri,%2031%20Dec%202027%2023:59:59%20GMT") === None)
     }
   }
 }

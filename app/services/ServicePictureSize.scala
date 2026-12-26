@@ -3,14 +3,13 @@ package services
 import logics.Crawler
 import logics.PictureFile
 import models.tables.PictureSize
-import org.jsoup.HttpStatusException
 import play.api.Logging
 import play.api.db.Database
 
 import java.time.LocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
-import scala.annotation.tailrec
+import scala.collection.concurrent.TrieMap
 import scala.concurrent.duration._
 import scala.util.Failure
 import scala.util.Try
@@ -25,10 +24,11 @@ import scala.util.Try
  * It goes slowly on purpose. Nearly every picture is Wikimedia's, and on 2026-12-27 its server
  * began to answer 429 to four requests a second after some thirty of them.
  *
- * And it is not put off by a 429. The server this wiki runs on is told so now and then at this pace
- * too, and answered later. The first release took each for the answer: it kept the picture as one
- * that says no size and left the rest to the next run, which came to some two of Wikimedia's
- * pictures in five minutes (wiki page Dev Cache, «PictureSize»).
+ * A 429 is not an answer about the picture. Whoever says so is left alone for as long as it says,
+ * and the picture is asked again then; the others are asked meanwhile. The first releases asked
+ * again after half a minute, then kept the picture as one that says no size, and stopped there:
+ * Commons, which wants ten minutes, stood in the way of every other picture (wiki page Dev Cache,
+ * «PictureSize»).
  */
 @Singleton
 class ServicePictureSize @Inject()(database: Database) extends Logging {
@@ -39,36 +39,39 @@ class ServicePictureSize @Inject()(database: Database) extends Logging {
   protected def pause(duration: FiniteDuration): Unit = Thread.sleep(duration.toMillis)
   protected def now(): LocalDateTime = LocalDateTime.now()
 
+  // Those who said they are asked too often, by serverOf. In memory: an instance that has just
+  // started asks once and is told again.
+  private val refusals = TrieMap[String, Refusal]()
+
   def askForMissing(): Unit = {
-    // One that is refused to the end leaves the rest to the next run.
-    @tailrec def ask(urls: Seq[String]): Unit = urls match {
-      case url +: rest if askOne(url) && rest.nonEmpty =>
-        pause(Pause)
-        ask(rest)
-      case _ => ()
+    val missing = database.withConnection { implicit connection => PictureSize.selectToAsk(MaxLookedAt) }
+    // One at a time from an iterator: what one picture is answered says which of the rest are asked.
+    missing.iterator.filterNot(isLeftAlone).take(MaxPerRun).zipWithIndex.foreach { case (url, index) =>
+      if (index > 0) pause(Pause)
+      askOne(url)
     }
-    ask(database.withConnection { implicit connection => PictureSize.selectToAsk(MaxPerRun) })
   }
 
-  /** False when the server has said, as often as it was asked, that it is asked too often. */
-  private def askOne(url: String): Boolean = {
-    @tailrec def read(times: Int): Try[Option[PictureFile.Size]] = Try(PictureFile.sizeOf(head(url))) match {
-      case answer if isRefusal(answer) && times > 1 =>
-        pause(PauseWhenRefused)
-        read(times - 1)
-      case answer => answer
+  private def isLeftAlone(url: String): Boolean = refusals.get(serverOf(url)).exists(_.until.isAfter(now()))
+
+  private def askOne(url: String): Unit = {
+    val answer = Try(PictureFile.sizeOf(head(url)))
+    val timesRefused = answer match {
+      case Failure(refusal: Crawler.TooManyRequests) =>
+        val inARow = refusals.get(serverOf(url)).fold(1)(_.inARow + 1)
+        refusals(serverOf(url)) = Refusal(inARow, now().plusSeconds(refusal.retryAfter.fold(LeftAlone)(_ max LeftAlone).toSeconds))
+        inARow
+      case _ =>
+        refusals -= serverOf(url)
+        0
     }
-    val answer = read(TimesWhenRefused)
-    // Kept as asked whatever came of it, so that no address stands in the way of the others.
-    database.withConnection { implicit connection => PictureSize.answered(url, answer.toOption.flatten, now()) }
+    // Anything else is kept as asked whatever came of it, so that no address stands in the way of
+    // the others, and so is a refusal in the end.
+    if (timesRefused % TimesUntilTaken == 0) {
+      database.withConnection { implicit connection => PictureSize.answered(url, answer.toOption.flatten, now()) }
+    }
     val said = answer.fold(_.toString, _.fold("does not say")(found => s"${found.width}x${found.height}"))
     logger.info(s"PictureSize\t$url\t$said")
-    !isRefusal(answer)
-  }
-
-  private def isRefusal(answer: Try[_]): Boolean = answer match {
-    case Failure(e: HttpStatusException) => e.getStatusCode == TooManyRequests
-    case _ => false
   }
 }
 
@@ -76,16 +79,26 @@ object ServicePictureSize {
   /** Between one picture and the next. */
   val Pause: FiniteDuration = 4.seconds
 
-  /** Before a picture that was refused is asked again. Longer than the `Retry-After` that came with
-    * a refusal, 1 and 10 seconds: Jsoup's exception does not carry the header. */
-  val PauseWhenRefused: FiniteDuration = 30.seconds
+  /** How long one who says it is asked too often is left alone at the least. It says for how long
+    * itself, and when that is longer it is kept to. */
+  val LeftAlone: FiniteDuration = 10.minutes
 
-  /** How many times a picture is asked before a refusal is taken for the answer. */
-  val TimesWhenRefused: Int = 3
+  /** How many times in a row it says so before that is taken for the answer: two hours of it. One
+    * that refuses everything is not to be asked for ever. */
+  val TimesUntilTaken: Int = 12
 
-  /** How many a run asks. A run holds one of the scheduler's two threads: this many is seven minutes,
-    * and twice that with as many refusals as there were on the first day. */
+  /** How many a run asks. A run holds one of the scheduler's two threads: this many is seven minutes. */
   val MaxPerRun: Int = 100
 
-  private val TooManyRequests = 429
+  /** And out of how many. Far more, for there to be others to ask while some are left alone. */
+  val MaxLookedAt: Int = 10000
+
+  private case class Refusal(inARow: Int, until: LocalDateTime)
+
+  /** Who refuses when `url` is refused: its server, and on Wikimedia's the wiki the file belongs to.
+    * That server refuses Commons' files and gives a Wikipedia's own at the same moment. */
+  private def serverOf(url: String): String = {
+    val parts = url.split("/", 6)
+    parts.take(if (parts.lift(2).contains("upload.wikimedia.org")) 5 else 3).mkString("/")
+  }
 }

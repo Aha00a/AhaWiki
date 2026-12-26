@@ -4,6 +4,7 @@ import anorm.SQL
 import com.aha00a.tests.HarnessFixture
 import com.aha00a.tests.TestApplication
 import com.aha00a.tests.TestSchema
+import logics.Crawler
 import logics.PictureFile.Size
 import models.tables.PictureSize
 import models.tables.Site
@@ -29,7 +30,7 @@ import java.nio.file.Files
 import java.nio.file.Paths
 import java.time.LocalDateTime
 import scala.collection.mutable.ArrayBuffer
-import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
 
 /** How a page comes to say how large its `#!Schema` pictures are: calculating it has them asked
@@ -104,7 +105,7 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
   private def svg(size: Size): Array[Byte] = s"""<svg width="${size.width}" height="${size.height}"/>""".getBytes("UTF-8")
 
   // The service with the web and the clock stood in for. What the web says is by the address.
-  private class Watched(answers: PartialFunction[String, Array[Byte]], clock: LocalDateTime = LocalDateTime.now()) extends ServicePictureSize(database) {
+  private class Watched(answers: PartialFunction[String, Array[Byte]], var clock: LocalDateTime = LocalDateTime.now()) extends ServicePictureSize(database) {
     val asked = ArrayBuffer[String]()
     val pauses = ArrayBuffer[FiniteDuration]()
     override protected def head(url: String): Array[Byte] = { asked += url; answers.applyOrElse(url, (_: String) => throw new HttpStatusException("gone", 404, url)) }
@@ -166,31 +167,59 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       toAsk mustBe Nil
     }
 
-    // Wikimedia tells the server so now and then at any pace, and answers a moment later.
-    "ask a picture again after a longer pause when its server says it is asked too often" in {
-      val some = (1 to 3).map(n => s"https://busy.test/$n.jpg")
-      some.foreach(want(_, LocalDateTime.now()))
-      var refusals = ServicePictureSize.TimesWhenRefused - 1
+    // Wikimedia's server says so of Commons' files after some fifteen of them, and gives a
+    // Wikipedia's own at the same moment.
+    "leave one who says it is asked too often alone for as long as it says, and ask the others" in {
+      val commons = (1 to 3).map(n => s"https://upload.wikimedia.org/wikipedia/commons/$n.jpg")
+      val others = Seq("https://pictures.test/other.jpg", "https://upload.wikimedia.org/wikipedia/ko/1.jpg")
+      (commons ++ others).foreach(want(_, LocalDateTime.now()))
+      var isRefusing = true
       val service = new Watched({
-        case url if url.endsWith("/2.jpg") && refusals > 0 => refusals -= 1; throw new HttpStatusException("too many", 429, url)
+        case url if url == commons(1) && isRefusing => throw new Crawler.TooManyRequests(url, Some(20.minutes))
         case _ => svg(Size(10, 20))
       })
       service.askForMissing()
-      service.asked.toSeq mustBe Seq(some(0), some(1), some(1), some(1), some(2))
-      service.pauses.toSeq mustBe Seq(ServicePictureSize.Pause, ServicePictureSize.PauseWhenRefused, ServicePictureSize.PauseWhenRefused, ServicePictureSize.Pause)
-      some.map(known) mustBe Seq.fill(3)(Some(Size(10, 20)))
+      service.asked.toSeq mustBe Seq(others(0), commons(0), commons(1), others(1))
+      service.pauses.toSeq mustBe Seq.fill(3)(ServicePictureSize.Pause)
+      toAsk mustBe commons.drop(1)                    // a refusal is not kept as an answer
+
+      isRefusing = false
+      service.asked.clear()
+      service.clock = service.clock.plusMinutes(19)
+      service.askForMissing()
+      service.asked.toSeq mustBe Nil
+      service.clock = service.clock.plusMinutes(1)
+      service.askForMissing()
+      service.asked.toSeq mustBe commons.drop(1)
+      (commons ++ others).map(known) mustBe Seq.fill(5)(Some(Size(10, 20)))
     }
 
-    "stop for that time when it goes on saying so, and go on with the others the next" in {
-      val some = (1 to 4).map(n => s"https://closed.test/$n.jpg")
+    "leave it alone for a while of its own when it says less, or nothing" in {
+      Seq(Some(1.second), None).zipWithIndex.foreach { case (said, n) =>
+        val some = (1 to 2).map(m => s"https://busy$n.test/$m.jpg")
+        some.foreach(want(_, LocalDateTime.now()))
+        val service = new Watched({ case url => throw new Crawler.TooManyRequests(url, said) })
+        service.askForMissing()
+        service.clock = service.clock.plusSeconds(ServicePictureSize.LeftAlone.toSeconds - 1)
+        service.askForMissing()
+        service.asked.toSeq mustBe some.take(1)
+        new Watched({ case _ => svg(Size(10, 20)) }).askForMissing()
+      }
+    }
+
+    "take that for the answer when it goes on saying so, and not ask it for ever" in {
+      val some = (1 to 2).map(n => s"https://closed.test/$n.jpg")
       some.foreach(want(_, LocalDateTime.now()))
-      val told = new Watched({ case url if url.endsWith("/2.jpg") => throw new HttpStatusException("too many", 429, url); case _ => svg(Size(10, 20)) })
-      told.askForMissing()
-      told.asked.toSeq mustBe some.take(1) ++ Seq.fill(ServicePictureSize.TimesWhenRefused)(some(1))
-      val next = new Watched({ case _ => svg(Size(10, 20)) })
-      next.askForMissing()
-      next.asked.toSeq mustBe some.drop(2)
-      some.map(known) mustBe Seq(Some(Size(10, 20)), None, Some(Size(10, 20)), Some(Size(10, 20)))
+      val service = new Watched({ case url => throw new Crawler.TooManyRequests(url, None) })
+      def askAndWait(): Unit = { service.askForMissing(); service.clock = service.clock.plusSeconds(ServicePictureSize.LeftAlone.toSeconds) }
+      (1 until ServicePictureSize.TimesUntilTaken).foreach(_ => askAndWait())
+      toAsk mustBe some
+      askAndWait()
+      service.asked.toSeq mustBe Seq.fill(ServicePictureSize.TimesUntilTaken)(some(0))
+      toAsk mustBe some.drop(1)
+      (1 to ServicePictureSize.TimesUntilTaken).foreach(_ => askAndWait())
+      toAsk mustBe Nil
+      some.map(known) mustBe Seq(None, None)
     }
 
     // The harness has no server to ask: its page is a file beside it, and its two pictures are the
