@@ -688,7 +688,7 @@
   padding: 6px 0;
 }
 .AhaWiki .wikiContent div.InterpreterSchema .schemaFields .schemaFieldRow.actorCharacterPairRow {
-  column-count: 3;
+  columns: 3 7.5em;
   column-gap: 16px;
 }
 .AhaWiki .wikiContent div.InterpreterSchema .schemaFields .schemaFieldRow.actorCharacterPairRow > dt.schemaFieldKey {
@@ -1787,7 +1787,7 @@
   padding: 6px 0;
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterSchema .schemaFields .schemaFieldRow.actorCharacterPairRow {
-  column-count: 3;
+  columns: 3 7.5em;
   column-gap: 16px;
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterSchema .schemaFields .schemaFieldRow.actorCharacterPairRow > dt.schemaFieldKey {

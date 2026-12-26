@@ -529,7 +529,10 @@
 					padding: 6px 0;
 
 					&.actorCharacterPairRow {
-						column-count: 3;
+						// Three columns, or as many as have room for 7.5em each: two on a phone. That is
+						// what a family name in capitals takes. Until 2026-12-27 it was three at any
+						// width, and on a phone 360px wide NAKAGAWA stood as NAKAGAW over A.
+						columns: 3 7.5em;
 						column-gap: 16px;
 
 						> dt.schemaFieldKey {

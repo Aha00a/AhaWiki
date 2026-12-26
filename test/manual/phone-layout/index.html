@@ -118,6 +118,17 @@ const arriving = '<div role="main" class="wikiContent"><div class="limitWidth">'
         + '<td class="several"><a href="#p">쓴 사람</a>, <a href="#p">다른 사람 (Director)</a></td></tr>').join('')
     + '</tbody></table></div><p>The page goes on.</p></div></div>';
 
+// The cast of a drama in a #!Schema box, as InterpreterSchema writes `actor` beside `character`:
+// Japanese names, whose family names are in capitals (the longest words a cast commonly has).
+const castPair = (actor, character) => '<dd class="schemaFieldValue schemaFieldValuePair"><span property="actor"><a href="#a" class="missing">' + actor + '</a></span><span class="pairSeparator"> / </span>'
+    + '<span property="character"><a href="#c" class="missing">' + character + '</a></span></dd>';
+const castBox = '<div role="main" class="wikiContent"><div class="limitWidth"><div class="InterpreterRenderMetaWrapper Schema" style="position: relative;"><div class="InterpreterRenderContent">'
+    + '<div class="schema InterpreterSchema"><dl vocab="https://schema.org/" typeof="TVSeries"><h5 class="schemaClassTitle"><a href="#t">TV Series</a></h5><div class="schemaFields">'
+    + '<div class="schemaFieldRow actorCharacterPairRow"><dt class="schemaFieldKey"><a href="#a">Actor</a> / <a href="#c">Character</a></dt>'
+    + [['ABE Hiroshi', 'KUWANO Shinsuke'], ['NATSUKAWA Yui', 'HAYASAKA Natsumi'], ['TSUKAMOTO Takashi', 'MURAKAMI Eiji'], ['YOSHIDA Yo', 'YOSHIYAMA Madoka'],
+        ['TAKASHIMA Reiko', 'SAWAZAKI Maya'], ['MIURA Rieko', 'NAKAGAWA Keiko'], ['FUKAGAWA Mai', 'TONAMI Saki']].map((pair) => castPair(...pair)).join('')
+    + '</div></div></dl></div></div></div></div></div>';
+
 // The scripts of a wiki page that AhaWiki.PageView.js uses, that one last, in the page's order; it
 // is told the page is an old revision, which is how it leaves its socket alone. The words the
 // scripts show are FrameText's `js.` ones, which _base.scala.html writes into every page.
@@ -312,6 +323,22 @@ const pressedAt = (win, element, dy) => win.pressedAt(element, dy);
         });
         check(spare.length === 0, width + 'px: a title no button comes to -- in a slide deck, a Paper, an example -- has no room for one',
             spare.map((h) => `${h.tagName} in ${h.closest('.slideDeck, .paperContent, [data-render-inert]')?.outerHTML.split('>')[0] || 'the page'}`).join(', '));
+    }
+    // A cast stands in as many columns as its names have room in: three beside a page's text, as
+    // many as the box has room for on a phone. A name may take two lines there, a word may not.
+    for (const [width, columns] of [[1100, 3], [412, 2], [360, 2], [320, 2]]) {
+        const { doc } = await drawn(width, castBox, '', '', (d) => d.querySelector('.schemaFieldValuePair'));
+        await doc.fonts.ready;
+        const pairs = Array.from(doc.querySelectorAll('.schemaFieldValuePair'));
+        const cut = pairs.flatMap((pair) => Array.from(pair.querySelectorAll('a')).flatMap((a) => Array.from(a.firstChild.data.matchAll(/\S+/g), (word) => {
+            const range = doc.createRange();
+            range.setStart(a.firstChild, word.index);
+            range.setEnd(a.firstChild, word.index + word[0].length);
+            return range.getClientRects().length > 1 ? word[0] : null;
+        }))).filter(Boolean);
+        const stand = new Set(pairs.map((pair) => Math.round(pair.getBoundingClientRect().left))).size;
+        check(cut.length === 0 && stand === columns && doc.documentElement.scrollWidth <= width, width + 'px: a cast stands in ' + columns + ' columns, no name cut inside a word',
+            `${stand} columns, ${Math.round(pairs[0].getBoundingClientRect().width)}px each; cut: ${cut.join(', ') || 'none'}; document ${doc.documentElement.scrollWidth}px`);
     }
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
 })().catch(e => say('FAIL — ' + e.message));

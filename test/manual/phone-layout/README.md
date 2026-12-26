@@ -39,14 +39,18 @@ It checks, at each width:
   comes to, in a slide deck, a Paper or an example, has no room for one. (Since 2026-12-27; wiki
   page Dev Page, «글은 스크립트를 기다리지 않는다».)
 
+- a cast, the actors and characters of a `#!Schema` box, stands in two columns, none of its names cut
+  inside a word; and at 1100px in three. (Since 2026-12-27: it was three at any width, and at 360px
+  the family names in capitals were cut, NAKAGAW over A. Three of the four widths failed then.)
+
 Why it exists. A survey of 242 pages at 360px on 2026-12-19 (all of ahawiki.net and a sample of
 aha00a.com) found each of those: filter boxes zooming iOS on 46 pages; a fold button 12px high
 next to a link; a 632px screenshot making a page 674px wide; source code two or three letters to a
 line; history dates on five lines and rows 170px high. Wiki page Dev Less, «휴대폰에서 지키는 것»,
 has the rules and what was left alone.
 
-The markup is what the server writes, put in by hand. `Wiki/history.scala.html` and
-InterpreterWiki's contents box are copied; when either changes, change this with it.
+The markup is what the server writes, put in by hand. `Wiki/history.scala.html`, InterpreterWiki's
+contents box and InterpreterSchema's cast are copied; when one of them changes, change this with it.
 
 ## Running it
 
