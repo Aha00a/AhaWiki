@@ -18,7 +18,9 @@
  *               box, the line of who wrote the page
  *   button      a block's Edit or Copy button, and since 2026-12-26 every other button in the
  *               article: those over a graph and a map, Google's own among them. On a phone one of
- *               the map's had lain wholly under the link beside it, and nothing had asked
+ *               the map's had lain wholly under the link beside it, and nothing had asked. Not
+ *               the dots of a map (.mapPin): on a map of a whole country they lie on one another,
+ *               and the list beside it has each place once
  *
  * `follow` is the paths the article links to that begin with `followPrefix`, for a run that
  * follows them; empty without one.
@@ -61,7 +63,7 @@ export function unpressable(followPrefix) {
     if (a.closest('.InterpreterRenderEditLink') || floating.some((box) => box.contains(a))) continue;
     ask('blockLink', 'blockLinks', a, block(a));
   }
-  for (const b of article.querySelectorAll('a.InterpreterRenderEditLink, .InterpreterRenderCopyButton, button')) ask('button', 'buttons', b, block(b));
+  for (const b of article.querySelectorAll('a.InterpreterRenderEditLink, .InterpreterRenderCopyButton, button:not(.mapPin)')) ask('button', 'buttons', b, block(b));
 
   const follow = followPrefix
     ? [...new Set([...article.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => h.startsWith(followPrefix)).map((h) => h.split('#')[0]))]

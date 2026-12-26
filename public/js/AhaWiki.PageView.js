@@ -474,8 +474,8 @@
             });
         })();
 
-        // A map's table is left out: Wiki/map.scala.html sets it up itself, with a different
-        // filter for each column (Tag, Category, Score).
+        // A map's table is left out: AhaWiki.Map.js sets it up itself, with a different filter for
+        // each column (Tag, Category, Score).
         window.AhaWiki.Tablesorter.setUp($('.tablesorter').not('[id^="mapTable"]'));
 
         // A #!Query table comes sorted by the server; its column is marked so.
@@ -485,7 +485,7 @@
 
         // A sorted table's headings stay in view: AhaWiki.StickyHeadings.js says how. After the
         // tables are set up, so that the filter row that adds is measured too -- a map's table by
-        // its own script, which stands in the page and so was called before this one.
+        // AhaWiki.Map.js, once the page is there and so before this.
         $('.tablesorter').each(function () {
             window.AhaWiki.StickyHeadings.place(this);
         });

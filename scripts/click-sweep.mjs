@@ -165,6 +165,18 @@ if (through || checkout) {
   await holdFontsBlocking(browser, origin);
 }
 
+// Google's map comes from Google, once it is near the window (AhaWiki.Map.js), and its buttons with it.
+// This waits for the maps a visit begins with, or brings each of the page's into sight and waits for it.
+const mapsDrawn = (all) => `(async () => {
+  for (const map of document.querySelectorAll('.interpreterMap:not(.noMap) .map')) {
+    if (!map.offsetParent) continue; // behind its table
+    if (${all}) map.scrollIntoView();
+    else if (map.getBoundingClientRect().top > innerHeight + 600) continue;
+    for (let i = 0; i < 40 && map.isConnected && !map.querySelector('.mapPin'); i++) await new Promise((r) => setTimeout(r, 200));
+  }
+  scrollTo(0, 0);
+})()`;
+
 /** One page: `{ asked, found, follow }`, or `{ error }` when it could not be asked. */
 async function ask(path) {
   const { answered } = await browser.open(new URL(path, origin).href, loadMs);
@@ -180,13 +192,11 @@ async function ask(path) {
   // And its fonts, which are blocking (lib/wiki-fonts.mjs): text whose font is still coming is laid
   // out in another, and moves when it comes.
   await browser.evaluate('document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 5000))]).then(() => 1) : 1');
-  // And Google's map, which comes from Google: its buttons lie beside the wiki's own over it.
-  await browser.evaluate(`new Promise((done) => { const started = Date.now(); (function look() {
-    if (!document.querySelector('.interpreterMap .map') || document.querySelector('.interpreterMap .gm-style button') || Date.now() - started > 8000) done(1); else setTimeout(look, 200);
-  })(); })`);
+  await browser.evaluate(mapsDrawn(false));
   // Counted before anything is asked: asking scrolls the page, and a picture further down that is
   // loaded only when it comes into view would be counted as part of the first visit.
   const bytes = measure ? bytesReceived(browser.events, origin) : null;
+  await browser.evaluate(mapsDrawn(true));
   const ran = await browser.evaluate(`${question}\n'ran'`);
   if (ran !== 'ran') return { error: `the question could not be put to the page: ${ran?.error ?? ran}` };
   const pressing = await browser.evaluate(inPage(unpressable, followPrefix));

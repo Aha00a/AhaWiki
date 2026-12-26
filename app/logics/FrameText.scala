@@ -5,9 +5,10 @@ import logics.ScreenLanguage.{Language, Text, TextTable}
 /**
  * The words every page wears, in both languages (ScreenLanguage): the navigation bar and the
  * account menu (`_base.scala.html`), the page's created/modified line (`Wiki/action.scala.html`),
- * the sections a page view adds under the content (`Wiki.getAhaMarkAdditionalInfo`), the buttons
- * over a map drawn from a sheet (`Wiki/map.scala.html`), and the buttons `js.js` puts on each section -- those it reads from `window.AhaWikiFrameText`, the
- * `js.` keys, which the frame writes into every page.
+ * the sections a page view adds under the content (`Wiki.getAhaMarkAdditionalInfo`), a map with its
+ * list and buttons (`Wiki/map.scala.html`; the `map.js.` keys are for its script, which gets them with
+ * the map's data), and the buttons `js.js` puts on each section -- those it reads from
+ * `window.AhaWikiFrameText`, the `js.` keys, which the frame writes into every page.
  *
  * The edit screen's own words are EditScreen's. What stays as it is: the wiki's name AhaWiki, key
  * names in the hints, and the section ids (`#See-Also-Generated` and the like), which links point
@@ -108,13 +109,52 @@ object FrameText extends TextTable("FrameText", Map(
   "oldRevision.latest" -> Text("최신 보기", "View the latest"),
   "oldRevision.changesSince" -> Text("그 뒤의 변경", "Changes since"),
 
-  // The buttons over a map drawn from a Google Spreadsheet (Wiki/map.scala.html).
+  // A map, its list and the buttons over them (Wiki/map.scala.html).
+  "map.find" -> Text("이 지도에서 찾기", "Find on this map"),
+  "map.all" -> Text("모두", "All"),
+  "map.been" -> Text("가 본 곳", "Been there"),
+  "map.wish" -> Text("가 볼 곳", "Yet to visit"),
+  "map.least" -> Text("{n}점 이상", "{n} or more"),
+  "map.open" -> Text("지금 여는 곳", "Open now"),
+  "map.asMap" -> Text("지도", "Map"),
+  "map.asTable" -> Text("표", "Table"),
+  "map.count" -> Text("{n}곳", "{n} places"),
+  "map.sort" -> Text("차례", "Order"),
+  "map.sort.written" -> Text("표에 적힌 순", "As in the table"),
+  "map.sort.score" -> Text("평점 높은 순", "Best first"),
+  "map.sort.near" -> Text("가까운 순", "Nearest first"),
+  "map.sort.often" -> Text("자주 간 순", "Most visited first"),
+  "map.sort.lately" -> Text("최근에 간 순", "Last visited first"),
+  "map.times" -> Text("{n}번", "{n}×"),
+  "map.show" -> Text("지도에서 보기", "Show on the map"),
+  "map.none" -> Text("이 화면에는 없습니다. 지도를 옮기거나 고른 것을 풀어 보세요.", "None in sight. Move the map, or take off what is asked for."),
+  "map.near" -> Text("내 주변", "Near me"),
+  "map.whole" -> Text("전체", "All"),
+  "map.preview" -> Text("미리 보기에는 지도를 그리지 않습니다.", "The preview does not draw the map."),
   "map.shops" -> Text("구글이 아는 가게 보이기·숨기기", "Show or hide the shops Google knows"),
   "map.sheet" -> Text("원본 시트", "Data Source"),
   "map.sync" -> Text("시트를 다시 읽기", "Read the sheet again"),
   "map.sync.confirm" -> Text("시트를 다시 읽어 이 문서에 저장할까요?", "Read the sheet again and save it on this page?"),
   "map.sync.unchanged" -> Text("시트에 바뀐 것이 없습니다.", "Nothing in the sheet has changed."),
   "map.sync.failed" -> Text("시트를 읽어 저장하지 못했습니다.", "The sheet could not be read and saved."),
+  // For public/js/AhaWiki.Map.js.
+  "map.js.count" -> Text("{n}곳", "{n} places"),
+  "map.js.inSight" -> Text("이 화면에 {places}", "{places} in sight"),
+  "map.js.outside" -> Text("화면 밖 {n}곳", "{n} out of sight"),
+  "map.js.openUntil" -> Text("영업 중 ~{time}", "Open until {time}"),
+  "map.js.close" -> Text("닫기", "Close"),
+  "map.js.address" -> Text("주소", "Address"),
+  "map.js.today" -> Text("오늘", "Today"),
+  "map.js.closedToday" -> Text("쉬는 날", "Closed"),
+  "map.js.visits" -> Text("방문", "Visits"),
+  "map.js.visited" -> Text("{n}번, 마지막 {day}", "{n}, the last on {day}"),
+  "map.js.wish" -> Text("아직 안 가 봄", "Not yet"),
+  "map.js.here" -> Text("지금 계신 곳", "You are here"),
+  "map.js.notHere" -> Text("지금 계신 곳을 브라우저가 알려 주지 않았습니다.", "Your browser did not say where you are."),
+  "map.js.noMap" -> Text("지도를 불러오지 못했습니다.", "The map did not load."),
+  "map.js.kakao" -> Text("카카오맵", "KakaoMap"),
+  "map.js.naver" -> Text("네이버 지도", "Naver Map"),
+  "map.js.google" -> Text("Google 지도", "Google Maps"),
 
   // js.js and AhaWiki.PageView.js, through window.AhaWikiFrameText.
   "js.edit" -> Text("편집", "Edit"),

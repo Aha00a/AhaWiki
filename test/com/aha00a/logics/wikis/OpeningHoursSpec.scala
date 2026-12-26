@@ -83,4 +83,42 @@ class OpeningHoursSpec extends AnyFreeSpec {
     assert(OpeningHours.openDays(Seq("Mo-Fr 17:00-23:00", "Sa 12:00-23:00", "둘째 일요일 휴무")) === Seq(1, 2, 3, 4, 5, 6))
     assert(OpeningHours.openDays(Seq("T17:00/T24:00")) === Seq.empty)
   }
+
+  // The Restaurants sheet's own, as its 75 cells were on 2026-12-26.
+  "a sheet's shorthand" - {
+    val week = 1 to 7
+    val weekdays = 1 to 5
+    def hours(times: (Double, Double)*): Seq[(Int, Int)] = times.map { case (from, to) => (from * 60).toInt -> (to * 60).toInt }
+
+    "is days, then the hours on them, in the ways they are written" in {
+      for (text <- Seq("월화수목금토일 17~24", "월화수목금토일17~24", "월화수목금토일: 17~24", "목금토일월화수 17 ~ 24", "월~일 17-24", "매일 17:00–24:00", "연중무휴 17.00~24"))
+        assert(OpeningHours.shorthand(text) === Seq(Rule(week, hours(17.0 -> 24.0))), text)
+      assert(OpeningHours.shorthand("평일 11~14, 주말 12~20") === Seq(Rule(weekdays, hours(11.0 -> 14.0)), Rule(Seq(6, 7), hours(12.0 -> 20.0))))
+      assert(OpeningHours.shorthand("금~월 11~14") === Seq(Rule(Seq(1, 5, 6, 7), hours(11.0 -> 14.0))))
+    }
+
+    "has half hours, breaks and days that differ" in {
+      assert(OpeningHours.shorthand("월화수목금 17~19, 19.5~21.5, 토일 13~15, 17~19") ===
+        Seq(Rule(weekdays, hours(17.0 -> 19.0, 19.5 -> 21.5)), Rule(Seq(6, 7), hours(13.0 -> 15.0, 17.0 -> 19.0))))
+      assert(OpeningHours.shorthand("월화수목금11.5~26 토17.5~23") === Seq(Rule(weekdays, hours(11.5 -> 26.0)), Rule(Seq(6), hours(17.5 -> 23.0))))
+    }
+
+    "says nothing of what it only half says" in {
+      for (text <- Seq("", "금토", "17~24", "비정기적.. 전화必", "월 9", "월화 9~32", "월화 25~26", "2026-12-26", "010-1234-5678"))
+        assert(OpeningHours.shorthand(text) === Seq.empty, text)
+    }
+
+    "ends at a day off, and takes a last order for what it is" in {
+      assert(OpeningHours.shorthand("월화수목금 18~24, 토일: 15~24, 둘째셋째일요일 휴무") === Seq(Rule(weekdays, hours(18.0 -> 24.0)), Rule(Seq(6, 7), hours(15.0 -> 24.0))))
+      assert(OpeningHours.shorthand("월화수목금토일 11.5~15.5, 17~21.5 LO14.5,20.5") === Seq(Rule(week, hours(11.5 -> 15.5, 17.0 -> 21.5))))
+      assert(OpeningHours.shorthand("월화수목금토일 11~23(LO22)") === Seq(Rule(week, hours(11.0 -> 23.0))))
+    }
+  }
+
+  "when the rules have a place open: a day, and from when to when on it, past midnight too" in {
+    assert(OpeningHours.spans(Seq(Rule(Seq(5, 6), Seq(1020 -> 120)))) === Seq((5, 1020, 1560), (6, 1020, 1560)))
+    assert(OpeningHours.spans(Seq(Rule(Seq(1), Seq(1020 -> 1560)))) === Seq((1, 1020, 1560)))
+    assert(OpeningHours.spans(Seq(Rule(Seq(7), Seq.empty))) === Seq((7, 0, 1440)))
+    assert(OpeningHours.spans(Seq.empty) === Seq.empty)
+  }
 }

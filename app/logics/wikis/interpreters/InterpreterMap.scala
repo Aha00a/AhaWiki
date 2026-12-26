@@ -1,11 +1,16 @@
 package logics.wikis.interpreters
 
 import actors.ActorGeocode.Geocode
-import com.aha00a.colors.Color
-import com.aha00a.colors.GradientPreset
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.Using
+import logics.HtmlJson
+import logics.ScreenLanguage
+import logics.FrameText
+import logics.wikis.KoreanAddress
+import logics.wikis.OpeningHours
 import logics.wikis.RenderLimit
+import logics.wikis.RenderLimit.LimitedPattern
+import logics.wikis.RenderingMode
 import logics.wikis.interpreters.InterpreterTable.convert
 import logics.wikis.macros.MacroError
 import models._
@@ -15,55 +20,62 @@ import models.tables.CalculatedLink.DstMaxMinCount
 import models.tables.Site
 import org.supercsv.io.CsvListReader
 import org.supercsv.prefs.CsvPreference
+import play.api.libs.json.JsObject
+import play.api.libs.json.Json
 
 import java.io.StringReader
 import java.net.URLEncoder
 
+/**
+ * Places on a map, with a list of the ones it shows: a `#!Map`, whose rows name them, and a `#!Query`
+ * drawn as one (`view map`). What it looks like and why: wiki page InterpreterMap. The server writes the
+ * list, the buttons over it and the table (Wiki/map.scala.html); public/js/AhaWiki.Map.js draws the map
+ * and keeps the list to what is in sight.
+ */
 object InterpreterMap extends TraitInterpreter {
 
-
+  /** A place as its row says it. `raw` is the row, a cell for each of the header's columns. */
   case class Location(
-                       name:String,
-                       exists: Boolean,
-                       address:String,
-                       scoreRaw:String,
-                       raw:Seq[String]
-                     ) {
-
-
+    name: String,
+    exists: Boolean,
+    address: String,
+    scoreRaw: String,
+    raw: Seq[String],
+  ) {
     val score: Double = scoreRaw.toDoubleOrZero
-
-    // A place with no score, or 0, has a small white dot with a grey rim. Until 2026-12-26 its dot's
-    // radius was its score, so it had none, and a name of the palest grey: it was nowhere to be seen.
-    private val scored: Boolean = score > 0
-    val fillOpacity: Double = if (scored) score / 10 else 1
-    val color: Color = GradientPreset.ahaWikiMap.getColor(score / 10)
-
-    val strokeColor: String = if (scored) (color / 1.2).toHashString else "#757575"
-    val fillColor: String = color.toHashString
-    /** The dot's radius in px: the score, or for a low one what can still be seen and pressed. */
-    val scale: Double = math.max(score, 4)
-    /** How far under the dot's middle its name is, in radii: 10px from the rim whatever the size. */
-    val nameDrop: Double = 1 + 10 / scale
-    val urlMap:String = address.toOption.map(u => s"https://www.google.com/maps/search/${URLEncoder.encode(u, "utf-8")}").getOrElse("")
+    val urlMap: String = address.toOption.map(u => s"https://www.google.com/maps/search/${URLEncoder.encode(u, "utf-8")}").getOrElse("")
   }
-
-  case class LocationLatLngDstMaxMinCount(location: Location, latLng: LatLng, dstMaxMinCount: DstMaxMinCount)
 
   /**
-   * Where each of the places comes in the order their names are written on the map, 0 for the first:
-   * by score, and of those with the same one by visits. A name is left out where one before it is in
-   * its way (public/js/AhaWiki.Map.js).
+   * The score of a place nobody has been to yet, when no day page links to it: a mark rather than a
+   * score. The owner's sheet has had it on 62 of its 214 restaurants, and a map of a city to visit on
+   * all ten of its places (2026-12-26). Among the scores they were the best there is -- the reddest
+   * dots, first in the table -- for no more reason than that nothing is known of them.
    */
-  def nameOrder(places: Seq[LocationLatLngDstMaxMinCount]): Seq[Int] = {
-    val best = places.toVector.zipWithIndex.sortBy { case (place, _) =>
-      (-place.location.score, -Option(place.dstMaxMinCount).map(_.count).getOrElse(0L))
-    }
-    best.map(_._2).zipWithIndex.sorted.map(_._2)
+  val WishScore = 9.9
+
+  /** The classes a place is drawn by for its score, each from a score up: the badge in the list, the dot on the map, the mark in the table (_map.less). */
+  val Looks: Seq[(Double, String)] = Seq(9.0 -> "score9", 8.0 -> "score8", 7.0 -> "score7", 6.0 -> "score6", 0.1 -> "score5")
+
+  /** A place on the map: its row, its point, and the day pages that link to its name. */
+  case class Place(location: Location, latLng: LatLng, visited: Option[DstMaxMinCount] = None) {
+    val visits: Long = visited.map(_.count).getOrElse(0)
+    /** Yet to be visited. */
+    val wish: Boolean = location.score == WishScore && visits == 0
+    val look: String = if (wish) "wish" else Looks.collectFirst { case (from, look) if location.score >= from => look }.getOrElse("unscored")
+    /** What its badge and its dot say: `9`, `8.4`; nothing with no score, and one to visit has a bookmark there. */
+    val mark: String = if (wish || look == "unscored") "" else f"${location.score}%.1f".stripSuffix(".0")
+    /** The month it was last visited, `2026-12`: of the last day page that links to it. */
+    def lastMonth: Option[String] = visited.flatMap(v => Month.findFirstIn(v.max))
   }
 
-  /** One place, in RenderLimit's characters: its row of the table and what the map reads of it come to so many. */
-  private val CostOfPlace = 2000L
+  private val Month = """\d{4}-(?:0[1-9]|1[012])""".limited
+
+  /**
+   * One place, in RenderLimit's characters: its row of the table, its card in the list and what the
+   * script reads of it came to 2,640 on a map of 213 restaurants (2026-12-26).
+   */
+  private val CostOfPlace = 2700L
 
   def parse(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): (Seq[String], Seq[Location]) = {
     val setPageName: Set[String] = wikiContext.setPageNameByPermission
@@ -71,7 +83,7 @@ object InterpreterMap extends TraitInterpreter {
       val rowColumnData: Seq[Seq[String]] = convert(listReader)
       // An empty block has no header row to read. `.head` threw here, which the page answered as
       // a 500; now an empty block parses to nothing and toHtmlString says what is missing.
-      val head: Seq[String] = rowColumnData.headOption.getOrElse(Seq.empty)
+      val head: Seq[String] = rowColumnData.headOption.getOrElse(Seq.empty).map(Option(_).getOrElse(""))
       val tail: Seq[Seq[String]] = rowColumnData.drop(1)
       RenderLimit.spend(CostOfPlace * tail.size)
 
@@ -79,8 +91,10 @@ object InterpreterMap extends TraitInterpreter {
       val indexScore = head.indexOf("Score")
       val indexAddress = head.indexOf("Address")
 
-      //noinspection ZeroIndexToHead
-      val seqLocation: Seq[Location] = tail.map(row => {
+      // As many cells as the header names, and an empty one is "": the reader gives null for it, a row
+      // written by hand may end early, and one with a cell too many was an exception until 2026-12-26.
+      val seqLocation: Seq[Location] = tail.map(cells => {
+        val row = head.indices.map(i => cells.lift(i).flatMap(Option(_)).getOrElse(""))
         val name = row.getOrElse(indexName, "")
         Location(name, setPageName.contains(name), row.getOrElse(indexAddress, ""), row.getOrElse(indexScore, ""), row)
       })
@@ -101,7 +115,12 @@ object InterpreterMap extends TraitInterpreter {
    *
    * `openingHours` are the columns of opening hours, each cell the values with tabs between them:
    * drawn read (OpeningHours) and filtered by the day of the week (InterpreterQuery, since 2026-12-23).
-   * A `#!Map`'s `영업시간` is the owner's own shorthand and stays text.
+   * A `#!Map`'s `영업시간` is the owner's own shorthand and stays text (`shorthandHours`); it is read to
+   * say what is open now.
+   *
+   * `tag`, `kind` and `note` are what the list and the map's buttons use, "" for a map with no such
+   * column: the tag has buttons of its own, the kind is written small beside a place's name and the
+   * note under it.
    *
    * `rateable` are the rows whose rating the reader may set from the table, as from a #!Query
    * table (PageRating.control); a `#!Map`'s rows are not pages' ratings and have none.
@@ -113,6 +132,10 @@ object InterpreterMap extends TraitInterpreter {
     name: String = "Name",
     score: String = "Score",
     address: String = "Address",
+    tag: String = "Tag",
+    kind: String = "Category",
+    note: String = "Comment",
+    shorthandHours: String = "영업시간",
     selects: Seq[String] = Seq("Tag", "Category"),
     onlyAvailable: Seq[String] = Seq("Category"),
     anyOf: Seq[(String, Seq[String])] = Seq.empty,
@@ -120,6 +143,128 @@ object InterpreterMap extends TraitInterpreter {
     rateable: Set[String] = Set.empty,
     sorted: Option[(Int, Boolean)] = None,
   )
+
+  /**
+   * What a map's list, its buttons and its script say, worked out from its places: only the buttons there
+   * is a use for on this map. Its table is the template's.
+   */
+  case class Drawing(places: Seq[Place], header: Seq[String], columns: Columns) {
+    private def index(column: String): Option[Int] = Some(header.indexOf(column)).filter(_ >= 0 && column.nonEmpty)
+    private def cell(place: Place, column: String): String = index(column).map(place.location.raw.getOrElse(_, "")).getOrElse("")
+    def kind(place: Place): String = cell(place, columns.kind)
+    def note(place: Place): String = cell(place, columns.note)
+
+    /** Where a place is, in a word: its neighbourhood, or its address where that is not read (KoreanAddress). */
+    def whereabouts(place: Place): String = KoreanAddress.neighbourhood(place.location.address).getOrElse(place.location.address)
+
+    /** The web addresses in a place's row, each with the name of its column. */
+    def links(place: Place): Seq[(String, String)] =
+      for ((column, text) <- header.zip(place.location.raw) if column != columns.address; address <- webAddresses(text)) yield column -> address
+
+    /**
+     * The places from the best: by score, of those with the same one by visits, and after them all the
+     * ones nobody has been to. So the names on the map are written while there is room for them, and so
+     * the list is, unless its rows come in an order of their own.
+     */
+    val best: Seq[Int] = places.indices.sortBy { i =>
+      val place = places(i)
+      (place.wish, -place.location.score, -place.visits)
+    }
+
+    /** Whether the scores tell the places apart: a list of clinics may have a 9 on every one. */
+    private val scored: Boolean = places.map(place => (place.wish, place.location.score)).distinct.size > 1
+    private val byScore: Boolean = scored && columns.sorted.forall(_ == (header.indexOf(columns.score) -> true))
+
+    /** The orders the list can be put in, the one it comes in first. */
+    val sorts: Seq[String] =
+      Seq(if (byScore) "score" else "written") ++
+        Seq("score").filter(_ => !byScore && scored) ++
+        Seq("near") ++
+        Seq("often", "lately").filter(_ => places.exists(_.visits > 0))
+
+    val order: Seq[Int] = if (byScore) best else places.indices
+
+    /** A button for each tag, the most used first; none when there is nothing to tell apart. */
+    val tags: Seq[(String, Int)] = {
+      val counted = places.map(cell(_, columns.tag)).filter(_.nonEmpty).flatMap { text =>
+        // A page has several keywords, in one cell.
+        if (columns.anyOf.exists(_._1 == columns.tag)) text.split(", ").toSeq else Seq(text)
+      }.groupBy(identity).map { case (tag, all) => tag -> all.size }.toSeq.sortBy { case (tag, n) => (-n, tag) }
+      if (counted.size > 1) counted else Seq.empty
+    }
+
+    /** `N or more` for each N that leaves some of the scored places out and keeps some, the four highest. */
+    val steps: Seq[Int] = {
+      val scores = places.filterNot(_.wish).map(_.location.score)
+      (9 to 1 by -1).filter(n => scores.exists(_ >= n) && scores.exists(_ < n)).take(4).reverse
+    }
+
+    val wishes: Int = places.count(_.wish)
+
+    private val hoursOf: Seq[Seq[(Int, Int, Int)]] = places.map { place =>
+      val rules =
+        if (columns.openingHours.nonEmpty) columns.openingHours.flatMap(column => cell(place, column).split("\t").toSeq.flatMap(OpeningHours.parse))
+        else OpeningHours.shorthand(cell(place, columns.shorthandHours))
+      OpeningHours.spans(rules)
+    }
+    val saysHours: Boolean = hoursOf.exists(_.nonEmpty)
+
+    /** Buttons that go to a part of the country: for so many places, in two parts or more. */
+    val areas: Seq[KoreanAddress.Area] =
+      if (places.size < AreasFrom) Seq.empty
+      else Some(KoreanAddress.areas(places.map(_.location.address))).filter(_.size > 1).getOrElse(Seq.empty).take(AreasAtMost)
+
+    /** For public/js/AhaWiki.Map.js: what the list and the table do not say themselves. */
+    def script(implicit wikiContext: ContextWikiPage): String = {
+      val roles = Seq(
+        "name" -> columns.name, "score" -> columns.score, "address" -> columns.address, "tag" -> columns.tag,
+        "kind" -> columns.kind, "note" -> columns.note, "hours" -> columns.openingHours.headOption.getOrElse(columns.shorthandHours),
+      )
+      HtmlJson.stringify(Json.obj(
+        // Drawing a map costs a load of Google's, and the editor's preview is drawn at every pause in the typing.
+        "draw" -> (wikiContext.renderingMode == RenderingMode.Normal),
+        "key" -> wikiContext.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key(),
+        "header" -> header,
+        "columns" -> JsObject(roles.flatMap { case (role, name) => index(name).map(i => role -> Json.toJson(i)) }),
+        // What the table's columns are asked for by, for its filters (AhaWiki.Tablesorter).
+        "filters" -> Json.obj(
+          "score" -> columns.score,
+          "selects" -> columns.selects,
+          "anyOf" -> JsObject(columns.anyOf.map { case (column, options) => column -> Json.toJson(options) }),
+          "days" -> columns.openingHours,
+          "weekdays" -> OpeningHours.weekdays.map(_._1),
+        ),
+        "looks" -> Looks.map { case (from, look) => Json.arr(from, look) },
+        "best" -> best,
+        "places" -> places.zip(hoursOf).map { case (place, hours) =>
+          val at = place.latLng.nudged(place.location.name)
+          Json.obj("lat" -> at.lat, "lng" -> at.lng, "score" -> place.location.score, "visits" -> place.visits) ++
+            JsObject(Seq(
+              place.visited.map(v => "last" -> Json.toJson(v.max)),
+              KoreanAddress.read(place.location.address).map(_ => "korean" -> Json.toJson(true)),
+              Some(hours).filter(_.nonEmpty).map(all => "hours" -> Json.toJson(all.map { case (day, from, to) => Seq(day, from, to) })),
+            ).flatten)
+        },
+        "areas" -> areas.map(_.places),
+        "text" -> FrameText.scriptTexts(ScreenLanguage.Language.current, _.startsWith("map.js.")),
+      ))
+    }
+  }
+
+  private val AreasFrom = 20
+  private val AreasAtMost = 8
+
+  private val WebAddress = "(?i)https?://\\S+"
+  /** The words of a cell that are web addresses, when it begins with one: any other cell is text. */
+  def webAddresses(text: String): Seq[String] =
+    if (text.startsWith("http")) text.split("\\s+").toSeq.filter(_.matches(WebAddress)) else Seq.empty
+
+  private val VideoSites = Seq("youtube.com", "youtu.be", "vimeo.com", "tv.naver.com", "tv.kakao.com")
+  /** Whether a web address is a video's, to be shown by its sign. */
+  def isVideo(address: String): Boolean = {
+    val host = address.drop(address.indexOf("://") + 3).takeWhile(c => !"/?#:".contains(c)).toLowerCase
+    VideoSites.exists(site => host == site || host.endsWith(s".$site"))
+  }
 
   /** Why there is no map, or None when the site has the keys for Google's APIs. */
   def missingKeys(implicit wikiContext: ContextWikiPage): Option[String] = {
@@ -143,25 +288,24 @@ object InterpreterMap extends TraitInterpreter {
       return MacroError.toHtmlString("[[[#!Map Error - The first line has to name the columns, and needs at least Name or Address.]]]")
     }
 
-    val query: Map[String, String] = "Name,Score,Tag,Category,Comment,Address".split(",")
-      .map(q => (q, wikiContext.requestWrapper.getQueryString(q).getOrElse(""))).filter(_._2.isNotNullOrEmpty).toMap
-    draw(pageContent.argument.getOrElse(0, ""), pageContent.argument.getOrElse(1, ""), seqHeader, seqLocation, query, Columns())
+    draw(pageContent.argument.getOrElse(0, ""), pageContent.argument.getOrElse(1, ""), seqHeader, seqLocation, Columns())
   }
 
   /**
    * The map and its table, for the locations given: each one's point from the stored coordinates of
    * its address (asked of Google when there are none yet), and its visits from the date pages that
-   * link to its name. A `#!Map` and a `#!Query` drawn as a map both come here.
+   * link to its name. A `#!Map` and a `#!Query` drawn as a map both come here. The page's address may
+   * ask for something of any column (`?Score=>=6&Tag=술`), which its script writes there: until 2026-12-26
+   * a `#!Map` read six columns' and lost the rest when the page was loaded again.
    */
   def draw(
     url: String,
     sheetName: String,
     seqHeader: Seq[String],
     seqLocation: Seq[Location],
-    query: Map[String, String],
     columns: Columns,
   )(implicit wikiContext: ContextWikiPage): String = {
-    val mapJavaScriptApiKey = wikiContext.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key()
+    val query = seqHeader.filter(_.nonEmpty).flatMap(h => wikiContext.requestWrapper.getQueryString(h).filter(_.nonEmpty).map(h -> _)).toMap
     wikiContext.withConnection { implicit connection =>
       implicit val site: Site = wikiContext.site
 
@@ -170,27 +314,14 @@ object InterpreterMap extends TraitInterpreter {
 
       val seqGeocodeCache: Seq[GeocodeCache] = GeocodeCache.select(seqLocation.map(_.address))
       val mapAddressLatLng: Map[String, LatLng] = seqGeocodeCache.map(geocodeCache => (geocodeCache.address, geocodeCache.latLng)).toMap
-      val seqLocationWithCalculatedField = seqLocation.map(location => {
-        val latLng = mapAddressLatLng.get(location.address) match {
-          case Some(latLng) => latLng
-          case _ =>
-            if (location.address.isNotNullOrEmpty)
-              wikiContext.geocodeActor ! Geocode(location.address)
-
-            LatLng.Empty
-        }
-
-        LocationLatLngDstMaxMinCount(location, latLng, mapDstMaxMinCount.getOrElse(location.name, null))
+      val places = seqLocation.flatMap(location => {
+        val latLng = mapAddressLatLng.get(location.address)
+        if (latLng.isEmpty && location.address.isNotNullOrEmpty)
+          wikiContext.geocodeActor ! Geocode(location.address)
+        // One whose address has no point yet, or one Google does not know, is on the map from the view after.
+        latLng.filterNot(_.lat.isNaN).map(at => Place(location, at, mapDstMaxMinCount.get(location.name)))
       })
-      views.html.Wiki.map(
-        mapJavaScriptApiKey,
-        url,
-        sheetName,
-        seqHeader,
-        seqLocationWithCalculatedField,
-        query,
-        columns,
-      ).toString()
+      views.html.Wiki.map(url, sheetName, Drawing(places, seqHeader, columns), query).toString()
     }
   }
 

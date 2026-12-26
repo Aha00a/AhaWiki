@@ -235,6 +235,9 @@ object InterpreterQuery extends TraitInterpreter {
   }
 
   private val WebAddress = """(?i)^https?://\S+$""".limited
+  private val Keywords = "keywords"
+  /** Text, however short: `맛있다` is no kind of place. */
+  private val Notes = Seq("reviewBody", "description")
 
   /**
    * The rows on a map, with the table a `#!Map` has under it (InterpreterMap.draw), since 2026-12-22:
@@ -255,6 +258,10 @@ object InterpreterQuery extends TraitInterpreter {
    * tabs between them, which no value holds, for the map to read them again: a value holds commas
    * (`Sa,Su 12:00-23:00`). Until 2026-12-23 its drop-down was its values one by one, the days as
    * words and `T17:00/T24:00`.
+   *
+   * Of what `show` names, the map's list takes `keywords` for its tags, the first other drop-down --
+   * `servesCuisine` -- for a place's kind, and the first column of text -- `reviewBody` -- for the note
+   * under its name (since 2026-12-26).
    */
   private def renderMap(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String =
     InterpreterMap.missingKeys match {
@@ -276,16 +283,18 @@ object InterpreterQuery extends TraitInterpreter {
           scoreRaw = row.first(PageRating.RatingValue).getOrElse(""),
           raw = row.page +: spec.show.map(prop => text(row, prop)),
         ))
-        val dropDowns = spec.show.filterNot(prop => Set(PageRating.RatingValue, QueryEngine.AddressProp, OpeningHours.Key)(prop)).flatMap { prop =>
-          val values = rows.flatMap(row => shown(row, prop))
-          if (values.nonEmpty && values.forall(v => v.length <= 20 && !WebAddress.matches(v))) Some(prop -> values.distinct.sorted)
-          else None
-        }
-        val query = header.flatMap(h => wikiContext.requestWrapper.getQueryString(h).filter(_.nonEmpty).map(h -> _)).toMap
-        InterpreterMap.draw("", "", header, locations, query, InterpreterMap.Columns(
+        val others = spec.show.filterNot(prop => Set(PageRating.RatingValue, QueryEngine.AddressProp, OpeningHours.Key)(prop))
+          .map(prop => prop -> rows.flatMap(row => shown(row, prop))).filter(_._2.nonEmpty)
+        val (short, long) = others.partition { case (prop, values) => !Notes.contains(prop) && values.forall(v => v.length <= 20 && !WebAddress.matches(v)) }
+        val dropDowns = short.map { case (prop, values) => prop -> values.distinct.sorted }
+        InterpreterMap.draw("", "", header, locations, InterpreterMap.Columns(
           name = "Name",
           score = PageRating.RatingValue,
           address = QueryEngine.AddressProp,
+          tag = dropDowns.map(_._1).find(_ == Keywords).getOrElse(""),
+          kind = dropDowns.map(_._1).find(_ != Keywords).getOrElse(""),
+          note = long.collectFirst { case (prop, values) if !values.forall(WebAddress.matches) => prop }.getOrElse(""),
+          shorthandHours = "",
           selects = Seq.empty,
           onlyAvailable = Seq.empty,
           anyOf = dropDowns,

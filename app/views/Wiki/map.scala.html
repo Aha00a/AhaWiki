@@ -1,120 +1,126 @@
 @import logics.wikis.interpreters.InterpreterMap
 @import com.aha00a.commons.Implicits._
+@import scala.xml.NodeSeq
 @(
-        mapsJavaScriptAPIKey: String,
         url: String,
         sheetName: String,
-        seqHeader: Seq[String],
-        seqLocationWithCalculatedField: Seq[InterpreterMap.LocationLatLngDstMaxMinCount],
-        query: Map[String, String],
-        columns: InterpreterMap.Columns
+        drawing: InterpreterMap.Drawing,
+        query: Map[String, String]
 )(implicit wikiContext: ContextWikiPage)
 @f(key: String) = @{ logics.FrameText(key, logics.ScreenLanguage.Language.current(wikiContext)) }
+@fill(key: String, n: Any) = @{ f(key).replace("{n}", n.toString) }
+@** The map, its list and the buttons over them: wiki page InterpreterMap. Here is all of it that can be
+    written before the map is there, so the places can be read, and their pages gone to, while it loads or
+    when it does not. What moves is public/js/AhaWiki.Map.js. **@
 @for(id <- Seq(com.aha00a.commons.utils.UuidUtil.newString)) {
-    @* The box is what the stylesheet asks for the block's width: whether the map and its table
-       stand side by side (interpreter.less, .interpreterMapBox). *@
-    <div class="interpreterMapBox"><div class="interpreterMap">
-        <div class="mapArea">
-            <div id="@(id)" class="map"></div>
-            @if(url && sheetName) {
-                <div class="mapButtons">
-                <button type="button" class="poi" id="store@id" title="@f("map.shops")" aria-label="@f("map.shops")">
-                    <i class="fas fa-store"></i>
-                    <i class="fas fa-store-slash"></i>
-                </button>
-                <script type="text/javascript">
-                    $(function () {
-                        var id = '@id';
-                        $('#store@id').click(function () {
-                            var $this = $(this);
-                            if($this.hasClass('on')) {
-                                objectMap[id].setOptions({
-                                    styles: [
-                                        {
-                                            featureType: "poi.business",
-                                            stylers: [{ visibility: "off" }],
-                                        }
-                                    ],
-                                });
-                            } else {
-                                objectMap[id].setOptions({ styles: [] });
-                            }
-                            $this.toggleClass('on');
-                        });
-                    });
-                </script>
-
-                @* A link only to a web address: the block's first word was a link whatever it was,
-                   `javascript:` too, until 2026-12-01. *@
-                @if(url.matches("(?i)https?://\\S+")) {
-                <a class="sheetLink" href="@url" target="_blank" rel="noopener">@f("map.sheet")</a>
+@defining(wikiContext.renderingMode == logics.wikis.RenderingMode.Normal) { drawn =>
+@defining(wikiContext.requestWrapper.getQueryString("mapView").contains("table")) { asTable =>
+@defining(drawing.columns) { columns =>
+    @* The box is what the stylesheet asks for the block's width: whether the map and its list stand side
+       by side (_map.less). *@
+    <div class="interpreterMapBox"><div class="interpreterMap" style="--places: @drawing.places.size;">
+        <div class="mapBar">
+            <label class="mapFind"><i class="fas fa-search"></i><input type="search" placeholder="@f("map.find")" aria-label="@f("map.find")" autocomplete="off"></label>
+            <div class="mapSwitch mapViews">
+                <button type="button" data-view="map" aria-pressed="@(!asTable)" aria-label="@f("map.asMap")"><i class="fas fa-map-location-dot"></i> <span>@f("map.asMap")</span></button>
+                <button type="button" data-view="table" aria-pressed="@asTable" aria-label="@f("map.asTable")"><i class="fas fa-table"></i> <span>@f("map.asTable")</span></button>
+            </div>
+            <div class="mapAsks">
+                @if(drawing.wishes > 0 && drawing.wishes < drawing.places.size) {
+                    <div class="mapSwitch mapKinds">
+                        <button type="button" data-kind="" aria-pressed="true">@f("map.all") <small>@drawing.places.size</small></button>
+                        <button type="button" data-kind="been" aria-pressed="false">@f("map.been") <small>@(drawing.places.size - drawing.wishes)</small></button>
+                        <button type="button" data-kind="wish" aria-pressed="false"><i class="fas fa-bookmark"></i> @f("map.wish") <small>@drawing.wishes</small></button>
+                    </div>
                 }
-                @if(wikiContext.renderingMode == logics.wikis.RenderingMode.Normal) {
-                    @* Not shown to who may not write the page (interpreter.less): the server refuses them. *@
-                    <button type="button" class="refreshLink" id="sync@id" title="@f("map.sync")" aria-label="@f("map.sync")">
-                        <i class="fas fa-sync"></i>
-                    </button>
-                    <script type="text/javascript">
-                        $(function () {
-                            $('#sync@id').click(function () {
-                                if(!confirm(@Html(logics.HtmlJson.string(f("map.sync.confirm")))))
-                                    return false;
-
-                                $.ajax({
-                                    url: '@routes.Api.csrf',
-                                    data: {},
-                                    success: function (data, textStatus, jqXHR) {
-                                        var csrfName = data.name;
-                                        var csrfValue = data.value;
-                                        AhaWiki.Loader.open();
-                                        $.ajax({
-                                            url: '@routes.WikiSpreadsheet.syncGoogleSpreadsheet()',
-                                            method: 'post',
-                                            headers: {
-                                                'Csrf-Token': csrfValue
-                                            },
-                                            data: {
-                                                pageName: @Html(logics.HtmlJson.string(wikiContext.name)),
-                                                url: @Html(logics.HtmlJson.string(url)),
-                                                sheetName: @Html(logics.HtmlJson.string(sheetName)),
-                                            },
-                                            success: function (data, textStatus, jqXHR) {
-                                                AhaWiki.Loader.close();
-                                                if(data === 'NotChanged') {
-                                                    alert(@Html(logics.HtmlJson.string(f("map.sync.unchanged"))));
-                                                    return;
-                                                }
-                                                location.reload();
-                                            },
-                                            error: function (jqXHR, textStatus, errorThrown) {
-                                                AhaWiki.Loader.close();
-                                                @* A refusal comes with its reason, unless it is that the page may not be written. *@
-                                                alert(jqXHR.status === 403 && jqXHR.responseText || @Html(logics.HtmlJson.string(f("map.sync.failed"))));
-                                            }
-                                        });
-                                    },
-                                    error: function(jqXHR, textStatus, errorThrown) {
-                                        alert(@Html(logics.HtmlJson.string(f("map.sync.failed"))));
-                                    }
-                                });
-
-                                return false;
-                            });
-                        });
-                    </script>
+                @* Eight are a row of buttons; more would be a wall of them. *@
+                @if(drawing.tags.size > 8) {
+                    <select class="mapTags" aria-label="@columns.tag" autocomplete="off">
+                        <option value="">@columns.tag</option>
+                        @for((tag, n) <- drawing.tags) { <option value="@tag">@tag (@n)</option> }
+                    </select>
+                } else {
+                    @if(drawing.tags.nonEmpty) {
+                        <div class="mapChips mapTags" role="group" aria-label="@columns.tag">
+                            @for((tag, n) <- drawing.tags) { <button type="button" data-value="@tag" aria-pressed="false">@tag <small>@n</small></button> }
+                        </div>
+                    }
                 }
+                @if(drawing.steps.nonEmpty) {
+                    <div class="mapChips mapScores" role="group" aria-label="@columns.score">
+                        @for(n <- drawing.steps) { <button type="button" data-value=">=@n" aria-pressed="false">@fill("map.least", n)</button> }
+                    </div>
+                }
+                @if(drawing.saysHours) {
+                    <div class="mapChips"><button type="button" class="mapOpen" aria-pressed="false"><i class="far fa-clock"></i> @f("map.open") <small></small></button></div>
+                }
+                <div class="mapChips mapOthers"></div>
+                @if(url.isNotNullOrEmpty && sheetName.isNotNullOrEmpty) {
+                    <div class="mapChips mapSheet">
+                        @* A link only to a web address: the block's first word was a link whatever it was,
+                           `javascript:` too, until 2026-12-01. *@
+                        @if(url.matches("(?i)https?://\\S+")) {
+                            <a class="sheetLink" href="@url" target="_blank" rel="noopener">@f("map.sheet")</a>
+                        }
+                        @if(drawn) {
+                            @* Not shown to who may not write the page (_map.less): the server refuses them. *@
+                            <button type="button" class="refreshLink" title="@f("map.sync")" aria-label="@f("map.sync")"
+                                data-action="@routes.WikiSpreadsheet.syncGoogleSpreadsheet()" data-csrf="@routes.Api.csrf"
+                                data-page="@wikiContext.name" data-url="@url" data-sheet="@sheetName"
+                                data-confirm="@f("map.sync.confirm")" data-unchanged="@f("map.sync.unchanged")" data-failed="@f("map.sync.failed")"
+                            ><i class="fas fa-sync"></i></button>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="mapBody"@if(asTable) { hidden}>
+            <div class="mapSide">
+                <div class="mapHead">
+                    <span class="mapCount" role="status"><b>@fill("map.count", drawing.places.size)</b></span>
+                    <select class="mapSort" aria-label="@f("map.sort")" autocomplete="off">
+                        @for(sort <- drawing.sorts) { <option value="@sort">@f(s"map.sort.$sort")</option> }
+                    </select>
                 </div>
+                <div class="mapList" role="list">
+                    @for(i <- drawing.order; place = drawing.places(i)) {
+                        <div class="mapPlace @place.look" role="listitem" data-i="@i">
+                            <button type="button" class="mapBadge" title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@if(place.wish) {<i class="fas fa-bookmark"></i>} else {@place.mark}</button>
+                            <div class="placeText">
+                                <div class="placeName">@if(place.location.exists) {<a href="/w/@logics.wikis.PageNameUrl.encode(place.location.name)">@place.location.name</a>} else {<span>@place.location.name</span>}@if(drawing.kind(place).nonEmpty) { <small>@drawing.kind(place)</small>}</div>
+                                @if(drawing.note(place).nonEmpty) {<div class="placeNote">@drawing.note(place)</div>}
+                                <div class="placeFacts">@if(drawing.whereabouts(place).nonEmpty) {<span class="placeWhere">@drawing.whereabouts(place)</span>}@if(place.visits > 0) {<span class="placeVisits"><b>@fill("map.times", place.visits)</b></span>@for(month <- place.lastMonth) {<span>@month</span>}}</div>
+                            </div>
+                            <div class="placeAside">@for((column, address) <- drawing.links(place)) {<a href="@address" target="_blank" rel="noopener" title="@column" aria-label="@column: @place.location.name"><i class="fas @if(InterpreterMap.isVideo(address)) {fa-play} else {fa-link}"></i></a>}</div>
+                        </div>
+                    }
+                </div>
+                <p class="mapNone" hidden>@f("map.none")</p>
+            </div>
+            @if(drawn) {
+                <div class="mapArea">
+                    <div id="@id" class="map"></div>
+                    @* The script gives these to Google's map, which lays them out with buttons of its own. *@
+                    <div class="mapOver mapAreas">
+                        @for((area, i) <- drawing.areas.zipWithIndex) { <button type="button" data-area="@i">@area.name <small>@area.places.size</small></button> }
+                        <button type="button" data-area="">@f("map.whole") <small>@drawing.places.size</small></button>
+                    </div>
+                    <div class="mapOver"><button type="button" class="mapNear"><i class="fas fa-location-crosshairs"></i> @f("map.near")</button></div>
+                    <div class="mapOver"><button type="button" class="mapShops" aria-pressed="false" title="@f("map.shops")" aria-label="@f("map.shops")"><i class="fas fa-store"></i><i class="fas fa-store-slash"></i></button></div>
+                </div>
+            } else {
+                <p class="mapNotDrawn">@f("map.preview")</p>
             }
         </div>
-        <div class="tableArea">
+        <div class="tableArea"@if(!asTable) { hidden}>
             @* `tablesorter` from the server, as the other sortable tables have it, so that the rules
                for its filter row hold before the table is set up as well as after: the row in its
                place (logics.wikis.TablesorterMarkup) is as tall as the row that takes it. *@
-            @defining(seqLocationWithCalculatedField.exists(_.dstMaxMinCount != null)) { visited =>
+            @defining(drawing.places.exists(_.visited.isDefined)) { visited =>
             <table id="mapTable@id" class="wikiTableSimple tablesorter"@Html(columns.sorted.map { case (i, descending) => s""" data-sorted-column="$i" data-sorted-order="${if (descending) 1 else 0}"""" }.getOrElse(""))>
                 <thead>
                     <tr>
-                        @for(headerName <- seqHeader) {
+                        @for(headerName <- drawing.header) {
                             @* A column of opening hours offers the days in the week's order, not the alphabet's. *@
                             @defining(Seq(Some(headerName), Some("onlyAvail").filter(_ => columns.onlyAvailable.contains(headerName)), Some("filter-select-nosort").filter(_ => columns.openingHours.contains(headerName))).flatten.mkString(" ")) { headerClass =>
                             @if(query.isDefinedAt(headerName)) {
@@ -136,52 +142,26 @@
                             <th class="VisitedCount">Count</th>
                         }
                     </tr>
-                    @Html(logics.wikis.TablesorterMarkup.filterRowPlaceholder(seqHeader.size + 1 + (if (visited) 3 else 0)))
+                    @Html(logics.wikis.TablesorterMarkup.filterRowPlaceholder(drawing.header.size + 1 + (if (visited) 3 else 0)))
                 </thead>
                 <tbody>
-                    @defining(seqLocationWithCalculatedField.filter(!_.latLng.lat.isNaN)) { placed => @defining(InterpreterMap.nameOrder(placed)) { nameOrder =>
-                    @for((locationLastVisited, i) <- placed.zipWithIndex) {
-                        <tr
-                            data-i="@i"
-                            data-name-order="@nameOrder(i)"
-                            data-position='{
-                                "lat": @locationLastVisited.latLng.nudged(locationLastVisited.location.name).lat,
-                                "lng": @locationLastVisited.latLng.nudged(locationLastVisited.location.name).lng
-                            }'
-                            data-icon='{
-                                "path": 0 @*google.maps.SymbolPath.CIRCLE*@,
-                                "scale": @(locationLastVisited.location.scale),
-                                "strokeColor": "@(locationLastVisited.location.strokeColor)",
-                                "strokeWeight": 1,
-                                "fillColor": "@(locationLastVisited.location.fillColor)",
-                                "fillOpacity": @(locationLastVisited.location.fillOpacity),
-                                "labelOrigin": {
-                                    "x": 0,
-                                    "y": @(locationLastVisited.location.nameDrop)
-                                }
-                            }'
-                            @* JSON from an encoder, then HTML-escaped as any attribute is: the browser decodes the
-                               attribute back to exactly this JSON. Written by hand until 2026-10-03, with the name
-                               raw in data-label, so a name holding ' " or \ broke JSON.parse below and stopped every
-                               marker after it. *@
-                            data-title='@logics.HtmlJson.stringify(play.api.libs.json.JsString(s"${locationLastVisited.location.name} - ${locationLastVisited.location.address}"))'
-                            data-label='@logics.HtmlJson.stringify(play.api.libs.json.Json.obj("fontWeight" -> "bold", "color" -> locationLastVisited.location.strokeColor, "text" -> locationLastVisited.location.name))'
-                        >
-                            @for((s, i) <- locationLastVisited.location.raw.zipWithIndex) {
+                    @for((place, i) <- drawing.places.zipWithIndex) {
+                        <tr data-i="@i">
+                            @for((headerName, s) <- drawing.header.zip(place.location.raw)) {
                                 @{
-                                    if(false) {
-                                        <td></td>
-                                    } else if(seqHeader(i) == columns.score && columns.rateable(locationLastVisited.location.name)) {
+                                    // A page's score is a colour beside the number, and the mark of a place yet to be visited.
+                                    def circle: NodeSeq = <span class={s"circle ${place.look}"}></span>
+                                    if(headerName == columns.score && columns.rateable(place.location.name)) {
                                         // A page's rating, set from here as from a #!Query table (PageRating.control);
                                         // with none yet, the button is empty and the stylesheet draws a `+`.
-                                        // ratingCell keeps it on its dot's line (interpreter.less).
+                                        // ratingCell keeps it on its circle's line (_map.less).
                                         <td class="ratingCell">
-                                            {if (s.isNotNullOrEmpty) <span class="circle" style={s"background-color: ${locationLastVisited.location.fillColor};"}></span> else scala.xml.NodeSeq.Empty}
-                                            {scala.xml.Unparsed(logics.wikis.PageRating.control(locationLastVisited.location.name, Option(s).filter(_.isNotNullOrEmpty)))}
+                                            {if (s.isNotNullOrEmpty) circle else NodeSeq.Empty}
+                                            {scala.xml.Unparsed(logics.wikis.PageRating.control(place.location.name, Option(s).filter(_.isNotNullOrEmpty)))}
                                         </td>
                                     } else if(s.isNullOrEmpty) {
                                         <td></td>
-                                    } else if(columns.openingHours.contains(seqHeader(i))) {
+                                    } else if(columns.openingHours.contains(headerName)) {
                                         // Opening hours, read (logics.wikis.OpeningHours): a line for each set of
                                         // days, and the days the place opens for the filter to ask. The values come
                                         // with tabs between them (InterpreterQuery.renderMap).
@@ -189,29 +169,25 @@
                                         <td class="openingHours" data-days={logics.wikis.OpeningHours.openDays(values).mkString(" ")}>{
                                             scala.xml.Unparsed(logics.wikis.OpeningHours.lines(values).map(logics.wikis.OpeningHours.html).mkString("<br>"))
                                         }</td>
-                                    } else if(seqHeader(i) == columns.name) {
+                                    } else if(headerName == columns.name) {
                                         // The page's address, not its name: a name written as an address --
                                         // `javascript:...` is a name a page can have -- was followed as one
                                         // until 2026-12-01.
-                                        if(locationLastVisited.location.exists) {
-                                            <td><a href={"/w/" + logics.wikis.PageNameUrl.encode(locationLastVisited.location.name)}>{locationLastVisited.location.name}</a></td>
+                                        if(place.location.exists) {
+                                            <td><a href={"/w/" + logics.wikis.PageNameUrl.encode(place.location.name)}>{place.location.name}</a></td>
                                         } else {
-                                            <td>{locationLastVisited.location.name}</td>
+                                            <td>{place.location.name}</td>
                                         }
-                                    } else if(seqHeader(i) == columns.score) {
-                                        <td>
-                                            <span class="circle" style={s"background-color: ${locationLastVisited.location.fillColor};"}></span>
-                                            {s}
-                                        </td>
-                                    } else if(seqHeader(i) == columns.address) {
-                                            <td><a href={locationLastVisited.location.urlMap} target="_blank" rel="noopener">{locationLastVisited.location.address}</a></td>
+                                    } else if(headerName == columns.score) {
+                                        <td>{circle} {s}</td>
+                                    } else if(headerName == columns.address) {
+                                        <td><a href={place.location.urlMap} target="_blank" rel="noopener">{place.location.address}</a></td>
                                     } else if(s.startsWith("http")){
                                         // Only the words that are web addresses: the cell starting with one
                                         // made every word after it a link until 2026-12-01, `javascript:` too.
                                         <td>
-                                            {s.split("\\s+").filter(_.matches("(?i)https?://\\S+")).zipWithIndex.map {
+                                            {InterpreterMap.webAddresses(s).zipWithIndex.map {
                                                 case (u, i) => <span style="display: inline-block"><a href={u} target="_blank" rel="noopener">{i + 1}</a>&nbsp;</span>
-                                                case _ => ""
                                             }}
                                         </td>
                                     } else {
@@ -220,267 +196,28 @@
                                 }
                             }
                             <td class="distance"></td>
-                            @if(locationLastVisited.dstMaxMinCount != null) {
+                            @for(v <- place.visited) {
                                 @* The first and last page that links here and has a date in its name -- in
                                    it, not as it: the query does not anchor the pattern, so any name holding
                                    a date counts. Written into the cell as markup until 2026-12-01. *@
-                                <td><a href="/w/@logics.wikis.PageNameUrl.encode(locationLastVisited.dstMaxMinCount.max)">@locationLastVisited.dstMaxMinCount.max</a></td>
-                                <td><a href="/w/@logics.wikis.PageNameUrl.encode(locationLastVisited.dstMaxMinCount.min)">@locationLastVisited.dstMaxMinCount.min</a></td>
-                                <td class="count">
-                                    @if(locationLastVisited.dstMaxMinCount.count != 0) {
-                                        @(locationLastVisited.dstMaxMinCount.count)
-                                    }
-                                </td>
-                            } else {
+                                <td><a href="/w/@logics.wikis.PageNameUrl.encode(v.max)">@v.max</a></td>
+                                <td><a href="/w/@logics.wikis.PageNameUrl.encode(v.min)">@v.min</a></td>
+                                <td class="count">@v.count</td>
+                            }
+                            @if(visited && place.visited.isEmpty) {
                                 <td></td>
                                 <td></td>
                                 <td></td>
                             }
                         </tr>
                     }
-                    }}
                 </tbody>
             </table>
             }
         </div>
+        <script type="application/json" class="mapData" data-map-id="@id">@Html(drawing.script)</script>
     </div></div>
-    <script type="text/javascript">
-        function distance(position1, position2) {
-            @* https://www.movable-type.co.uk/scripts/latlong.html *@
-            var R = 6371000;
-            var lat1 = position1.lat;
-            var lng1 = position1.lng;
-            var lat2 = position2.lat;
-            var lng2 = position2.lng;
-            var radLat1 = lat1 * Math.PI / 180; // φ, λ in radians
-            var radLat2 = lat2 * Math.PI / 180;
-            var deltaLat = (lat2 - lat1) * Math.PI / 180;
-            var deltaLon = (lng2 - lng1) * Math.PI / 180;
-            var a = Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) + Math.cos(radLat1) * Math.cos(radLat2) * Math.sin(deltaLon / 2) * Math.sin(deltaLon / 2);
-            var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            var meters = R * c;
-            return meters;
-        }
-
-        (function () {
-            var id = '@id';
-            var mapTableId = 'mapTable@(id)';
-            // The markers drawn again from the rows a filter leaves: the map's, once it is there.
-            var redrawMap = function () {};
-
-            // The table is set up when the page is, as the other sortable tables are, with this
-            // table's filters. Until 2026-12-21 it was set up in the map's callback: its filter row
-            // came in after Google had answered, last of all, and pushed what was under it down; and
-            // a table whose map did not load had no sorting or filter at all.
-            $(function () {
-                window.AhaWiki.Tablesorter.setUp($('#' + mapTableId), {
-                    widthFixed : true,
-                    widgetOptions : {
-                        filter_onlyAvail : 'onlyAvail',
-                        filter_matchType : { 'input': 'match', 'select': 'exact' },
-                        filter_functions : {
-                            @for(select <- columns.selects) {
-                            @Html(logics.HtmlJson.string("." + select)) : true,
-                            }
-                            @* A cell of several values, joined with ", ", is picked by any one of them. *@
-                            @for((column, options) <- columns.anyOf) {
-                            @Html(logics.HtmlJson.string("." + column)) : {
-                                @for(option <- options) {
-                                @Html(logics.HtmlJson.string(option)) : function(e, n, f, i, $r, c, data) { return (', ' + e + ', ').indexOf(@Html(logics.HtmlJson.string(", " + option + ", "))) >= 0; },
-                                }
-                            },
-                            }
-                            @* A column of opening hours is picked by a day of the week: a row whose place opens that
-                               day, by the days its cell holds in data-days (1 is Monday). *@
-                            @for(column <- columns.openingHours) {
-                            @Html(logics.HtmlJson.string("." + column)) : {
-                                @for((dayName, day) <- logics.wikis.OpeningHours.weekdays) {
-                                @Html(logics.HtmlJson.string(dayName)) : function(e, n, f, i, $r, c, data) { return (' ' + $r.children().eq(i).attr('data-days') + ' ').indexOf(' @day ') >= 0; },
-                                }
-                            },
-                            }
-                            @Html(logics.HtmlJson.string("." + columns.score)) : {
-                                @for(i <- 9 to 1 by -1) {
-                                ">=@i" : function(e, n, f, i, $r, c, data) { return n >= @i; },
-                                }
-                            },
-                            ".Distance" : {
-                                @for(i <- Seq(100, 200, 300, 400, 500, 1000, 2000, 3000, 5000, 10000)) {
-                                "<=@i" : function(e, n, f, i, $r, c, data) { return n <= @i; },
-                                }
-                            },
-                            ".VisitedLast": false,
-                            ".VisitedFirst": false,
-                            ".VisitedCount": false,
-                        }
-                    },
-                })
-                    .bind("filterInit", function (e, t) {
-                        redrawMap();
-                    })
-                    .bind("filterEnd", function (e, t) {
-                        var arrayName = $.map(t.$headerIndexed, function (v) {
-                            return $(v).text()
-                        });
-                        var arrayValue = t.lastSearch;
-                        var o = arrayValue.map(function (v, i) {
-                            return {
-                                name: arrayName[i],
-                                value: v !== '' ? v : undefined
-                            };
-                        }).reduce(function (a, v) {
-                            a[v.name] = v.value;
-                            return a;
-                        }, {});
-                        location.params(o, true);
-                        redrawMap();
-                    });
-                // A #!Query map comes sorted by the server (data-sorted-column); its column is
-                // marked so, as a #!Query table's is by AhaWiki.PageView.js, which leaves a map's
-                // table to this script.
-                window.AhaWiki.Tablesorter.markServerSort(document.getElementById(mapTableId));
-            });
-
-            // No map without the site's key for Google's API: _baseSkeleton.scala.html then defines
-            // no callbacks, and the table is all there is.
-            if (typeof arrayOnGoogleMapLoaded === 'undefined') return;
-            arrayOnGoogleMapLoaded.push(function () {
-            var map = new google.maps.Map(document.getElementById(id), {
-                styles: [
-                    {
-                        featureType: "poi.business",
-                        stylers: [{ visibility: "off" }],
-                    }
-                ],
-            });
-
-
-            var $mapTable = $('#' + mapTableId);
-
-            $mapTable.find('tr[data-position]').click(function () {
-                var position = JSON.parse($(this).attr('data-position'));
-                // map.setCenter(position);
-                // map.setZoom(17);
-            });
-
-            var markers = [];
-            var writeNames = window.AhaWiki.Map.nameWriter(map);
-            redrawMap = function () {
-                $.each(markers, function (i, v) {
-                    v.setMap(null)
-                });
-                markers = [];
-                var places = [];
-
-                $('#' + mapTableId).find('tr[data-i]:not(.filtered)').each(function (i, v) {
-                    var $v = $(v);
-                    var i = JSON.parse($v.attr('data-i'));
-                    var position = JSON.parse($v.attr('data-position'));
-                    var icon = JSON.parse($v.attr('data-icon'));
-                    var title = JSON.parse($v.attr('data-title'));
-                    var label = JSON.parse($v.attr('data-label'));
-
-                    var marker = new google.maps.Marker({
-                        map: map,
-                        position: position,
-                        icon: icon,
-                        title: title
-                    });
-                    places.push({ marker: marker, icon: icon, label: label, rank: Number($v.attr('data-name-order')) });
-                    marker.addListener('click', function() {
-                        var infowindow = new google.maps.InfoWindow({
-                            content: $('#@(id)_' + i).html()
-                        });
-
-                        infowindow.open(marker.get('map'), marker);
-                    });
-                    markers.push(marker);
-                });
-                writeNames(places);
-                fitBounds()
-            };
-            // The rows as they are: the table may have been set up and filtered before Google answered.
-            redrawMap();
-
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(function (position) {
-                    var pos = {
-                        lat: position.coords.latitude,
-                        lng: position.coords.longitude
-                    };
-
-                    new google.maps.Marker({
-                        map: map,
-                        position: pos,
-                        title: "You are here!"
-                    });
-
-                    $mapTable.find('tr[data-position]').map(function(i, v) {
-                        var $v = $(v);
-                        var position = JSON.parse($v.attr('data-position'));
-                        $v.find('td.distance').text(Math.round(distance(pos, position)).toLocaleString());
-                    });
-                    $mapTable.trigger("updateAll", [ true, function () { } ]);
-                    setTimeout(function () {
-                        fitBounds();
-                        if(map.getBounds().contains(pos)) {
-                            setTimeout(function () {
-                                map.setCenter(pos);
-                                map.setZoom(17);
-                            }, 1000);
-                        }
-                    }, 1000);
-                }, function () {
-                    fitBounds();
-                });
-            } else {
-                fitBounds();
-            }
-
-            function fitBounds() {
-                if(!markers.length)
-                    return;
-
-                var bounds = new google.maps.LatLngBounds();
-                for (var i = 0; i < markers.length; i++) {
-                    bounds.extend(markers[i].position);
-                }
-                @* And some 200m around their middle: one place alone, as a filter leaves it, was
-                   shown on the roof of its building, at the closest zoom, with no street by it. *@
-                var middle = bounds.getCenter();
-                [-0.002, 0.002].forEach(function (aside) {
-                    bounds.extend({ lat: middle.lat() + aside, lng: middle.lng() + aside });
-                });
-
-                map.fitBounds(bounds);
-            }
-            return {
-                id: id,
-                map: map,
-            };
-        });
-        })();
-    </script>
-    @for((locationLastVisited, i) <- seqLocationWithCalculatedField.filter(!_.latLng.lat.isNaN).zipWithIndex) {
-        <script type="text/html" id="@(id)_@i">
-            <div class="googleMapsInfoWindow">
-                <div class="title">@(locationLastVisited.location.name)</div>
-                @if(locationLastVisited.location.score > 0) {
-                    <div class="score">@(locationLastVisited.location.score)</div>
-                }
-                <div class="raw">
-                    @for(v <- locationLastVisited.location.raw.filter(_.isNotNullOrEmpty)) {
-                        <div class="rawItem">
-                            @if(v.startsWith("http")) {
-                                @* The words that are web addresses, as in the table above. *@
-                                @v.split("\\s+").filter(_.matches("(?i)https?://\\S+")).map(w => <a href={w} target="_blank" rel="noopener">{w}</a>)
-                            } else {
-                                @v
-                            }
-                        </div>
-                    }
-                </div>
-            </div>
-        </script>
-    }
+}
+}
+}
 }

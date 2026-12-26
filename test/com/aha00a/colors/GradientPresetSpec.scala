@@ -12,7 +12,7 @@ class GradientPresetSpec extends AnyFreeSpec {
     assert(GradientPreset.alpha.getColor(0.5) === Color(255, 255, 255, 0.5))
     assert(GradientPreset.alpha.getColor(1) === Color(255, 255, 255))
 
-    assert(GradientPreset.ahaWikiMap.getColor(0) === Color(255, 255, 255))
-    assert(GradientPreset.ahaWikiMap.reverse().getColor(0) === Color(255, 0, 0))
+    assert(GradientPreset.ahaWikiBlame.getColor(0) === Color(255, 255, 255))
+    assert(GradientPreset.ahaWikiBlame.reverse().getColor(0) === Color(255, 100, 100))
   }
 }

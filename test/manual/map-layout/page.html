@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>A wiki page with a map</title>
+<script>
+// The page index.html opens in windows of each size; it can be opened by itself to be looked at.
+//   ?in=contents    after a contents box that floats at the right
+//   ?in=cell        in a cell of a table, where a #!WikiSyntaxPreview puts its map
+//   ?width=960      the page held to that width, as the button in the bar does
+//   ?theme=dark
+//   ?google=no      Google's script does not come
+//   ?scripts=no     as the server writes it, before any script has run
+//   ?map=FILE       another map than places.html
+// What else the address asks for is the map's own: ?Score=>=8, ?mapView=table.
+const params = new URLSearchParams(location.search);
+document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-ahawiki-dark' : 'theme-ahawiki-light');
+window.googleDoesNotCome = params.get('google') === 'no';
+// A phone's scrollbar lies over the page and takes none of its width.
+if (innerWidth < 800) document.documentElement.style.scrollbarWidth = 'none';
+// The words js.js puts on its buttons (FrameText's, which _base.scala.html writes into every page).
+window.AhaWikiFrameText = { 'js.contents': '목차', 'js.edit': '편집', 'js.copy': '복사', 'js.fold': '이 절 접기', 'js.unfold': '이 절 펼치기' };
+
+// Here it is always Saturday, six in the evening in Korea, for what is open now.
+const now = Date.UTC(2026, 11, 26, 9);
+window.Date = class extends Date { constructor(...given) { super(...(given.length ? given : [now])); } static now() { return now; } };
+
+// What the browser would ask the reader for, and say to them: index.html sets `where`.
+window.said = [];
+window.alert = (text) => window.said.push(text);
+Object.defineProperty(navigator, 'permissions', { value: { query: () => Promise.resolve({ state: 'prompt' }) } });
+Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (found, refused) => setTimeout(() => (window.where ? found({ coords: window.where }) : refused()), 20) } });
+</script>
+<!-- What _baseSkeleton.scala.html loads for a map and what is around it, in its order. -->
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/used.css">
+<link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css">
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/interpreter.css">
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script>
+for (const script of params.get('scripts') === 'no' ? [] : [
+    'public/vendor/tablesorter/jquery.tablesorter.min.js', 'public/vendor/tablesorter/jquery.tablesorter.widgets.min.js',
+    'public/js/AhaWiki.Tablesorter.js', 'public/js/AhaWiki.StickyHeadings.js', 'public/js/AhaWiki.ScriptLoader.js', 'test/manual/lib/google-map.js',
+    'public/js/AhaWiki.Color.js', 'public/js/AhaWiki.Fold.js', 'public/js/js.js', 'public/js/AhaWiki.DomUtil.js', 'public/js/AhaWiki.PageNameUrl.js',
+    'public/js/AhaWiki.Rating.js', 'public/js/AhaWiki.D3CanvasControls.js', 'public/js/AhaWiki.Map.js',
+    // As on an old revision's page, where it leaves the page's socket alone.
+    'public/js/AhaWiki.PageView.js" data-page-name="Places" data-old-revision="true',
+]) document.write(`<script defer src="../../../${script}"><\/script>`);
+</script>
+</head>
+<body class="AhaWiki no-mathjax">
+<script>
+if (params.get('width')) document.body.classList.add('width-' + params.get('width'));
+// Asked for before the page goes on, so that the map is in it when its scripts run, as on a wiki.
+const request = new XMLHttpRequest();
+request.open('GET', params.get('map') || 'places.html', false);
+request.send();
+// What the server writes into it for the page's address (Wiki/map.scala.html, whose spec is InterpreterMapSpec):
+// what a column is asked for by, and the table shown in the map's stead.
+let places = request.responseText;
+for (const [name, value] of params) places = places.replace(new RegExp(`(<th rowspan="2" class="[^"]*")(>${name.replace(/\W/g, '')}</th>)`), (all, th, rest) => `${th} data-value="${value.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)}"${rest}`);
+if (params.get('mapView') === 'table') places = places.replace('<div class="mapBody">', '<div class="mapBody" hidden>').replace('<div class="tableArea" hidden>', '<div class="tableArea">');
+const block = `<div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="#edit" data-line-start="7" data-line-end="48" data-edit-title="Edit (r1, L7-L47)"><div class="InterpreterRenderContent">${places}</div></div>`;
+const links = Array.from({ length: 30 }, (_, i) => `<li><a href="#">Section ${i + 1}</a></li>`).join('');
+document.write(`<nav class="topNavbar"><div class="wrap"><a class="homeLink" href="#">Harness <small>AhaWiki</small></a></div></nav>
+    <div role="main" class="wikiContent"><div class="limitWidth"><div><h1>Restaurants</h1>
+    ${params.get('in') === 'contents' ? `<div><div class="toc"><div class="tocBody"><div><ul>${links}</ul></div></div></div></div>` : ''}
+    <ul><li><a href="#">전체</a></li><li><a href="#">마포구 술집</a></li></ul>
+    ${params.get('in') === 'cell' ? `<table class="wikiTableSimple wikiSyntax"><thead><tr><th>Raw</th><th>Preview</th></tr></thead><tbody><tr>
+        <td class="raw"><pre class="text">[[[#!Map\nName\tAddress\tScore\n식당\t서울 마포구\t9\n]]]</pre></td><td class="preview">${block}</td></tr></tbody></table>` : block}
+    <p id="after">After the map.</p>${'<p>More of the page.</p>'.repeat(40)}</div></div></div>`);
+</script>
+</body>
+</html>

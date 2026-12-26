@@ -13,6 +13,7 @@ import play.api.Application
 import play.api.cache.SyncCacheApi
 import play.api.inject.bind
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.libs.json.JsValue
 import play.api.libs.json.Json
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
@@ -115,11 +116,16 @@ class ScriptLiteralSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     }
   }
 
-  "a place name in the map's marker attributes" should {
-    "come back exactly when the attribute is decoded and parsed as JSON, as the page's script does" in {
-      val row = Jsoup.parse(page("/w/Places")).select("tr[data-label]").asScala.head
-      (Json.parse(row.attr("data-label")) \ "text").as[String] mustBe trickyPlace
-      Json.parse(row.attr("data-title")).as[String] mustBe s"$trickyPlace - Somewhere 1"
+  "a place name in the map's list" should {
+    // Its script reads the name there, and the rest of what it needs from the data element. Until
+    // 2026-12-26 the names were in JSON in attributes of the table's rows.
+    "come back exactly, beside data that parses as JSON" in {
+      val map = Jsoup.parse(page("/w/Places"))
+      map.select(".mapPlace .placeName > span").asScala.map(_.wholeText).toSeq mustBe Seq(trickyPlace)
+      map.select(".mapPlace .mapBadge").attr("aria-label") must startWith(s"$trickyPlace 10, ")
+      val data = map.select("script.mapData").first.data
+      (Json.parse(data) \ "places").as[Seq[JsValue]].size mustBe 1
+      data must not include "</"
     }
   }
 }

@@ -1,0 +1,797 @@
+// A #!Map, and a #!Query with `view map`: the bar of buttons, and under it the list of the places in
+// sight and the map, or in their stead the table (Wiki/map.scala.html, public/js/AhaWiki.Map.js). Why it
+// is like this: wiki page InterpreterMap. test/manual/map-layout/ measures it.
+//
+// The block's width counts, not the window's: the page can be held to 960px in any window
+// (.width-960). From 800px the list stands beside the map, which stays in the window while the page
+// scrolls down the list; narrower, the map stays at the top and the list goes under it. A cell of a
+// table, where a #!WikiSyntaxPreview puts its map, is no container: a cell is as wide as what is in
+// it, and a container has no width to tell it. There the map is over the list too.
+
+// How each score looks, on the badge in the list, on the map's dot and in the table: the redder the
+// better. Every text on its colour has a contrast of 4.5:1 or more (test/map.places.test.mjs). A place
+// nobody has been to yet has no score, and is a bookmark.
+.mapLooks() {
+	.score9 { --look: #b3140c; --look-text: #ffffff; }
+	.score8 { --look: #cf4307; --look-text: #ffffff; }
+	.score7 { --look: #f59f00; --look-text: #2b1a00; }
+	.score6 { --look: #ffd24a; --look-text: #2b2000; }
+	.score5 { --look: #cfd4da; --look-text: #2b3036; }
+	.unscored { --look: #ffffff; --look-text: #5b6472; --look-rim: #868e98; }
+	.wish { --look: #ffffff; --look-text: #1864ab; --look-rim: #1864ab; }
+	// White on a dark map would be the first thing seen.
+	html.theme-ahawiki-dark & {
+		.unscored { --look: #2a3038; --look-text: #c3cbd6; --look-rim: #8791a0; }
+		.wish { --look: #12243a; --look-text: #9cc7f2; --look-rim: #8fc1f3; }
+	}
+}
+
+.mapButton() {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 34px;
+	margin: 0;
+	padding: 0 13px;
+	border: 1px solid var(--color-input-border);
+	border-radius: 17px;
+	background: var(--color-bg);
+	color: var(--color-text);
+	font: inherit;
+	line-height: 1;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	> small {
+		font-size: .86em;
+		color: var(--color-muted);
+	}
+	&[aria-pressed="true"] {
+		border-color: var(--color-link);
+		background: var(--color-link);
+		color: var(--color-on-accent);
+		> small, > i { color: inherit; }
+	}
+	&:focus-visible {
+		outline: 2px solid var(--color-focus-ring);
+		outline-offset: 1px;
+	}
+}
+
+.interpreterMapBox {
+	clear: both;
+	container: interpreterMap / inline-size;
+}
+td .interpreterMapBox {
+	container-type: normal;
+}
+
+.interpreterMap {
+	// AhaWiki.StickyHeadings.js measures the page's bar once the page is there, and AhaWiki.Map.js the
+	// map's own. Until then they are as high as they are in a wide window, so that nothing moves then.
+	@bar: ~"var(--navbar-height, 55px)";
+	--under-bar: @bar;
+	--side: 372px;
+	@beside: ~"(min-width: 800px)";
+	@mapOver: ~"max(44vh, 300px)";
+	.mapLooks();
+	// The bars and buttons over one another stay among themselves, and under the page's own bar.
+	isolation: isolate;
+	margin: .5em 0;
+	font-size: 14px;
+	line-height: @lineUi;
+	// What stays at the window's top over the list: the map, or beside it the bar and the list's heading.
+	--over-list: @bar;
+	@media (min-height: 600px) { --over-list: calc(@bar + @mapOver); }
+	@container interpreterMap @beside {
+		--under-bar: calc(@bar + var(--map-bar, 53px));
+		--over-list: calc(var(--under-bar) + 46px);
+	}
+	@container interpreterMap (min-width: 1650px) { --side: 408px; }
+	@container interpreterMap (min-width: 2900px) { --side: 830px; }
+
+	// ---- the bar: what is asked for, and the map or its table
+
+	> .mapBar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		padding-bottom: 8px;
+		background: var(--color-bg);
+		button, a { .mapButton(); }
+		// As wide before the icons' font is there as after.
+		i { width: 1.25em; text-align: center; }
+		@container interpreterMap @beside {
+			display: flow-root;
+			position: sticky;
+			top: @bar;
+			z-index: 3;
+			padding: 9px 0 1px;
+			border-bottom: 1px solid var(--color-border-subtle);
+		}
+		> .mapFind {
+			box-sizing: border-box;
+			flex: 1 1 0;
+			min-width: 0;
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			height: 38px;
+			padding: 0 12px;
+			border: 1px solid var(--color-input-border);
+			border-radius: 19px;
+			background: var(--color-input-bg);
+			color: var(--color-muted);
+			&:focus-within {
+				border-color: var(--color-focus-ring);
+				box-shadow: 0 0 0 1px var(--color-focus-ring);
+			}
+			> input {
+				flex: 1;
+				min-width: 0;
+				height: auto;
+				padding: 0;
+				border: 0;
+				outline: 0;
+				background: none;
+				box-shadow: none;
+				color: var(--color-text);
+				font-family: inherit;
+				// The button that empties it has room in it while it is empty too, and on the smallest phone
+				// that was the end of the words in it.
+				&:placeholder-shown::-webkit-search-cancel-button { display: none; }
+			}
+			@container interpreterMap @beside {
+				width: 210px;
+				height: 34px;
+				> input { font-size: inherit; }
+			}
+			@container interpreterMap (min-width: 1650px) { width: 264px; }
+		}
+		> .mapAsks {
+			display: flex;
+			align-items: center;
+			gap: 8px 16px;
+			// On a phone one row, moved sideways with a finger, under the field and the two views.
+			flex: 0 0 100%;
+			overflow-x: auto;
+			scrollbar-width: none;
+			// Room for the ring round a button that has the keyboard, which the box would cut.
+			padding: 3px;
+			margin: -3px;
+			> * { flex: none; }
+			@container interpreterMap @beside { display: contents; }
+		}
+		select.mapTags {
+			.mapButton();
+			max-width: 14em;
+			// As every field on a phone (wiki.less).
+			@container interpreterMap (max-width: 799.98px) { font-size: 16px; }
+		}
+		// A finger's button is a little higher.
+		@container interpreterMap (max-width: 799.98px) {
+			button, a, select.mapTags { height: 38px; border-radius: 19px; }
+		}
+		.mapChips {
+			display: flex;
+			gap: 6px;
+			&:empty { display: none; }
+		}
+		// Room for how many are open, which the script says.
+		.mapOpen > small { display: inline-block; min-width: 2ch; }
+		// One of several: what is pressed is what is shown.
+		.mapSwitch {
+			display: flex;
+			> button {
+				border-radius: 0;
+				margin-left: -1px;
+				&:first-child { margin-left: 0; border-radius: 19px 0 0 19px; }
+				&:last-child { border-radius: 0 19px 19px 0; }
+				&[aria-pressed="true"], &:focus-visible { z-index: 1; }
+				position: relative;
+			}
+		}
+		.mapKinds button:not([aria-pressed="true"]) .fa-bookmark {
+			color: #1864ab;
+			html.theme-ahawiki-dark & { color: #9cc7f2; }
+		}
+		> .mapViews {
+			flex: none;
+			@container interpreterMap (max-width: 799.98px) {
+				span { display: none; }
+				button { padding: 0 12px; font-size: 16px; }
+			}
+		}
+		// Beside the map these two stand at the right end of the first row, and what is asked for goes
+		// round them, in as few rows as it takes: the bar stays in the window.
+		@container interpreterMap @beside {
+			> .mapViews { float: right; }
+			> .mapFind, > .mapAsks > *, > .mapAsks > select.mapTags {
+				display: inline-flex;
+				margin: 0 12px 8px 0;
+				vertical-align: top;
+			}
+		}
+	}
+
+	// ---- the list and the map
+
+	> .mapBody {
+		display: flex;
+		flex-direction: column;
+		&[hidden] { display: none; }
+		@container interpreterMap @beside {
+			display: grid;
+			grid-template-columns: var(--side) minmax(0, 1fr);
+			column-gap: 14px;
+			align-items: start;
+		}
+		> .mapSide {
+			min-width: 0;
+			// Not lower than what is left of the window under the map: a list grown short as the map is
+			// moved would end the page there, and the map would come down from its place.
+			min-height: min(calc(100vh - @bar - @mapOver), calc(var(--places) * 72px));
+			@container interpreterMap @beside { min-height: 0; }
+		}
+		> .mapArea {
+			order: -1;
+			position: relative;
+			box-sizing: border-box;
+			height: @mapOver;
+			// For the width of what is on the map.
+			container: mapArea / inline-size;
+			background: var(--color-bg);
+			// Not in a window as low as a phone's on its side: the map would be all there is.
+			@media (min-height: 600px) {
+				position: sticky;
+				top: @bar;
+				z-index: 2;
+			}
+			@container interpreterMap @beside {
+				order: 0;
+				position: sticky;
+				top: calc(var(--under-bar) + 10px);
+				z-index: 0;
+				// As high as the window lets it be, but a map of two or three places no higher than the
+				// list of them needs.
+				height: min(calc(100vh - var(--under-bar) - 20px), max(360px, calc(var(--places) * 72px)));
+			}
+			> .map {
+				height: 100%;
+				overflow: hidden;
+				border-radius: 12px;
+				background: #f3f2ef;
+				html.theme-ahawiki-dark & { background: #1a1e25; }
+			}
+			// Until Google's map has them.
+			> .mapOver { display: none; }
+		}
+		> .mapNotDrawn { order: -1; }
+	}
+	td & > .mapBody > .mapArea { container-type: normal; }
+	.mapNotDrawn {
+		margin: 0 0 8px;
+		padding: 2em 1em;
+		border-radius: 12px;
+		background: var(--color-surface-alt);
+		color: var(--color-muted);
+		text-align: center;
+	}
+	// The map did not load, or this is a preview: its place goes to the list.
+	&.noMap > .mapBody {
+		display: flex;
+		align-items: stretch;
+		&[hidden] { display: none; }
+		> .mapSide { min-height: 0; }
+		> .mapArea {
+			order: -1;
+			position: static;
+			height: auto;
+		}
+	}
+
+	.mapHead {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		height: 46px;
+		background: var(--color-bg);
+		font-size: 15px;
+		@container interpreterMap @beside {
+			position: sticky;
+			top: var(--under-bar);
+			z-index: 1;
+		}
+		b { font-size: 17px; }
+		select {
+			height: 34px;
+			padding: 0;
+			border: 0;
+			background: var(--color-bg);
+			color: var(--color-muted-strong);
+			font-family: inherit;
+			text-align: right;
+			cursor: pointer;
+			@container interpreterMap @beside { font-size: inherit; }
+		}
+		.mapBeyond {
+			margin-left: 10px;
+			padding: 5px 0;
+			border: 0;
+			background: none;
+			color: var(--color-link);
+			font: inherit;
+			font-size: 13px;
+			cursor: pointer;
+		}
+	}
+	.mapNone {
+		margin: 0;
+		padding: 24px 8px;
+		color: var(--color-muted);
+	}
+	.mapList {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+		column-gap: 14px;
+		// Reached with the keyboard, a place stops under them.
+		a, button { scroll-margin-top: calc(var(--over-list) + 12px); }
+	}
+
+	.mapBadge {
+		box-sizing: border-box;
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		border: 0;
+		border-radius: 11px;
+		background: var(--look);
+		box-shadow: inset 0 0 0 2px var(--look-rim, transparent);
+		color: var(--look-text);
+		font: inherit;
+		font-size: 16px;
+		font-weight: 700;
+	}
+	.mapPlace {
+		display: grid;
+		grid-template-columns: 40px minmax(0, 1fr) auto;
+		column-gap: 12px;
+		padding: 11px 8px;
+		border-top: 1px solid var(--color-border-subtle);
+		cursor: pointer;
+		&.hot { background: var(--color-table-row-hover-bg); }
+		&.picked {
+			background: var(--color-link-hover-bg);
+			box-shadow: inset 3px 0 0 var(--color-link);
+		}
+		> .mapBadge {
+			cursor: pointer;
+			&:focus-visible {
+				outline: 2px solid var(--color-focus-ring);
+				outline-offset: 2px;
+			}
+			&:disabled { cursor: default; }
+		}
+	}
+	&.noMap .mapPlace { cursor: default; }
+	.placeText { min-width: 0; }
+	.placeName {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		font-size: 16px;
+		line-height: 1.35;
+		white-space: nowrap;
+		> a, > span {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			font-weight: 700;
+		}
+		> small {
+			flex: none;
+			max-width: 45%;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			color: var(--color-muted);
+			font-size: 13px;
+		}
+	}
+	.placeNote {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+	}
+	.placeFacts {
+		color: var(--color-muted);
+		font-size: 13px;
+		> * + *::before {
+			content: " · ";
+			color: var(--color-muted);
+			font-weight: 400;
+		}
+		b { color: var(--color-text); font-weight: 600; }
+	}
+	.placeOpen {
+		color: #0b7a3b;
+		font-weight: 600;
+		html.theme-ahawiki-dark & { color: #6fd99a; }
+	}
+	.placeAside {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-content: space-between;
+		// Two links to a row.
+		max-width: 56px;
+		> .placeFar {
+			flex: 0 0 100%;
+			font-size: 13px;
+			font-weight: 600;
+			text-align: right;
+			white-space: nowrap;
+		}
+		> a {
+			display: grid;
+			place-items: center;
+			width: 28px;
+			height: 28px;
+			color: var(--color-muted);
+			font-size: 13px;
+			&:hover, &:focus-visible { color: var(--color-link); }
+			// All of them go to another site; the page's mark for that would be all there is to see.
+			&::before { content: none; }
+		}
+	}
+
+	// ---- on the map: the wiki's buttons among Google's
+
+	.map .mapOver {
+		display: flex;
+		margin: 10px 0 0 10px;
+		// Google's rule for all that is on its map is 11px Arial.
+		.defaultFont();
+		font-size: 14px;
+		> button {
+			.mapButton();
+			border: 0;
+			box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+		}
+		> .mapNear {
+			height: 40px;
+			border-radius: 20px;
+			> i { color: var(--color-link); }
+		}
+		> .mapShops {
+			width: 40px;
+			height: 40px;
+			margin-right: 10px;
+			padding: 0;
+			border-radius: 2px;
+			font-size: 16px;
+			// Crossed out while the shops Google knows of are not on the map.
+			&[aria-pressed="false"] > .fa-store, &[aria-pressed="true"] > .fa-store-slash { display: none; }
+		}
+	}
+	// At the map's edge, with no button of Google's beside it.
+	.map.noFullscreen .mapNear { margin-right: 10px; }
+	// Google's own: dark in the dark theme, where they are white; and its logo and its terms without the
+	// mark this wiki puts on links to other sites.
+	html.theme-ahawiki-dark & {
+		.gm-fullscreen-control, .gm-bundled-control { filter: invert(.93) hue-rotate(180deg); }
+	}
+	.map a:not(.mapPopup a)::before { content: none; }
+	.map .mapAreas {
+		flex-wrap: wrap;
+		gap: 6px;
+		// Beside them are the button for the places nearby and Google's for the whole screen.
+		max-width: calc(100cqw - 190px);
+	}
+	// On a map as small as a phone's (AhaWiki.Map.js) there is no room for the areas, and an open place
+	// takes the whole of it: Google draws every button over it.
+	&.smallMap .map .mapAreas, &.smallMap.hasPick .map .mapOver { display: none; }
+	// Its window is a little closer set, so that all it says is in sight at once.
+	&.smallMap {
+		.mapPin.picked > b, .popupText .allHours { display: none; }
+		.popupBox {
+			--wide: ~"min(320px, 100cqw - 8px)";
+			padding: 12px;
+		}
+		.popupText > * + * { margin-top: 8px; }
+		.popupLinks {
+			gap: 4px;
+			> a { padding: 5px 9px; }
+		}
+	}
+
+	// ---- the places on the map: a dot, with the score in it and the name by it where there is room for them
+
+	.mapPins {
+		position: absolute;
+		left: 0;
+		top: 0;
+		.defaultFont();
+		&.small > .mapPin {
+			--d: var(--small);
+			> i { border-width: 1px; font-size: 0; }
+		}
+	}
+	.mapPin {
+		--d: var(--full);
+		position: absolute;
+		left: 0;
+		top: 0;
+		z-index: var(--z);
+		display: block;
+		width: 0;
+		height: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		cursor: pointer;
+		&[hidden] { display: none; }
+		> i {
+			position: absolute;
+			left: calc(var(--d) / -2);
+			top: calc(var(--d) / -2);
+			box-sizing: border-box;
+			display: grid;
+			place-items: center;
+			width: var(--d);
+			height: var(--d);
+			border: 1.5px solid #ffffff;
+			border-radius: 50%;
+			background: var(--look);
+			box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+			color: var(--look-text);
+			font-size: 11.5px;
+			font-style: normal;
+			font-weight: 700;
+			line-height: 1;
+			letter-spacing: -.02em;
+			transition: transform .12s;
+			html.theme-ahawiki-dark & { border-color: #0f1115; }
+			// What takes a press is 24px or more, however small the dot; it begins inside the dot's edge.
+			&::after {
+				content: "";
+				position: absolute;
+				inset: min(0px, calc((var(--d) - 24px) / 2 - 1.5px));
+				border-radius: 50%;
+			}
+			> i { font-size: 10px; }
+		}
+		&.unscored > i, &.wish > i { border-color: var(--look-rim); }
+		// Its name, on a rim of the map's colour for the roads and names under it.
+		> b {
+			display: none;
+			position: absolute;
+			left: 0;
+			top: calc(var(--d) / 2 + 1px);
+			transform: translateX(-50%);
+			color: #1f2328;
+			font-size: 13px;
+			font-weight: 600;
+			line-height: 16px;
+			white-space: nowrap;
+			text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff;
+			html.theme-ahawiki-dark & {
+				color: #eef1f5;
+				text-shadow: 0 0 2px #0f1115, 0 0 2px #0f1115, 0 0 3px #0f1115, 0 0 4px #0f1115;
+			}
+		}
+		&.wish > b {
+			color: #1864ab;
+			html.theme-ahawiki-dark & { color: #9cc7f2; }
+		}
+		&:not([data-name=""]) > b { display: block; }
+		&[data-name="over"] > b { top: auto; bottom: calc(var(--d) / 2 + 1px); }
+		&[data-name="right"] > b { top: -8px; left: calc(var(--d) / 2 + 4px); transform: none; }
+		&[data-name="left"] > b { top: -8px; left: auto; right: calc(var(--d) / 2 + 4px); transform: none; }
+		&.hot, &.picked, &:focus-visible {
+			z-index: 100000;
+			outline: 0;
+			> i {
+				transform: scale(1.35);
+				box-shadow: 0 0 0 3px rgba(26, 115, 232, .5), 0 2px 6px rgba(0, 0, 0, .5);
+			}
+			> b {
+				display: block;
+				top: calc(var(--d) * .675 + 6px);
+				bottom: auto;
+				left: 0;
+				right: auto;
+				transform: translateX(-50%);
+				padding: 1px 8px;
+				border-radius: 9px;
+				background: #1f2328;
+				color: #ffffff;
+				text-shadow: none;
+			}
+		}
+	}
+	// Where the reader is.
+	.mapHere {
+		position: absolute;
+		left: -9px;
+		top: -9px;
+		z-index: 99999;
+		box-sizing: border-box;
+		width: 18px;
+		height: 18px;
+		border: 3px solid #ffffff;
+		border-radius: 50%;
+		background: #1a73e8;
+		box-shadow: 0 0 0 6px rgba(26, 115, 232, .2), 0 1px 4px rgba(0, 0, 0, .5);
+		pointer-events: none;
+	}
+
+	// ---- what opens over a dot that is pressed
+
+	.mapPopup {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 0;
+		height: 0;
+		.defaultFont();
+		font-size: 14px;
+		line-height: 1.5;
+	}
+	.popupBox {
+		--wide: ~"min(320px, 100cqw - 24px)";
+		position: absolute;
+		left: calc(var(--wide) / -2);
+		bottom: 0;
+		box-sizing: border-box;
+		width: var(--wide);
+		padding: 14px 16px;
+		border-radius: 14px;
+		background: var(--color-bg);
+		box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
+		color: var(--color-text);
+		cursor: default;
+		html.theme-ahawiki-dark & { box-shadow: 0 0 0 1px var(--color-border), 0 6px 24px rgba(0, 0, 0, .6); }
+		&::after {
+			content: "";
+			position: absolute;
+			left: calc(50% - 8px);
+			bottom: -7px;
+			width: 16px;
+			height: 16px;
+			background: inherit;
+			transform: rotate(45deg);
+			pointer-events: none;
+		}
+		> .popupClose {
+			position: absolute;
+			right: 6px;
+			top: 6px;
+			width: 32px;
+			height: 32px;
+			padding: 0;
+			border: 0;
+			border-radius: 16px;
+			background: none;
+			color: var(--color-muted);
+			font-size: 16px;
+			cursor: pointer;
+			&:hover { background: var(--color-table-row-hover-bg); }
+			&:focus-visible { outline: 2px solid var(--color-focus-ring); }
+		}
+	}
+	.popupText {
+		// A place with more to say than the map is high, as on a phone. The arrow under the window is
+		// its own, so what is cut is the text's box.
+		max-height: var(--room);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		> p { margin: 10px 0 0; }
+		> dl {
+			display: grid;
+			grid-template-columns: fit-content(40%) minmax(0, 1fr);
+			gap: 2px 10px;
+			margin: 10px 0 0;
+			font-size: 13px;
+			> dt {
+				margin: 0;
+				color: var(--color-muted);
+				font-weight: 400;
+			}
+			> dd {
+				margin: 0;
+				min-width: 0;
+			}
+		}
+	}
+	.popupHead {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding-right: 24px;
+		font-size: 18px;
+		font-weight: 700;
+		line-height: 1.3;
+		> .mapBadge { flex: none; }
+		small {
+			display: block;
+			color: var(--color-muted);
+			font-size: 13px;
+			font-weight: 400;
+		}
+	}
+	.popupLinks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 12px;
+		> a {
+			padding: 5px 11px;
+			border-radius: 15px;
+			background: var(--color-link-hover-bg);
+			color: var(--color-link);
+			font-size: 13px;
+			font-weight: 600;
+			text-decoration: none;
+			&::before { content: none; }
+		}
+	}
+
+	// ---- the table in the map's stead
+
+	> .tableArea {
+		// Its headings stay under the map's bar, which stays under the page's.
+		--navbar-height: var(--under-bar);
+		padding-top: 8px;
+		.circle {
+			display: inline-block;
+			box-sizing: border-box;
+			width: 10px;
+			height: 10px;
+			border: 1px solid var(--look-rim, transparent);
+			border-radius: 100%;
+			background: var(--look);
+		}
+		// A row the bar's own questions leave out: the table's filters have their own class for it.
+		tr.mapOut { display: none; }
+		// A rating set from here (PageRating.control in Wiki/map.scala.html) stands beside its
+		// dot, and so does its field while open. wiki.less makes a rating in a cell a block the
+		// cell's width, to be pressed anywhere in it, and until 2026-12-22 that put the number on
+		// the line under the dot. Not when hidden: the field is in its place then.
+		td.ratingCell {
+			white-space: nowrap;
+			> button.ratingEdit:not([hidden]) {
+				display: inline-block;
+				width: auto;
+			}
+		}
+		.distance, .count {
+			text-align: right;
+		}
+	}
+
+	@media print {
+		> .mapBar, .mapBeyond, .mapSort { display: none; }
+		> .mapBody > .mapArea, .mapHead { position: static; }
+	}
+}
+
+// The Edit button of the block stands at its top right corner, where the bar ends. The room is there
+// before js.js has put it in.
+.InterpreterRenderMetaWrapper[data-edit-link] .interpreterMap > .mapBar > .mapViews {
+	margin-right: 62px;
+	@media @widthTablet { margin-right: 36px; }
+}
+
+// To who may not write the page the server refuses to read its sheet again.
+[data-wiki-writable="false"] .interpreterMap > .mapBar .refreshLink {
+	display: none;
+}

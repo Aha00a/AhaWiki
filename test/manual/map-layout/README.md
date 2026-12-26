@@ -1,46 +1,117 @@
 # Map layout harness
 
-Draws a `#!Map` of 213 places from the markup `app/views/Wiki/map.scala.html` writes, with the real
-stylesheets, `AhaWiki.Tablesorter.js` and `AhaWiki.StickyHeadings.js`, and measures where the map
-and its table are in a window of each size. A frame is a window to a stylesheet -- its `vh` is the
-frame's height -- so the page opens itself in frames, from 320x568 to 3840x2040.
+Draws a wiki page with a `#!Map` of forty made-up places in a window of each size -- a frame is a
+window to the stylesheet and to the scripts -- with the real stylesheets, `AhaWiki.Map.js` and the
+scripts a page has, and measures and presses what is in it.
+
+- `places.html` is what `app/views/Wiki/map.scala.html` writes, written by `InterpreterMapSpec`,
+  which fails when the template writes something else. `AHAWIKI_WRITE_FIXTURES=1` before
+  `sbt "testOnly *InterpreterMapSpec"` writes it again.
+- `page.html` is the page around it. It takes what a wiki page's address does (`?Score=>=8`,
+  `?mapView=table`), and `?theme=dark`, `?width=960`, `?in=cell` (a cell of a
+  `#!WikiSyntaxPreview`), `?in=contents` (after contents that float), `?google=no` and `?scripts=no`
+  (as the server writes it, before any script has run). Its clock says Saturday 2026-12-26, 18:00 in
+  Korea.
+- `../lib/google-map.js` stands in for Google's API, of which it has what `AhaWiki.Map.js` uses: a
+  map that is dragged and zoomed, with Google's projection, its panes, and its buttons and links where
+  and when Google puts them. No streets. Its head says what it does because the real one was seen to.
 
 It checks:
 
-- in a window of 2,400px and more: the map and its table side by side, two parts to three; the map
-  as high as the window under the bar, and so before the bar has been measured; the table fitting
-  in its part; the map staying in the window while the table scrolls, and leaving with it at its end;
-- in a narrower one: the map over its table, as wide as the block, 25/16 of its width high or three
-  quarters of the window, whichever is less; with the map's top at the bar, the table's filters in
-  the window;
-- in both, the table's headings and filters staying under the bar;
-- on a tablet and on phones, also a phone lying: the page no wider than the window;
-- a page held to 960px in a wide window, as the button in the bar does: one over the other;
-- a map in a cell of a table, where a `#!WikiSyntaxPreview` puts it: its cell as wide as the source
-  beside it leaves it;
-- a map after a contents box that floats: under it, at the page's full width;
-- a window made narrower a few px at a time, past the width at which it is as high as wide: the map
-  keeps its height.
+- in windows from 3840x2040 to 1024x768, the list beside the map: the map as high as the window
+  under the two bars, at first with six places in ten in sight inside the window; while the list
+  scrolls, the bar, the list's heading and the map staying, and the map leaving with the list's end;
+- in narrower ones, down to 320x568, and on a phone on its side, the map over its list, staying at
+  the top of the window while the list scrolls under it, unless the window is less than 600px high;
+  every field 16px or more;
+- in all of them: the bar, the list and the map standing where the server's page has them before a
+  script has run, the page no wider than the window, no button on another or under the block's Edit,
+  the field to look in saying so whole, the list of exactly the places whose dots are in sight, and a
+  place reached with the keyboard stopping where it can be seen;
+- on the map: the wiki's buttons written as the rest of the page and not as Google's are; the one for
+  the places nearby 10px beside Google's for the whole screen, or 10px from the map's edge in a browser
+  that has none, as an iPhone's; Google's logo and terms without the wiki's mark for links to other
+  sites;
+- and its names, at first, a zoom nearer, a zoom farther out and after a drag: none on another name or
+  on another place's dot, and each whole or not there -- none cut by the map's edge, none under a
+  button or the logo;
+- each place's window, forty of them on five sizes of map: whole, on the map, under none of the
+  buttons on it, and nothing in it to scroll, but for one place on the smallest phone;
+- what is asked for -- a score, a tag, been there or not, open now, words, a filter of the table --
+  giving the same places in the list, on the map and in the table, and being in the page's address;
+  an address that asks for something; the map going to what is found elsewhere, and back; which places
+  are open now, reckoned here from the hours in the table;
+- the map dragged, taken to a part of the city, loaded again; the dots small with all forty in sight,
+  and large with four; a place pointed at, opened, closed
+  with Escape, and rated; the table in the map's stead; the reader's own place; Google not coming, or
+  refusing the site's key; the dark theme, of the map and of Google's buttons, and the theme changed.
 
-Why it exists. From 2020 to 2026-12-26 a map was 9/16 of its width high, and 25/16 in a window
-higher than wide. It was higher than a large window, so the table, whose filters it answers, was
-never in sight with it, and one px of the window's width made it 2.8 times as high. What was chosen
-instead, and what was not, is on the wiki page InterpreterMap, «지도의 크기와 자리». On its first run
-the harness found that holding the map's height had made the map narrower: a browser keeps the
-ratio, unless the width is said.
+The frames are drawn small, so that all of each is in the harness's own window: a map is loaded when it
+comes near the window, and what lies outside this page's is near none.
 
-What it does not check: Google's map, for which it has no key -- what zoom a map of that size opens
-at, and how many names there is room for. That wants the page itself, in windows of those sizes.
-And fullscreen, which a headless Chrome refuses.
+What it does not check: Google's own map -- how it looks, and what a finger does on it. That wants
+the page itself, and is worth the trouble: when this map was first drawn with Google's, on an instance
+that had been deployed and was not serving yet (wiki page Dev Deploying), every check here passed and
+five things were wrong. The wiki's buttons were 11px Arial, the one for the places nearby stood at the
+map's edge over Google's, every third name on a phone was cut or covered, Google's logo wore the mark
+for outer links, and its buttons were white in the dark theme. The stand-in does as Google's map did
+since, and each has its check. Fullscreen itself is not checked either: a headless Chrome refuses it.
+
+## Why it exists
+
+From 2020 to 2026-12-26 a map was 9/16 of its width high, and 25/16 in a window higher than wide: in
+a large window higher than the window, so the table, whose filters it answers, was never in sight
+with it. The first version of this harness, that day, measured where the map and its table were. The
+same evening the owner chose the list beside the map in the table's stead (wiki page InterpreterMap,
+«지도와 목록»), and this was written with it. On its first runs it found a filter that could not be
+taken off, because tablesorter's `setFilters` does nothing when the last filter is emptied; an
+exception when Google refuses the key with the map drawn; and small dots that took a press 21px
+wide, not 24.
 
 ## Running it
 
-`npm run harnesses map-layout`, or serve the repository root and open
-`/test/manual/map-layout/`. It ends in `PASS — N checks` or `FAIL — n of N`. One page as a frame has
-it is `?frame=page`, `?frame=contents` or `?frame=cell`, with `&width=960` for the narrow page.
+`npm run harnesses map-layout`, or serve the repository root and open `/test/manual/map-layout/`.
+It ends in `PASS — N checks` or `FAIL — n of N`. To look at the page itself, open
+`/test/manual/map-layout/page.html`.
 
 ## Trusting it
 
-With one rule at a time taken out of the compiled stylesheets, it failed each time: the three
-quarters (14 checks), side by side (9), the map's staying (6), the headings' (6), the block's width
-asked rather than the window's (4), the exception for a cell (1), the clearing of a float (1).
+It has been seen to fail. On 2026-12-26 one rule or line was taken out at a time, the files on disk as
+they were, and each of the thirty-six was found:
+
+| taken out | what failed |
+|---|---|
+| `position: sticky` of the bar; the map's `top` | the bar, the list's heading and the map stay while the list scrolls |
+| `scroll-margin-top` of the list | a place reached with the keyboard is in sight |
+| the Edit button's room in the server's page | the bar stands where the server's page has it: the two views went 62px to the left when the button came |
+| `container-type: normal` in a cell | the cell has the room its source leaves: it had half of the table |
+| `clear: both` | the map begins under the contents |
+| the round of 24px over a small dot | each dot takes a press in a round of 24px |
+| `max-height` of the window over a dot | each window is on the map, whole |
+| the panning to a window that opens | the same, and under none of the buttons |
+| Google's buttons giving way on a small map | under none of the buttons |
+| the crowd, for all the places; the room for the window's edge | at first six places in ten are in sight, in the window |
+| the dots, for the names to keep off | no name on a dot, a zoom farther out |
+| the map following what is asked for | what is found only in another city; a filter of the table |
+| the list going back to its first | asked anew from further down |
+| `search` for tablesorter's `setFilters` | a filter pressed again is off, and five more |
+| the day of the week, from what is open | open now, on a Saturday at six |
+| what is asked for in the page's address | four checks of the address |
+| the view kept for Back and a reload | loaded again, the map as it was left |
+| `gm_authFailure` | a key that Google refuses |
+| the event of a saved rating | it is another in the list, on the map, in the window and in the table |
+| the map's colours changing with the theme | light when the theme is changed |
+| the look at how far a dot was dragged | dragged by a dot, the map opens no window |
+| the wiki's font on the buttons it puts on Google's map | they are written as the rest of the page |
+| `fullscreenControlOptions`; the room where that button is missing | the button for the places nearby, 10px beside Google's or from the edge |
+| the map's edge, the buttons and the logo, for a name to keep off | no name cut or covered: at first, a zoom nearer, dragged, a dot over the logo |
+| the names placed again when the map rests; when the buttons come | the same, dragged; and at first |
+| the names of places out of sight kept out of sight | the same, a zoom nearer |
+| the wiki's mark taken off Google's links | Google's logo and terms are without it |
+| the colours of Google's buttons turned round | the dark theme |
+| the field's own button hidden while it is empty | the field to look in says so whole, on the smallest phone |
+| how many are in sight, for the size of the dots | four in sight have large ones |
+
+Eight of them got away at first -- the crowd, the names on dots, Google's buttons giving way, the day
+of the week, the logo, the buttons that come late, the field and how many are in sight -- and the
+checks that find them now were written for that.

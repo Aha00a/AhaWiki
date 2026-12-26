@@ -21,6 +21,7 @@ const written = [
   ['app/logics/DefaultPageLogic.scala', 's"""["$value" $value]"""'], // a value that is an address, looked at first
   ['app/logics/wikis/macros/MacroInlineDays.scala', 's"== [${p.name}] $weekday"'], // the pages of a month's days
   ['app/logics/wikis/macros/MacroNavigation.scala', '.map(name => s"[$name]")'], // the author's own words in the macro
+  ['app/logics/wikis/OpeningHours.scala', '[$ShortDays]+'], // the letters of the days, in a pattern
 ];
 
 test('only WikiSnippet writes a link around a name', () => {

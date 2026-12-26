@@ -101,6 +101,8 @@
         if (cell && table && table.config && window.jQuery) {
             window.jQuery(table).trigger('updateCell', [cell, false]);
         }
+        // A map shows a page's rating in its list, on its dot and in the window over it as well (AhaWiki.Map.js).
+        document.dispatchEvent(new CustomEvent('ahawiki:ratingSaved', { detail: { page: button.getAttribute('data-page') || '', rating: rating } }));
     };
 
     var open = function (button) {
@@ -243,6 +245,9 @@
     });
 
     window.AhaWiki.Rating = {
+        // For a rating whose clicks do not come as far as the document: one in the window a map opens
+        // over a place (AhaWiki.Map.js).
+        open: open,
         // Its own name so that a harness, which has no page to load again, can stand in for it.
         reload: function () { window.location.reload(); }
     };

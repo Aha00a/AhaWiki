@@ -4,6 +4,7 @@ import anorm.SQL
 import com.aha00a.tests.TestApplication
 import com.aha00a.tests.TestSchema
 import logics.SessionLogic
+import org.jsoup.Jsoup
 import org.scalatest.BeforeAndAfterAll
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
@@ -11,9 +12,12 @@ import play.api.Application
 import play.api.cache.SyncCacheApi
 import play.api.inject.bind
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.libs.json.Json
 import play.api.test.CSRFTokenHelper._
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
+
+import scala.jdk.CollectionConverters._
 
 /** A page view has to get by on the one connection it already holds.
   *
@@ -208,23 +212,30 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
         mustNotHaveStarved(html)
         html must include("query-map-marker")
         html must include("""<a href="/w/Eatery">Eatery</a>""")
-        // Placed by the stored coordinates of its address (nudged a few metres either way), and
-        // coloured by its rating.
-        html must include("\"lat\": 37.5")
-        html must include("7.5")
+        // What its script is told (public/js/AhaWiki.Map.js). It is placed by the stored coordinates
+        // of its address, nudged a few metres either way.
+        val drawn = Jsoup.parse(html)
+        val data = Json.parse(drawn.select("script.mapData").first.data)
+        val place = (data \ "places")(0)
+        math.abs((place \ "lat").as[Double] - 37.55) must be < 0.0001
+        (place \ "score").as[Double] mustBe 7.5
         // Its values, joined in the order a #!Query has them (sorted), and a drop-down whose
         // options are each value by itself.
         html must include("dinner, lunch")
-        html must include("\".keywords\" : {")
-        html must include("\"dinner\" : function")
+        (data \ "filters" \ "anyOf").as[Map[String, Seq[String]]] mustBe Map("keywords" -> Seq("dinner", "lunch"))
+        // Its card in the list: its rating, the page, and the note, the longest of what is shown.
+        drawn.select(".mapPlace.score7 .mapBadge").text mustBe "7.5"
+        drawn.select(".mapPlace .placeName a").attr("href") mustBe "/w/Eatery"
+        drawn.select(".mapPlace .placeNote").text mustBe "query-map-marker"
+        drawn.select(".mapTags button").asScala.map(_.attr("data-value")).toSeq mustBe Seq("dinner", "lunch")
         // Opening hours read (OpeningHours): a line for each set of days, Monday's first, what does
         // not read as written; the days it opens for the filter, whose options are the week's days
-        // in its order.
+        // in its order; and when it is open, for «open now».
         html must include("""<td class="openingHours" data-days="1 2 3 4 5 6 7"><span class="openingHoursPart">월–금</span> <span class="openingHoursPart">17:00–23:00</span><br><span class="openingHoursPart">토·일</span> <span class="openingHoursPart">12:00–23:00</span><br>irregular</td>""")
-        html must include("\".openingHours\" : {")
-        html must include("\"월\" : function")
+        (data \ "filters" \ "days").as[Seq[String]] mustBe Seq("openingHours")
+        (data \ "filters" \ "weekdays").as[Seq[String]] mustBe Seq("월", "화", "수", "목", "금", "토", "일")
         html must include("openingHours filter-select-nosort")
-        html must not include "\"Mo-Fr 17:00-23:00\" : function"
+        (place \ "hours").as[Seq[Seq[Int]]].sortBy(_.head) mustBe (1 to 5).map(Seq(_, 17 * 60, 23 * 60)) ++ (6 to 7).map(Seq(_, 12 * 60, 23 * 60))
         html must include("1 page(s)")
         // Sorted by the rating, downwards: the table says so, for its column to be marked.
         html must include("""data-sorted-column="1" data-sorted-order="1"""")

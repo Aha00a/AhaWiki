@@ -50,7 +50,7 @@ the frame's markup is a copy, as the rest is.
 The map's rating came on 2026-12-22. In a table the button is a block the cell's width, to be
 pressed anywhere in the cell; the map's cell begins with the dot of the rating's colour, and the
 block put the number on the line under it. With `interpreter.css` as it was before the cell got
-its class (`td.ratingCell`, `interpreter.less`) the page says `FAIL — 3 of 46`, the dot at 761px
+its class (`td.ratingCell`, now in `_map.less`) the page says `FAIL — 3 of 46`, the dot at 761px
 and the number at 778px.
 
 The class column came on 2026-12-25, with `show class`. A link to a class has the class's mark

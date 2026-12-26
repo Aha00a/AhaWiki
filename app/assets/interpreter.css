@@ -1,91 +1,974 @@
 .AhaWiki .interpreterMapBox {
   clear: both;
-  container-name: interpreterMap;
-  container-type: inline-size;
+  container: interpreterMap / inline-size;
 }
 .AhaWiki td .interpreterMapBox {
   container-type: normal;
 }
-@container interpreterMap (min-width: 2330px) {
+.AhaWiki .interpreterMap {
+  --under-bar: var(--navbar-height, 55px);
+  --side: 372px;
+  isolation: isolate;
+  margin: 0.5em 0;
+  font-size: 14px;
+  line-height: 1.4;
+  --over-list: var(--navbar-height, 55px);
+}
+.AhaWiki .interpreterMap .score9 {
+  --look: #b3140c;
+  --look-text: #ffffff;
+}
+.AhaWiki .interpreterMap .score8 {
+  --look: #cf4307;
+  --look-text: #ffffff;
+}
+.AhaWiki .interpreterMap .score7 {
+  --look: #f59f00;
+  --look-text: #2b1a00;
+}
+.AhaWiki .interpreterMap .score6 {
+  --look: #ffd24a;
+  --look-text: #2b2000;
+}
+.AhaWiki .interpreterMap .score5 {
+  --look: #cfd4da;
+  --look-text: #2b3036;
+}
+.AhaWiki .interpreterMap .unscored {
+  --look: #ffffff;
+  --look-text: #5b6472;
+  --look-rim: #868e98;
+}
+.AhaWiki .interpreterMap .wish {
+  --look: #ffffff;
+  --look-text: #1864ab;
+  --look-rim: #1864ab;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .unscored {
+  --look: #2a3038;
+  --look-text: #c3cbd6;
+  --look-rim: #8791a0;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .wish {
+  --look: #12243a;
+  --look-text: #9cc7f2;
+  --look-rim: #8fc1f3;
+}
+@media (min-height: 600px) {
   .AhaWiki .interpreterMap {
+    --over-list: calc(var(--navbar-height, 55px) + max(44vh, 300px));
+  }
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap {
+    --under-bar: calc(var(--navbar-height, 55px) + var(--map-bar, 53px));
+    --over-list: calc(var(--under-bar) + 46px);
+  }
+}
+@container interpreterMap (min-width: 1650px) {
+  .AhaWiki .interpreterMap {
+    --side: 408px;
+  }
+}
+@container interpreterMap (min-width: 2900px) {
+  .AhaWiki .interpreterMap {
+    --side: 830px;
+  }
+}
+.AhaWiki .interpreterMap > .mapBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  background: var(--color-bg);
+}
+.AhaWiki .interpreterMap > .mapBar button,
+.AhaWiki .interpreterMap > .mapBar a {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  margin: 0;
+  padding: 0 13px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 17px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.AhaWiki .interpreterMap > .mapBar button > small,
+.AhaWiki .interpreterMap > .mapBar a > small {
+  font-size: 0.86em;
+  color: var(--color-muted);
+}
+.AhaWiki .interpreterMap > .mapBar button[aria-pressed="true"],
+.AhaWiki .interpreterMap > .mapBar a[aria-pressed="true"] {
+  border-color: var(--color-link);
+  background: var(--color-link);
+  color: var(--color-on-accent);
+}
+.AhaWiki .interpreterMap > .mapBar button[aria-pressed="true"] > small,
+.AhaWiki .interpreterMap > .mapBar a[aria-pressed="true"] > small,
+.AhaWiki .interpreterMap > .mapBar button[aria-pressed="true"] > i,
+.AhaWiki .interpreterMap > .mapBar a[aria-pressed="true"] > i {
+  color: inherit;
+}
+.AhaWiki .interpreterMap > .mapBar button:focus-visible,
+.AhaWiki .interpreterMap > .mapBar a:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.AhaWiki .interpreterMap > .mapBar i {
+  width: 1.25em;
+  text-align: center;
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap > .mapBar {
+    display: flow-root;
+    position: sticky;
+    top: var(--navbar-height, 55px);
+    z-index: 3;
+    padding: 9px 0 1px;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+}
+.AhaWiki .interpreterMap > .mapBar > .mapFind {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 19px;
+  background: var(--color-input-bg);
+  color: var(--color-muted);
+}
+.AhaWiki .interpreterMap > .mapBar > .mapFind:focus-within {
+  border-color: var(--color-focus-ring);
+  box-shadow: 0 0 0 1px var(--color-focus-ring);
+}
+.AhaWiki .interpreterMap > .mapBar > .mapFind > input {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text);
+  font-family: inherit;
+}
+.AhaWiki .interpreterMap > .mapBar > .mapFind > input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap > .mapBar > .mapFind {
+    width: 210px;
+    height: 34px;
+  }
+  .AhaWiki .interpreterMap > .mapBar > .mapFind > input {
+    font-size: inherit;
+  }
+}
+@container interpreterMap (min-width: 1650px) {
+  .AhaWiki .interpreterMap > .mapBar > .mapFind {
+    width: 264px;
+  }
+}
+.AhaWiki .interpreterMap > .mapBar > .mapAsks {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex: 0 0 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 3px;
+  margin: -3px;
+}
+.AhaWiki .interpreterMap > .mapBar > .mapAsks > * {
+  flex: none;
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap > .mapBar > .mapAsks {
+    display: contents;
+  }
+}
+.AhaWiki .interpreterMap > .mapBar select.mapTags {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  margin: 0;
+  padding: 0 13px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 17px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  max-width: 14em;
+}
+.AhaWiki .interpreterMap > .mapBar select.mapTags > small {
+  font-size: 0.86em;
+  color: var(--color-muted);
+}
+.AhaWiki .interpreterMap > .mapBar select.mapTags[aria-pressed="true"] {
+  border-color: var(--color-link);
+  background: var(--color-link);
+  color: var(--color-on-accent);
+}
+.AhaWiki .interpreterMap > .mapBar select.mapTags[aria-pressed="true"] > small,
+.AhaWiki .interpreterMap > .mapBar select.mapTags[aria-pressed="true"] > i {
+  color: inherit;
+}
+.AhaWiki .interpreterMap > .mapBar select.mapTags:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+@container interpreterMap (max-width: 799.98px) {
+  .AhaWiki .interpreterMap > .mapBar select.mapTags {
+    font-size: 16px;
+  }
+}
+@container interpreterMap (max-width: 799.98px) {
+  .AhaWiki .interpreterMap > .mapBar button,
+  .AhaWiki .interpreterMap > .mapBar a,
+  .AhaWiki .interpreterMap > .mapBar select.mapTags {
+    height: 38px;
+    border-radius: 19px;
+  }
+}
+.AhaWiki .interpreterMap > .mapBar .mapChips {
+  display: flex;
+  gap: 6px;
+}
+.AhaWiki .interpreterMap > .mapBar .mapChips:empty {
+  display: none;
+}
+.AhaWiki .interpreterMap > .mapBar .mapOpen > small {
+  display: inline-block;
+  min-width: 2ch;
+}
+.AhaWiki .interpreterMap > .mapBar .mapSwitch {
+  display: flex;
+}
+.AhaWiki .interpreterMap > .mapBar .mapSwitch > button {
+  border-radius: 0;
+  margin-left: -1px;
+  position: relative;
+}
+.AhaWiki .interpreterMap > .mapBar .mapSwitch > button:first-child {
+  margin-left: 0;
+  border-radius: 19px 0 0 19px;
+}
+.AhaWiki .interpreterMap > .mapBar .mapSwitch > button:last-child {
+  border-radius: 0 19px 19px 0;
+}
+.AhaWiki .interpreterMap > .mapBar .mapSwitch > button[aria-pressed="true"],
+.AhaWiki .interpreterMap > .mapBar .mapSwitch > button:focus-visible {
+  z-index: 1;
+}
+.AhaWiki .interpreterMap > .mapBar .mapKinds button:not([aria-pressed="true"]) .fa-bookmark {
+  color: #1864ab;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap > .mapBar .mapKinds button:not([aria-pressed="true"]) .fa-bookmark {
+  color: #9cc7f2;
+}
+.AhaWiki .interpreterMap > .mapBar > .mapViews {
+  flex: none;
+}
+@container interpreterMap (max-width: 799.98px) {
+  .AhaWiki .interpreterMap > .mapBar > .mapViews span {
+    display: none;
+  }
+  .AhaWiki .interpreterMap > .mapBar > .mapViews button {
+    padding: 0 12px;
+    font-size: 16px;
+  }
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap > .mapBar > .mapViews {
+    float: right;
+  }
+  .AhaWiki .interpreterMap > .mapBar > .mapFind,
+  .AhaWiki .interpreterMap > .mapBar > .mapAsks > *,
+  .AhaWiki .interpreterMap > .mapBar > .mapAsks > select.mapTags {
+    display: inline-flex;
+    margin: 0 12px 8px 0;
+    vertical-align: top;
+  }
+}
+.AhaWiki .interpreterMap > .mapBody {
+  display: flex;
+  flex-direction: column;
+}
+.AhaWiki .interpreterMap > .mapBody[hidden] {
+  display: none;
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap > .mapBody {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    column-gap: 16px;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    column-gap: 14px;
     align-items: start;
   }
 }
-.AhaWiki .interpreterMap > .mapArea {
+.AhaWiki .interpreterMap > .mapBody > .mapSide {
+  min-width: 0;
+  min-height: min(calc(100vh - var(--navbar-height, 55px) - max(44vh, 300px)), calc(var(--places) * 72px));
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap > .mapBody > .mapSide {
+    min-height: 0;
+  }
+}
+.AhaWiki .interpreterMap > .mapBody > .mapArea {
+  order: -1;
   position: relative;
+  box-sizing: border-box;
+  height: max(44vh, 300px);
+  container: mapArea / inline-size;
+  background: var(--color-bg);
 }
-.AhaWiki .interpreterMap > .mapArea > .map {
-  width: 100%;
-  aspect-ratio: 16 / 25;
-  max-height: 75vh;
-}
-@container interpreterMap (min-width: 2330px) {
-  .AhaWiki .interpreterMap > .mapArea {
+@media (min-height: 600px) {
+  .AhaWiki .interpreterMap > .mapBody > .mapArea {
     position: sticky;
-    top: calc(var(--navbar-height, 55px) + 10px);
-  }
-  .AhaWiki .interpreterMap > .mapArea > .map {
-    aspect-ratio: auto;
-    max-height: none;
-    height: calc(100vh - var(--navbar-height, 55px) - 2 * 10px);
+    top: var(--navbar-height, 55px);
+    z-index: 2;
   }
 }
-.AhaWiki .interpreterMap > .mapArea .googleMapsInfoWindow {
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  line-height: 1.5;
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap > .mapBody > .mapArea {
+    order: 0;
+    position: sticky;
+    top: calc(var(--under-bar) + 10px);
+    z-index: 0;
+    height: min(calc(100vh - var(--under-bar) - 20px), max(360px, calc(var(--places) * 72px)));
+  }
 }
-.AhaWiki .interpreterMap > .mapArea .googleMapsInfoWindow .title {
-  font-size: 2em;
-  font-weight: bold;
+.AhaWiki .interpreterMap > .mapBody > .mapArea > .map {
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f3f2ef;
 }
-.AhaWiki .interpreterMap > .mapArea .googleMapsInfoWindow .score {
-  font-size: 1.5em;
+html.theme-ahawiki-dark .AhaWiki .interpreterMap > .mapBody > .mapArea > .map {
+  background: #1a1e25;
 }
-.AhaWiki .interpreterMap > .mapArea .mapPlaceName {
-  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
+.AhaWiki .interpreterMap > .mapBody > .mapArea > .mapOver {
+  display: none;
 }
-.AhaWiki .interpreterMap > .mapArea > .mapButtons {
-  position: absolute;
-  top: 10px;
-  right: 60px;
+.AhaWiki .interpreterMap > .mapBody > .mapNotDrawn {
+  order: -1;
+}
+td .AhaWiki .interpreterMap > .mapBody > .mapArea {
+  container-type: normal;
+}
+.AhaWiki .interpreterMap .mapNotDrawn {
+  margin: 0 0 8px;
+  padding: 2em 1em;
+  border-radius: 12px;
+  background: var(--color-surface-alt);
+  color: var(--color-muted);
+  text-align: center;
+}
+.AhaWiki .interpreterMap.noMap > .mapBody {
   display: flex;
-  gap: 10px;
+  align-items: stretch;
 }
-@media (max-width: 767px) {
-  .AhaWiki .interpreterMap > .mapArea > .mapButtons {
-    top: 60px;
-    right: 10px;
-  }
+.AhaWiki .interpreterMap.noMap > .mapBody[hidden] {
+  display: none;
 }
-.AhaWiki .interpreterMap > .mapArea > .mapButtons > .poi,
-.AhaWiki .interpreterMap > .mapArea > .mapButtons > .sheetLink,
-.AhaWiki .interpreterMap > .mapArea > .mapButtons > .refreshLink {
+.AhaWiki .interpreterMap.noMap > .mapBody > .mapSide {
+  min-height: 0;
+}
+.AhaWiki .interpreterMap.noMap > .mapBody > .mapArea {
+  order: -1;
+  position: static;
+  height: auto;
+}
+.AhaWiki .interpreterMap .mapHead {
   display: flex;
   align-items: center;
-  box-sizing: border-box;
-  height: 40px;
-  padding: 0 12px;
+  justify-content: space-between;
+  gap: 10px;
+  height: 46px;
+  background: var(--color-bg);
+  font-size: 15px;
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap .mapHead {
+    position: sticky;
+    top: var(--under-bar);
+    z-index: 1;
+  }
+}
+.AhaWiki .interpreterMap .mapHead b {
+  font-size: 17px;
+}
+.AhaWiki .interpreterMap .mapHead select {
+  height: 34px;
+  padding: 0;
   border: 0;
-  background: #fff;
+  background: var(--color-bg);
+  color: var(--color-muted-strong);
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap .mapHead select {
+    font-size: inherit;
+  }
+}
+.AhaWiki .interpreterMap .mapHead .mapBeyond {
+  margin-left: 10px;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.AhaWiki .interpreterMap .mapNone {
+  margin: 0;
+  padding: 24px 8px;
+  color: var(--color-muted);
+}
+.AhaWiki .interpreterMap .mapList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  column-gap: 14px;
+}
+.AhaWiki .interpreterMap .mapList a,
+.AhaWiki .interpreterMap .mapList button {
+  scroll-margin-top: calc(var(--over-list) + 12px);
+}
+.AhaWiki .interpreterMap .mapBadge {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: var(--look);
+  box-shadow: inset 0 0 0 2px var(--look-rim, transparent);
+  color: var(--look-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+.AhaWiki .interpreterMap .mapPlace {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 11px 8px;
+  border-top: 1px solid var(--color-border-subtle);
+  cursor: pointer;
+}
+.AhaWiki .interpreterMap .mapPlace.hot {
+  background: var(--color-table-row-hover-bg);
+}
+.AhaWiki .interpreterMap .mapPlace.picked {
+  background: var(--color-link-hover-bg);
+  box-shadow: inset 3px 0 0 var(--color-link);
+}
+.AhaWiki .interpreterMap .mapPlace > .mapBadge {
+  cursor: pointer;
+}
+.AhaWiki .interpreterMap .mapPlace > .mapBadge:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+.AhaWiki .interpreterMap .mapPlace > .mapBadge:disabled {
+  cursor: default;
+}
+.AhaWiki .interpreterMap.noMap .mapPlace {
+  cursor: default;
+}
+.AhaWiki .interpreterMap .placeText {
+  min-width: 0;
+}
+.AhaWiki .interpreterMap .placeName {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.AhaWiki .interpreterMap .placeName > a,
+.AhaWiki .interpreterMap .placeName > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.AhaWiki .interpreterMap .placeName > small {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.AhaWiki .interpreterMap .placeNote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.AhaWiki .interpreterMap .placeFacts {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.AhaWiki .interpreterMap .placeFacts > * + *::before {
+  content: " · ";
+  color: var(--color-muted);
+  font-weight: 400;
+}
+.AhaWiki .interpreterMap .placeFacts b {
+  color: var(--color-text);
+  font-weight: 600;
+}
+.AhaWiki .interpreterMap .placeOpen {
+  color: #0b7a3b;
+  font-weight: 600;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .placeOpen {
+  color: #6fd99a;
+}
+.AhaWiki .interpreterMap .placeAside {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-content: space-between;
+  max-width: 56px;
+}
+.AhaWiki .interpreterMap .placeAside > .placeFar {
+  flex: 0 0 100%;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.AhaWiki .interpreterMap .placeAside > a {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.AhaWiki .interpreterMap .placeAside > a:hover,
+.AhaWiki .interpreterMap .placeAside > a:focus-visible {
+  color: var(--color-link);
+}
+.AhaWiki .interpreterMap .placeAside > a::before {
+  content: none;
+}
+.AhaWiki .interpreterMap .map .mapOver {
+  display: flex;
+  margin: 10px 0 0 10px;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 14px;
+}
+.AhaWiki .interpreterMap .map .mapOver > button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  margin: 0;
+  padding: 0 13px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 17px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.AhaWiki .interpreterMap .map .mapOver > button > small {
+  font-size: 0.86em;
+  color: var(--color-muted);
+}
+.AhaWiki .interpreterMap .map .mapOver > button[aria-pressed="true"] {
+  border-color: var(--color-link);
+  background: var(--color-link);
+  color: var(--color-on-accent);
+}
+.AhaWiki .interpreterMap .map .mapOver > button[aria-pressed="true"] > small,
+.AhaWiki .interpreterMap .map .mapOver > button[aria-pressed="true"] > i {
+  color: inherit;
+}
+.AhaWiki .interpreterMap .map .mapOver > button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.AhaWiki .interpreterMap .map .mapOver > .mapNear {
+  height: 40px;
+  border-radius: 20px;
+}
+.AhaWiki .interpreterMap .map .mapOver > .mapNear > i {
+  color: var(--color-link);
+}
+.AhaWiki .interpreterMap .map .mapOver > .mapShops {
+  width: 40px;
+  height: 40px;
+  margin-right: 10px;
+  padding: 0;
   border-radius: 2px;
-  box-shadow: rgba(0, 0, 0, 0.3) 0 1px 4px -1px;
-  color: #333;
+  font-size: 16px;
+}
+.AhaWiki .interpreterMap .map .mapOver > .mapShops[aria-pressed="false"] > .fa-store,
+.AhaWiki .interpreterMap .map .mapOver > .mapShops[aria-pressed="true"] > .fa-store-slash {
+  display: none;
+}
+.AhaWiki .interpreterMap .map.noFullscreen .mapNear {
+  margin-right: 10px;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .gm-fullscreen-control,
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .gm-bundled-control {
+  filter: invert(0.93) hue-rotate(180deg);
+}
+.AhaWiki .interpreterMap .map a:not(.mapPopup a)::before {
+  content: none;
+}
+.AhaWiki .interpreterMap .map .mapAreas {
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: calc(100cqw - 190px);
+}
+.AhaWiki .interpreterMap.smallMap .map .mapAreas,
+.AhaWiki .interpreterMap.smallMap.hasPick .map .mapOver {
+  display: none;
+}
+.AhaWiki .interpreterMap.smallMap .mapPin.picked > b,
+.AhaWiki .interpreterMap.smallMap .popupText .allHours {
+  display: none;
+}
+.AhaWiki .interpreterMap.smallMap .popupBox {
+  --wide: min(320px, 100cqw - 8px);
+  padding: 12px;
+}
+.AhaWiki .interpreterMap.smallMap .popupText > * + * {
+  margin-top: 8px;
+}
+.AhaWiki .interpreterMap.smallMap .popupLinks {
+  gap: 4px;
+}
+.AhaWiki .interpreterMap.smallMap .popupLinks > a {
+  padding: 5px 9px;
+}
+.AhaWiki .interpreterMap .mapPins {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+.AhaWiki .interpreterMap .mapPins.small > .mapPin {
+  --d: var(--small);
+}
+.AhaWiki .interpreterMap .mapPins.small > .mapPin > i {
+  border-width: 1px;
+  font-size: 0;
+}
+.AhaWiki .interpreterMap .mapPin {
+  --d: var(--full);
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: var(--z);
+  display: block;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font: inherit;
   cursor: pointer;
-  user-select: none;
 }
-.AhaWiki .interpreterMap > .mapArea > .mapButtons > .poi:not(.on) .fa-store,
-.AhaWiki .interpreterMap > .mapArea > .mapButtons > .poi.on .fa-store-slash {
+.AhaWiki .interpreterMap .mapPin[hidden] {
   display: none;
+}
+.AhaWiki .interpreterMap .mapPin > i {
+  position: absolute;
+  left: calc(var(--d) / -2);
+  top: calc(var(--d) / -2);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  background: var(--look);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  color: var(--look-text);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  transition: transform 0.12s;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .mapPin > i {
+  border-color: #0f1115;
+}
+.AhaWiki .interpreterMap .mapPin > i::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((var(--d) - 24px) / 2 - 1.5px));
+  border-radius: 50%;
+}
+.AhaWiki .interpreterMap .mapPin > i > i {
+  font-size: 10px;
+}
+.AhaWiki .interpreterMap .mapPin.unscored > i,
+.AhaWiki .interpreterMap .mapPin.wish > i {
+  border-color: var(--look-rim);
+}
+.AhaWiki .interpreterMap .mapPin > b {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(var(--d) / 2 + 1px);
+  transform: translateX(-50%);
+  color: #1f2328;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .mapPin > b {
+  color: #eef1f5;
+  text-shadow: 0 0 2px #0f1115, 0 0 2px #0f1115, 0 0 3px #0f1115, 0 0 4px #0f1115;
+}
+.AhaWiki .interpreterMap .mapPin.wish > b {
+  color: #1864ab;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .mapPin.wish > b {
+  color: #9cc7f2;
+}
+.AhaWiki .interpreterMap .mapPin:not([data-name=""]) > b {
+  display: block;
+}
+.AhaWiki .interpreterMap .mapPin[data-name="over"] > b {
+  top: auto;
+  bottom: calc(var(--d) / 2 + 1px);
+}
+.AhaWiki .interpreterMap .mapPin[data-name="right"] > b {
+  top: -8px;
+  left: calc(var(--d) / 2 + 4px);
+  transform: none;
+}
+.AhaWiki .interpreterMap .mapPin[data-name="left"] > b {
+  top: -8px;
+  left: auto;
+  right: calc(var(--d) / 2 + 4px);
+  transform: none;
+}
+.AhaWiki .interpreterMap .mapPin.hot,
+.AhaWiki .interpreterMap .mapPin.picked,
+.AhaWiki .interpreterMap .mapPin:focus-visible {
+  z-index: 100000;
+  outline: 0;
+}
+.AhaWiki .interpreterMap .mapPin.hot > i,
+.AhaWiki .interpreterMap .mapPin.picked > i,
+.AhaWiki .interpreterMap .mapPin:focus-visible > i {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.5), 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.AhaWiki .interpreterMap .mapPin.hot > b,
+.AhaWiki .interpreterMap .mapPin.picked > b,
+.AhaWiki .interpreterMap .mapPin:focus-visible > b {
+  display: block;
+  top: calc(var(--d) * 0.675 + 6px);
+  bottom: auto;
+  left: 0;
+  right: auto;
+  transform: translateX(-50%);
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: #1f2328;
+  color: #ffffff;
+  text-shadow: none;
+}
+.AhaWiki .interpreterMap .mapHere {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  z-index: 99999;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #1a73e8;
+  box-shadow: 0 0 0 6px rgba(26, 115, 232, 0.2), 0 1px 4px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.AhaWiki .interpreterMap .mapPopup {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.AhaWiki .interpreterMap .popupBox {
+  --wide: min(320px, 100cqw - 24px);
+  position: absolute;
+  left: calc(var(--wide) / -2);
+  bottom: 0;
+  box-sizing: border-box;
+  width: var(--wide);
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  color: var(--color-text);
+  cursor: default;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .popupBox {
+  box-shadow: 0 0 0 1px var(--color-border), 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+.AhaWiki .interpreterMap .popupBox::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 8px);
+  bottom: -7px;
+  width: 16px;
+  height: 16px;
+  background: inherit;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.AhaWiki .interpreterMap .popupBox > .popupClose {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--color-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+.AhaWiki .interpreterMap .popupBox > .popupClose:hover {
+  background: var(--color-table-row-hover-bg);
+}
+.AhaWiki .interpreterMap .popupBox > .popupClose:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+}
+.AhaWiki .interpreterMap .popupText {
+  max-height: var(--room);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.AhaWiki .interpreterMap .popupText > p {
+  margin: 10px 0 0;
+}
+.AhaWiki .interpreterMap .popupText > dl {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.AhaWiki .interpreterMap .popupText > dl > dt {
+  margin: 0;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+.AhaWiki .interpreterMap .popupText > dl > dd {
+  margin: 0;
+  min-width: 0;
+}
+.AhaWiki .interpreterMap .popupHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 24px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.AhaWiki .interpreterMap .popupHead > .mapBadge {
+  flex: none;
+}
+.AhaWiki .interpreterMap .popupHead small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.AhaWiki .interpreterMap .popupLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.AhaWiki .interpreterMap .popupLinks > a {
+  padding: 5px 11px;
+  border-radius: 15px;
+  background: var(--color-link-hover-bg);
+  color: var(--color-link);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.AhaWiki .interpreterMap .popupLinks > a::before {
+  content: none;
+}
+.AhaWiki .interpreterMap > .tableArea {
+  --navbar-height: var(--under-bar);
+  padding-top: 8px;
 }
 .AhaWiki .interpreterMap > .tableArea .circle {
   display: inline-block;
+  box-sizing: border-box;
   width: 10px;
   height: 10px;
+  border: 1px solid var(--look-rim, transparent);
   border-radius: 100%;
+  background: var(--look);
+}
+.AhaWiki .interpreterMap > .tableArea tr.mapOut {
+  display: none;
 }
 .AhaWiki .interpreterMap > .tableArea td.ratingCell {
   white-space: nowrap;
@@ -98,7 +981,26 @@
 .AhaWiki .interpreterMap > .tableArea .count {
   text-align: right;
 }
-.AhaWiki [data-wiki-writable="false"] .interpreterMap > .mapArea > .mapButtons > .refreshLink {
+@media print {
+  .AhaWiki .interpreterMap > .mapBar,
+  .AhaWiki .interpreterMap .mapBeyond,
+  .AhaWiki .interpreterMap .mapSort {
+    display: none;
+  }
+  .AhaWiki .interpreterMap > .mapBody > .mapArea,
+  .AhaWiki .interpreterMap .mapHead {
+    position: static;
+  }
+}
+.AhaWiki .InterpreterRenderMetaWrapper[data-edit-link] .interpreterMap > .mapBar > .mapViews {
+  margin-right: 62px;
+}
+@media (max-width: 767px) {
+  .AhaWiki .InterpreterRenderMetaWrapper[data-edit-link] .interpreterMap > .mapBar > .mapViews {
+    margin-right: 36px;
+  }
+}
+.AhaWiki [data-wiki-writable="false"] .interpreterMap > .mapBar .refreshLink {
   display: none;
 }
 .AhaWiki svg.MacroSparkline {

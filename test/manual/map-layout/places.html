@@ -1,0 +1,1166 @@
+<div class="interpreterMapBox"><div class="interpreterMap" style="--places: 40;">
+<div class="mapBar">
+<label class="mapFind"><i class="fas fa-search"></i><input type="search" placeholder="이 지도에서 찾기" aria-label="이 지도에서 찾기" autocomplete="off"></label>
+<div class="mapSwitch mapViews">
+<button type="button" data-view="map" aria-pressed="true" aria-label="지도"><i class="fas fa-map-location-dot"></i> <span>지도</span></button>
+<button type="button" data-view="table" aria-pressed="false" aria-label="표"><i class="fas fa-table"></i> <span>표</span></button>
+</div>
+<div class="mapAsks">
+<div class="mapSwitch mapKinds">
+<button type="button" data-kind="" aria-pressed="true">모두 <small>40</small></button>
+<button type="button" data-kind="been" aria-pressed="false">가 본 곳 <small>32</small></button>
+<button type="button" data-kind="wish" aria-pressed="false"><i class="fas fa-bookmark"></i> 가 볼 곳 <small>8</small></button>
+</div>
+<div class="mapChips mapTags" role="group" aria-label="Tag">
+<button type="button" data-value="밥" aria-pressed="false">밥 <small>27</small></button>  <button type="button" data-value="술" aria-pressed="false">술 <small>13</small></button>
+</div>
+<div class="mapChips mapScores" role="group" aria-label="Score">
+<button type="button" data-value=">=6" aria-pressed="false">6점 이상</button>  <button type="button" data-value=">=7" aria-pressed="false">7점 이상</button>  <button type="button" data-value=">=8" aria-pressed="false">8점 이상</button>  <button type="button" data-value=">=9" aria-pressed="false">9점 이상</button>
+</div>
+<div class="mapChips"><button type="button" class="mapOpen" aria-pressed="false"><i class="far fa-clock"></i> 지금 여는 곳 <small></small></button></div>
+<div class="mapChips mapOthers"></div>
+<div class="mapChips mapSheet">
+<a class="sheetLink" href="https://docs.example/sheet" target="_blank" rel="noopener">원본 시트</a>
+<button type="button" class="refreshLink" title="시트를 다시 읽기" aria-label="시트를 다시 읽기"
+data-action="/actions/syncGoogleSpreadsheet" data-csrf="/api/csrf"
+data-page="Places" data-url="https://docs.example/sheet" data-sheet="Places"
+data-confirm="시트를 다시 읽어 이 문서에 저장할까요?" data-unchanged="시트에 바뀐 것이 없습니다." data-failed="시트를 읽어 저장하지 못했습니다."
+><i class="fas fa-sync"></i></button>
+</div>
+</div>
+</div>
+<div class="mapBody">
+<div class="mapSide">
+<div class="mapHead">
+<span class="mapCount" role="status"><b>40곳</b></span>
+<select class="mapSort" aria-label="차례" autocomplete="off">
+<option value="score">평점 높은 순</option>  <option value="near">가까운 순</option>  <option value="often">자주 간 순</option>  <option value="lately">최근에 간 순</option>
+</select>
+</div>
+<div class="mapList" role="list">
+<div class="mapPlace score9" role="listitem" data-i="20">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="마루 식당 9, 지도에서 보기">9</button>
+<div class="placeText">
+<div class="placeName"><span>마루 식당</span> <small>한식</small></div>
+<div class="placeFacts"><span class="placeWhere">망원동</span><span class="placeVisits"><b>6번</b></span><span>2026-09</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 마루 식당"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score9" role="listitem" data-i="10">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="다솜 식당 9, 지도에서 보기">9</button>
+<div class="placeText">
+<div class="placeName"><span>다솜 식당</span> <small>한식</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">합정동</span><span class="placeVisits"><b>3번</b></span><span>2026-11</span></div>
+</div>
+<div class="placeAside"></div>
+</div>
+<div class="mapPlace score9" role="listitem" data-i="30">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="아라 식당 9, 지도에서 보기">9</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EC%95%84%EB%9D%BC%20%EC%8B%9D%EB%8B%B9">아라 식당</a> <small>한식</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">관훈동</span><span class="placeVisits"><b>2번</b></span><span>2026-07</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 아라 식당"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 아라 식당"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score9" role="listitem" data-i="0">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="가람 식당 9, 지도에서 보기">9</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EA%B0%80%EB%9E%8C%20%EC%8B%9D%EB%8B%B9">가람 식당</a> <small>한식</small></div>
+<div class="placeFacts"><span class="placeWhere">서교동</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 가람 식당"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 가람 식당"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score8" role="listitem" data-i="12">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="마루 이자카야 본점 8.5, 지도에서 보기">8.5</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EB%A7%88%EB%A3%A8%20%EC%9D%B4%EC%9E%90%EC%B9%B4%EC%95%BC%20%EB%B3%B8%EC%A0%90">마루 이자카야 본점</a> <small>일식</small></div>
+<div class="placeFacts"><span class="placeWhere">서교동</span><span class="placeVisits"><b>5번</b></span><span>2026-01</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 마루 이자카야 본점"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 마루 이자카야 본점"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score8" role="listitem" data-i="32">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="가람 이자카야 본점 8.5, 지도에서 보기">8.5</button>
+<div class="placeText">
+<div class="placeName"><span>가람 이자카야 본점</span> <small>일식</small></div>
+<div class="placeFacts"><span class="placeWhere">관훈동</span><span class="placeVisits"><b>4번</b></span><span>2026-09</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 가람 이자카야 본점"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score8" role="listitem" data-i="2">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="다솜 이자카야 본점 8.5, 지도에서 보기">8.5</button>
+<div class="placeText">
+<div class="placeName"><span>다솜 이자카야 본점</span> <small>일식</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">망원동</span><span class="placeVisits"><b>2번</b></span><span>2026-03</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 다솜 이자카야 본점"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score8" role="listitem" data-i="22">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="아라 이자카야 본점 8.5, 지도에서 보기">8.5</button>
+<div class="placeText">
+<div class="placeName"><span>아라 이자카야 본점</span> <small>일식</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">합정동</span><span class="placeVisits"><b>1번</b></span><span>2026-11</span></div>
+</div>
+<div class="placeAside"></div>
+</div>
+<div class="mapPlace score8" role="listitem" data-i="13">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="바다빛깔고운 돈까스집 8, 지도에서 보기">8</button>
+<div class="placeText">
+<div class="placeName"><span>바다빛깔고운 돈까스집</span> <small>돈까스</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">합정동</span><span class="placeVisits"><b>6번</b></span><span>2026-02</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 바다빛깔고운 돈까스집"><i class="fas fa-play"></i></a></div>
+</div>
+<div class="mapPlace score8" role="listitem" data-i="33">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="나래 돈까스집 8, 지도에서 보기">8</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EB%82%98%EB%9E%98%20%EB%8F%88%EA%B9%8C%EC%8A%A4%EC%A7%91">나래 돈까스집</a> <small>돈까스</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">우동</span><span class="placeVisits"><b>5번</b></span><span>2026-10</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 나래 돈까스집"><i class="fas fa-play"></i></a><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 나래 돈까스집"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 나래 돈까스집"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score8" role="listitem" data-i="3">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="라온 돈까스집 8, 지도에서 보기">8</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EB%9D%BC%EC%98%A8%20%EB%8F%88%EA%B9%8C%EC%8A%A4%EC%A7%91">라온 돈까스집</a> <small>돈까스</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">서교동</span><span class="placeVisits"><b>3번</b></span><span>2026-04</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 라온 돈까스집"><i class="fas fa-play"></i></a><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 라온 돈까스집"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 라온 돈까스집"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score8" role="listitem" data-i="23">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="자람 돈까스집 8, 지도에서 보기">8</button>
+<div class="placeText">
+<div class="placeName"><span>자람 돈까스집</span> <small>돈까스</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">망원동</span><span class="placeVisits"><b>2번</b></span><span>2026-12</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 자람 돈까스집"><i class="fas fa-play"></i></a><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 자람 돈까스집"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score7" role="listitem" data-i="34">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="다솜 부엌 7, 지도에서 보기">7</button>
+<div class="placeText">
+<div class="placeName"><span>다솜 부엌</span> <small>양고기(중식)</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">우동</span><span class="placeVisits"><b>6번</b></span><span>2026-11</span></div>
+</div>
+<div class="placeAside"></div>
+</div>
+<div class="mapPlace score7" role="listitem" data-i="4">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="&lt;b&gt;굵은&lt;/b&gt; 국수 &amp; &quot;따옴표&quot; 7, 지도에서 보기">7</button>
+<div class="placeText">
+<div class="placeName"><span>&lt;b&gt;굵은&lt;/b&gt; 국수 &amp; &quot;따옴표&quot;</span> <small>양고기(중식)</small></div>
+<div class="placeFacts"><span class="placeWhere">합정동</span><span class="placeVisits"><b>4번</b></span><span>2026-05</span></div>
+</div>
+<div class="placeAside"></div>
+</div>
+<div class="mapPlace score7" role="listitem" data-i="24">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="가람 부엌 7, 지도에서 보기">7</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EA%B0%80%EB%9E%8C%20%EB%B6%80%EC%97%8C">가람 부엌</a> <small>양고기(중식)</small></div>
+<div class="placeFacts"><span class="placeWhere">서교동</span><span class="placeVisits"><b>3번</b></span><span>2026-01</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 가람 부엌"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 가람 부엌"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score7" role="listitem" data-i="14">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="아라 부엌 7, 지도에서 보기">7</button>
+<div class="placeText">
+<div class="placeName"><span>아라 부엌</span> <small>양고기(중식)</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">망원동</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 아라 부엌"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score6" role="listitem" data-i="6">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="아라 국수 6.5, 지도에서 보기">6.5</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EC%95%84%EB%9D%BC%20%EA%B5%AD%EC%88%98">아라 국수</a> <small>국수</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">서교동</span><span class="placeVisits"><b>6번</b></span><span>2026-07</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 아라 국수"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 아라 국수"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score6" role="listitem" data-i="26">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="다솜 국수 6.5, 지도에서 보기">6.5</button>
+<div class="placeText">
+<div class="placeName"><span>다솜 국수</span> <small>국수</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">망원동</span><span class="placeVisits"><b>5번</b></span><span>2026-03</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 다솜 국수"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score6" role="listitem" data-i="16">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="가람 국수 6.5, 지도에서 보기">6.5</button>
+<div class="placeText">
+<div class="placeName"><span>가람 국수</span> <small>국수</small></div>
+<div class="placeFacts"><span class="placeWhere">합정동</span><span class="placeVisits"><b>2번</b></span><span>2026-05</span></div>
+</div>
+<div class="placeAside"></div>
+</div>
+<div class="mapPlace score6" role="listitem" data-i="36">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="마루 국수 6.5, 지도에서 보기">6.5</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EB%A7%88%EB%A3%A8%20%EA%B5%AD%EC%88%98">마루 국수</a> <small>국수</small></div>
+<div class="placeFacts"><span class="placeWhere">우동</span><span class="placeVisits"><b>1번</b></span><span>2026-01</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 마루 국수"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 마루 국수"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score6" role="listitem" data-i="27">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="라온 이자카야 본점 6, 지도에서 보기">6</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EB%9D%BC%EC%98%A8%20%EC%9D%B4%EC%9E%90%EC%B9%B4%EC%95%BC%20%EB%B3%B8%EC%A0%90">라온 이자카야 본점</a> <small>일식</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">서교동</span><span class="placeVisits"><b>6번</b></span><span>2026-04</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 라온 이자카야 본점"><i class="fas fa-play"></i></a><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 라온 이자카야 본점"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 라온 이자카야 본점"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score6" role="listitem" data-i="17">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="나래 이자카야 본점 6, 지도에서 보기">6</button>
+<div class="placeText">
+<div class="placeName"><span>나래 이자카야 본점</span> <small>일식</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">망원동</span><span class="placeVisits"><b>3번</b></span><span>2026-06</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 나래 이자카야 본점"><i class="fas fa-play"></i></a><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 나래 이자카야 본점"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score6" role="listitem" data-i="37">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="바다빛깔고운 이자카야 본점 6, 지도에서 보기">6</button>
+<div class="placeText">
+<div class="placeName"><span>바다빛깔고운 이자카야 본점</span> <small>일식</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">풍남동3가</span><span class="placeVisits"><b>2번</b></span><span>2026-02</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 바다빛깔고운 이자카야 본점"><i class="fas fa-play"></i></a></div>
+</div>
+<div class="mapPlace score6" role="listitem" data-i="7">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="자람 이자카야 본점 6, 지도에서 보기">6</button>
+<div class="placeText">
+<div class="placeName"><span>자람 이자카야 본점</span> <small>일식</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">합정동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 자람 이자카야 본점"><i class="fas fa-play"></i></a></div>
+</div>
+<div class="mapPlace score5" role="listitem" data-i="18">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="다솜 돈까스집 5, 지도에서 보기">5</button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EB%8B%A4%EC%86%9C%20%EB%8F%88%EA%B9%8C%EC%8A%A4%EC%A7%91">다솜 돈까스집</a> <small>돈까스</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">서교동</span><span class="placeVisits"><b>4번</b></span><span>2026-07</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 다솜 돈까스집"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 다솜 돈까스집"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score5" role="listitem" data-i="38">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="아라 돈까스집 5, 지도에서 보기">5</button>
+<div class="placeText">
+<div class="placeName"><span>아라 돈까스집</span> <small>돈까스</small></div>
+<div class="placeNote">예약 필요.</div>
+<div class="placeFacts"><span class="placeWhere">풍남동3가</span><span class="placeVisits"><b>3번</b></span><span>2026-03</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 아라 돈까스집"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score5" role="listitem" data-i="8">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="가람 돈까스집 5, 지도에서 보기">5</button>
+<div class="placeText">
+<div class="placeName"><span>가람 돈까스집</span> <small>돈까스</small></div>
+<div class="placeFacts"><span class="placeWhere">망원동</span><span class="placeVisits"><b>1번</b></span><span>2026-09</span></div>
+</div>
+<div class="placeAside"><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 가람 돈까스집"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace score5" role="listitem" data-i="28">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="마루 돈까스집 5, 지도에서 보기">5</button>
+<div class="placeText">
+<div class="placeName"><span>마루 돈까스집</span> <small>돈까스</small></div>
+<div class="placeFacts"><span class="placeWhere">관훈동</span></div>
+</div>
+<div class="placeAside"></div>
+</div>
+<div class="mapPlace unscored" role="listitem" data-i="19">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="라온 부엌, 지도에서 보기"></button>
+<div class="placeText">
+<div class="placeName"><span>라온 부엌</span> <small>양고기(중식)</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">합정동</span><span class="placeVisits"><b>5번</b></span><span>2026-08</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 라온 부엌"><i class="fas fa-play"></i></a></div>
+</div>
+<div class="mapPlace unscored" role="listitem" data-i="39">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="자람 부엌, 지도에서 보기"></button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EC%9E%90%EB%9E%8C%20%EB%B6%80%EC%97%8C">자람 부엌</a> <small>양고기(중식)</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">풍남동3가</span><span class="placeVisits"><b>4번</b></span><span>2026-04</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 자람 부엌"><i class="fas fa-play"></i></a><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 자람 부엌"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 자람 부엌"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace unscored" role="listitem" data-i="9">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="나래 부엌, 지도에서 보기"></button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EB%82%98%EB%9E%98%20%EB%B6%80%EC%97%8C">나래 부엌</a> <small>양고기(중식)</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">서교동</span><span class="placeVisits"><b>2번</b></span><span>2026-10</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 나래 부엌"><i class="fas fa-play"></i></a><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 나래 부엌"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 나래 부엌"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace unscored" role="listitem" data-i="29">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="바다빛깔고운 부엌, 지도에서 보기"></button>
+<div class="placeText">
+<div class="placeName"><span>바다빛깔고운 부엌</span> <small>양고기(중식)</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">관훈동</span><span class="placeVisits"><b>1번</b></span><span>2026-06</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 바다빛깔고운 부엌"><i class="fas fa-play"></i></a><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 바다빛깔고운 부엌"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace wish" role="listitem" data-i="1">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="나래 국수 가 볼 곳, 지도에서 보기"><i class="fas fa-bookmark"></i></button>
+<div class="placeText">
+<div class="placeName"><span>나래 국수</span> <small>국수</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">합정동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 나래 국수"><i class="fas fa-play"></i></a></div>
+</div>
+<div class="mapPlace wish" role="listitem" data-i="5">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="바다빛깔고운 식당 가 볼 곳, 지도에서 보기"><i class="fas fa-bookmark"></i></button>
+<div class="placeText">
+<div class="placeName"><span>바다빛깔고운 식당</span> <small>한식</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">망원동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 바다빛깔고운 식당"><i class="fas fa-play"></i></a><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 바다빛깔고운 식당"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace wish" role="listitem" data-i="11">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="라온 국수 가 볼 곳, 지도에서 보기"><i class="fas fa-bookmark"></i></button>
+<div class="placeText">
+<div class="placeName"><span>라온 국수</span> <small>국수</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">망원동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 라온 국수"><i class="fas fa-play"></i></a><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 라온 국수"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace wish" role="listitem" data-i="15">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="자람 식당 가 볼 곳, 지도에서 보기"><i class="fas fa-bookmark"></i></button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EC%9E%90%EB%9E%8C%20%EC%8B%9D%EB%8B%B9">자람 식당</a> <small>한식</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">서교동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 자람 식당"><i class="fas fa-play"></i></a><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 자람 식당"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 자람 식당"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace wish" role="listitem" data-i="21">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="바다빛깔고운 국수 가 볼 곳, 지도에서 보기"><i class="fas fa-bookmark"></i></button>
+<div class="placeText">
+<div class="placeName"><a href="/w/%EB%B0%94%EB%8B%A4%EB%B9%9B%EA%B9%94%EA%B3%A0%EC%9A%B4%20%EA%B5%AD%EC%88%98">바다빛깔고운 국수</a> <small>국수</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">서교동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 바다빛깔고운 국수"><i class="fas fa-play"></i></a><a href="https://a.example/1" target="_blank" rel="noopener" title="Web" aria-label="Web: 바다빛깔고운 국수"><i class="fas fa-link"></i></a><a href="https://a.example/2" target="_blank" rel="noopener" title="Web" aria-label="Web: 바다빛깔고운 국수"><i class="fas fa-link"></i></a></div>
+</div>
+<div class="mapPlace wish" role="listitem" data-i="25">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="나래 식당 가 볼 곳, 지도에서 보기"><i class="fas fa-bookmark"></i></button>
+<div class="placeText">
+<div class="placeName"><span>나래 식당</span> <small>한식</small></div>
+<div class="placeNote">점심에는 줄이 길다.</div>
+<div class="placeFacts"><span class="placeWhere">합정동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 나래 식당"><i class="fas fa-play"></i></a></div>
+</div>
+<div class="mapPlace wish" role="listitem" data-i="31">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="자람 국수 가 볼 곳, 지도에서 보기"><i class="fas fa-bookmark"></i></button>
+<div class="placeText">
+<div class="placeName"><span>자람 국수</span> <small>국수</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">관훈동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 자람 국수"><i class="fas fa-play"></i></a></div>
+</div>
+<div class="mapPlace wish" role="listitem" data-i="35">
+<button type="button" class="mapBadge" title="지도에서 보기" aria-label="라온 식당 가 볼 곳, 지도에서 보기"><i class="fas fa-bookmark"></i></button>
+<div class="placeText">
+<div class="placeName"><span>라온 식당</span> <small>한식</small></div>
+<div class="placeNote">돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</div>
+<div class="placeFacts"><span class="placeWhere">우동</span></div>
+</div>
+<div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 라온 식당"><i class="fas fa-play"></i></a><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 라온 식당"><i class="fas fa-link"></i></a></div>
+</div>
+</div>
+<p class="mapNone" hidden>이 화면에는 없습니다. 지도를 옮기거나 고른 것을 풀어 보세요.</p>
+</div>
+<div class="mapArea">
+<div id="places" class="map"></div>
+<div class="mapOver mapAreas">
+<button type="button" data-area="0">마포 <small>28</small></button>  <button type="button" data-area="1">종로 <small>5</small></button>  <button type="button" data-area="2">부산 <small>4</small></button>  <button type="button" data-area="3">전북 <small>3</small></button>
+<button type="button" data-area="">전체 <small>40</small></button>
+</div>
+<div class="mapOver"><button type="button" class="mapNear"><i class="fas fa-location-crosshairs"></i> 내 주변</button></div>
+<div class="mapOver"><button type="button" class="mapShops" aria-pressed="false" title="구글이 아는 가게 보이기·숨기기" aria-label="구글이 아는 가게 보이기·숨기기"><i class="fas fa-store"></i><i class="fas fa-store-slash"></i></button></div>
+</div>
+</div>
+<div class="tableArea" hidden>
+<table id="mapTableplaces" class="wikiTableSimple tablesorter">
+<thead>
+<tr>
+<th rowspan="2" class="Name">Name</th>
+<th rowspan="2" class="Score">Score</th>
+<th rowspan="2" class="Tag">Tag</th>
+<th rowspan="2" class="Category onlyAvail">Category</th>
+<th rowspan="2" class="Address">Address</th>
+<th rowspan="2" class="Comment">Comment</th>
+<th rowspan="2" class="영업시간">영업시간</th>
+<th rowspan="2" class="Video">Video</th>
+<th rowspan="2" class="Web">Web</th>
+<th rowspan="2" class="Distance">Distance</th>
+<th colspan="3" class="Visited">Visited</th>
+</tr>
+<tr>
+<th class="VisitedLast">Last</th>
+<th class="VisitedFirst">First</th>
+<th class="VisitedCount">Count</th>
+</tr>
+<tr class="tablesorter-filter-row filterRowPlaceholder" aria-hidden="true"><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td></tr>
+</thead>
+<tbody>
+<tr data-i="0">
+<td><a href="/w/%EA%B0%80%EB%9E%8C%20%EC%8B%9D%EB%8B%B9">가람 식당</a></td>
+<td class="ratingCell">
+<span class="circle score9"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="가람 식당" data-rating="9">9</button>
+</td>
+<td>밥</td>
+<td>한식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+10+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 10 (서교동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="1">
+<td>나래 국수</td>
+<td><span class="circle wish"></span> 9.9</td>
+<td>밥</td>
+<td>국수</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+13+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 13 (합정동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td></td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="2">
+<td>다솜 이자카야 본점</td>
+<td><span class="circle score8"></span> 8.5</td>
+<td>술</td>
+<td>일식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+16+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 16 (망원동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-03-14">2026-03-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">2</td>
+</tr>
+<tr data-i="3">
+<td><a href="/w/%EB%9D%BC%EC%98%A8%20%EB%8F%88%EA%B9%8C%EC%8A%A4%EC%A7%91">라온 돈까스집</a></td>
+<td class="ratingCell">
+<span class="circle score8"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="라온 돈까스집" data-rating="8">8</button>
+</td>
+<td>밥</td>
+<td>돈까스</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+19+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 19 (서교동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-04-14">2026-04-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">3</td>
+</tr>
+<tr data-i="4">
+<td>&lt;b&gt;굵은&lt;/b&gt; 국수 &amp; &quot;따옴표&quot;</td>
+<td><span class="circle score7"></span> 7</td>
+<td>밥</td>
+<td>양고기(중식)</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+22+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 22 (합정동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td></td>
+<td class="distance"></td>
+<td><a href="/w/2026-05-14">2026-05-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">4</td>
+</tr>
+<tr data-i="5">
+<td>바다빛깔고운 식당</td>
+<td><span class="circle wish"></span> 9.9</td>
+<td>술</td>
+<td>한식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+25+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 25 (망원동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="6">
+<td><a href="/w/%EC%95%84%EB%9D%BC%20%EA%B5%AD%EC%88%98">아라 국수</a></td>
+<td class="ratingCell">
+<span class="circle score6"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="아라 국수" data-rating="6.5">6.5</button>
+</td>
+<td>밥</td>
+<td>국수</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+28+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 28 (서교동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-07-14">2026-07-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">6</td>
+</tr>
+<tr data-i="7">
+<td>자람 이자카야 본점</td>
+<td><span class="circle score6"></span> 6</td>
+<td>밥</td>
+<td>일식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+31+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 31 (합정동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td></td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="8">
+<td>가람 돈까스집</td>
+<td><span class="circle score5"></span> 5</td>
+<td>술</td>
+<td>돈까스</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+34+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 34 (망원동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-09-14">2026-09-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">1</td>
+</tr>
+<tr data-i="9">
+<td><a href="/w/%EB%82%98%EB%9E%98%20%EB%B6%80%EC%97%8C">나래 부엌</a></td>
+<td class="ratingCell">
+<button type="button" class="ratingEdit" title="Set the rating" data-page="나래 부엌" data-rating="" aria-label="Set the rating of 나래 부엌"></button>
+</td>
+<td>밥</td>
+<td>양고기(중식)</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+37+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 37 (서교동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-10-14">2026-10-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">2</td>
+</tr>
+<tr data-i="10">
+<td>다솜 식당</td>
+<td><span class="circle score9"></span> 9</td>
+<td>밥</td>
+<td>한식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+40+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 40 (합정동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td></td>
+<td class="distance"></td>
+<td><a href="/w/2026-11-14">2026-11-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">3</td>
+</tr>
+<tr data-i="11">
+<td>라온 국수</td>
+<td><span class="circle wish"></span> 9.9</td>
+<td>술</td>
+<td>국수</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+43+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 43 (망원동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="12">
+<td><a href="/w/%EB%A7%88%EB%A3%A8%20%EC%9D%B4%EC%9E%90%EC%B9%B4%EC%95%BC%20%EB%B3%B8%EC%A0%90">마루 이자카야 본점</a></td>
+<td class="ratingCell">
+<span class="circle score8"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="마루 이자카야 본점" data-rating="8.5">8.5</button>
+</td>
+<td>밥</td>
+<td>일식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+46+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 46 (서교동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-01-14">2026-01-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">5</td>
+</tr>
+<tr data-i="13">
+<td>바다빛깔고운 돈까스집</td>
+<td><span class="circle score8"></span> 8</td>
+<td>밥</td>
+<td>돈까스</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+49+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 49 (합정동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td></td>
+<td class="distance"></td>
+<td><a href="/w/2026-02-14">2026-02-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">6</td>
+</tr>
+<tr data-i="14">
+<td>아라 부엌</td>
+<td><span class="circle score7"></span> 7</td>
+<td>술</td>
+<td>양고기(중식)</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+52+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 52 (망원동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="15">
+<td><a href="/w/%EC%9E%90%EB%9E%8C%20%EC%8B%9D%EB%8B%B9">자람 식당</a></td>
+<td class="ratingCell">
+<span class="circle wish"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="자람 식당" data-rating="9.9">9.9</button>
+</td>
+<td>밥</td>
+<td>한식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+55+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 55 (서교동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="16">
+<td>가람 국수</td>
+<td><span class="circle score6"></span> 6.5</td>
+<td>밥</td>
+<td>국수</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+58+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 58 (합정동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td></td>
+<td class="distance"></td>
+<td><a href="/w/2026-05-14">2026-05-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">2</td>
+</tr>
+<tr data-i="17">
+<td>나래 이자카야 본점</td>
+<td><span class="circle score6"></span> 6</td>
+<td>술</td>
+<td>일식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+61+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 61 (망원동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-06-14">2026-06-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">3</td>
+</tr>
+<tr data-i="18">
+<td><a href="/w/%EB%8B%A4%EC%86%9C%20%EB%8F%88%EA%B9%8C%EC%8A%A4%EC%A7%91">다솜 돈까스집</a></td>
+<td class="ratingCell">
+<span class="circle score5"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="다솜 돈까스집" data-rating="5">5</button>
+</td>
+<td>밥</td>
+<td>돈까스</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+64+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 64 (서교동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-07-14">2026-07-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">4</td>
+</tr>
+<tr data-i="19">
+<td>라온 부엌</td>
+<td></td>
+<td>밥</td>
+<td>양고기(중식)</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+67+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 67 (합정동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td></td>
+<td class="distance"></td>
+<td><a href="/w/2026-08-14">2026-08-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">5</td>
+</tr>
+<tr data-i="20">
+<td>마루 식당</td>
+<td><span class="circle score9"></span> 9</td>
+<td>술</td>
+<td>한식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+70+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 70 (망원동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-09-14">2026-09-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">6</td>
+</tr>
+<tr data-i="21">
+<td><a href="/w/%EB%B0%94%EB%8B%A4%EB%B9%9B%EA%B9%94%EA%B3%A0%EC%9A%B4%20%EA%B5%AD%EC%88%98">바다빛깔고운 국수</a></td>
+<td class="ratingCell">
+<span class="circle wish"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="바다빛깔고운 국수" data-rating="9.9">9.9</button>
+</td>
+<td>밥</td>
+<td>국수</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+73+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 73 (서교동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="22">
+<td>아라 이자카야 본점</td>
+<td><span class="circle score8"></span> 8.5</td>
+<td>밥</td>
+<td>일식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+76+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 76 (합정동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td></td>
+<td class="distance"></td>
+<td><a href="/w/2026-11-14">2026-11-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">1</td>
+</tr>
+<tr data-i="23">
+<td>자람 돈까스집</td>
+<td><span class="circle score8"></span> 8</td>
+<td>술</td>
+<td>돈까스</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+79+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 79 (망원동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-12-14">2026-12-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">2</td>
+</tr>
+<tr data-i="24">
+<td><a href="/w/%EA%B0%80%EB%9E%8C%20%EB%B6%80%EC%97%8C">가람 부엌</a></td>
+<td class="ratingCell">
+<span class="circle score7"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="가람 부엌" data-rating="7">7</button>
+</td>
+<td>밥</td>
+<td>양고기(중식)</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+82+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 82 (서교동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-01-14">2026-01-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">3</td>
+</tr>
+<tr data-i="25">
+<td>나래 식당</td>
+<td><span class="circle wish"></span> 9.9</td>
+<td>밥</td>
+<td>한식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+85+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 85 (합정동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td></td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="26">
+<td>다솜 국수</td>
+<td><span class="circle score6"></span> 6.5</td>
+<td>술</td>
+<td>국수</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+88+%28%EB%A7%9D%EC%9B%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 88 (망원동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-03-14">2026-03-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">5</td>
+</tr>
+<tr data-i="27">
+<td><a href="/w/%EB%9D%BC%EC%98%A8%20%EC%9D%B4%EC%9E%90%EC%B9%B4%EC%95%BC%20%EB%B3%B8%EC%A0%90">라온 이자카야 본점</a></td>
+<td class="ratingCell">
+<span class="circle score6"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="라온 이자카야 본점" data-rating="6">6</button>
+</td>
+<td>밥</td>
+<td>일식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+91+%28%EC%84%9C%EA%B5%90%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 91 (서교동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-04-14">2026-04-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">6</td>
+</tr>
+<tr data-i="28">
+<td>마루 돈까스집</td>
+<td><span class="circle score5"></span> 5</td>
+<td>밥</td>
+<td>돈까스</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EC%A2%85%EB%A1%9C%EA%B5%AC+%EC%9D%B8%EC%82%AC%EB%8F%99%EA%B8%B8+10+%28%EA%B4%80%ED%9B%88%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 종로구 인사동길 10 (관훈동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td></td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="29">
+<td>바다빛깔고운 부엌</td>
+<td></td>
+<td>술</td>
+<td>양고기(중식)</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EC%A2%85%EB%A1%9C%EA%B5%AC+%EC%9D%B8%EC%82%AC%EB%8F%99%EA%B8%B8+13+%28%EA%B4%80%ED%9B%88%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 종로구 인사동길 13 (관훈동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-06-14">2026-06-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">1</td>
+</tr>
+<tr data-i="30">
+<td><a href="/w/%EC%95%84%EB%9D%BC%20%EC%8B%9D%EB%8B%B9">아라 식당</a></td>
+<td class="ratingCell">
+<span class="circle score9"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="아라 식당" data-rating="9">9</button>
+</td>
+<td>밥</td>
+<td>한식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EC%A2%85%EB%A1%9C%EA%B5%AC+%EC%9D%B8%EC%82%AC%EB%8F%99%EA%B8%B8+16+%28%EA%B4%80%ED%9B%88%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 종로구 인사동길 16 (관훈동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-07-14">2026-07-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">2</td>
+</tr>
+<tr data-i="31">
+<td>자람 국수</td>
+<td><span class="circle wish"></span> 9.9</td>
+<td>밥</td>
+<td>국수</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EC%A2%85%EB%A1%9C%EA%B5%AC+%EC%9D%B8%EC%82%AC%EB%8F%99%EA%B8%B8+19+%28%EA%B4%80%ED%9B%88%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 종로구 인사동길 19 (관훈동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td></td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="32">
+<td>가람 이자카야 본점</td>
+<td><span class="circle score8"></span> 8.5</td>
+<td>술</td>
+<td>일식</td>
+<td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EC%A2%85%EB%A1%9C%EA%B5%AC+%EC%9D%B8%EC%82%AC%EB%8F%99%EA%B8%B8+22+%28%EA%B4%80%ED%9B%88%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 종로구 인사동길 22 (관훈동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-09-14">2026-09-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">4</td>
+</tr>
+<tr data-i="33">
+<td><a href="/w/%EB%82%98%EB%9E%98%20%EB%8F%88%EA%B9%8C%EC%8A%A4%EC%A7%91">나래 돈까스집</a></td>
+<td class="ratingCell">
+<span class="circle score8"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="나래 돈까스집" data-rating="8">8</button>
+</td>
+<td>밥</td>
+<td>돈까스</td>
+<td><a href="https://www.google.com/maps/search/%EB%B6%80%EC%82%B0%EA%B4%91%EC%97%AD%EC%8B%9C+%ED%95%B4%EC%9A%B4%EB%8C%80%EA%B5%AC+%ED%95%B4%EC%9A%B4%EB%8C%80%EB%A1%9C+10+%28%EC%9A%B0%EB%8F%99%29" target="_blank" rel="noopener">부산광역시 해운대구 해운대로 10 (우동)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-10-14">2026-10-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">5</td>
+</tr>
+<tr data-i="34">
+<td>다솜 부엌</td>
+<td><span class="circle score7"></span> 7</td>
+<td>밥</td>
+<td>양고기(중식)</td>
+<td><a href="https://www.google.com/maps/search/%EB%B6%80%EC%82%B0%EA%B4%91%EC%97%AD%EC%8B%9C+%ED%95%B4%EC%9A%B4%EB%8C%80%EA%B5%AC+%ED%95%B4%EC%9A%B4%EB%8C%80%EB%A1%9C+13+%28%EC%9A%B0%EB%8F%99%29" target="_blank" rel="noopener">부산광역시 해운대구 해운대로 13 (우동)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td></td>
+<td class="distance"></td>
+<td><a href="/w/2026-11-14">2026-11-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">6</td>
+</tr>
+<tr data-i="35">
+<td>라온 식당</td>
+<td><span class="circle wish"></span> 9.9</td>
+<td>술</td>
+<td>한식</td>
+<td><a href="https://www.google.com/maps/search/%EB%B6%80%EC%82%B0%EA%B4%91%EC%97%AD%EC%8B%9C+%ED%95%B4%EC%9A%B4%EB%8C%80%EA%B5%AC+%ED%95%B4%EC%9A%B4%EB%8C%80%EB%A1%9C+16+%28%EC%9A%B0%EB%8F%99%29" target="_blank" rel="noopener">부산광역시 해운대구 해운대로 16 (우동)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr data-i="36">
+<td><a href="/w/%EB%A7%88%EB%A3%A8%20%EA%B5%AD%EC%88%98">마루 국수</a></td>
+<td class="ratingCell">
+<span class="circle score6"></span>
+<button type="button" class="ratingEdit" title="Set the rating" data-page="마루 국수" data-rating="6.5">6.5</button>
+</td>
+<td>밥</td>
+<td>국수</td>
+<td><a href="https://www.google.com/maps/search/%EB%B6%80%EC%82%B0%EA%B4%91%EC%97%AD%EC%8B%9C+%ED%95%B4%EC%9A%B4%EB%8C%80%EA%B5%AC+%ED%95%B4%EC%9A%B4%EB%8C%80%EB%A1%9C+19+%28%EC%9A%B0%EB%8F%99%29" target="_blank" rel="noopener">부산광역시 해운대구 해운대로 19 (우동)</a></td>
+<td></td>
+<td>월화수목금토일 11.5~15, 17~21</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-01-14">2026-01-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">1</td>
+</tr>
+<tr data-i="37">
+<td>바다빛깔고운 이자카야 본점</td>
+<td><span class="circle score6"></span> 6</td>
+<td>밥</td>
+<td>일식</td>
+<td><a href="https://www.google.com/maps/search/%EC%A0%84%EB%9D%BC%EB%B6%81%EB%8F%84+%EC%A0%84%EC%A3%BC%EC%8B%9C+%EC%99%84%EC%82%B0%EA%B5%AC+%ED%83%9C%EC%A1%B0%EB%A1%9C+10+%28%ED%92%8D%EB%82%A8%EB%8F%993%EA%B0%80%29" target="_blank" rel="noopener">전라북도 전주시 완산구 태조로 10 (풍남동3가)</a></td>
+<td>점심에는 줄이 길다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td></td>
+<td class="distance"></td>
+<td><a href="/w/2026-02-14">2026-02-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">2</td>
+</tr>
+<tr data-i="38">
+<td>아라 돈까스집</td>
+<td><span class="circle score5"></span> 5</td>
+<td>술</td>
+<td>돈까스</td>
+<td><a href="https://www.google.com/maps/search/%EC%A0%84%EB%9D%BC%EB%B6%81%EB%8F%84+%EC%A0%84%EC%A3%BC%EC%8B%9C+%EC%99%84%EC%82%B0%EA%B5%AC+%ED%83%9C%EC%A1%B0%EB%A1%9C+13+%28%ED%92%8D%EB%82%A8%EB%8F%993%EA%B0%80%29" target="_blank" rel="noopener">전라북도 전주시 완산구 태조로 13 (풍남동3가)</a></td>
+<td>예약 필요.</td>
+<td>월화수목금 17~26</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/3" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-03-14">2026-03-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">3</td>
+</tr>
+<tr data-i="39">
+<td><a href="/w/%EC%9E%90%EB%9E%8C%20%EB%B6%80%EC%97%8C">자람 부엌</a></td>
+<td class="ratingCell">
+<button type="button" class="ratingEdit" title="Set the rating" data-page="자람 부엌" data-rating="" aria-label="Set the rating of 자람 부엌"></button>
+</td>
+<td>밥</td>
+<td>양고기(중식)</td>
+<td><a href="https://www.google.com/maps/search/%EC%A0%84%EB%9D%BC%EB%B6%81%EB%8F%84+%EC%A0%84%EC%A3%BC%EC%8B%9C+%EC%99%84%EC%82%B0%EA%B5%AC+%ED%83%9C%EC%A1%B0%EB%A1%9C+16+%28%ED%92%8D%EB%82%A8%EB%8F%993%EA%B0%80%29" target="_blank" rel="noopener">전라북도 전주시 완산구 태조로 16 (풍남동3가)</a></td>
+<td>돼지고기와 야채와 육수. 점심에는 줄이 길고 저녁에는 자리가 있다. 셋이 가면 두 가지를 시켜 나누어 먹기 좋고, 밥은 더 준다. 주차장은 없다.</td>
+<td></td>
+<td>
+<span style="display: inline-block"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener">1</a>&nbsp;</span>
+</td>
+<td>
+<span style="display: inline-block"><a href="https://a.example/1" target="_blank" rel="noopener">1</a>&nbsp;</span><span style="display: inline-block"><a href="https://a.example/2" target="_blank" rel="noopener">2</a>&nbsp;</span>
+</td>
+<td class="distance"></td>
+<td><a href="/w/2026-04-14">2026-04-14</a></td>
+<td><a href="/w/2019-05-02">2019-05-02</a></td>
+<td class="count">4</td>
+</tr>
+</tbody>
+</table>
+</div>
+<script type="application/json" class="mapData" data-map-id="places">{"draw":true,"key":"spec-only","header":["Name","Score","Tag","Category","Address","Comment","영업시간","Video","Web"],"columns":{"name":0,"score":1,"address":4,"tag":2,"kind":3,"note":5,"hours":6},"filters":{"score":"Score","selects":["Tag","Category"],"anyOf":{},"days":[],"weekdays":["월","화","수","목","금","토","일"]},"looks":[[9,"score9"],[8,"score8"],[7,"score7"],[6,"score6"],[0.1,"score5"]],"best":[20,10,30,0,12,32,2,22,13,33,3,23,34,4,24,14,6,26,16,36,27,17,37,7,18,38,8,28,19,39,9,29,1,5,11,15,21,25,31,35],"places":[{"lat":37.553094256198975,"lng":126.91388708285649,"score":9,"visits":0,"korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":37.55035284527352,"lng":126.91566988006409,"score":9.9,"visits":0,"korean":true},{"lat":37.55212184176394,"lng":126.91053870389868,"score":8.5,"visits":2,"last":"2026-03-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":37.5538359843595,"lng":126.91704179629205,"score":8,"visits":3,"last":"2026-04-14","korean":true},{"lat":37.54833969359884,"lng":126.91309394773785,"score":7,"visits":4,"last":"2026-05-14","korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":37.55526936881056,"lng":126.91124424834058,"score":9.9,"visits":0,"korean":true},{"lat":37.55079397062638,"lng":126.9191514290074,"score":6.5,"visits":6,"last":"2026-07-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":37.549747528496226,"lng":126.90872022400244,"score":6,"visits":0,"korean":true},{"lat":37.556574074235144,"lng":126.9160307550927,"score":5,"visits":1,"last":"2026-09-14","korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":37.54703388059816,"lng":126.9164082043946,"score":0,"visits":2,"last":"2026-10-14","korean":true},{"lat":37.55425355512322,"lng":126.90768402876326,"score":9,"visits":3,"last":"2026-11-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":37.5536312418555,"lng":126.92079450125887,"score":9.9,"visits":0,"korean":true},{"lat":37.5466791419852,"lng":126.910108402533,"score":8.5,"visits":5,"last":"2026-01-14","korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":37.557988365453575,"lng":126.91220900503548,"score":8,"visits":6,"last":"2026-02-14","korean":true},{"lat":37.54819562371252,"lng":126.92049816784925,"score":7,"visits":0,"korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":37.551035052872514,"lng":126.9056206643778,"score":9.9,"visits":0,"korean":true},{"lat":37.55718641306172,"lng":126.91948767833982,"score":6.5,"visits":2,"last":"2026-05-14","korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":37.544813818722815,"lng":126.91426384382392,"score":6,"visits":3,"last":"2026-06-14","korean":true},{"lat":37.55709524299992,"lng":126.90742760189212,"score":5,"visits":4,"last":"2026-07-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":37.55153263393607,"lng":126.92328386213474,"score":0,"visits":5,"last":"2026-08-14","korean":true},{"lat":37.546961682078276,"lng":126.90650664492256,"score":9,"visits":6,"last":"2026-09-14","korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":37.55969792683299,"lng":126.91523498382544,"score":9.9,"visits":0,"korean":true},{"lat":37.54528649813077,"lng":126.91964729495689,"score":8.5,"visits":1,"last":"2026-11-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":37.55371415259022,"lng":126.90384742122531,"score":8,"visits":2,"last":"2026-12-14","korean":true},{"lat":37.556062499961854,"lng":126.92301716754406,"score":7,"visits":3,"last":"2026-01-14","korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":37.54372359533074,"lng":126.9106490624094,"score":9.9,"visits":0,"korean":true},{"lat":37.559825664988175,"lng":126.90928609048599,"score":6.5,"visits":5,"last":"2026-03-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":37.548475507286184,"lng":126.92419217135881,"score":6,"visits":6,"last":"2026-04-14","korean":true},{"lat":37.57556158159762,"lng":126.98529130502784,"score":5,"visits":0,"korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":37.57266395132372,"lng":126.98714122034028,"score":0,"visits":1,"last":"2026-06-14","korean":true},{"lat":37.57455087846189,"lng":126.98176349362936,"score":9,"visits":2,"last":"2026-07-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":37.57635063225757,"lng":126.98860779011216,"score":9.9,"visits":0,"korean":true},{"lat":37.570574470588234,"lng":126.98447718799116,"score":8.5,"visits":4,"last":"2026-09-14","korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":35.165199527122915,"lng":129.1635831666285,"score":8,"visits":5,"last":"2026-10-14","korean":true},{"lat":35.16036996276798,"lng":129.16671621339742,"score":7,"visits":6,"last":"2026-11-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":35.16350418936446,"lng":129.15769046433203,"score":9.9,"visits":0,"korean":true},{"lat":35.1665269672694,"lng":129.1691847975128,"score":6.5,"visits":1,"last":"2026-01-14","korean":true,"hours":[[1,690,900],[1,1020,1260],[2,690,900],[2,1020,1260],[3,690,900],[3,1020,1260],[4,690,900],[4,1020,1260],[5,690,900],[5,1020,1260],[6,690,900],[6,1020,1260],[7,690,900],[7,1020,1260]]},{"lat":35.816653284962236,"lng":127.15298179484246,"score":6,"visits":2,"last":"2026-02-14","korean":true},{"lat":35.81293580247196,"lng":127.15539133600366,"score":5,"visits":3,"last":"2026-03-14","korean":true,"hours":[[1,1020,1560],[2,1020,1560],[3,1020,1560],[4,1020,1560],[5,1020,1560]]},{"lat":35.815294691233696,"lng":127.14843210620279,"score":0,"visits":4,"last":"2026-04-14","korean":true}],"areas":[[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27],[28,29,30,31,32],[33,34,35,36],[37,38,39]],"text":{"map.js.naver":"네이버 지도","map.js.close":"닫기","map.js.outside":"화면 밖 {n}곳","map.js.visited":"{n}번, 마지막 {day}","map.js.address":"주소","map.js.count":"{n}곳","map.js.visits":"방문","map.js.notHere":"지금 계신 곳을 브라우저가 알려 주지 않았습니다.","map.js.here":"지금 계신 곳","map.js.kakao":"카카오맵","map.js.today":"오늘","map.js.inSight":"이 화면에 {places}","map.js.google":"Google 지도","map.js.closedToday":"쉬는 날","map.js.wish":"아직 안 가 봄","map.js.noMap":"지도를 불러오지 못했습니다.","map.js.openUntil":"영업 중 ~{time}"}}</script>
+</div></div>

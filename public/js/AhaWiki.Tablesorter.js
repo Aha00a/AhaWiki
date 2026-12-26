@@ -12,7 +12,7 @@
 // filter compares the cells with.
 //
 // It is set on the filter widget's own defaults, before any table is set up, so the pages' tables
-// (AhaWiki.PageView.js) and a map's (Wiki/map.scala.html) both take it. Not on
+// (AhaWiki.PageView.js) and a map's (AhaWiki.Map.js) both take it. Not on
 // $.tablesorter.defaults.widgetOptions: setting up a table copies each widget's own defaults over
 // that, and every table after the first went back to `null` -- table-data-bars' harness found it.
 //
@@ -37,7 +37,7 @@
         // its own -- it does so inside the .tablesorter() call -- so nothing is drawn between and
         // nothing under the table moves. Until 2026-12-21 the row came in after the page had been
         // drawn, and moved what was under the table down by its height. `options` are a table's
-        // own, over the filter widget: a map's table (Wiki/map.scala.html) has filters of its own.
+        // own, over the filter widget: a map's table (AhaWiki.Map.js) has filters of its own.
         setUp: function ($tables, options) {
             $tables.children('thead').children('tr.filterRowPlaceholder').remove();
             return $tables.tablesorter($.extend(true, { widgets: ['filter'] }, options));

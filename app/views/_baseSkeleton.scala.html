@@ -103,21 +103,6 @@
         <script defer src="@logics.PublicAsset.url("js/AhaWiki.ScriptLoader.js")"></script>
         <script defer src="@logics.PublicAsset.url("js/AhaWiki.Math.js")" data-library="@logics.PublicAsset.url("vendor/mathjax/tex-chtml.js")"></script>
 
-        @if(contextSite.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key()) {
-            <script type="text/javascript">
-                var arrayOnGoogleMapLoaded = [];
-                var objectMap = {};
-                function onGoogleMapLoaded() {
-                    @* Google may answer before the deferred scripts above have run, and a map's table uses them. *@
-                    $(function () {
-                        for (var i = 0; i < arrayOnGoogleMapLoaded.length; i++) {
-                            var result = arrayOnGoogleMapLoaded[i]();
-                            objectMap[result.id] = result.map;
-                        }
-                    });
-                }
-            </script>
-        }
         @* AdSense was loaded here when AhaWiki.google.AdSense.adClient was set, which production
            still had on 2026-12-19, long after the owner stopped using AdSense: some 280kB of a
            first visit's 800kB. Taken out that day, and /ads.txt with it (Home.scala). *@
@@ -152,17 +137,5 @@
     </head>
     <body class="AhaWiki no-mathjax">
         @body
-
-        @if(contextSite.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key()) {
-            <script type="text/javascript">
-                // Only a #!Map pushes a callback, and the API is over 200KB that every other page would fetch.
-                if (arrayOnGoogleMapLoaded.length) {
-                    var mapsApiScript = document.createElement('script');
-                    mapsApiScript.async = true;
-                    mapsApiScript.src = 'https://maps.googleapis.com/maps/api/js?loading=async&libraries=marker&key=@(contextSite.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key())&callback=onGoogleMapLoaded';
-                    document.body.appendChild(mapsApiScript);
-                }
-            </script>
-        }
     </body>
 </html>

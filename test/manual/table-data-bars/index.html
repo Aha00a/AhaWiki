@@ -21,6 +21,7 @@ document.documentElement.classList.add(new URLSearchParams(location.search).get(
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
 <!-- What a page loads and AhaWiki.Tablesorter.js calls: the one HTML escaper. -->
 <script src="../../../public/js/AhaWiki.DomUtil.js"></script>
+<script src="../../../public/js/AhaWiki.Map.js"></script>
 <script>
 // ?unescaped leaves AhaWiki.Tablesorter.js out, to see the drop-down check below fail.
 if (!new URLSearchParams(location.search).has('unescaped')) document.write('<script src="../../../public/js/AhaWiki.Tablesorter.js"><\/script>');
@@ -92,7 +93,7 @@ if (!new URLSearchParams(location.search).has('unescaped')) document.write('<scr
 <tr><td>D</td><td>see &lt;b&gt;bold&lt;/b&gt;</td></tr></tbody></table>
 
 <h2>A drop-down whose choices the table gives itself</h2>
-<p>A map's ratings and distances (Wiki/map.scala.html), and a #!Query map's columns of several values: the table is set up with filter_functions, and its drop-downs offer those choices, not the cells' text. From 2026-12-01 to 12-22 the drop-down source above took over these too, and a map's «>=9» was a list of ratings.</p>
+<p>A map's ratings and distances (AhaWiki.Map.js, whose own filters these are), and a #!Query map's columns of several values: the table is set up with filter_functions, and its drop-downs offer those choices, not the cells' text. From 2026-12-01 to 12-22 the drop-down source above took over these too, and a map's «>=9» was a list of ratings.</p>
 <table id="functions" class="wikiTableSimple"><thead><tr><th class="Name">Name</th><th class="Score">Score</th><th class="servesCuisine">servesCuisine</th><th class="openingHours filter-select-nosort">openingHours</th></tr></thead><tbody>
 <tr><td>A</td><td>9.4</td><td>한우구이</td><td class="openingHours" data-days="1 2 3 4 5 6"><span class="openingHoursPart">월–토</span> <span class="openingHoursPart">17:00–24:00</span></td></tr>
 <tr><td>B</td><td>8.0</td><td>김치찌개, 삼겹살</td><td class="openingHours" data-days="2 3 4 5 6 7"><span class="openingHoursPart">화–일</span> <span class="openingHoursPart">12:00–15:30,</span> <span class="openingHoursPart">17:00–20:30</span></td></tr>
@@ -272,19 +273,14 @@ async function check() {
         if (option) await choose('');
     }
 
-    // A table given its own choices, set up as a map's is: by itself, with its filter_functions.
-    // A cell of several values is picked by any one of them, as InterpreterQuery's map writes it.
+    // A table given its own choices, set up as a map's is: with the filters AhaWiki.Map.js gives it. A
+    // column of opening hours offers the days in the week's order: its heading says filter-select-nosort.
     const functions = document.getElementById('functions');
-    const anyOf = value => e => (', ' + e + ', ').indexOf(', ' + value + ', ') >= 0;
-    // A column of opening hours is picked by a day, by the days its cell holds (1 is Monday), and
-    // offers the days in the week's order: its heading says filter-select-nosort.
+    const cuisines = ['김치찌개', '분식', '삼겹살', '한우구이'];
     const week = ['월', '화', '수', '목', '금', '토', '일'];
-    const opensOn = day => (e, n, f, i, $r) => (' ' + $r.children().eq(i).attr('data-days') + ' ').indexOf(' ' + day + ' ') >= 0;
-    const own = { widgetOptions: { filter_matchType: { input: 'match', select: 'exact' }, filter_functions: {
-        '.Score': { '>=9': (e, n) => n >= 9, '>=5': (e, n) => n >= 5 },
-        '.servesCuisine': Object.fromEntries(['김치찌개', '분식', '삼겹살', '한우구이'].map(v => [v, anyOf(v)])),
-        '.openingHours': Object.fromEntries(week.map((name, k) => [name, opensOn(k + 1)])),
-    } } };
+    const own = { widgetOptions: { filter_matchType: { input: 'match', select: 'exact' }, filter_functions: window.AhaWiki.Map.filterFunctions({
+        score: 'Score', selects: [], anyOf: { servesCuisine: cuisines }, days: ['openingHours'], weekdays: week,
+    }) } };
     await new Promise(resolve => {
         $(functions).one('filterInit', resolve);
         if (window.AhaWiki.Tablesorter) window.AhaWiki.Tablesorter.setUp($(functions), own);
@@ -292,8 +288,8 @@ async function check() {
     });
     const ownDropDowns = [...functions.querySelectorAll('select.tablesorter-filter')];
     const choices = select => [...select.options].map(o => o.text).filter(Boolean).sort();
-    expect('own choices: the rating column offers >=9 and >=5', choices(ownDropDowns[0]), ['>=5', '>=9']);
-    expect('own choices: a column of several values offers each value by itself', choices(ownDropDowns[1]), ['김치찌개', '분식', '삼겹살', '한우구이']);
+    expect('own choices: the rating column offers >=1 to >=9', choices(ownDropDowns[0]), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => '>=' + n));
+    expect('own choices: a column of several values offers each value by itself', choices(ownDropDowns[1]), cuisines);
     expect('own choices: a column of opening hours offers the days in the week\'s order', [...ownDropDowns[2].options].map(o => o.text).filter(Boolean), week);
     const chooseOwn = (dropDown, value) => new Promise(resolve => {
         $(functions).one('filterEnd', () => resolve());

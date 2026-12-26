@@ -107,7 +107,8 @@ class HostileTextSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
 
   /**
    * The `pwnN` a browser would run in `html`: a handler, a script, an address of a script -- also in
-   * the text/html templates, which the wiki's own scripts put into the page.
+   * a text/html template, which a script puts into the page: the windows over a map's dots were such
+   * until 2026-12-26.
    */
   private def running(html: String): Seq[Int] = {
     def marks(s: String): Seq[Int] = """pwn(\d+)""".r.findAllMatchIn(s).map(_.group(1).toInt).toSeq

@@ -110,7 +110,7 @@ object EditHelp {
       Example(Text("수식", "Math"), same("[[[#!Math\nE = mc^2\n]]]"), kind = "math", block = true,
         drawn = false, description = Text("LaTeX 수식을 그립니다.", "Typesets LaTeX."), page = "InterpreterMath"),
       Example(Text("지도", "Map"), Text("[[[#!Map\nName\tAddress\n시청\t서울 중구 세종대로 110\n]]]", "[[[#!Map\nName\tAddress\nCity Hall\t110 Sejong-daero, Jung-gu, Seoul\n]]]"), kind = "map", block = true,
-        drawn = false, description = Text("주소를 지도에 핀으로 꽂습니다. 칸은 탭으로 나눕니다.", "Pins addresses on a map. Cells are separated by tabs."),
+        drawn = false, description = Text("주소들을 지도와 목록으로 보여 줍니다. 칸은 탭으로 나눕니다.", "Shows addresses on a map, with a list of them. Cells are separated by tabs."),
         page = "InterpreterMap"),
       Example(Text("다른 문서 넣기", "Include"), Text("[[Include(문서이름)]]", "[[Include(PageName)]]"), kind = "include", block = true,
         drawn = false, description = Text("다른 문서의 내용을 이 자리에 그대로 보여 줍니다.", "Shows another page's content in this place."),

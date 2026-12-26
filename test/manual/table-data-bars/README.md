@@ -40,8 +40,8 @@ argued from tablesorter's minified source when the numeric columns went in, by r
    Since 2026-12-23 it also has a column of opening hours, as a `#!Query` map draws `openingHours`
    (`logics.wikis.OpeningHours`): its drop-down offers the days of the week in the week's order --
    its heading says `filter-select-nosort`, or tablesorter would sort them as text -- and a day
-   keeps the rows whose cell's `data-days` hold it. The filter functions here are written out as
-   `Wiki/map.scala.html` writes them; when that changes, change them here too.
+   keeps the rows whose cell's `data-days` hold it. The filters are the ones a map's table has,
+   from `public/js/AhaWiki.Map.js` since 2026-12-26; until then this page had a copy of them.
 
  * **Opening hours in a narrow column** keep their days and each hours whole, the comma with the
    hours before it: a cell 90px wide breaks only between them (`.openingHoursPart`, `wiki.less`).

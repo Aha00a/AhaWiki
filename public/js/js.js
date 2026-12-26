@@ -1,5 +1,5 @@
 // https://stackoverflow.com/a/28132596/3751968
-location.params = function(params, preventReload) {
+location.params = function(params) {
     var obj = {}, i, parts, len, key, value;
 
     if (typeof params === 'string') {
@@ -31,12 +31,7 @@ location.params = function(params, preventReload) {
         parts.push(key + (obj[key] === true ? '' : '=' + obj[key]));
     }
 
-    var search = parts.join('&');
-    if(!preventReload) {
-        location.search = search;
-    } else {
-        history.replaceState({}, document.title, '?' + search);
-    }
+    location.search = parts.join('&');
 };
 
 document.addEventListener('DOMContentLoaded', function () {

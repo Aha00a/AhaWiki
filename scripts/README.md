@@ -387,7 +387,10 @@ inside the blocks the engine wraps, the links in the boxes that float in the art
 contents, a `#!Schema` box, a date box, the line of who wrote the page), and every button, a
 block's Edit and Copy and those over a graph or one of Google's maps. (Until 2026-12-26 of the
 buttons it asked the first two only, and passed a map whose button lay wholly under a link on a
-phone.) A thing that cannot be pressed looks like one that can, so nothing above finds it:
+phone.) Not the dots of a map: on one of a whole country they lie on one another, and the list
+beside it has each place once. It brings each map of a page into sight first, since a map is
+drawn only when it comes near the window.
+A thing that cannot be pressed looks like one that can, so nothing above finds it:
 the comparison of two instances sees the HTML, `browser-sweep.mjs` what the browser complains
 of, `compare-stylesheets.mjs` where things are. Why it was written is in its header; what makes
 a block lie over a box, and what was done about it, on the wiki page `Dev Page`. Like the

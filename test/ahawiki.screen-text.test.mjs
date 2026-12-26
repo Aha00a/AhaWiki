@@ -39,6 +39,8 @@ const tables = [
             ['../app/views/_base.scala.html', /@kbdHotKey\("([A-Z])"\)/g, 'hotkey.'],
             ['../app/views/Wiki/action.scala.html', /@f\("([^"]+)"\)/g, ''],
             ['../app/views/Wiki/map.scala.html', /\bf\("([^"]+)"\)/g, ''],
+            ['../app/views/Wiki/map.scala.html', /\bfill\("([^"]+)"/g, ''],
+            ['../public/js/AhaWiki.Map.js', /\bsay\('([^']+)'/g, 'map.js.'],
             ['../app/controllers/Wiki.scala', /\bt\("([^"]+)"\)/g, ''],
         ],
     },
@@ -63,3 +65,14 @@ for (const { path, askers } of tables) {
         });
     }
 }
+
+test('every order the list of a map can be put in has a name, and the script knows it', () => {
+    const [, sorts] = /val sorts: Seq\[String\] =([\s\S]*?)\n\n/.exec(read('../app/logics/wikis/interpreters/InterpreterMap.scala'));
+    const orders = [...new Set([...sorts.matchAll(/"(\w+)"/g)].map((m) => m[1]))].sort();
+    assert.deepEqual(orders, ['lately', 'near', 'often', 'score', 'written']);
+    const { keys } = tableOf('../app/logics/FrameText.scala');
+    assert.deepEqual(orders.filter((order) => !keys.has('map.sort.' + order)), []);
+    const [, known] = /const orders = \{([\s\S]*?)\n {8}\};/.exec(read('../public/js/AhaWiki.Map.js'));
+    // The order the rows are written in is the list as it came.
+    assert.deepEqual([...known.matchAll(/^ {12}(\w+): /gm)].map((m) => m[1]).concat('written').sort(), orders);
+});

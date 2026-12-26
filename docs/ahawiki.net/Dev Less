@@ -220,7 +220,7 @@ aha00a.com FrontPage	0.005	0.16	0.04	0.01
  * '''고치지 않은 것(내 판단, 소유자가 정할 것):'''
   * `<small>` 과 `.trivial` 의 11px 글자. `small` 은 막대에서 사이트 이름 옆의 «AhaWiki» 이고, `.trivial` 은 대부분 `MacroSimilarPages` 가 «비슷한 문서» 마다 붙이는 공통 낱말 목록이다(2026-12-21 aha00a.com 291쪽 가운데 254쪽). 둘 다 일부러 덜 보이게 한 부가 정보다. 2026-12-22 소유자가 그대로 두기로 정했다.
   * 2026-12-21 aha00a.com 이 꼽는 4,081쪽을 모두 360px 로 훑고(`click-sweep --phone --measure`, 비공개 143쪽은 403 이라 빼고, 위 Copyable 을 고친 뒤) 남은 것. 창보다 넓은 쪽이 둘 — `AhaTracTable`(글쓴이가 `#!html` 블록으로 짠 표, 13px)과 `ProjectEulerProblem15`(`#!Math` 의 나눌 수 없는 큰 분수 하나, 3px). 엔진 규칙으로 막으려면 모든 HTML 표나 모든 수식에 가로로 넘기는 상자를 씌워야 해서 그대로 뒀다.
- * '''지도 표시는 보이는 것보다 넓게 눌린다'''(2026-12-26). `#!Map` 과 `#!Query … view map` 의 표시는 평점이 곧 반지름이라 12~22px 로 그려지고, `click-sweep --measure` 는 그것을 «누르는 자리가 24px 아래» 로 꼽았다(12-21 에 7쪽 76개). 그려진 크기만 잰 것이었다. 360px 폭에서 실제 터치 신호를 표시 곁에 보내 보니, 구글 지도는 표시 가장자리에서 9px 밖까지 그 표시를 누른 것으로 친다 — 18px 표시는 중심에서 18px, 32px 표시는 25px 떨어진 곳에서도 열렸고, 거기서 조금 더 나가면 열리지 않았다. 가장 작은 것도 30px 넘게 눌리는 셈이라 고칠 것이 없다. 이제 이 도구는 구글이 지도 위에 그린 것을 묻지 않는다.
+ * '''지도의 점은 보이는 것보다 넓게 눌린다'''(2026-12-26). `#!Map` 과 `#!Query … view map` 의 점은 14~30px 로 그려지고, 누르는 자리는 어느 점이든 24px 이상이다(`_map.less` 의 `.mapPin > i::after`). 점끼리 붙어 있으면 한 점의 자리를 다른 점이 덮는 것이 당연하므로 `click-sweep` 은 점을 묻지 않고, 하네스 `test/manual/map-layout/` 가 가장 작은 점을 재고 눌러 본다. 12-26 저녁까지 점은 구글의 표시였다 — 구글은 표시 가장자리에서 9px 밖까지 누른 것으로 쳐서(실제 터치 신호로 잰 값) 고칠 것이 없었다. 이제는 위키의 단추라 스스로 넓혀야 한다.
 
 === 칸반에서 끌려가는 사본은 보드와 같은 규칙으로 그린다
 
@@ -253,6 +253,7 @@ aha00a.com FrontPage	0.005	0.16	0.04	0.01
  * `app/assets/_paper.less` - `wiki.less` 가 import (인쇄용 paperContent)
  * `app/assets/_slide.less` - `wiki.less` 가 import ([InterpreterSlide])
  * `app/assets/_wiki_table.less` - `wiki.less` 가 import (wikiTableSimple 표)
+ * `app/assets/_map.less` - `interpreter.less` 가 import (`#!Map` 과 `#!Query … view map` 의 단추 줄, 목록, 지도, 표)
 
 === 독립 컴파일 파일
 
