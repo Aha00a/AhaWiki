@@ -307,6 +307,11 @@ td .interpreterMapBox {
 			z-index: 1;
 		}
 		b { font-size: 17px; }
+		// Out from under a map that stays over the list, where the keyboard stopped with them. Beside a map the heading stays itself.
+		select, .mapBeyond {
+			scroll-margin-top: calc(var(--over-list) + 12px);
+			@container interpreterMap @beside { scroll-margin-top: 0; }
+		}
 		select {
 			height: 34px;
 			padding: 0;

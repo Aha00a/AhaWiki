@@ -422,6 +422,16 @@ td .AhaWiki .interpreterMap > .mapBody > .mapArea {
 .AhaWiki .interpreterMap .mapHead b {
   font-size: 17px;
 }
+.AhaWiki .interpreterMap .mapHead select,
+.AhaWiki .interpreterMap .mapHead .mapBeyond {
+  scroll-margin-top: calc(var(--over-list) + 12px);
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap .mapHead select,
+  .AhaWiki .interpreterMap .mapHead .mapBeyond {
+    scroll-margin-top: 0;
+  }
+}
 .AhaWiki .interpreterMap .mapHead select {
   height: 34px;
   padding: 0;

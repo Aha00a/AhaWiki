@@ -403,15 +403,16 @@
             } else showList();
         }
 
-        /** Shows these places, all of them. At first the map may go on under the window's edge, and they do not. */
+        /** Shows these places, all of them, and none under a button. At first the map may go on under the window's edge, and they do not. */
+        const clear = 66;               // the buttons at the top and at the right are 40px and 10 from the edge; and half a dot
         function fit(which, margin = 40) {
             const { width, height } = size();
             if (!which.length || !width) return;
             const under = Math.max(0, canvas.getBoundingClientRect().bottom - window.innerHeight);
             const aside = Math.min(margin + 40, width / 10);
             goTo(viewOf(which, { width, height }, {
-                left: aside, right: aside,
-                top: Math.min(margin + 30, height / 5), bottom: Math.min(margin, height / 8) + (under < height / 2 ? under : 0),
+                left: aside, right: Math.max(aside, clear),
+                top: Math.max(clear, Math.min(margin + 30, height / 5)), bottom: Math.min(margin, height / 8) + (under < height / 2 ? under : 0),
             }));
         }
 

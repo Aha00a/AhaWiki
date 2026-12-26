@@ -26,8 +26,8 @@ It checks:
   every field 16px or more;
 - in all of them: the bar, the list and the map standing where the server's page has them before a
   script has run, the page no wider than the window, no button on another or under the block's Edit,
-  the field to look in saying so whole, the list of exactly the places whose dots are in sight, and a
-  place reached with the keyboard stopping where it can be seen;
+  the field to look in saying so whole, the list of exactly the places whose dots are in sight, and
+  what the keyboard reaches in it and in its heading stopping where it can be seen;
 - on the map: the wiki's buttons written as the rest of the page and not as Google's are; the one for
   the places nearby 10px beside Google's for the whole screen, or 10px from the map's edge in a browser
   that has none, as an iPhone's; Google's logo and terms without the wiki's mark for links to other
@@ -35,7 +35,7 @@ It checks:
 - and its names, at first, a zoom nearer, a zoom farther out and after a drag: none on another name or
   on another place's dot, and each whole or not there -- none cut by the map's edge, none under a
   button or the logo;
-- each place's window, forty of them on five sizes of map: whole, on the map, under none of the
+- with all forty in sight, no dot under a button; and each place's window, on seven sizes of map: whole, on the map, under none of the
   buttons on it, and nothing in it to scroll, but for one place on the smallest phone;
 - what is asked for -- a score, a tag, been there or not, open now, words, a filter of the table --
   giving the same places in the list, on the map and in the table, and being in the page's address;
@@ -77,12 +77,12 @@ It ends in `PASS — N checks` or `FAIL — n of N`. To look at the page itself,
 ## Trusting it
 
 It has been seen to fail. On 2026-12-26 one rule or line was taken out at a time, the files on disk as
-they were, and each of the thirty-six was found:
+they were, and each of the thirty-eight was found:
 
 | taken out | what failed |
 |---|---|
 | `position: sticky` of the bar; the map's `top` | the bar, the list's heading and the map stay while the list scrolls |
-| `scroll-margin-top` of the list | a place reached with the keyboard is in sight |
+| `scroll-margin-top` of the list; of its heading | what is reached with the keyboard is in sight |
 | the Edit button's room in the server's page | the bar stands where the server's page has it: the two views went 62px to the left when the button came |
 | `container-type: normal` in a cell | the cell has the room its source leaves: it had half of the table |
 | `clear: both` | the map begins under the contents |
@@ -111,6 +111,7 @@ they were, and each of the thirty-six was found:
 | the colours of Google's buttons turned round | the dark theme |
 | the field's own button hidden while it is empty | the field to look in says so whole, on the smallest phone |
 | how many are in sight, for the size of the dots | four in sight have large ones |
+| the room for the buttons at a map's right | with all forty in sight, none is under a button |
 
 Eight of them got away at first -- the crowd, the names on dots, Google's buttons giving way, the day
 of the week, the logo, the buttons that come late, the field and how many are in sight -- and the

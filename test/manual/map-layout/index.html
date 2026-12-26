@@ -80,7 +80,9 @@ async function open(width, height, query = '') {
         $: (selector) => frame.contentDocument.querySelector(selector),
         $$: (selector) => [...frame.contentDocument.querySelectorAll(selector)],
         box: (selector) => frame.contentDocument.querySelector(selector).getBoundingClientRect(),
-        async press(target) { (typeof target === 'string' ? w.$(target) : target).click(); await wait(120); },
+        async press(target) { (typeof target === 'string' ? w.$(target) : target).click(); await wait(120); await w.still(); },
+        /** A dot that grows or shrinks has come to its size: on a slow machine that is later than its .12s. */
+        still: () => Promise.all(w.doc.getAnimations().filter((a) => a instanceof w.win.CSSTransition).map((a) => a.finished.catch(() => {}))),
         button: (group, text) => w.$$(`${group} button`).find((b) => b.textContent.trim().startsWith(text)),
         async write(text) {
             const find = w.$('.mapFind > input');
@@ -182,20 +184,20 @@ function lieApart(w, when) {
         names.slice(i + 1).forEach(([other, box]) => { if (crossing(name, box)) over.push(`${nameOfPin(pin)} and ${nameOfPin(other)}`); });
         pins.forEach((other) => { if (other !== pin && crossing(name, other.firstElementChild.getBoundingClientRect())) over.push(`${nameOfPin(pin)} on the dot of ${nameOfPin(other)}`); });
     });
-    check(names.length > 4 && over.length === 0, `${w.name}: ${when}no name on the map lies on another or on a dot`, `${names.length} names; ${over.join('; ')}`);
+    // With all forty in sight on a narrow map there is room for no more than two.
+    check(names.length > (when ? 1 : 3) && over.length === 0, `${w.name}: ${when}no name on the map lies on another or on a dot`, `${names.length} names; ${over.join('; ')}`);
 }
 
-/** From the list's end back up it with the keyboard: each place stops where it is seen, under what stays at the top. */
+/** From the list's end back up it to its heading with the keyboard: each stops where it is seen, under what stays at the top. */
 async function byKeyboard(w) {
-    const cards = w.$$('.mapList > .mapPlace'), under = [];
+    const stops = [w.$('.mapBeyond'), w.$('.mapSort'), ...w.$$('.mapList .mapBadge')], under = [];
     await w.scrollTo(w.doc.documentElement.scrollHeight);
-    for (const card of cards.reverse()) {
-        const badge = card.querySelector('.mapBadge');
-        badge.focus();
-        const { left, top, width, height } = badge.getBoundingClientRect(), hit = w.doc.elementFromPoint(left + width / 2, top + 4);
-        if (!hit || !badge.contains(hit)) under.push(`${nameOf(card)} at ${px(top)}, ${px(height)} high, under ${hit ? hit.className || hit.tagName : 'nothing'}`);
+    for (const stop of stops.reverse()) {
+        stop.focus();
+        const { left, top, width, height } = stop.getBoundingClientRect(), hit = w.doc.elementFromPoint(left + width / 2, top + 4), card = stop.closest('.mapPlace');
+        if (!hit || !stop.contains(hit)) under.push(`${card ? nameOf(card) : stop.className} at ${px(top)}, ${px(height)} high, under ${hit ? hit.className || hit.tagName : 'nothing'}`);
     }
-    check(cards.length > 5 && under.length === 0, `${w.name}: a place of the list reached with the keyboard is in sight, under nothing`, `${under.length} of ${cards.length}: ${under.slice(0, 3).join('; ')}`);
+    check(stops.length > 7 && under.length === 0, `${w.name}: what is reached with the keyboard, in the list and its heading, is in sight, under nothing`, `${under.length} of ${stops.length}: ${under.slice(0, 3).join('; ')}`);
     await w.scrollTo(0);
 }
 
@@ -233,6 +235,9 @@ async function over(w, stays) {
 /** Every place's window: whole, on the map, and with no scrolling in it. */
 async function windows(w) {
     if (w.$('.mapBeyond')) await w.press('.mapBeyond');
+    const on = standing(w).map((e) => e.getBoundingClientRect());
+    const hidden = w.pins().filter((pin) => { const { left, top, width } = pin.firstElementChild.getBoundingClientRect(), x = left + width / 2, y = top + width / 2; return on.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom); });
+    check(w.pins().length === 40 && hidden.length === 0, `${w.name}: with all 40 in sight, none is under a button`, hidden.map(nameOfPin).join(', '));
     const outside = [], cut = [], covered = [];
     for (const card of w.$$('.mapList > .mapPlace')) {
         card.querySelector('.placeFacts').dispatchEvent(new w.win.MouseEvent('click', { bubbles: true, detail: 1 }));
@@ -538,7 +543,8 @@ async function otherPlaces() {
     // Three at a time: most of it is waiting. The one that needs the keyboard, which only one window has, alone.
     await Promise.all([
         run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap),
-        run(underIt([768, 1024, true], [390, 844, true], [360, 740, true]), theTable, whereTheReaderIs),
+        // The third, a narrow column of a high screen, has its easternmost places by the buttons at the map's right.
+        run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs),
         run(underIt([320, 568, false], [844, 390, false]), aLowWindow, whatIsAskedFor, otherPlaces),
     ]);
     document.getElementById('windows').replaceChildren();
