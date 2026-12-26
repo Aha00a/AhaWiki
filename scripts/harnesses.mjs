@@ -55,22 +55,22 @@ const runs = (asked.length ? asked : all).map((arg) => {
 });
 for (const run of runs) if (!all.includes(run.name)) cannotRun(`no harness named ${run.name}; there are: ${all.join(', ')}`);
 
-// When a page is done. No page says so in a way the next one does, so it is read off the result:
-// what is printed has to have stood unchanged for a while. For how long depends on what it says.
-//   - A last line that sums up -- «PASS — 17 checks» -- is the page saying it is done.
-//   - Without one the page may be printing as it goes: editor-grid prints a check, works for
-//     nearly half a second, prints the next. The longest any page goes quiet between two lines
-//     is 1.2 seconds, and this waits twice that.
+// When a page is done: when it has printed a last line, which sums up the others -- «PASS — 17
+// checks» -- and that has stood a moment. Until 2026-12-26 one that had been quiet for 2.5 seconds
+// was read as done without it: map-layout, being written anew, passed that way with a part of its
+// checks not run, while it waited for a page that did not come up.
 //   - A failure may only be a slow start: a page that reports every second says FAIL until what
-//     it waits for has come. So a failure has to stand longest.
-const stands = { summedUp: 500, printing: 2500, failing: 6000 };
+//     it waits for has come. So a failure has to stand longer.
+//   - One that has printed a failure and then nothing for as long is not waited for any further:
+//     what comes after changes no verdict. Its line says that it had not come to its end.
+const stands = { passed: 500, failed: 6000, neverStill: 2500 };
 const giveUpMs = 90000;
 // Three pages are not done by then, because they never are: they report again and again for as
 // long as they are open. What they print in their first second is not yet what they will print --
 // admin-vendor and vendor-assets while their libraries are still arriving -- so each is open at
-// least this long before it is read. graph-glow counts frames, so its text never stands at all,
-// and what has to stand there is the verdict; its glow regroups the nodes every 2.5 seconds, and
-// a fault in the regrouping shows only after one.
+// least this long before it is read. graph-glow counts frames, so its text never stands at all and
+// has no last line, and what has to stand there is the verdict; its glow regroups the nodes every
+// 2.5 seconds, and a fault in the regrouping shows only after one.
 const openAtLeastMs = { 'admin-vendor': 5000, 'vendor-assets': 5000, 'graph-glow': 6000 };
 const neverStill = new Set(['graph-glow']);
 
@@ -160,8 +160,11 @@ async function runOne({ name, query }) {
     if (verdict.state === 'silent') continue;
     const stood = Date.now() - since;
     const open = Date.now() - started;
-    const needed = verdict.state === 'fail' ? stands.failing : verdict.summed ? stands.summedUp : stands.printing;
+    const needed = verdict.state === 'fail' ? stands.failed : neverStill.has(name) ? stands.neverStill : verdict.summed ? stands.passed : Infinity;
     if (open >= (openAtLeastMs[name] || 0) && stood >= needed) break;
+  }
+  if (verdict.state !== 'silent' && !verdict.summed && !neverStill.has(name)) {
+    verdict = { ...verdict, state: 'fail', summary: `${verdict.summary}, and no last line in ${Math.round((Date.now() - started) / 1000)}s` };
   }
 
   // What the page threw, and what it asked for and did not get. A harness that threw has not run

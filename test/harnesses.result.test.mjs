@@ -8,8 +8,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { verdictOf } from '../scripts/lib/harness-result.mjs';
+
+const manual = path.join(path.dirname(fileURLToPath(import.meta.url)), 'manual');
 
 const lines = (...all) => all.join('\n');
 
@@ -83,12 +86,20 @@ test('admin-vendor, vendor-assets: a detail under a check that held is not a fai
   assert.deepEqual(failed.failures, ['FAIL nothing fetched off this origin but the wiki\'s fonts', '  https://esm.sh/react']);
 });
 
-test('diff-long-lines, slide-notes, table-data-bars: the checks and no last line', () => {
+test('checks and no last line: passing so far, and not at its end', () => {
   const passed = verdictOf(lines('PASS side-by-side: 0 column(s) scroll sideways', 'PASS line-by-line: 0 column(s) scroll sideways'));
   assert.deepEqual(passed, { state: 'pass', checks: 2, failures: [], summary: '2 checks', summed: false });
   const failed = verdictOf(lines('PASS notes are hidden on the stage', 'FAIL presenter window opened (popup blocked?)'));
   assert.equal(failed.state, 'fail');
   assert.equal(failed.summary, '2 checks');
+});
+
+test('diff-long-lines, slide-notes, table-data-bars: the last line is lib/last-line.js\'s', () => {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(manual, 'lib', 'last-line.js'), 'utf8'), { window });
+  const summary = (...all) => verdictOf(lines(...window.withLastLine(all)));
+  assert.deepEqual(summary('PASS a', '     (contrast 4.6:1)', 'PASS b'), { state: 'pass', checks: 2, failures: [], summary: 'PASS — 2 checks', summed: true });
+  assert.deepEqual(summary('PASS a', 'FAIL b'), { state: 'fail', checks: 2, failures: ['FAIL b'], summary: 'FAIL — 1 of 2', summed: true });
 });
 
 test('graph-glow: one line that is the verdict, and numbers under it', () => {
@@ -103,14 +114,16 @@ test('a check that only mentions PASS or FAIL further in is not counted by it', 
   assert.equal(v.checks, 1, '«PASSED nothing» does not start with the word PASS');
 });
 
-// Every harness there is prints into one of the three elements the runner looks in. A new one
-// that names its element something else would be opened, waited for, and reported as silent.
-test('every harness page has an element the runner reads', () => {
-  const manual = path.join(path.dirname(fileURLToPath(import.meta.url)), 'manual');
+// Every harness there is prints into one of the three elements the runner looks in, and ends with a
+// line that sums up. A new one that names its element something else, or has no such line, would be
+// opened, waited for and reported as silent, or as one that did not come to its end.
+test('every harness page has an element the runner reads, and a last line', () => {
   const pages = fs.readdirSync(manual).filter((name) => fs.existsSync(path.join(manual, name, 'index.html')));
   assert.ok(pages.length >= 13, 'the harnesses are where this test looks for them');
   for (const name of pages) {
     const html = fs.readFileSync(path.join(manual, name, 'index.html'), 'utf8');
     assert.match(html, /id=["'](result|harness|out)["']/, `${name}/index.html has no #result, #harness or #out`);
+    // graph-glow counts frames for as long as it is open.
+    if (name !== 'graph-glow') assert.match(html, /PASS —|ALL PASS|'PASS' : 'FAIL —|withLastLine\(/, `${name}/index.html has no last line that sums up its checks`);
   }
 });

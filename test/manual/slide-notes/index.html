@@ -62,6 +62,7 @@
 </div></div>
 <pre id="result">running…</pre>
 <script src="../../../public/js/AhaWiki.Slide.js"></script>
+<script src="../lib/last-line.js"></script>
 <script>
 // In the presenter window this page is opened again; it only shows itself there.
 if (!/^AhaWikiSlidePresenter/.test(window.name)) {
@@ -187,7 +188,7 @@ if (!/^AhaWikiSlidePresenter/.test(window.name)) {
             check('the deck follows the presenter', deck.querySelector('.slideCurrent').textContent === '3');
             if (!new URLSearchParams(location.search).has('keep')) w.close();
         }
-        document.getElementById('result').textContent = out.join('\n');
+        document.getElementById('result').textContent = withLastLine(out).join('\n');
     });
 }
 </script>

@@ -5,6 +5,7 @@
 <title>diff long-line harness</title>
 <!-- Same order as diff.scala.html: our stylesheet first, diff2html's after it. -->
 <script src="/public/vendor/jquery/jquery.min.js"></script>
+<script src="../lib/last-line.js"></script>
 <script>
 // The files under test, by relative paths. ?css=<url> and ?script=<url> point at other copies --
 // the pre-fix ones, to check that the harness can fail.
@@ -65,7 +66,7 @@ function check() {
         }
     }
     $('.selectOutputFormat').val('side-by-side').change();
-    document.getElementById('result').textContent = out.join('\n');
+    document.getElementById('result').textContent = withLastLine(out).join('\n');
     console.log(out.join('\n'));
 }
 $(function () { check(); });

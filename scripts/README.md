@@ -525,13 +525,14 @@ get, and what it said in a dialog.
 
 What it decides, that a person reading a page does not have to:
 
- * **When a page is done.** No two harnesses say so alike, so it is read off the result: what
-   is printed has to have stood unchanged for a while. Half a second after a last line that
-   sums up (`PASS — 17 checks`). Two and a half without one, because such a page may be printing
-   as it goes. Six when it says `FAIL`, because a page that reports every second says so until
-   what it waits for has come. Three pages never stop reporting and are read after a set time;
-   the script names them. A page that goes quiet for longer than that between two lines and has
-   no last line would be read too early — give a new harness a last line.
+ * **When a page is done.** When it has printed a last line that sums up (`PASS — 17 checks`),
+   and that has stood half a second — six when it says `FAIL`, because a page that reports every
+   second says so until what it waits for has come. One that prints no last line in ninety seconds
+   has failed, whatever its checks said. Three pages never stop reporting and are read after a set
+   time; the script names them. Until 2026-12-26 a page that was quiet for two and a half seconds
+   was read as done without that line. So `map-layout`, being written anew that day, passed with a
+   part of its checks not run: it was waiting for a page that never came up, and would have said
+   so ten seconds later.
  * **A page that threw has failed**, whatever its checks said. One that threw has not run all of
    them.
  * **A dialog is accepted.** A page with one open answers nothing, and the editor's scripts open
@@ -541,8 +542,9 @@ What it decides, that a person reading a page does not have to:
 
 A new harness is run without being named anywhere. It is a directory under `test/manual/` with
 an `index.html` that prints lines starting `PASS` or `FAIL` into an element with the id
-`result`. `test/harnesses.result.test.mjs` holds each existing page's way of printing, and fails
-when a page has no element the script reads.
+`result`, and under them one that sums up; `test/manual/lib/last-line.js` writes that for a page
+that prints them all at once. `test/harnesses.result.test.mjs` holds each existing page's way of
+printing, and fails when a page has no element the script reads or no last line.
 
 What it does not do:
 
@@ -582,11 +584,10 @@ tests (`.github/workflows/ci.yml`). What that took, the day it was added:
  * **Nothing else.** No packages from npm, and no flag for Chrome: the script is Node's own
    modules, the pages load what the repository commits, and the runner's Chrome starts as it is.
 
-A red run that is not a fault in the code can still come of a runner slow enough to hold a
-page quiet for longer than the waits above would have it read early — which reads as passing,
-on fewer checks, not as failing. (Until 2026-12-20 there was a second: the pages took their
-fonts from Google, as production did, so a run cut off from that host measured another font. They
-come from the repository now.)
+Two things made a run's answer another than the code's, and are gone. The pages took their fonts
+from Google, as production did, so a run cut off from that host measured another font: they come
+from the repository since 2026-12-20. And a runner slow enough to hold a page quiet had it read
+early, as passing on fewer checks, until 2026-12-26.
 
 What its first run found, on 2026-11-26, in harnesses that had each been passing by hand:
 

@@ -9,11 +9,11 @@
 //   editor-grid                             «OK   name» for a check that held, then «PASS» or «FAIL — 1»
 //   slide-layout                            ... then «ALL PASSED» or «2 FAILED»
 //   admin-vendor, vendor-assets             ... then «ALL PASS» or «SOME FAIL»
-//   diff-long-lines, slide-notes, table-data-bars   the checks and no last line
 //   graph-glow                              one line, «PASS 300 frames, 0 exceptions, ...», and two of numbers
 //
 // So the reading is by the lines, not by the last one: a harness passes when at least one check
-// held and none failed. A last line that counts is kept as the harness's own summary.
+// held and none failed. A last line that counts is kept as the harness's own summary, and tells the
+// runner that the page has come to its end.
 
 const held = (line) => /^(PASS|OK)\b/.test(line);
 const failed = (line) => /^FAIL\b/.test(line);

@@ -16,6 +16,7 @@ document.documentElement.classList.add(new URLSearchParams(location.search).get(
 <link rel="stylesheet" href="../../../app/assets/wiki.css">
 <link rel="stylesheet" href="../../../app/assets/interpreter.css">
 <script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../lib/last-line.js"></script>
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"></script>
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
 <!-- What a page loads and AhaWiki.Tablesorter.js calls: the one HTML escaper. -->
@@ -339,7 +340,7 @@ async function check() {
     expect('query: its first click turns the order round', [state(queryHeads[2]), column(query, 0)], ['asc', ['B', 'A', 'C']]);
     expect('query: the upward column shows the upper one only', arrows(queryHeads[2]), [true, false]);
 
-    document.getElementById('result').textContent = out.join('\n');
+    document.getElementById('result').textContent = withLastLine(out).join('\n');
     console.log(out.join('\n'));
 }
 $(() => { check(); });
