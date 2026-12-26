@@ -13,8 +13,9 @@
 <script src="../../../public/vendor/d3/d3.min.js"></script>
 <!-- How a click spells the address it goes to, which the controls look up when a page is clicked. -->
 <script src="../../../public/js/AhaWiki.PageNameUrl.js"></script>
-<!-- The page skeleton's order: the controls and the glow, then the graph's own script. -->
-<script src="../../../public/js/AhaWiki.D3CanvasControls.js"></script>
+<!-- The page skeleton's order: the controls and the glow, then the graph's own script. ?controls=
+     loads another copy of the controls, for ?graph= below. -->
+<script>document.write(`<script src="${encodeURI(new URLSearchParams(location.search).get('controls') || '../../../public/js/AhaWiki.D3CanvasControls.js')}"><\/script>`);</script>
 <script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
 <script>
 // Uncaught errors, from here on; and how many graphs are started, counted where each one starts.
@@ -187,6 +188,20 @@ const nodesOf = root => new Set([root, ...links.flat()]).size;
     await graphPages.click(linked, graphPages.picture(linked)[page]);
     await wait(50);
     check(went && went.length === 1 && went[0] === '/w/' + page, 'and a click on a page goes to it', `${page}; went to ${goneTo()}`);
+
+    // The Min degree slider: the pages with that many neighbours and the page itself, and the links
+    // between those; and at 0 all of them again. Until 2026-12-27 its first move took every link off.
+    const pairs = links.filter((link) => link.length === 2);
+    const neighbors = (name) => new Set(pairs.filter((pair) => pair.includes(name)).map(([a, b]) => a === name ? b : a)).size;
+    for (const least of [2, 3, 0]) {
+        $('.degreeFilterD3Canvas.' + ids[1]).val(least).trigger('input');
+        await wait(50);
+        const kept = [...new Set(['InterpreterGraph', ...links.flat()])].filter((name) => name === 'InterpreterGraph' || neighbors(name) >= least);
+        const expected = `${kept.length}/${nodesOf('InterpreterGraph')} pages, ${pairs.filter((pair) => pair.every((name) => kept.includes(name))).length}/${pairs.length} links`;
+        const told = $('.nodeCountSummaryD3Canvas.' + ids[1]).text() + ' pages, ' + $('.linkCountSummaryD3Canvas.' + ids[1]).text() + ' links';
+        check(told === expected, `the graph of pages with ${least} neighbours or more has the links between them`, `«${told}», ${expected} expected`);
+    }
+    stopLayout(ids[1]);
 
     // Asked again -- a page whose script runs initAll twice -- nothing starts a second time.
     window.AhaWiki.Graph.initAll(document);

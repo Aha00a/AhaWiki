@@ -15,6 +15,8 @@ window.AhaWikiAdjacentPagesGraph = {
                 zoomOut: '.controlZoomOutD3Canvas.' + id,
                 onChange: function() { draw(); },
             });
+            var cssVar = controls.cssVar;
+            var pages = controls.createPages();
 
             var state = {
                 simulation: null,
@@ -26,11 +28,6 @@ window.AhaWikiAdjacentPagesGraph = {
                 inFlightSet: new Set(),
                 limit: 500,
                 running: false,
-                nodeById: new Map(),
-                linkKeySet: new Set(),
-                adjacency: new Map(),
-                nodes: [],
-                links: [],
                 rootNodeName: null,
                 hoverNodeId: null,
                 nodeDegree: new Map(),
@@ -78,12 +75,6 @@ window.AhaWikiAdjacentPagesGraph = {
             };
             fallbackImage.src = fallbackImagePath;
             var $wrapper = $('.aspectRatioWrapper.' + id);
-
-            function cssVar(name, fallback) {
-                var value = getComputedStyle(document.documentElement).getPropertyValue(name);
-                value = value ? value.trim() : '';
-                return value || fallback;
-            }
 
             // A page's own colour (its #!Schema themeColor, logics.PageColor), in the shade that
             // stands on this theme's graph background -- AhaWiki.Color.js decides that for the
@@ -164,39 +155,6 @@ window.AhaWikiAdjacentPagesGraph = {
                 el.requestFullscreen();
             }
 
-            function addAdj(src, dst) {
-                if(!state.adjacency.has(src)) state.adjacency.set(src, new Set());
-                if(!state.adjacency.has(dst)) state.adjacency.set(dst, new Set());
-                state.adjacency.get(src).add(dst);
-                state.adjacency.get(dst).add(src);
-            }
-
-            function getNode(id) {
-                return state.nodeById.get(id);
-            }
-
-            function ensureNode(id) {
-                var node = getNode(id);
-                if(node) return node;
-                node = { id: id };
-                state.nodeById.set(id, node);
-                state.nodes.push(node);
-                return node;
-            }
-
-            function linkKey(src, dst) {
-                return src + '->' + dst;
-            }
-
-            function addLink(src, dst) {
-                var key = linkKey(src, dst);
-                if(state.linkKeySet.has(key)) return false;
-                state.linkKeySet.add(key);
-                addAdj(src, dst);
-                state.links.push({ source: src, target: dst, key: key });
-                return true;
-            }
-
             function buildDepthMap(originId, maxDepth) {
                 var result = new Map();
                 if(!originId) return result;
@@ -205,8 +163,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 while(queue.length > 0) {
                     var cur = queue.shift();
                     if(cur.depth >= maxDepth) continue;
-                    var neighbors = state.adjacency.get(cur.id) || new Set();
-                    neighbors.forEach(function(nextId) {
+                    pages.neighborsOf(cur.id).forEach(function(nextId) {
                         if(result.has(nextId)) return;
                         result.set(nextId, cur.depth + 1);
                         queue.push({ id: nextId, depth: cur.depth + 1 });
@@ -217,11 +174,9 @@ window.AhaWikiAdjacentPagesGraph = {
 
             function recomputeDerivedGraphState() {
                 state.nodeDegree = new Map();
-                state.links.forEach(function(l) {
-                    var src = l.source.id ? l.source.id : l.source;
-                    var dst = l.target.id ? l.target.id : l.target;
-                    state.nodeDegree.set(src, (state.nodeDegree.get(src) || 0) + 1);
-                    state.nodeDegree.set(dst, (state.nodeDegree.get(dst) || 0) + 1);
+                pages.links.forEach(function(l) {
+                    state.nodeDegree.set(l.src, (state.nodeDegree.get(l.src) || 0) + 1);
+                    state.nodeDegree.set(l.dst, (state.nodeDegree.get(l.dst) || 0) + 1);
                 });
                 state.depthFromRoot = buildDepthMap(state.rootNodeName, 12);
             }
@@ -234,23 +189,15 @@ window.AhaWikiAdjacentPagesGraph = {
                 return keepByDepth && keepByDegree;
             }
 
+            function isLinkVisible(link) {
+                return isNodeVisible(pages.get(link.src)) && isNodeVisible(pages.get(link.dst));
+            }
+
             function updateCounter() {
-                var visibleNodeCount = 0;
-                state.nodes.forEach(function(n) {
-                    if(isNodeVisible(n)) visibleNodeCount++;
-                });
-
-                var visibleLinkCount = 0;
-                state.links.forEach(function(l) {
-                    var src = l.source.id ? l.source.id : l.source;
-                    var dst = l.target.id ? l.target.id : l.target;
-                    var sNode = getNode(src);
-                    var tNode = getNode(dst);
-                    if(sNode && tNode && isNodeVisible(sNode) && isNodeVisible(tNode)) visibleLinkCount++;
-                });
-
-                var totalNodes = state.nodes.length;
-                var totalLinks = state.links.length;
+                var visibleNodeCount = pages.nodes.filter(isNodeVisible).length;
+                var visibleLinkCount = pages.links.filter(isLinkVisible).length;
+                var totalNodes = pages.nodes.length;
+                var totalLinks = pages.links.length;
                 var avgDegree = totalNodes > 0 ? ((totalLinks * 2) / totalNodes) : 0;
                 var depthCoverage = state.depthFromRoot.size;
 
@@ -383,34 +330,22 @@ window.AhaWikiAdjacentPagesGraph = {
                 bg.addColorStop(1, palette.bgEnd);
                 ctx.fillStyle = bg;
                 ctx.fillRect(0, 0, view.width, view.height);
-                glow.paint(ctx, state.nodes.filter(isNodeVisible), state.links, { toScreen: view.toScreen, scale: view.scale });
+                glow.paint(ctx, pages.nodes.filter(isNodeVisible), pages.links, { toScreen: view.toScreen, scale: view.scale });
 
-                var neighbors = state.hoverNodeId ? (state.adjacency.get(state.hoverNodeId) || new Set()) : new Set();
+                var neighbors = pages.neighborsOf(state.hoverNodeId);
                 var hop2 = state.hoverNodeId ? buildDepthMap(state.hoverNodeId, 2) : new Map();
 
-                state.links.forEach(function(l) {
-                    var src = l.source.id ? l.source.id : l.source;
-                    var dst = l.target.id ? l.target.id : l.target;
-                    var sNode = l.source.id ? l.source : getNode(src);
-                    var tNode = l.target.id ? l.target : getNode(dst);
-                    if(!sNode || !tNode) return;
-                    if(!isNodeVisible(sNode) || !isNodeVisible(tNode)) return;
-
-                    var highlighted = state.hoverNodeId && (src === state.hoverNodeId || dst === state.hoverNodeId || (neighbors.has(src) && neighbors.has(dst)));
-                    var inHop2 = hop2.has(src) && hop2.has(dst);
+                pages.links.filter(isLinkVisible).forEach(function(l) {
+                    var highlighted = state.hoverNodeId && (l.src === state.hoverNodeId || l.dst === state.hoverNodeId || (neighbors.has(l.src) && neighbors.has(l.dst)));
+                    var inHop2 = hop2.has(l.src) && hop2.has(l.dst);
                     ctx.strokeStyle = highlighted ? palette.linkHighlight : (inHop2 ? palette.linkHop2 : palette.link);
                     ctx.globalAlpha = highlighted ? 0.95 : (inHop2 ? 0.55 : 0.25);
                     ctx.lineWidth = highlighted ? 2.2 : 1;
-                    var s = view.toScreen(sNode.x || 0, sNode.y || 0);
-                    var t = view.toScreen(tNode.x || 0, tNode.y || 0);
-                    ctx.beginPath();
-                    ctx.moveTo(s.x, s.y);
-                    ctx.lineTo(t.x, t.y);
-                    ctx.stroke();
+                    view.drawLine(pages.get(l.src), pages.get(l.dst));
                 });
 
                 ctx.globalAlpha = 1;
-                state.nodes.forEach(function(n) {
+                pages.nodes.forEach(function(n) {
                     if(!isNodeVisible(n)) return;
                     ctx.globalAlpha = 1;
                     var isRoot = n.id === state.rootNodeName;
@@ -494,8 +429,8 @@ window.AhaWikiAdjacentPagesGraph = {
                 if(state.simulation) state.simulation.stop();
                 view.fit();
                 recomputeDerivedGraphState();
-                state.simulation = d3.forceSimulation(state.nodes)
-                    .force('link', d3.forceLink(state.links).id(function(d) { return d.id; }).distance(getLinkDistance))
+                state.simulation = d3.forceSimulation(pages.nodes)
+                    .force('link', d3.forceLink(pages.links).id(function(d) { return d.id; }).distance(getLinkDistance))
                     .force('charge', d3.forceManyBody().strength(state.chargeStrength))
                     .force('collide', d3.forceCollide(getNodeRoom))
                     .force('center', d3.forceCenter(view.width / 2, view.height / 2));
@@ -508,8 +443,8 @@ window.AhaWikiAdjacentPagesGraph = {
             function restart() {
                 if(!state.simulation) return;
                 recomputeDerivedGraphState();
-                state.simulation.nodes(state.nodes);
-                state.simulation.force('link').links(state.links);
+                state.simulation.nodes(pages.nodes);
+                state.simulation.force('link').links(pages.links);
                 state.simulation.force('charge').strength(state.chargeStrength);
                 state.simulation.alpha(0.8).restart();
                 updateCounter();
@@ -546,7 +481,7 @@ window.AhaWikiAdjacentPagesGraph = {
             }
 
             function processQueueFetch() {
-                if(document.hidden || !state.inSight || state.queueFetch.length === 0 || state.nodes.length > state.limit) return;
+                if(document.hidden || !state.inSight || state.queueFetch.length === 0 || pages.nodes.length > state.limit) return;
                 if(state.inFlightSet.size >= maxInFlight || state.queueGraph.length >= maxLinksWaiting) return;
 
                 while(state.queueFetch.length > 0) {
@@ -566,26 +501,21 @@ window.AhaWikiAdjacentPagesGraph = {
                     var v = state.queueGraph.shift();
                     // Asked here and not when the links came: whatever was queued before them is in
                     // the graph by now. Not counted in the batch, since nothing is drawn.
-                    if(v.onlyBetweenDrawn && !(getNode(v.src) && getNode(v.dst))) continue;
+                    if(v.onlyBetweenDrawn && !(pages.get(v.src) && pages.get(v.dst))) continue;
                     // Nor is a link that is there already: the pages at both its ends answer with it.
-                    if(state.linkKeySet.has(linkKey(v.src, v.dst))) continue;
-                    if(!getNode(v.src)) {
-                        ensureNode(v.src);
-                        if(!state.fetchedSet.has(v.src) && !state.inFlightSet.has(v.src)) state.queueFetch.push(v.src);
-                        changed = true;
-                    }
-                    if(!getNode(v.dst)) {
-                        ensureNode(v.dst);
-                        if(!state.fetchedSet.has(v.dst) && !state.inFlightSet.has(v.dst)) state.queueFetch.push(v.dst);
-                        changed = true;
-                    }
-                    var srcNode = ensureNode(v.src);
-                    var dstNode = ensureNode(v.dst);
+                    if(pages.linked(v.src, v.dst)) continue;
+                    [v.src, v.dst].forEach(function(name) {
+                        if(!pages.get(name) && !state.fetchedSet.has(name) && !state.inFlightSet.has(name)) state.queueFetch.push(name);
+                        pages.put(name);
+                    });
+                    var srcNode = pages.get(v.src);
+                    var dstNode = pages.get(v.dst);
                     if(v.srcImageUrl && !srcNode.imageUrl) srcNode.imageUrl = v.srcImageUrl;
                     if(v.dstImageUrl && !dstNode.imageUrl) dstNode.imageUrl = v.dstImageUrl;
                     if(v.srcColor && !srcNode.color) srcNode.color = v.srcColor;
                     if(v.dstColor && !dstNode.color) dstNode.color = v.dstColor;
-                    changed = addLink(v.src, v.dst) || changed;
+                    pages.link(v.src, v.dst);
+                    changed = true;
                     consumed++;
                 }
                 if(changed) restart();
@@ -623,8 +553,8 @@ window.AhaWikiAdjacentPagesGraph = {
             }
 
             function nodeAt(screenX, screenY) {
-                for(var i = state.nodes.length - 1; i >= 0; i--) {
-                    var n = state.nodes[i];
+                for(var i = pages.nodes.length - 1; i >= 0; i--) {
+                    var n = pages.nodes[i];
                     if(!isNodeVisible(n)) continue;
                     var r = getNodeRadius(n, false);
                     var p = view.toScreen(n.x || 0, n.y || 0);
@@ -645,11 +575,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 state.queueGraph = [];
                 state.fetchedSet = new Set();
                 state.inFlightSet = new Set();
-                state.nodeById = new Map();
-                state.linkKeySet = new Set();
-                state.adjacency = new Map();
-                state.nodes = [];
-                state.links = [];
+                pages = controls.createPages();
                 state.nodeDegree = new Map();
                 state.depthFromRoot = new Map();
                 state.hoverNodeId = null;
@@ -658,7 +584,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 var wikiContextName = $('.aspectRatioWrapper.' + id + ' input[name=wikiContextName]').val();
                 state.rootNodeName = wikiContextName;
                 view.fit();
-                var root = ensureNode(wikiContextName);
+                var root = pages.put(wikiContextName);
                 root.fx = view.width / 2;
                 root.fy = view.height / 2;
                 view.panX = view.width * (1 - view.scale) / 2;
@@ -691,7 +617,7 @@ window.AhaWikiAdjacentPagesGraph = {
             });
 
             controls.bindActionControl('.moreD3Canvas.' + id, function() {
-                state.limit = state.nodes.length + 500;
+                state.limit = pages.nodes.length + 500;
                 updateCounter();
             });
 

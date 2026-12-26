@@ -37,6 +37,53 @@
         startLayout: function(simulation) {
             simulation.alpha(Math.max(simulation.alpha(), 0.3)).restart();
         },
+        // A colour of the wiki's theme, as it is now.
+        cssVar: function(name, fallback) {
+            return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+        },
+        // The pages a graph holds and the links between them, each there once.
+        //   pages.nodes, pages.links        -- {id} and {src, dst, source, target}, as d3 takes them
+        //   pages.get(id), pages.put(id)    -- the page of this name; put() makes it if it is not there
+        //   pages.linked(src, dst)          -- whether there is a link from the one to the other
+        //   pages.link(src, dst)            -- puts one there, and answers whether it is new
+        //   pages.neighborsOf(id)           -- the names of the pages it is linked with, either way
+        // src and dst are the names at a link's ends. source and target are d3's: names at first, and the
+        // pages themselves once they are laid out. Until 2026-12-27 a #!Graph looked for names in them, and
+        // the first move of its Min degree slider took every link off it.
+        createPages: function() {
+            var byId = new Map();
+            var keys = new Set();
+            var neighbors = new Map();
+            function keyOf(src, dst) { return src + '->' + dst; }
+            function tie(id, other) {
+                if(!neighbors.has(id)) neighbors.set(id, new Set());
+                neighbors.get(id).add(other);
+            }
+            var pages = {
+                nodes: [],
+                links: [],
+                get: function(id) { return byId.get(id); },
+                put: function(id) {
+                    if(!byId.has(id)) {
+                        var node = { id: id };
+                        byId.set(id, node);
+                        pages.nodes.push(node);
+                    }
+                    return byId.get(id);
+                },
+                linked: function(src, dst) { return keys.has(keyOf(src, dst)); },
+                link: function(src, dst) {
+                    if(pages.linked(src, dst)) return false;
+                    keys.add(keyOf(src, dst));
+                    tie(src, dst);
+                    tie(dst, src);
+                    pages.links.push({ src: src, dst: dst, source: src, target: dst });
+                    return true;
+                },
+                neighborsOf: function(id) { return neighbors.get(id) || new Set(); }
+            };
+            return pages;
+        },
         // Calls back once d3 is there. It is a third of the script every page carried until
         // 2026-12-18, and only a graph uses it.
         withD3: function(then) {
@@ -138,6 +185,16 @@
                 },
                 toWorld: function(x, y) {
                     return { x: (x - view.panX) / view.scale, y: (y - view.panY) / view.scale };
+                },
+                // A line between two pages, in the stroke the canvas has been given.
+                drawLine: function(from, to) {
+                    var ctx = canvas.getContext('2d');
+                    var a = view.toScreen(from.x || 0, from.y || 0);
+                    var b = view.toScreen(to.x || 0, to.y || 0);
+                    ctx.beginPath();
+                    ctx.moveTo(a.x, a.y);
+                    ctx.lineTo(b.x, b.y);
+                    ctx.stroke();
                 },
                 // Where on the canvas a mouse event or a finger is.
                 at: function(pointer) {

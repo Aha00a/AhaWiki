@@ -40,15 +40,14 @@
             zoomOut: '.controlZoomOutD3Canvas.' + id,
             onChange: function() { updateMetrics(); draw(); }
         });
+        var cssVar = controls.cssVar;
+        var pages = controls.createPages();
 
         var state = {
             simulation: null,
+            // Those of the pages and links that are drawn, which the Min degree slider says.
             nodes: [],
             links: [],
-            allLinks: [],
-            nodeById: new Map(),
-            linkKeySet: new Set(),
-            adjacency: new Map(),
             running: false,
             rootNodeName: data.root,
             hoverNodeId: null,
@@ -66,12 +65,6 @@
 
         var rawLinks = data.links;
 
-        function cssVar(name, fallback) {
-            var value = getComputedStyle(document.documentElement).getPropertyValue(name);
-            value = value ? value.trim() : '';
-            return value || fallback;
-        }
-
         function graphPalette() {
             return {
                 link: cssVar('--color-border', '#999'),
@@ -85,51 +78,14 @@
             };
         }
 
-        function getNode(id) {
-            return state.nodeById.get(id);
-        }
-
-        function ensureNode(id) {
-            var node = getNode(id);
-            if(node) return node;
-            node = { id: id };
-            state.nodeById.set(id, node);
-            state.nodes.push(node);
-            return node;
-        }
-
-        function linkKey(src, dst) {
-            return src + '->' + dst;
-        }
-
-        function addAdj(src, dst) {
-            if(!state.adjacency.has(src)) state.adjacency.set(src, new Set());
-            if(!state.adjacency.has(dst)) state.adjacency.set(dst, new Set());
-            state.adjacency.get(src).add(dst);
-            state.adjacency.get(dst).add(src);
-        }
-
-        function addLink(src, dst) {
-            var key = linkKey(src, dst);
-            if(state.linkKeySet.has(key)) return false;
-            state.linkKeySet.add(key);
-            addAdj(src, dst);
-            state.links.push({ source: src, target: dst, key: key });
-            return true;
-        }
-
         function updateMetrics() {
-            var totalNodeCount = state.nodeById.size;
-            var totalLinkCount = state.allLinks.length;
+            var totalNodeCount = pages.nodes.length;
+            var totalLinkCount = pages.links.length;
             var visibleNodeCount = state.nodes.length;
             var visibleLinkCount = state.links.length;
             var avgDegree = visibleNodeCount ? ((visibleLinkCount * 2) / visibleNodeCount) : 0;
-            var connectedSet = new Set();
-            state.allLinks.forEach(function (l) {
-                connectedSet.add(l.source);
-                connectedSet.add(l.target);
-            });
-            var connectedRatio = totalNodeCount ? ((connectedSet.size / totalNodeCount) * 100) : 0;
+            var connectedNodeCount = pages.nodes.filter(function(node) { return pages.neighborsOf(node.id).size > 0; }).length;
+            var connectedRatio = totalNodeCount ? ((connectedNodeCount / totalNodeCount) * 100) : 0;
 
             $('.nodeCountSummaryD3Canvas.' + id).text(visibleNodeCount + '/' + totalNodeCount);
             $('.linkCountSummaryD3Canvas.' + id).text(visibleLinkCount + '/' + totalLinkCount);
@@ -144,25 +100,14 @@
             ctx.clearRect(0, 0, view.width, view.height);
             glow.paint(ctx, state.nodes, state.links, { toScreen: view.toScreen, scale: view.scale });
 
-            var neighbors = state.hoverNodeId ? (state.adjacency.get(state.hoverNodeId) || new Set()) : new Set();
+            var neighbors = pages.neighborsOf(state.hoverNodeId);
 
             state.links.forEach(function(l) {
-                var src = l.source.id ? l.source.id : l.source;
-                var dst = l.target.id ? l.target.id : l.target;
-                var sNode = l.source.id ? l.source : getNode(src);
-                var tNode = l.target.id ? l.target : getNode(dst);
-                if(!sNode || !tNode) return;
-
-                var highlighted = state.hoverNodeId && (src === state.hoverNodeId || dst === state.hoverNodeId);
+                var highlighted = state.hoverNodeId && (l.src === state.hoverNodeId || l.dst === state.hoverNodeId);
                 ctx.strokeStyle = highlighted ? palette.linkHighlight : palette.link;
                 ctx.globalAlpha = highlighted ? 0.95 : 0.55;
                 ctx.lineWidth = highlighted ? 1.8 : 1;
-                var s = view.toScreen(sNode.x || 0, sNode.y || 0);
-                var t = view.toScreen(tNode.x || 0, tNode.y || 0);
-                ctx.beginPath();
-                ctx.moveTo(s.x, s.y);
-                ctx.lineTo(t.x, t.y);
-                ctx.stroke();
+                view.drawLine(pages.get(l.src), pages.get(l.dst));
             });
 
             ctx.globalAlpha = 1;
@@ -250,40 +195,19 @@
         }
 
         function buildGraphData() {
-            ensureNode(state.rootNodeName);
+            pages.put(state.rootNodeName);
             rawLinks.forEach(function(link) {
-                if(link.length === 1) {
-                    ensureNode(link[0]);
-                    return;
-                }
-                if(link.length >= 2) {
-                    ensureNode(link[0]);
-                    ensureNode(link[1]);
-                    if(addLink(link[0], link[1])) {
-                        state.allLinks.push({ source: link[0], target: link[1], key: linkKey(link[0], link[1]) });
-                    }
-                }
+                link.slice(0, 2).forEach(pages.put);
+                if(link.length >= 2) pages.link(link[0], link[1]);
             });
         }
 
         function applyFilters() {
-            var selectedNodeIds = new Set();
-            state.nodes = [];
-            state.links = [];
-
-            state.nodeById.forEach(function(node, id) {
-                var degree = (state.adjacency.get(id) || new Set()).size;
-                if(id === state.rootNodeName || degree >= state.config.minDegree) {
-                    selectedNodeIds.add(id);
-                    state.nodes.push(node);
-                }
-            });
-
-            state.allLinks.forEach(function(link) {
-                if(selectedNodeIds.has(link.source) && selectedNodeIds.has(link.target)) {
-                    state.links.push(link);
-                }
-            });
+            function isDrawn(id) {
+                return id === state.rootNodeName || pages.neighborsOf(id).size >= state.config.minDegree;
+            }
+            state.nodes = pages.nodes.filter(function(node) { return isDrawn(node.id); });
+            state.links = pages.links.filter(function(link) { return isDrawn(link.src) && isDrawn(link.dst); });
         }
 
         function resetView() {
@@ -291,7 +215,7 @@
             view.scale = 1;
             view.panX = view.width / 2;
             view.panY = view.height / 2;
-            var root = getNode(state.rootNodeName);
+            var root = pages.get(state.rootNodeName);
             if(root) {
                 root.fx = 0;
                 root.fy = 0;
@@ -346,12 +270,6 @@
         }
 
         function render() {
-            state.nodeById = new Map();
-            state.linkKeySet = new Set();
-            state.adjacency = new Map();
-            state.allLinks = [];
-            state.hoverNodeId = null;
-
             buildGraphData();
             applyFilters();
 

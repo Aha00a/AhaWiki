@@ -23,6 +23,8 @@ It checks:
   button down; a click on a page goes to it in the graph that links to pages and nowhere in the one
   that does not, and a page dragged goes nowhere in either. Where a click goes is read through the
   Navigation API, which keeps the harness from going there;
+- the «Min degree» slider of Control, moved to 2, to 3 and back to 0: the pages left are the page
+  itself and those with that many neighbours, with the links between them, and at 0 all of them again;
 - nothing throws. One of the names holds a quote, a backslash and `</script>`.
 
 Why it exists. Until 2026-12-19 the drawing was an inline script of four hundred lines written
@@ -30,7 +32,13 @@ into every page with each graph, the id, the name and the links filled in by Twi
 could run it without a server. It was moved into a file at the owner's word, and this is where the
 move is kept honest.
 
-What it does not check: what the sliders do, or the layout of the buttons (`graph-hud` measures
+Until 2026-12-27 it did not touch the sliders, and said so here. That day two graphs' copies of the
+same list of pages were made one, and the first look at what the sliders do found that «Min degree»
+had taken every link off a `#!Graph` since the day it came, 2026-04-29, and that 0 did not bring
+them back: d3 puts the pages themselves in place of the names a link is given, and the filter went on
+comparing names. On <https://ahawiki.net/w/예시%20지식%20지도> 16 links became 0.
+
+What it does not check: what the other sliders do, or the layout of the buttons (`graph-hud` measures
 those). Nor what the browser itself does with a mouse: the one here is made by the page, and with
 such a mouse the browser selects no text and moves no focus. A real one (`Input.dispatchMouseEvent`
 of the DevTools protocol, through `scripts/lib/headless-chrome.mjs`) was sent once, on 2026-12-19:
@@ -50,14 +58,17 @@ With `74d2b083`'s `graph.scala.html` (`git show 74d2b083:app/views/Wiki/graph.sc
 inline script, put in place of this checkout's, it says `FAIL — 1 of 1`: there is no data element
 to draw from. Put the file back with `git checkout` afterwards.
 
-`?graph=` loads another copy of `AhaWiki.Graph.js`. With `e9578d71`'s, from before the graphs shared
-their mouse:
+`?graph=` loads another copy of `AhaWiki.Graph.js`, and `?controls=` one of
+`AhaWiki.D3CanvasControls.js`: a graph's script from before 2026-12-27 runs with today's controls, and
+today's wants the `createPages` of controls from that day on. With `e9578d71`'s, from before the graphs
+shared their mouse:
 
 ```bash
 git show e9578d71:public/js/AhaWiki.Graph.js > test/manual/graph-block/_old.AhaWiki.Graph.js
 node scripts/harnesses.mjs "graph-block?graph=_old.AhaWiki.Graph.js"
 ```
 
-it says `FAIL — 2 of 19`: the page dragged off the graph and back, which stopped at the graph's
-edge, and the let go the page did not hear, after which the page went on being dragged. Delete the
-file afterwards.
+it says `FAIL — 5 of 22`: the page dragged off the graph and back, which stopped at the graph's
+edge; the let go the page did not hear, after which the page went on being dragged; and the three
+positions of «Min degree», with no link left in any. `ae25d55d`'s, the last one before the pages were
+kept in one place, fails those three alone. Delete the file afterwards.
