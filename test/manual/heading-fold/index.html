@@ -64,7 +64,7 @@ window.AhaWikiFrameText = { 'js.fold': 'FOLD', 'js.unfold': 'UNFOLD', 'js.edit':
 // The text, and what POST /preview answers for it (HeadingFoldPreviewSpec fails when the two part),
 // read before the scripts below: js.js sets up the folds there are when the page has loaded. The
 // page half is the same markup; the server writes a page as it writes a preview, less the line
-// numbers, which nothing on a page reads.
+// numbers, which nothing on a page reads. The second text and its preview are for the editor alone.
 function read(path) {
     const request = new XMLHttpRequest();
     request.open('GET', path, false);
@@ -73,6 +73,8 @@ function read(path) {
 }
 const SOURCE = read('source.txt');
 const PREVIEW = read('preview.html');
+const SEVERAL = read('several.txt');
+const SEVERAL_PREVIEW = read('several.html');
 document.getElementById('page').innerHTML = PREVIEW.replace('wikiContent preview', 'wikiContent');
 document.getElementById('text').defaultValue = SOURCE;
 // What a page does about its folds before its text is there: the lines of _base.scala.html's first
@@ -116,8 +118,8 @@ const editor = () => window.AhaWikiCodeMirrorEditor;
 const BODIES = ['Open body.', 'Open child body.', 'Folded body.', 'folded item', 'Inside body.', 'Deep body.', 'Last body.'];
 
 // Which of the sections' texts can be seen, as one line to compare and to print.
-function seen(root) {
-    return BODIES.filter((text) => [...root.querySelectorAll('p, li')].some((e) => e.textContent.trim() === text && e.getClientRects().length > 0)).join(' | ');
+function seen(root, texts = BODIES) {
+    return texts.filter((text) => [...root.querySelectorAll('p, li')].some((e) => e.textContent.trim() === text && e.getClientRects().length > 0)).join(' | ');
 }
 const seenOpen = (...hidden) => BODIES.filter((text) => !hidden.includes(text)).join(' | ');
 const heading = (root, id) => root.querySelector('[id="' + id + '"]');
@@ -126,7 +128,8 @@ function arrow(root, id) {
     return !icon ? 'none' : icon.classList.contains('fa-chevron-right') ? 'right' : icon.classList.contains('fa-chevron-down') ? 'down' : '?';
 }
 // The section headings there are, which a fold button and an Edit button each go on.
-const headings = (root) => root.querySelectorAll('.InterpreterRenderContent > :is(h2, h3, h4, h5, h6)').length;
+const headingsOf = (root) => root.querySelectorAll('.InterpreterRenderContent > :is(h2, h3, h4, h5, h6)');
+const headings = (root) => headingsOf(root).length;
 const toggle = (root, id) => heading(root, id).querySelector('.InterpreterRenderFoldToggle');
 
 // The cursor on a line, counted from 1 as the preview counts them. The preview follows it at once.
@@ -135,15 +138,77 @@ async function cursorTo(line) {
     editor().setCursor({ line: line - 1, ch: 0 });
     await sleep(350);
 }
-// An edit away from the cursor, and the preview it brings, drawn from scratch.
-async function redraw(transform) {
+// An edit, away from the cursor unless another is given, and the preview it brings, drawn from scratch.
+const editFarAway = () => editor().replaceRange('.', { line: editor().lineCount() - 1, ch: 0 });
+async function redraw(transform, edit = editFarAway) {
     previewOf = transform || ((html) => html);
     const before = previews;
-    editor().replaceRange('.', { line: editor().lineCount() - 1, ch: 0 });
+    edit();
     for (let i = 0; i < 40 && previews === before; i++) await sleep(50);
     await sleep(350);
     return previews > before;
 }
+
+// The sections of a text, worked out from the text alone: the line of each one's heading, whether it
+// is written folded, the sections around it and the text in it.
+const isText = (line) => line !== '' && !/^(#!|\[\[|\]\]\])/.test(line);
+function sectionsOf(text) {
+    const sections = [];
+    const around = [];
+    text.split('\n').forEach((line, i) => {
+        const heading = /^(=+)(>?) /.exec(line);
+        if (heading) {
+            while (around.length && around.at(-1).level >= heading[1].length) around.pop();
+            sections.push({ line: i + 1, level: heading[1].length, isFolded: heading[2] === '>', around: [...around], texts: [] });
+            around.push(sections.at(-1));
+        } else if (isText(line)) sections.at(-1).texts.push(line.replace(' * ', ''));
+    });
+    return sections;
+}
+// What is wrong in the preview with the cursor on a line, or nothing: each section is to be as it is
+// written, or as the reader left it -- foldedByReader, by which of the headings it is -- and those the
+// cursor is in open. On a heading's own line it is in the sections around that one. Only the text the
+// preview was drawn from is asked for: what a check has typed since is not in it.
+const SEVERAL_TEXTS = sectionsOf(SEVERAL).flatMap((section) => section.texts);
+function wrongFolds(line, foldedByReader) {
+    const sections = sectionsOf(editor().getValue());
+    const last = sections.filter((section) => section.line <= line).pop();
+    const isCursorIn = (section) => !!last && (last.around.includes(section) || (last === section && section.line < line));
+    const isOpen = (section, nth) => isCursorIn(section) || !(nth in foldedByReader ? foldedByReader[nth] : section.isFolded);
+    const open = sections.filter(isOpen);
+    const toBeSeen = open.filter((section) => section.around.every((one) => open.includes(one)))
+        .flatMap((section) => section.texts).filter((text) => SEVERAL_TEXTS.includes(text)).join(' | ');
+    const isSeen = seen(pane(), SEVERAL_TEXTS);
+    return isSeen === toBeSeen ? '' : 'line ' + line + ' shows ' + isSeen + '\n     and is to show ' + toBeSeen;
+}
+// The preview marks what it follows. The two #! lines the text begins with are not in its numbers.
+const DIRECTIVES = 2;
+function wrongMark(line) {
+    const text = editor().getLine(line - 1);
+    const marked = [...pane().querySelectorAll('.previewSyncBlink')];
+    const isOfLine = (node) => {
+        const start = Number(node.getAttribute('data-line-start'));
+        const end = Math.max(Number(node.getAttribute('data-line-end')), start + 1);
+        return start <= line - DIRECTIVES && line - DIRECTIVES < end && node.textContent.includes(text.replace(/^(=+>?| \*) /, ''));
+    };
+    if (!isText(text) || (marked.length === 1 && isOfLine(marked[0]))) return '';
+    return 'line ' + line + ', ' + text + ', is marked at ' + (marked.map((node) => node.getAttribute('data-line-start') + ' ' + node.textContent.trim()).join(', ') || 'nothing');
+}
+// The cursor on every line, down the text and up again, and the first of what is wrong meanwhile.
+function walk(foldedByReader = {}) {
+    const down = Array.from({ length: editor().lineCount() }, (_, i) => i + 1);
+    const wrong = { folds: '', mark: '' };
+    for (const line of [...down, ...[...down].reverse()]) {
+        pane().querySelectorAll('.previewSyncBlink').forEach((node) => node.classList.remove('previewSyncBlink'));
+        editor().setCursor({ line: line - 1, ch: 0 });
+        wrong.folds = wrong.folds || wrongFolds(line, foldedByReader);
+        wrong.mark = wrong.mark || wrongMark(line);
+    }
+    return wrong;
+}
+// The preview of a text with so many more lines after one of those it counts.
+const withLinesAfter = (html, line, count) =>
+    html.replace(/(data-line-(?:start|end)=")(\d+)/g, (all, name, number) => name + (number > line ? Number(number) + count : number));
 
 // Where each heading that can be seen is, how high, and how strong its letters are.
 const drawn = (root) => [...root.querySelectorAll('h2, h3')].filter((h) => h.getClientRects().length).map((h) => {
@@ -226,18 +291,20 @@ document.addEventListener('DOMContentLoaded', () => { atReady = { seen: seen(pag
     await cursorTo(11);
     check('preview: the cursor in its text opens it', seen(pane()) === seenOpen(), seen(pane()));
 
-    await cursorTo(1);
     check('preview: drawn again after an edit', await redraw());
-    check('preview: what the cursor opened stays open when it is drawn again', seen(pane()) === seenOpen(), seen(pane()));
     check('preview: the buttons are there again', pane().querySelectorAll('.InterpreterRenderFoldToggle').length === 6);
+    check('preview: the sections the cursor is in stay open when it is drawn again', seen(pane()) === seenOpen(), seen(pane()));
+    await cursorTo(1);
+    check('preview: once the cursor has left they are folded again', seen(pane()) === seenOpen(...FOLDED_AT_FIRST), seen(pane()));
 
     toggle(pane(), 'Open').click();
-    check('preview: its button folds a section', seen(pane()) === seenOpen('Open body.', 'Open child body.'), seen(pane()));
+    toggle(pane(), 'Folded').click();
+    check('preview: its button folds a section, and opens one', seen(pane()) === seenOpen('Open body.', 'Open child body.', 'Deep body.'), seen(pane()));
     await redraw();
-    check('preview: what the reader folded stays folded when it is drawn again',
-        seen(pane()) === seenOpen('Open body.', 'Open child body.'), seen(pane()));
+    check('preview: what the reader folded and opened stays so when it is drawn again',
+        seen(pane()) === seenOpen('Open body.', 'Open child body.', 'Deep body.'), seen(pane()));
 
-    // Folded was opened by the cursor. Written ==, then ==> again, it is drawn as written.
+    // The reader has opened Folded. Written ==, then ==> again, it is drawn as written.
     await redraw((html) => html.replace('HeadingWrapperFolded sectionCollapsed', 'HeadingWrapperFolded'));
     check('preview: a heading written == is open', seen(pane()).includes('Folded body.'), seen(pane()));
     await redraw();
@@ -258,6 +325,44 @@ document.addEventListener('DOMContentLoaded', () => { atReady = { seen: seen(pag
         pane().querySelector('[data-line-start="2"]').classList.contains('previewSyncBlink'),
         'marked: ' + [...pane().querySelectorAll('.previewSyncBlink')].map((e) => e.getAttribute('data-line-start')).join(', '));
     lineStart.remove();
+
+    // A text with several sections written ==>: two one after the other, a higher one after them with
+    // one in it, another of its title, one with an included page and a quote in it. The numbers of the
+    // lines it has are not all the text's: those of its contents, of the page and of the quote begin
+    // at 1 again, and those of the text are counted from after its two #! lines.
+    const drawSeveral = () => SEVERAL_PREVIEW;
+    const [MEN, WOMEN, LATER_RESULT, END] = [2, 3, 7, 9]; // which of its headings
+    await redraw(drawSeveral, () => editor().setValue(SEVERAL));
+    let wrong = walk();
+    check('preview: of several sections written ==> the ones the cursor is in are open and no other, on every line down the text and up', !wrong.folds, wrong.folds);
+    check('preview: and what it follows is the cursor\'s line, by the text\'s own numbers', !wrong.mark, wrong.mark);
+
+    // Lines are added a moment before the preview has them.
+    const lastOfMen = 8;
+    let meanwhile = '';
+    await redraw(() => withLinesAfter(SEVERAL_PREVIEW, lastOfMen - DIRECTIVES, 3), () => {
+        editor().setCursor({ line: lastOfMen - 1, ch: editor().getLine(lastOfMen - 1).length });
+        for (let line = lastOfMen + 1; line <= lastOfMen + 3; line++) {
+            editor().replaceSelection('\n');
+            meanwhile = meanwhile || wrongFolds(line, {});
+        }
+    });
+    check('preview: lines added at the end of a section open no other while the preview is still without them', !meanwhile, meanwhile);
+    check('preview: nor once it has them', !wrongFolds(lastOfMen + 3, {}), wrongFolds(lastOfMen + 3, {}));
+    wrong = walk();
+    check('preview: and from then on it goes by the new numbers', !wrong.folds && !wrong.mark, wrong.folds + wrong.mark);
+
+    await redraw(drawSeveral, () => editor().setValue(SEVERAL));
+    [WOMEN, LATER_RESULT, END].forEach((nth) => headingsOf(pane())[nth].click());
+    const byReader = { [WOMEN]: false, [LATER_RESULT]: false, [END]: true };
+    wrong = walk(byReader);
+    check('preview: what the reader opened and folded stays so wherever the cursor goes, the later of two headings of one title too', !wrong.folds, wrong.folds);
+    await redraw(drawSeveral);
+    wrong = walk(byReader);
+    check('preview: and when it is drawn again', !wrong.folds, wrong.folds);
+    await cursorTo(lastOfMen);
+    headingsOf(pane())[MEN].click();
+    check('preview: the reader can fold the section the cursor is in', !seen(pane(), SEVERAL_TEXTS).includes('Men text.'), seen(pane(), SEVERAL_TEXTS));
 
     say(bad === 0 ? 'PASS — ' + checks + ' checks' : 'FAIL — ' + bad + ' of ' + checks);
     document.title = 'done';

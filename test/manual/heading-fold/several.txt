@@ -1,0 +1,25 @@
+#!read all
+#!write login
+== Season
+Season text.
+=== Cast
+====> Men
+Men text.
+ * Men item.
+====> Women
+Women text.
+===> Result
+Result text.
+====> Vote
+Vote text.
+== Later season
+===> Result
+Later result text.
+==> Sources
+[[Include(HeadingFoldIncluded)]]
+Sources text.
+[[[#!Quote
+Quoted text.
+]]]
+== End
+End text.

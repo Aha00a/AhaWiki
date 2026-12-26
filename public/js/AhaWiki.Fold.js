@@ -31,7 +31,7 @@
 
     // What one block's heading folds, or null for a block that folds nothing.
     //   keyOf             names the heading in options.memory
-    //   options.memory    the reader's own folds, by heading, kept across drawings (see init)
+    //   options.memory    what has become of each fold, by heading, kept across drawings (see init)
     //   options.onToggle  told of the block each time its section is folded or opened
     function foldOf(wrapper, keyOf, options) {
         var content = wrapper.querySelector('.InterpreterRenderContent');
@@ -140,38 +140,54 @@
             foldToggle.innerHTML = isCollapsed ? '<i class="fas fa-chevron-right fa-fw"></i>' : '<i class="fas fa-chevron-down fa-fw"></i>';
             foldToggle.setAttribute('aria-label', frameText(isCollapsed ? 'js.unfold' : 'js.fold'));
             foldToggle.setAttribute('aria-expanded', (!isCollapsed).toString());
+            heading.setAttribute('aria-expanded', (!isCollapsed).toString());
         };
         var isCollapsedNow = function () {
             return foldRoot.classList.contains('sectionCollapsed');
         };
 
-        // As the server wrote it, and as the reader left it. A fold the reader made in the preview
-        // stands while the heading is written as it was then; write `==>` where it was `==`, or
-        // back, and the heading is drawn as now written, and the reader's fold is forgotten -- else
-        // `==` and then `==>` again would bring back a section the reader had opened before.
+        // Three things say whether it is folded: how the server wrote it; how the reader left it,
+        // null until they fold or open it; and whether it is held open for the editor's cursor
+        // (follow). A fold the reader made in the preview stands while the heading is written as it
+        // was then; write `==>` where it was `==`, or back, and the heading is drawn as now
+        // written, and the reader's fold is forgotten -- else `==` and then `==>` again would
+        // bring back a section the reader had opened before.
         var asWritten = isCollapsedNow();
-        var remembered = options.memory && options.memory[key];
-        if (remembered && remembered.asWritten !== asWritten) {
-            delete options.memory[key];
-            remembered = null;
+        var kept = options.memory && options.memory[key];
+        if (!kept || kept.asWritten !== asWritten) {
+            kept = { asWritten: asWritten, byReader: null, isHeldOpen: false };
+            if (options.memory) {
+                options.memory[key] = kept;
+            }
         }
-        var isInitiallyCollapsed = remembered ? remembered.isCollapsed : asWritten;
-        updateFoldState(isInitiallyCollapsed);
+        var isToBeCollapsed = function () {
+            return !kept.isHeldOpen && (kept.byReader === null ? asWritten : kept.byReader);
+        };
+        updateFoldState(isToBeCollapsed());
 
         heading.style.cursor = 'pointer';
         heading.setAttribute('role', 'button');
         heading.setAttribute('tabindex', '0');
-        heading.setAttribute('aria-expanded', (!isInitiallyCollapsed).toString());
 
-        var setSectionFold = function (isCollapsed) {
-            updateFoldState(isCollapsed);
-            heading.setAttribute('aria-expanded', (!isCollapsed).toString());
-            if (options.memory) {
-                options.memory[key] = { asWritten: asWritten, isCollapsed: isCollapsed };
+        var updateIfChanged = function () {
+            if (isToBeCollapsed() === isCollapsedNow()) {
+                return;
             }
+            updateFoldState(isToBeCollapsed());
             if (options.onToggle) {
                 options.onToggle(wrapper);
             }
+        };
+
+        var setSectionFold = function (isCollapsed) {
+            kept.byReader = isCollapsed;
+            kept.isHeldOpen = false;
+            updateIfChanged();
+        };
+
+        var setHeldOpen = function (isHeldOpen) {
+            kept.isHeldOpen = isHeldOpen;
+            updateIfChanged();
         };
 
         var toggleSectionFold = function () {
@@ -211,7 +227,8 @@
             isSchemaHeading: isSchemaHeading,
             foldRoot: foldRoot,
             isCollapsed: isCollapsedNow,
-            setCollapsed: setSectionFold
+            setCollapsed: setSectionFold,
+            setHeldOpen: setHeldOpen
         };
     }
 
@@ -253,13 +270,11 @@
         return section ? controllerForElement(controllers, section) : null;
     }
 
-    // Opens what hides the target: the folds of the sections around it, and that of its own. With
-    // keepOwnFold its own is left as it is -- the editor's, for the cursor on a heading's line, so
-    // that `==>` is seen folded while it is written. Answers how many folds lie over the target,
-    // open or not; js.js scrolls to it when there were any.
-    function reveal(controllers, target, keepOwnFold) {
+    // The folds that lie over the target, open or not, the outermost first: those of the sections
+    // around it, and that of its own unless withoutOwn.
+    function foldsOver(controllers, target, withoutOwn) {
         var targetController = controllerForTarget(controllers, target);
-        var controllersToExpand = [];
+        var over = [];
         var ancestorControllers = {};
         var ancestorLevels = [];
 
@@ -269,17 +284,17 @@
                     return a - b;
                 });
                 ancestorLevels.forEach(function (level) {
-                    controllersToExpand.push(ancestorControllers[level]);
+                    over.push(ancestorControllers[level]);
                 });
-                if (!keepOwnFold) {
-                    controllersToExpand.push(controller);
+                if (!withoutOwn) {
+                    over.push(controller);
                 }
                 return;
             }
 
             if (!targetController || controller.isSchemaHeading || targetController.isSchemaHeading) {
                 if (controller.foldRoot && controller.foldRoot.contains(target)) {
-                    controllersToExpand.push(controller);
+                    over.push(controller);
                 }
                 return;
             }
@@ -305,21 +320,44 @@
             }
         });
 
+        return over;
+    }
+
+    // Opens what hides the target, for good. Answers how many folds lie over the target, open or
+    // not; js.js scrolls to it when there were any.
+    function reveal(controllers, target) {
+        var over = foldsOver(controllers, target, false);
         // Outermost first: opening a section shows the sections under it that are not folded.
-        controllersToExpand.forEach(function (controller) {
+        over.forEach(function (controller) {
             if (controller.isCollapsed()) {
                 controller.setCollapsed(false);
             }
         });
-        return controllersToExpand.length;
+        return over.length;
+    }
+
+    // The editor's, asked each time its cursor moves: what is being written is shown, and only
+    // while it is being written. The folds over the target are held open and every other is let go,
+    // back to how the reader left it or, untouched, how it is written; a null target lets go of all.
+    // With keepOwnFold the target's own is let go too -- the cursor on a heading's line, so that
+    // `==>` is seen folded while it is written.
+    //
+    // Until 2026-12-27 the editor asked reveal, and what the cursor had opened was kept as if the
+    // reader had opened it: of a page's `==>` sections, each one the cursor had passed stayed open.
+    function follow(controllers, target, keepOwnFold) {
+        var over = target ? foldsOver(controllers, target, keepOwnFold) : [];
+        controllers.forEach(function (controller) {
+            controller.setHeldOpen(over.indexOf(controller) !== -1);
+        });
     }
 
     window.AhaWiki.Fold = {
         // Sets up every heading under root that folds, in the order of the document. A block
         // already set up keeps its button. options.memory is an object the caller keeps across
         // drawings of the same text: the editor's preview, where a fold the reader made would
-        // otherwise be undone by the next keystroke. A heading is known in it by its id, which is
-        // its title, and by which of the headings of that title it is.
+        // otherwise be undone by the next keystroke, and the section the cursor is in would be
+        // folded while what is in it is set up. A heading is known in it by its id, which is its
+        // title, and by which of the headings of that title it is.
         init: function (root, options) {
             options = options || {};
             document.documentElement.classList.remove('foldsToCome');
@@ -337,8 +375,11 @@
                 }
             });
             return {
-                reveal: function (target, revealOptions) {
-                    return reveal(controllers, target, !!(revealOptions && revealOptions.keepOwnFold));
+                reveal: function (target) {
+                    return reveal(controllers, target);
+                },
+                follow: function (target, followOptions) {
+                    follow(controllers, target, !!(followOptions && followOptions.keepOwnFold));
                 }
             };
         }

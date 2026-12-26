@@ -61,16 +61,29 @@ function editText(key) {
 
         // The preview's folds (AhaWiki.Fold.js): `==>` drawn folded, and a button on every heading,
         // as on the page. The preview is drawn again on every edit, so what the reader folded or
-        // opened in it is kept here between drawings, and the cursor's section is opened when the
-        // preview follows the cursor (scrollPreviewToCurrentLine). Until 2026-12-20 the preview had
-        // no folds at all: js.js sets them up when a page loads, and the preview comes after.
+        // opened in it is kept here between drawings, and the section the cursor is in is held open
+        // while the preview follows the cursor (scrollPreviewToCurrentLine). Until 2026-12-20 the
+        // preview had no folds at all: js.js sets them up when a page loads, and the preview comes
+        // after.
         const previewFoldMemory = {};
         let previewFolds = null;
+
+        // The lines of a text, and how many of them are the `#!` lines it begins with. The server
+        // takes those off before it draws the text, and the preview counts its lines from after them.
+        // Which lines they are is said by models.PageContent, and here again because the preview does
+        // not tell; test/manual/heading-fold/ draws a text with two and fails when the two part.
+        function countLines(text) {
+            const directives = /^(?:\n(?=#!))?(?:#![^\n]*\n)*/.exec(text)[0];
+            return { all: text.split('\n').length, directives: directives.split('\n').length - 1 };
+        }
+        // Those of the text that the preview now in the pane was drawn from.
+        let previewLines = countLines('');
 
         function preview() {
             if (window.AhaWikiCodeMirrorEditor)
                 window.AhaWikiCodeMirrorEditor.save();
             let previewText = $('textarea[name=text]').val();
+            const linesSent = countLines(previewText);
             if ($('#ganttInlineEditor').hasClass('visible')) {
                 const lines = previewText.split('\n');
                 const shebangLine = (lines[0] || '').trim();
@@ -88,6 +101,7 @@ function editText(key) {
             }, function (data, textStatus, jqXHR) {
                 var $previewPane = $('.previewPane');
                 $previewPane.html(data);
+                previewLines = linesSent;
                 if (window.AhaWiki && window.AhaWiki.Fold) previewFolds = window.AhaWiki.Fold.init($previewPane[0], { memory: previewFoldMemory });
                 window.AhaWiki.Mermaid.renderAll();
                 if (window.AhaWiki && window.AhaWiki.Gantt) window.AhaWiki.Gantt.initAll($previewPane[0]);
@@ -2316,12 +2330,12 @@ function editText(key) {
             }
 
             // The cursor's line in what the editor holds, counted from 1, as the preview counts the
-            // lines of the text it was sent: in a partial edit that is the section alone, and
-            // Wiki.preview draws it as it is, whatever lineStart says. From 2026-05-31 (cea02106)
-            // to 2026-12-20 the section's first line was added here, so a partial edit's preview
-            // followed a line below the cursor, or its last line -- found when the preview got its
-            // folds, which open where it follows: the cursor on a `==>` section's heading would
-            // have opened the section.
+            // lines of the text it was sent, the `#!` lines at its top aside: in a partial edit that is
+            // the section alone, and Wiki.preview draws it as it is, whatever lineStart says. From
+            // 2026-05-31 (cea02106) to 2026-12-20 the section's first line was added here, so a
+            // partial edit's preview followed a line below the cursor, or its last line -- found when
+            // the preview got its folds, which open where it follows: the cursor on a `==>` section's
+            // heading would have opened the section.
             function getCurrentEditorLine() {
                 const cm = getEditor();
                 if (cm) {
@@ -2336,14 +2350,36 @@ function editText(key) {
                 return textUntilCursor.split('\n').length;
             }
 
+            // The preview's nodes that say which line of the text they are from. Wiki text drawn inside
+            // the text counts its own lines from 1 -- the contents box, what a macro makes, what stands
+            // in a block -- and is left out. Until 2026-12-27 it was not, and the cursor on line 1 opened
+            // a folded section further down for the first line of the [[Backlinks]] in it.
+            function nodesOfTheText(previewPane) {
+                // Not `.toc`: an author's `#!var class toc` puts the whole page in one.
+                const nodes = previewPane.querySelectorAll('[data-line-start]:not(.tocBody *, .Macro *)');
+                return Array.from(nodes).filter((node) => {
+                    const lineStart = parseInt(node.getAttribute('data-line-start'), 10);
+                    let block = node.parentElement.closest('.InterpreterRenderMetaWrapper');
+                    // From the block's end on it is the text again: an #!Html block that opens a table
+                    // and leaves it open has in it what comes after it.
+                    while (block && lineStart >= parseInt(block.getAttribute('data-line-end') || '0', 10))
+                        block = block.parentElement.closest('.InterpreterRenderMetaWrapper');
+                    return !block;
+                });
+            }
+
             function scrollPreviewToCurrentLine() {
                 if ($ganttInlineEditor.hasClass('visible')) return; // 간트 에디터 활성 중엔 scrollPreviewToGanttRow가 담당
-                const line = getCurrentEditorLine();
+                // Once a line has come or gone, the preview's numbers are another text's until it is
+                // drawn again, a moment later. Until 2026-12-27 it was followed by them all the same,
+                // and a line added at the end of a section opened the section after it.
+                if (countLines(readSource()).all !== previewLines.all) return;
+                const line = getCurrentEditorLine() - previewLines.directives;
                 const previewPane = document.querySelector('.previewPane');
                 if (!previewPane)
                     return;
                 const $previewPane = $(previewPane);
-                const lineTaggedNodes = Array.from(previewPane.querySelectorAll('[data-line-start]'));
+                const lineTaggedNodes = nodesOfTheText(previewPane);
                 if (!lineTaggedNodes.length)
                     return;
 
@@ -2359,28 +2395,29 @@ function editText(key) {
                             lineStart,
                             lineEnd,
                             span: Math.max(1, lineEnd - lineStart),
-                            isRangeWrapper: node.classList.contains('InterpreterRenderMetaWrapper')
+                            isRangeWrapper: node.classList.contains('InterpreterRenderMetaWrapper'),
+                            isHeading: node.parentElement.className.startsWith('HeadingWrapper') && !node.previousElementSibling
                         };
                     })
                     .filter(Boolean);
+
+                // What is being written is shown: the section the cursor is in, the last heading's at
+                // or above it, is held open with those around it, and the others are as they are
+                // written or as the reader left them. On a heading's own line its section is one of
+                // the others, so `==>` is seen folded as it is written.
+                if (previewFolds) {
+                    const section = candidates.filter((item) => item.isHeading && item.lineStart <= line).pop();
+                    previewFolds.follow(section && section.node, { keepOwnFold: !!section && section.lineStart === line });
+                }
 
                 const containing = candidates
                     .filter((item) => item.lineStart <= line && line < item.lineEnd)
                     .sort((a, b) => (a.span - b.span) || (b.isRangeWrapper - a.isRangeWrapper))[0];
                 const nearest = candidates.sort((a, b) => Math.abs(a.lineStart - line) - Math.abs(b.lineStart - line))[0];
                 const target = (containing || nearest || {}).node;
-                if (!target)
+                // What is not drawn is nowhere to scroll to.
+                if (!target || !target.getClientRects().length)
                     return;
-
-                // What is being written is shown: the folds over it are opened. On a heading's own
-                // line its section is left as it is, so `==>` is seen folded as it is written; a
-                // heading's block spans its whole section, so the line is what says it.
-                if (previewFolds) {
-                    const onHeadingLine = target.classList.contains('InterpreterRenderMetaWrapper')
-                        && parseInt(target.getAttribute('data-line-start') || '0', 10) === line
-                        && !!target.querySelector(':scope > .InterpreterRenderContent > :is(h2, h3, h4, h5, h6)');
-                    previewFolds.reveal(target, { keepOwnFold: onHeadingLine });
-                }
 
                 const targetRect = target.getBoundingClientRect();
                 const paneRect = previewPane.getBoundingClientRect();
