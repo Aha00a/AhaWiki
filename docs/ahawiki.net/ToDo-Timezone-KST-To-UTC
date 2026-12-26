@@ -162,6 +162,7 @@ SET dateTime = DATE_SUB(dateTime, INTERVAL 9 HOUR);
  * `IpDeny.dateInserted`
  * `CalculatedTerm.dateInserted`
  * `GeocodeCache.created`
+ * `PictureSize.dateAsked`
 
 실제 컬럼 목록은 운영 DB의 `INFORMATION_SCHEMA` 결과로 확정한다.
 

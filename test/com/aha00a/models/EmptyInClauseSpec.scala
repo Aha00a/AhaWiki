@@ -5,6 +5,7 @@ import com.aha00a.tests.TestSchema
 import models.tables.CalculatedLink
 import models.tables.GeocodeCache
 import models.tables.Page
+import models.tables.PictureSize
 import models.tables.Site
 import org.scalatest.BeforeAndAfterAll
 import org.scalatestplus.play.PlaySpec
@@ -48,6 +49,7 @@ class EmptyInClauseSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     "answer nothing for an empty Seq instead of failing" in {
       db.withConnection { implicit connection =>
         GeocodeCache.select(Seq.empty) mustBe Seq.empty
+        PictureSize.select(Seq.empty) mustBe Map.empty
         CalculatedLink.selectDstMaxMinCountWhereSrcIsDatePage(Seq.empty) mustBe Seq.empty
         Page.selectLastRevision(Seq.empty) mustBe Seq.empty
       }
@@ -56,6 +58,7 @@ class EmptyInClauseSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     "still run for a non-empty Seq" in {
       db.withConnection { implicit connection =>
         GeocodeCache.select(Seq("nowhere")) mustBe Seq.empty
+        PictureSize.select(Seq("https://pictures.test/none.jpg")) mustBe Map.empty
         CalculatedLink.selectDstMaxMinCountWhereSrcIsDatePage(Seq("Nothing")) mustBe Seq.empty
         Page.selectLastRevision(Seq("NoSuchPage")) mustBe Seq.empty
       }

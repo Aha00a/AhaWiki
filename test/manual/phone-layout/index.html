@@ -11,6 +11,7 @@
 </head>
 <body>
 <pre id="result">running…</pre>
+<script src="../lib/framed-page.js"></script>
 <script>
 // What a phone gets that a wide window does not: each case below is drawn in a frame as wide as a
 // phone -- a frame is a window to the stylesheet, so its media queries apply -- at 360px and
@@ -123,23 +124,8 @@ const arriving = '<div role="main" class="wikiContent"><div class="limitWidth">'
 const usedByPageView = ['vendor/tablesorter/jquery.tablesorter.min.js', 'vendor/tablesorter/jquery.tablesorter.widgets.min.js', 'js/AhaWiki.Tablesorter.js', 'js/AhaWiki.StickyHeadings.js', 'js/AhaWiki.DomUtil.js', 'js/AhaWiki.Color.js'];
 const blockScripts = ['js/AhaWiki.Fold.js', 'js/js.js'];
 const pageViewData = { 'data-page-name': 'Harness', 'data-old-revision': 'true' };
-const tag = (src, data = {}) => '<script src="../../../public/' + src + '"' + Object.entries(data).map(([name, value]) => ' ' + name + '="' + value + '"').join('') + '><\/script>';
-const pageViewScripts = (w) => '<script>window.AhaWikiFrameText = ' + JSON.stringify(w.script) + ';<\/script>' + usedByPageView.map((src) => tag(src)).join('');
-const pageViewScript = tag('js/AhaWiki.PageView.js', pageViewData);
-
-// A frame that wide with that page in it: the stylesheets a page links, jQuery, and `scripts`.
-function framed(width, body, scripts) {
-    const frame = document.body.appendChild(document.createElement('iframe'));
-    frame.width = width; frame.height = 700;
-    const inside = frame.contentDocument;
-    inside.open();
-    inside.write('<!DOCTYPE html><html lang="ko" class="theme-ahawiki-light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        + '<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">'
-        + '<link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css"><link rel="stylesheet" href="../../../app/assets/less.css"><link rel="stylesheet" href="../../../app/assets/wiki.css"><link rel="stylesheet" href="../../../app/assets/interpreter.css">'
-        + tag('vendor/jquery/jquery.min.js') + scripts + '</head><body class="AhaWiki no-mathjax">' + body + '</body></html>');
-    inside.close();
-    return { frame, doc: inside, win: frame.contentWindow };
-}
+const pageViewScripts = (w) => '<script>window.AhaWikiFrameText = ' + JSON.stringify(w.script) + ';<\/script>' + usedByPageView.map((src) => scriptTag(src)).join('');
+const pageViewScript = scriptTag('js/AhaWiki.PageView.js', pageViewData);
 
 // Up to five seconds for what has to be there first.
 async function until(there) {
@@ -147,7 +133,7 @@ async function until(there) {
 }
 
 async function drawn(width, body = page, scripts = '', after = '', ready = (doc) => doc.querySelector('.InterpreterRenderFoldToggle')) {
-    const drawing = framed(width, body, scripts + blockScripts.map((src) => tag(src)).join('')
+    const drawing = framedPage(width, body, scripts + blockScripts.map((src) => scriptTag(src)).join('')
         // What takes a press, asked by the file scripts/click-sweep.mjs --measure asks by.
         + '<script src="../lib/floating-box.js"><\/script>' + after);
     await until(() => drawing.doc.readyState === 'complete' && ready(drawing.doc) && drawing.win.pressedAt);
@@ -167,7 +153,7 @@ const places = (doc) => Array.from(doc.querySelectorAll('.wikiContent :is(h1, h2
 // js.js puts the table in a box that scrolls sideways. A phone draws that box's scrollbar over the
 // page; this browser gives it 15px of its own, which would come with the scripts too.
 async function arrival(width) {
-    const { doc, win } = framed(width, arriving, '<style>.wikiTableSimpleScroll { scrollbar-width: none; }</style>');
+    const { doc, win } = framedPage(width, arriving, '<style>.wikiTableSimpleScroll { scrollbar-width: none; }</style>');
     await until(() => doc.readyState === 'complete');
     await doc.fonts.ready;
     const before = places(doc);

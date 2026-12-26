@@ -17,6 +17,7 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
 <script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
 <script src="../../../public/js/AhaWiki.DomUtil.js"></script>
 <script src="../../../public/js/AhaWiki.Tablesorter.js"></script>
+<script src="../lib/framed-page.js"></script>
 <!-- The page being read is told to scripts on AhaWiki.PageView.js's own tag; this stands in for it. -->
 <script data-page-name="This Page"></script>
 <script>
@@ -284,15 +285,7 @@ window.fetch = function (url, options) {
     // its heading there, "author" is 97px, and a cell of several names had one word of a name to a
     // line -- a row of seven writers 429px high, most of it empty beside the name. The names here
     // are made up, in the shape a wiki of films writes them.
-    var frame = document.createElement('iframe');
-    frame.width = 320; frame.height = 420; frame.scrolling = 'no';
-    frame.style.cssText = 'display: block; border: 0; outline: 1px dashed #999; margin: 16px;';
-    document.body.appendChild(frame);
-    var inside = frame.contentDocument;
-    inside.open();
-    inside.write('<!DOCTYPE html><html lang="ko" class="' + document.documentElement.className + '"><head><meta charset="utf-8">'
-        + '<link rel="stylesheet" href="../../../app/assets/less.css"><link rel="stylesheet" href="../../../app/assets/wiki.css"></head>'
-        + '<body class="AhaWiki"><div role="main" class="wikiContent">'
+    var drawn = framedPage(320, '<div role="main" class="wikiContent">'
         + '<div class="InterpreterQuery"><div class="wikiTableSimpleScroll"><table id="series" class="wikiTableSimple tablesorter"><thead><tr><th>Name</th><th class="ratingHeading" title="ratingValue" aria-label="ratingValue">★</th><th>startDate</th><th>author</th></tr></thead><tbody>'
         + '<tr><td><strong><a href="#s1">A Week of Father and Daughter (TVSeries)</a></strong></td><td>8.0</td><td><a href="#y1">2007-07-01</a></td><td class="several"><a href="#p1">HAYAKAWA Takeshi</a>, <a href="#p2">MORISHITA Yukako</a>, <a href="#p3">WATARI Chihiro</a>, <a href="#p4">TAKASE Mahoko</a>, <a href="#p5">YOSHINAGA Ken</a></td></tr>'
         + '<tr><td><strong><a href="#s2">Counsel</a></strong></td><td>9.0</td><td><a href="#y2">2012-04-17</a></td><td><a href="#p6">KOZUKA Ryota</a></td></tr>'
@@ -306,11 +299,14 @@ window.fetch = function (url, options) {
         + '<tr><td><strong><a href="#k2">A Novel</a></strong></td><td></td><td class="queryClass"><a href="#c2" class="schema schema-link schema-book" rel="nofollow">Book</a></td><td><a href="#e3">A War</a></td><td class="several"><a href="#y7">1944</a>, <a href="#y8">1951</a></td><td><a href="#y9">1977</a></td></tr>'
         + '<tr><td><strong><a href="#k3">A Film</a></strong></td><td>9.0</td><td class="queryClass"><a href="#c3" class="schema schema-link schema-movie" rel="nofollow">Movie</a></td><td><a href="#e4">An Uprising</a></td><td><a href="#y10">1980-05-18</a></td><td><a href="#y11">2017-08-02</a></td></tr>'
         + '</tbody></table></div><div class="queryCount">3 page(s)</div></div>'
-        + '</div></body></html>');
-    inside.close();
-    for (var waited = 0; waited < 100 && !(inside.readyState === 'complete' && inside.styleSheets.length === 2); waited++) { await settle(50); }
+        + '</div>', '', { theme: params.get('theme') === 'dark' ? 'dark' : 'light' });
+    var frame = drawn.frame, inside = drawn.doc;
+    frame.height = 420; frame.scrolling = 'no';
+    frame.style.cssText = 'display: block; border: 0; outline: 1px dashed #999; margin: 16px;';
+    for (var waited = 0; waited < 100 && inside.readyState !== 'complete'; waited++) { await settle(50); }
+    await inside.fonts.ready;
     var em = parseFloat(frame.contentWindow.getComputedStyle(inside.querySelector('#series td')).fontSize);
-    check(frame.contentWindow.matchMedia('(max-width: 768px)').matches && inside.styleSheets.length === 2, 'a frame 320px wide is a phone to the stylesheet');
+    check(frame.contentWindow.matchMedia('(max-width: 768px)').matches, 'a frame 320px wide is a phone to the stylesheet');
     // A name is two words, and the floor is wide enough for one: so five names are five lines at
     // the most, where they were ten, a word to a line. A name may still break when it shares its
     // line with the end of another -- keeping names whole would let one long value set the

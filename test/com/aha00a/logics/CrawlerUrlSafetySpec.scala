@@ -1,6 +1,7 @@
 package logics
 
 import com.sun.net.httpserver.{HttpExchange, HttpServer}
+import org.jsoup.HttpStatusException
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.freespec.AnyFreeSpec
 
@@ -102,6 +103,9 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
   private val onlyTheStandIn: String => Either[String, Unit] = url =>
     if (new java.net.URL(url).getHost == "127.0.0.1") Right(()) else Left(CrawlerUrlSafety.BlockedHost)
 
+  // Larger than what is asked of it below, and nothing a parser of pages could read.
+  private val picture: Array[Byte] = Array.tabulate(300000)(i => (i * 7).toByte)
+
   private def answer(exchange: HttpExchange, status: Int, headers: Seq[(String, String)], body: String): Unit = {
     headers.foreach { case (name, value) => exchange.getResponseHeaders.add(name, value) }
     val bytes = body.getBytes("UTF-8")
@@ -126,6 +130,13 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
         case "/inward" => answer(exchange, 302, Seq("Location" -> s"$inside/secret"), "")
         case "/secret" => answer(exchange, 200, Seq.empty, "<html><body>only the server should read this</body></html>")
         case "/loop" => answer(exchange, 302, Seq("Location" -> "/loop"), "")
+        case "/picture" =>
+          exchange.getResponseHeaders.add("Content-Type", "image/jpeg")
+          exchange.sendResponseHeaders(200, picture.length)
+          // The one who asked may have had enough before the end.
+          scala.util.Try(exchange.getResponseBody.write(picture))
+          exchange.close()
+        case "/moved-picture" => answer(exchange, 301, Seq("Location" -> "/picture"), "")
         case "/cookie" => answer(exchange, 302, Seq("Set-Cookie" -> "seen=1; Path=/", "Location" -> "/wants-cookie"), "")
         case "/wants-cookie" =>
           val sent = Option(exchange.getRequestHeaders.getFirst("Cookie")).getOrElse("")
@@ -179,6 +190,26 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
       val refused = intercept[IOException](Crawler.fetch(s"$base/page", CrawlerUrlSafety.validateResolved))
       assert(refused.getMessage === CrawlerUrlSafety.BlockedHost)
       assert(requested.isEmpty)
+    }
+  }
+
+  // What the wiki reads of a picture (services.ServicePictureSize): by the same hops, each checked.
+  "fetchHead" - {
+    "reads the beginning of a file of any kind, and no more of it than it is told" in {
+      assert(Crawler.fetchHead(s"$base/picture", 1000, onlyTheStandIn).toSeq === picture.take(1000).toSeq)
+      assert(Crawler.fetchHead(s"$base/moved-picture", picture.length + 1, onlyTheStandIn).toSeq === picture.toSeq)
+    }
+
+    "does not follow a redirect to a host the check refuses, and is refused by the real check" in {
+      requested.clear()
+      assert(intercept[IOException](Crawler.fetchHead(s"$base/inward", 1000, onlyTheStandIn)).getMessage === CrawlerUrlSafety.BlockedHost)
+      assert(requested.asScala.toSeq === Seq("/inward"))
+      assert(intercept[IOException](Crawler.headOf(s"$base/picture", 1000)).getMessage === CrawlerUrlSafety.BlockedHost)
+      assert(requested.size === 1)
+    }
+
+    "says of a picture that is gone that it is" in {
+      assert(intercept[HttpStatusException](Crawler.fetchHead(s"$base/nothing", 1000, onlyTheStandIn)).getStatusCode === 404)
     }
   }
 }

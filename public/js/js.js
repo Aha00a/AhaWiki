@@ -92,9 +92,28 @@ function frameText(key) {
 
 document.addEventListener('DOMContentLoaded', function () {
     var wrappers = document.querySelectorAll('.InterpreterRenderMetaWrapper');
-    // Each block's placing of its buttons, for a fold to call when it opens or closes the block's
-    // section (AhaWiki.Fold.js, below).
-    var placeButtonsOf = new Map();
+    // What places each block's buttons. All of them are placed again together, in the next frame,
+    // when any block changes its size or what it holds: the element a block's buttons go by can be
+    // moved by another block. A #!Schema box floats, so its own block has no height and does not
+    // change when the box above it grows, and until 2026-12-27 the Edit button of a film's Rating
+    // box stayed where the box had been before the poster above it came, some 350px higher, until
+    // the page was scrolled.
+    var placements = [];
+    var placementsAreDue = false;
+    var placeButtons = function () {
+        if (placementsAreDue) {
+            return;
+        }
+        placementsAreDue = true;
+        window.requestAnimationFrame(function () {
+            placementsAreDue = false;
+            placements.forEach(function (place) {
+                place();
+            });
+        });
+    };
+    var resizeObserver = window.ResizeObserver ? new ResizeObserver(placeButtons) : null;
+    var mutationObserver = window.MutationObserver ? new MutationObserver(placeButtons) : null;
     // Everything floating in the page body: the table of contents, a #!Schema box, a date box.
     // Read from the computed style rather than from a list of selectors, which wiki.less already
     // holds and a second copy here would drift from -- the first version listed only the TOC and
@@ -226,8 +245,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        // The observer is told of the element the buttons go by when that element changes.
-        var resizeObserver = null;
+        // The observer is told of the element the buttons go by when that element changes. The one
+        // before it stays observed: it may be another block's wrapper, when one is inside the other.
         var observedAnchor = null;
         var positionEditLink = function () {
             if (!editLink) {
@@ -235,9 +254,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             var contentAnchorTarget = firstDrawn();
             if (resizeObserver && contentAnchorTarget !== observedAnchor) {
-                if (observedAnchor) {
-                    resizeObserver.unobserve(observedAnchor);
-                }
                 resizeObserver.observe(contentAnchorTarget);
                 observedAnchor = contentAnchorTarget;
             }
@@ -296,38 +312,24 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         };
 
-        var schedulePositionEditLink = function () {
-            if (window.requestAnimationFrame) {
-                window.requestAnimationFrame(positionEditLink);
-            } else {
-                positionEditLink();
-            }
-        };
-
-        window.addEventListener('resize', schedulePositionEditLink);
-        window.addEventListener('scroll', schedulePositionEditLink, { passive: true });
-
-        if (window.ResizeObserver) {
-            resizeObserver = new ResizeObserver(schedulePositionEditLink);
+        placements.push(positionEditLink);
+        if (resizeObserver) {
             resizeObserver.observe(wrapper);
         }
-
-        if (window.MutationObserver) {
+        if (mutationObserver) {
             // The block's own elements, when a script adds, removes or replaces one.
-            new MutationObserver(schedulePositionEditLink).observe(content, { childList: true });
-            document.querySelectorAll('.wikiContent .toc').forEach(function (toc) {
-                var mutationObserver = new MutationObserver(schedulePositionEditLink);
-                mutationObserver.observe(toc, {
-                    attributes: true,
-                    attributeFilter: ['class', 'style']
-                });
-            });
+            mutationObserver.observe(content, { childList: true });
         }
-
-        setTimeout(schedulePositionEditLink, 100);
-
-        placeButtonsOf.set(wrapper, schedulePositionEditLink);
     });
+
+    window.addEventListener('resize', placeButtons);
+    window.addEventListener('scroll', placeButtons, { passive: true });
+    if (mutationObserver) {
+        document.querySelectorAll('.wikiContent .toc').forEach(function (toc) {
+            mutationObserver.observe(toc, { attributes: true, attributeFilter: ['class', 'style'] });
+        });
+    }
+    setTimeout(placeButtons, 100);
 
     var getHashTarget = function () {
         var rawHash = (window.location.hash || '').replace(/^#/, '');
@@ -356,14 +358,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Every heading that folds, `==>` written folded: AhaWiki.Fold.js, which the editor's preview
     // is set up with too.
-    var folds = window.AhaWiki.Fold.init(document, {
-        onToggle: function (wrapper) {
-            var placeButtons = placeButtonsOf.get(wrapper);
-            if (placeButtons) {
-                placeButtons();
-            }
-        }
-    });
+    var folds = window.AhaWiki.Fold.init(document, { onToggle: placeButtons });
 
     // A section the address names is opened, with those around it, however it was written.
     var expandFoldedHashTarget = function () {

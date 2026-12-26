@@ -6,10 +6,10 @@
 <title>page picture harness</title>
 <link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css">
 <script>
-// ?from= takes the stylesheets and the graph's script from another directory -- a copy from before a
-// change, to see the checks fail.
+// ?from= takes these from another directory -- a copy from before a change, to see the checks fail.
 const from = new URLSearchParams(location.search).get('from');
-const file = (path) => encodeURI(from ? from + path.split('/').pop() : '../../../' + path);
+const fromThere = ['less.css', 'wiki.css', 'adjacent.css', 'AhaWiki.AdjacentPagesGraph.js', 'js.js'];
+const file = (path) => { const name = path.split('/').pop(); return encodeURI(from && fromThere.includes(name) ? from + name : '../../../' + path); };
 for (const css of ['less.css', 'wiki.css', 'adjacent.css']) document.write(`<link rel="stylesheet" href="${file('app/assets/' + css)}">`);
 </script>
 <script src="../../../public/vendor/jquery/jquery.min.js"></script>
@@ -24,12 +24,14 @@ for (const css of ['less.css', 'wiki.css', 'adjacent.css']) document.write(`<lin
 <script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
 <script src="../lib/adjacent-graph.js"></script>
 <script src="../lib/graph-pages.js"></script>
+<script src="../lib/framed-page.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
     .aspectRatioWrapper, .aspectRatioWrapper canvas { width: 280px; height: 280px; }
     .aspectRatioWrapper { margin: 8px 0 24px; }
     /* In one row, each under its name: a graph out of sight is not drawn again when its picture comes. */
     #graphs { display: grid; grid-auto-flow: column; grid-template: auto auto / repeat(4, 280px); gap: 0 16px; }
+    iframe { display: block; border: 0; outline: 1px dashed #999; margin: 16px; }
 </style>
 </head>
 <body class="AhaWiki no-mathjax">
@@ -167,6 +169,43 @@ $(async () => {
     check(dark.around === 8 && dark.inside, 'a logo has some of the ground around it, and stays in its box', `${dark.around}px, ${dark.logo}, ${light.logo} in the light theme`);
     check(dark.poster === light.poster && dark.posterAround === 0, 'a poster is as large as in the light theme, with nothing around it', `${dark.poster}, ${light.poster}`);
     check(contrast(dark.alt, dark.altOn) >= 4.5, 'and the words in place of a picture that did not load can be read', contrast(dark.alt, dark.altOn).toFixed(1) + ' to 1');
+
+    // A film's page in a window of its own, its pictures not there yet and then there. It is what the
+    // server draws for one whose pictures have said how large they are, or, those numbers taken out, one
+    // nobody has asked. The browser is told to leave the pictures for when they come in sight, and
+    // they are far below: a picture it has not begun to fetch has the place one that is on its way has.
+    const film = await (await fetch('film.html')).text();
+    async function arrival(width, theme, sized) {
+        const blocks = (sized ? film : film.replace(/ width="\d+" height="\d+"/g, '')).replaceAll('https://pictures.test/film/', '').replaceAll('<img ', '<img loading="lazy" ');
+        const { doc, win } = framedPage(width, '<div role="main" class="wikiContent"><div class="limitWidth"><div style="height: 4000px"></div>' + blocks + '</div></div>',
+            scriptTag('js/AhaWiki.Fold.js') + scriptTag('js/js.js', {}, file), { theme, file });
+        for (let waited = 0; !(doc.readyState === 'complete' && doc.querySelector('.InterpreterRenderFoldToggle')) && waited < 10000; waited += 50) await sleep(50);
+        await doc.fonts.ready;
+        await sleep(300);
+        const images = [...doc.querySelectorAll('.schemaFieldImage img')], boxes = [...doc.querySelectorAll('.InterpreterSchema')];
+        // Everything of the page's that is somewhere, and where: what is written in it, the boxes, the buttons.
+        const places = () => [...doc.querySelectorAll('.wikiContent :is(h1, h2, h5, p, dt, dd, .InterpreterSchema, .InterpreterRenderEditLink)')].map((e) => { const at = e.getBoundingClientRect(); return [at.left, at.top, at.width, at.height].map(Math.round); });
+        // How far the Edit button of each box is from the box's top right corner.
+        const buttons = () => boxes.map((box) => { const on = box.getBoundingClientRect(), at = box.closest('.InterpreterRenderMetaWrapper').querySelector('a.InterpreterRenderEditLink').getBoundingClientRect(); return [Math.round(on.right - at.right), Math.round(at.top - on.top)]; });
+        const waiting = images.length === 2 && images.every((img) => !img.complete && !img.naturalWidth);
+        const [before, buttonsBefore] = [places(), buttons()];
+        await Promise.all(images.map((img) => new Promise((come) => { img.onload = img.onerror = come; img.loading = 'eager'; })));
+        await sleep(200);
+        const after = places();
+        const down = after.map((at, i) => Math.max(...at.map((n, k) => Math.abs(n - before[i][k]))));
+        // As it is drawn, without what is around it: a logo's 8px in the dark theme.
+        const shapes = images.map((img) => { const at = win.getComputedStyle(img); return { drawn: parseFloat(at.width) / parseFloat(at.height), own: img.naturalWidth / img.naturalHeight, size: size(img) }; });
+        return { at: `${width}px, ${theme}`, waiting, moved: down.filter(Boolean).length, of: down.length, furthest: Math.max(...down), shapes, buttonsBefore, buttons: buttons() };
+    }
+    for (const [width, theme] of [[1100, 'light'], [360, 'dark']]) {
+        const known = await arrival(width, theme, true), unknown = await arrival(width, theme, false);
+        check(known.waiting && unknown.waiting, `${known.at}: the film's page is drawn before its pictures have come`);
+        check(known.moved === 0, `${known.at}: a picture whose size the page says has its place before it comes, and nothing moves when it does`, `${known.moved} of ${known.of} things moved, up to ${known.furthest}px`);
+        check([...known.shapes, ...unknown.shapes].every(({ drawn, own }) => Math.abs(drawn / own - 1) < 0.01) && known.shapes.every(({ size }, i) => size === unknown.shapes[i].size),
+            `${known.at}: and is drawn in its own shape, as large as one whose size nobody knew`, known.shapes.map(({ size }) => size).join(', ') + '; ' + unknown.shapes.map(({ size }) => size).join(', '));
+        check(unknown.furthest > 200 && String(unknown.buttons) === String(unknown.buttonsBefore),
+            `${known.at}: what is under one of no known size goes down when it comes, and the Edit button of each box goes with its box`, `down ${unknown.furthest}px; from the corners of the boxes ${unknown.buttonsBefore.join(' and ')} before, ${unknown.buttons.join(' and ')} after`);
+    }
 
     const theme = new URLSearchParams(location.search).get('theme');
     if (theme === 'light') await look('light');                     // to be looked at

@@ -1,0 +1,73 @@
+package models.tables
+
+import anorm.SqlParser.int
+import anorm.SqlParser.str
+import anorm._
+import logics.PictureFile
+
+import java.sql.Connection
+import java.time.LocalDateTime
+
+/**
+ * How large the pictures of `#!Schema` blocks are, by their addresses (evolution 76).
+ *
+ * A row is a picture some page names. `width` and `height` are there once ServicePictureSize has
+ * asked, and stay NULL for one whose file does not say. `dateAsked` is when that was, and NULL for
+ * one to be asked.
+ */
+object PictureSize {
+  /** The column's width. A longer address is not kept, and its picture has no place until it comes. */
+  val MaxUrlLength: Int = 512
+
+  /** How many pictures are looked at at a time, of a page and of a block. A text names as many as its
+    * writer likes, a preview draws what anyone sends, and each picture kept here is a request to
+    * somebody else's server. No page had more than four when this was written. */
+  val MaxAtATime: Int = 20
+
+  private def lookedAt(urls: Seq[String]): Seq[String] = urls.distinct.filter(_.length <= MaxUrlLength).take(MaxAtATime)
+
+  /** How long a size is believed. A smaller scan may be put in a poster's place, and it is drawn as
+    * wide as the page says until the wiki has asked again. */
+  val AskAgainAfterDays: Int = 30
+
+  /** And how long having none is: the picture is gone, its server was down, the file does not say. */
+  val AskAgainForNoneAfterDays: Int = 1
+
+  /** The sizes that are known, by address. */
+  def select(urls: Seq[String])(implicit connection: Connection): Map[String, PictureFile.Size] = {
+    val some = lookedAt(urls)
+    if (some.isEmpty) Map.empty
+    else SQL"SELECT url, width, height FROM PictureSize WHERE url IN ($some) AND width IS NOT NULL AND height IS NOT NULL"
+      .as((str("url") ~ int("width") ~ int("height")).map { case url ~ width ~ height => url -> PictureFile.Size(width, height) }.*)
+      .toMap
+  }
+
+  /**
+   * Has these pictures asked about: the ones that are not here yet, and the ones it is time to ask
+   * again. A page says so each time it is calculated, so a picture that is on no page any more is
+   * not asked for ever.
+   */
+  def want(urls: Seq[String], now: LocalDateTime)(implicit connection: Connection): Unit =
+    lookedAt(urls).foreach { url =>
+      SQL"""
+        INSERT INTO PictureSize (url) VALUES ($url)
+        ON DUPLICATE KEY UPDATE dateAsked =
+          CASE WHEN dateAsked < ${now.minusDays(AskAgainAfterDays)} OR (width IS NULL AND dateAsked < ${now.minusDays(AskAgainForNoneAfterDays)})
+               THEN NULL
+               ELSE dateAsked
+          END
+      """.executeUpdate()
+    }
+
+  /** The addresses to be asked. */
+  def selectToAsk(limit: Int)(implicit connection: Connection): Seq[String] =
+    SQL"SELECT url FROM PictureSize WHERE dateAsked IS NULL ORDER BY url LIMIT $limit".as(str("url").*)
+
+  /** What the address said, None when it gave no size: one that was known before is kept then. */
+  def answered(url: String, size: Option[PictureFile.Size], dateAsked: LocalDateTime)(implicit connection: Connection): Int =
+    SQL"""
+      UPDATE PictureSize
+         SET width = COALESCE(${size.map(_.width)}, width), height = COALESCE(${size.map(_.height)}, height), dateAsked = $dateAsked
+       WHERE url = $url
+    """.executeUpdate()
+}

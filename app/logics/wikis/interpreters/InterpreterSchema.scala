@@ -61,11 +61,14 @@ object InterpreterSchema extends TraitInterpreter {
   def parse(pageContent: PageContent): ParseResult = {
     // A class named twice is one class: it is stored once, and its link would be drawn twice.
     val schemaClasses: Seq[String] = pageContent.argument.filter(_.isNotNullOrEmpty).distinct
-    val contentLines: Seq[String] = pageContent.content.splitLinesSeq().filter(_.isNotNullOrEmpty).filterNot(_.startsWith("#"))
-    val seqSeqField: Seq[Seq[String]] = contentLines.map(_.splitTabsSeq().filter(_.isNotNullOrEmpty)).filter(_.nonEmpty)
+    val seqSeqField: Seq[Seq[String]] = fieldsOf(pageContent.content)
     RenderLimit.spend(seqSeqField.map(_.size.toLong).sum * CostOfCell)
     ParseResult(schemaClasses, seqSeqField)
   }
+
+  private def fieldsOf(content: String): Seq[Seq[String]] =
+    content.splitLinesSeq().filter(_.isNotNullOrEmpty).filterNot(_.startsWith("#"))
+      .map(_.splitTabsSeq().filter(_.isNotNullOrEmpty)).filter(_.nonEmpty)
 
   val mapPair: Map[String, String] = Seq(
     "birthDate" -> "deathDate",
@@ -81,6 +84,11 @@ object InterpreterSchema extends TraitInterpreter {
     "contentLocation" -> "locationCreated",
   ).toMap
   private val imageKeys = Set("image", "logo")
+  private def imagesAmong(seqSeqField: Seq[Seq[String]]): Seq[String] =
+    seqSeqField.collect { case key +: values if imageKeys.contains(key) => values }.flatten
+
+  /** The pictures named by a block with this content, the lines under its `#!Schema`, as they are written. */
+  def imagesOf(content: String): Seq[String] = imagesAmong(fieldsOf(content))
   private val urlKeys = Set("url", "codeRepository", "sameAs")
   // locationCreated starts with Location rather than ending with it, so until 2026-12-20 it was a
   // plain link: a work's places had a map where it was set and none where it was shot.
@@ -155,6 +163,10 @@ object InterpreterSchema extends TraitInterpreter {
     case _ => None
   }
   private def isAttachmentMacroValue(v: String): Boolean = attachmentMacroArgument(v).isDefined
+  /** The addresses of the pictures among these that are on another server, as a block's `src` has them. */
+  def pictureUrls(images: Seq[String]): Seq[String] =
+    images.filterNot(isAttachmentMacroValue).map(normalizeUrlValue(_, None)).filter(_.matches("^https?://.*"))
+
   // The JSON-LD and an image's src get the address a browser asks for, letters outside ASCII
   // escaped: a reader may write it either way (AhaMarkLink, which draws the link the same way).
   private def normalizeUrlValue(v: String, baseUrl: Option[String]): String =
@@ -301,6 +313,10 @@ object InterpreterSchema extends TraitInterpreter {
     val propertiesUsed: Set[String] = parseResult.seqSeqField.flatMap(_.headOption).toSet
     // Asked only of a Rating block: every other block of every page would ask for nothing.
     lazy val canRate: Boolean = wikiContext.withConnection { implicit connection => logics.wikis.PageRating.canRate(wikiContext.name) }
+    // Asked only by a block with a picture, for the same reason.
+    lazy val pictureSizes: Map[String, logics.PictureFile.Size] = wikiContext.withConnection { implicit connection =>
+      models.tables.PictureSize.select(pictureUrls(imagesAmong(parseResult.seqSeqField)))
+    }
 
     val dl =
       <dl vocab="https://schema.org/" typeof={parseResult.typeofValue}>
@@ -350,7 +366,12 @@ object InterpreterSchema extends TraitInterpreter {
                           val className = if (imageKeys.contains(key)) "schemaFieldValue schemaFieldImage schemaFieldAttachment" else "schemaFieldValue schemaFieldAttachment"
                           <dd class={className} property={property}>{renderAttachmentMacro(v)}</dd>
                         case v if imageKeys.contains(key) =>
-                          <dd class="schemaFieldValue schemaFieldImage" property={property}><img src={normalizeUrlValue(v, baseUrl)} alt={s"${wikiContext.name} $key"}></img></dd>
+                          // With its size, when that is known, the browser keeps the picture's place until it
+                          // comes. Until 2026-12-27 none had one, and what is under a film's poster went down
+                          // some 360px when it did.
+                          val src = normalizeUrlValue(v, baseUrl)
+                          val size = pictureSizes.get(src)
+                          <dd class="schemaFieldValue schemaFieldImage" property={property}><img src={src} width={size.map(s => scala.xml.Text(s.width.toString))} height={size.map(s => scala.xml.Text(s.height.toString))} alt={s"${wikiContext.name} $key"}></img></dd>
                         case v if urlKeys.contains(key) =>
                           <dd class="schemaFieldValue" property={property}>{mapAndWrapLink(normalizeUrlValue(v, baseUrl), pageNameSet)}</dd>
                         // A page's own rating: a number, and for a reader who may edit the page something to press.

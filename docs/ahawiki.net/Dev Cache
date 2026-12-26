@@ -10,6 +10,7 @@ AhaWikiCacheMemoryApiLinks	인-메모리	ConcurrentHashMap	10분 주기 초기�
 AhaWikiCacheMemoryPermission	인-메모리	ConcurrentHashMap	`AccessDecisionMaxAge` 지나면 다시 읽음	사이트별 권한 목록
 AhaWikiCacheMemorySiteAdmin	인-메모리	ConcurrentHashMap	`AccessDecisionMaxAge` 지나면 다시 읽음	사이트별 관리자 목록
 CacheCrawler	DB 캐시	MySQL	180일 TTL	외부 URL 메타데이터
+PictureSize	DB 캐시	MySQL	지우지 않음, 쪽이 계산될 때 30일 지난 것을 다시 물음	`#!Schema` 그림의 크기
 InterpreterVim	파일 캐시	cache/Vim/	한 달에 한 번, 1년 넘게 안 그린 항목 삭제	Vim 문법 강조 결과
 ]]]
 
@@ -189,6 +190,26 @@ Expired	`TtlDays` 초과 (180일)	삭제 대상
 
 하지 않은 것 셋. 실패한 주소를 기억하는 것(죽은 링크는 볼 때마다 다시 긁는다). miss 응답의 설명을 저장할 때와 같은 길이로 자르는 것. 이 API 를 로그인한 사람에게만 여는 것 — 로그인하지 않은 독자의 링크 미리보기가 사라지므로 소유자가 정할 일이다.
 
+== PictureSize
+
+`app/services/ServicePictureSize.scala`, `app/models/tables/PictureSize.scala`
+
+`#!Schema` 블록의 그림(`image`, `logo`)이 얼마나 큰지 담아 둡니다. 쪽이 그림의 자리를 미리 비우는 데 씁니다 — 왜 필요한지와 택하지 않은 길은 [Dev Page] «글은 스크립트를 기다리지 않는다».
+
+ * '''한 행이 그림 주소 하나다.''' 쪽을 계산할 때(저장할 때, 그리고 계산한 지 하루가 넘은 쪽을 볼 때) 그 쪽의 그림 주소를 넣는다. `dateAsked` 가 비어 있으면 아직 묻지 않은 것이다.
+ * '''쪽 하나에서 스무 개까지만 본다.''' 그림을 몇 개 적을지는 쓰는 사람 마음이고, 미리보기는 누가 보낸 글이든 그린다. 하나하나가 남의 서버에 보내는 요청이라 한도를 두었다. 2026-12-27 에 그림이 가장 많은 쪽이 넷이었다.
+ * '''묻는 일은 쪽과 떨어져 5분마다 한다''' — 4초에 하나, 한 번에 100개까지. 천천히 묻는 까닭은 그림이 거의 다 위키미디어의 것이고, 1초에 네 개를 묻자 서른 개쯤에서 429(너무 잦다)로 답했기 때문이다(2026-12-27). 429 를 받으면 그 회는 거기서 그만둔다.
+ * '''파일의 앞 256KB 에서 크기를 읽는다'''(`logics.PictureFile`). PNG, JPEG, GIF, WebP, SVG 를 안다. SVG 는 뿌리 요소의 `width`·`height` 만 보고, `viewBox` 만 있는 것은 크기를 말하지 않은 것으로 친다.
+ * '''무엇이라고 답하든 물은 것으로 적는다.''' 답하지 않는 서버 하나가 나머지를 막지 않게. 크기를 아는 그림은 30일, 모르는 그림은 하루가 지난 뒤 '''그 그림이 있는 쪽이 다시 계산될 때''' 다시 묻는다. 같은 주소에 더 작은 그림이 올라오면 옛 폭으로 늘려 그리게 되므로 다시 묻고, 시각만 보고 스스로 다시 묻지는 않으므로 어느 쪽에도 없는 주소를 끝없이 묻지 않는다. 다시 물었는데 답이 없으면 알던 크기를 그대로 둔다.
+ * '''주소는 `Crawler.headOf` 로만 가져온다''' — 위 «가져오지 않는 주소» 의 검사를 걸음마다 거친다.
+ * '''그림의 서버에 가는 것은 그림 주소뿐이다.''' 어느 쪽에 있는 그림인지는 보내지 않는다. 읽을 수 있는 사람이 정해진 쪽의 그림도 묻는데, 그 쪽을 여는 브라우저가 늘 보내던 요청과 같은 것이다.
+ * '''첨부(`[[Attachment(…)]]`)는 묻지 않는다.''' 전처럼 그림이 온 뒤에 자리가 생긴다. 2026-12-27 에 두 위키를 통틀어 일곱 쪽이 그렇게 쓰고 있었다.
+ * 로그에 그림마다 `PictureSize` 로 시작하는 한 줄이 남는다 — 주소와 크기, 또는 `does not say`, 또는 예외.
+ * 처음 채울 주소는 evolution 76 이 이미 계산된 쪽들에서 넣는다. 그날 640여 개라, 4초에 하나씩 한 시간 반쯤 걸린다.
+ * '''되돌리기''': `76.sql` 이 없는 릴리스는 이 표가 생긴 DB 로는 뜨지 않는다. 옛 릴리스로 돌아가려면 `play_evolutions` 에서 76 의 행을 지우고 표를 없앤다. 표를 없애도 잃는 것은 다시 물으면 되는 크기뿐이다.
+
+검사는 `ServicePictureSizeSpec`(무엇을 언제 묻는지, 블록이 어떻게 그려지는지), `PictureFileSpec`(파일의 앞부분에서 크기 읽기), `CrawlerUrlSafetySpec` 입니다.
+
 == InterpreterVim
 
 `app/logics/wikis/interpreters/InterpreterVim.scala`
@@ -242,6 +263,7 @@ ApiLinksCacheClear	10분	10분	링크 캐시 전체 삭제
 ahaWikiCacheMemoryApiLinks	0	5분	이 인스턴스의 링크 캐시 현황을 Redis 스냅샷에 기록
 CacheFileCleanup	1시간	1일	Vim 파일 캐시 정리 — 지난 정리가 한 달 전일 때만 실제로 돈다
 CrawlerCacheCleanup	10초	12시간	만료된 크롤러 캐시 DB 삭제
+PictureSize	1분	5분	크기를 묻지 않은 `#!Schema` 그림을 묻는다 — 4초에 하나, 한 번에 100개까지
 deleteExpired	10~30분 랜덤	10~30분 랜덤	로그 테이블 만료 행 삭제 — 기간은 ["Dev Database"] 참조
 Calculate	20초~1분 랜덤	1분~1시간 랜덤	사이트 하나를 골라 `PageMeta` 행이 없는 페이지 최대 10개를 계산. 이미 계산된 페이지는 다시 돌리지 않는다(그 분기는 `if(false)` 로 꺼져 있다)
 ]]]

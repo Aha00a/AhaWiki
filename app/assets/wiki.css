@@ -707,6 +707,9 @@
   min-width: 230px;
   max-width: 100%;
 }
+.AhaWiki .wikiContent div.InterpreterSchema .schemaFieldImage img {
+  height: auto;
+}
 @media screen {
   html.theme-ahawiki-dark .AhaWiki .wikiContent div.InterpreterSchema .schemaFieldImage img {
     background-color: var(--color-picture-bg);
@@ -1728,6 +1731,9 @@
 .AhaWiki .paperContent .page .pageContent div.InterpreterSchema img {
   min-width: 230px;
   max-width: 100%;
+}
+.AhaWiki .paperContent .page .pageContent div.InterpreterSchema .schemaFieldImage img {
+  height: auto;
 }
 @media screen {
   html.theme-ahawiki-dark .AhaWiki .paperContent .page .pageContent div.InterpreterSchema .schemaFieldImage img {

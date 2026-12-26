@@ -10,6 +10,7 @@ import com.aha00a.commons.utils.StopWatch
 import logics.AhaWikiCache
 import logics.ApplicationConf
 import logics.wikis.RenderLimit.LimitedPattern
+import logics.wikis.interpreters.InterpreterSchema
 import logics.wikis.interpreters.Interpreters
 import logics.wikis.macros.MacroAttachment
 import models.HighScoredTerm
@@ -22,6 +23,7 @@ import models.tables.Page
 import models.tables.CalculatedSchemaOrg
 import models.tables.Attachment
 import models.tables.PageMeta
+import models.tables.PictureSize
 import play.api.Logger
 import play.api.db.Database
 
@@ -82,23 +84,9 @@ object PageLogic {
     }
   }
 
-  private def extractSchemaImage(content: String): Option[String] = {
-    regexSchemaBlock
-      .findAllMatchIn(content)
-      .flatMap { schemaBlock =>
-        schemaBlock.group(1)
-          .splitLinesSeq()
-          .flatMap { line =>
-            line.splitTabsSeq() match {
-              case Seq(key, values @ _*) if key == "image" || key == "logo" => values.map(_.trim).find(_.nonEmpty)
-              case _ => None
-            }
-          }
-          .headOption
-      }
-      .toSeq
-      .headOption
-  }
+  /** The pictures the page's `#!Schema` blocks name, as they are written there. */
+  private[wikis] def extractSchemaImages(content: String): Seq[String] =
+    regexSchemaBlock.findAllMatchIn(content).flatMap(block => InterpreterSchema.imagesOf(block.group(1))).map(_.trim).filter(_.nonEmpty).toSeq
 
   // A page's markup as the renderer reads it (ExtractConvertInjectBackQuote.markupOnly). The image
   // macros are looked for in this rather than in the raw text, because a [[Image(...)]] written in
@@ -125,7 +113,7 @@ object PageLogic {
 
   private def extractRepresentativeImage(content: String, pageName: String)(implicit connection: Connection, site: models.tables.Site, wikiContext: ContextWikiPage): Option[String] = Interpreters.limited {
     lazy val markup = markupOnly(content)
-    extractSchemaImage(content).map(normalizeImageValue(_, pageName))
+    extractSchemaImages(content).headOption.map(normalizeImageValue(_, pageName))
       .orElse(extractAttachmentImage(pageName))
       .orElse(extractMacroImage(markup))
       .orElse(extractMacroAttachmentKey(markup).map(MacroAttachment.toAttachmentUri(_, site.seq, pageName)))
@@ -357,6 +345,9 @@ object PageLogic {
         val seqSchemaOrg: Seq[CalculatedSchemaOrg] = Interpreters.toSeqSchemaOrg(pageContent)
         CalculatedSchemaOrg.delete(name)
         CalculatedSchemaOrg.insert(seqSchemaOrg)
+
+        // To be asked how large they are, so that the page keeps their places (ServicePictureSize).
+        PictureSize.want(Interpreters.limited(InterpreterSchema.pictureUrls(extractSchemaImages(page.content)))(_ => Seq.empty), LocalDateTime.now())
       }
     }
   }

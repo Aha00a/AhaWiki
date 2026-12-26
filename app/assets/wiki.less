@@ -560,6 +560,11 @@
 			// (.whenALogo() in _mixins.less). Not every picture, or each poster would come out framed.
 			// Under `@media screen` as every dark token is: a page prints on white.
 			.schemaFieldImage img {
+				// The page says how large the picture is where the wiki knows (InterpreterSchema), and
+				// the browser keeps that place until it comes. The width is the picture's own, as it is
+				// without being said; the height goes by the width it is given here.
+				height: auto;
+
 				@media screen {
 					html.theme-ahawiki-dark & {
 						background-color: var(--color-picture-bg);

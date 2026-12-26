@@ -38,7 +38,8 @@ class ApplicationLifecycleHook @Inject()(
   ahaWikiCacheMemoryApiLinks: AhaWikiCacheMemoryApiLinks,
   wsClient: WSClient,
   executionContext: ExecutionContext,
-  cacheFileCleanupService: CacheFileCleanupService
+  cacheFileCleanupService: CacheFileCleanupService,
+  servicePictureSize: ServicePictureSize,
 ) extends Logging {
   private val schedulerExecutionContext: ExecutionContext =
     actorSystem.dispatchers.lookup("ahawiki-scheduler-dispatcher")
@@ -129,6 +130,13 @@ class ApplicationLifecycleHook @Inject()(
     database.withConnection { implicit connection =>
       models.tables.CacheCrawler.deleteExpired()
     }
+  })
+
+  // How large the pictures of `#!Schema` blocks are, the ones not known yet. A picture on a page
+  // just saved is known within these minutes, and what it was to its page until then is what every
+  // picture was before: a box that gets its height when the picture comes.
+  scheduleWithDynamicDelay("PictureSize", 1.minute, () => 5.minutes, () => {
+    servicePictureSize.askForMissing()
   })
 
   logger.info("OnApplicationStarted")

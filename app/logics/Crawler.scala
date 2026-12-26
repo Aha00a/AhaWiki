@@ -1,5 +1,6 @@
 package logics
 
+import org.jsoup.Connection
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import com.aha00a.commons.Implicits._
@@ -53,8 +54,17 @@ object Crawler {
     new Crawler(fetch(url, CrawlerUrlSafety.validateResolved))
   }
 
+  /** The first `maxBytes` of the file at `url`, of any kind, or all of a shorter one. */
+  def headOf(url: String, maxBytes: Int): Array[Byte] = fetchHead(url, maxBytes, CrawlerUrlSafety.validateResolved)
+
+  private[logics] def fetch(url: String, validate: String => Either[String, Unit]): Document =
+    answer(url, validate, _.maxBodySize(1024 * 1024)).parse()
+
+  private[logics] def fetchHead(url: String, maxBytes: Int, validate: String => Either[String, Unit]): Array[Byte] =
+    answer(url, validate, _.maxBodySize(maxBytes).ignoreContentType(true)).bodyAsBytes()
+
   /**
-   * The document at `url`, with every hop on the way to it checked.
+   * What `url` answers, with every hop on the way to it checked.
    *
    * Jsoup would follow redirects by itself, and then only the first URL is ever checked: a public
    * page that answers "see http://127.0.0.1/" gets the crawler inside all the same. So Jsoup is
@@ -67,19 +77,18 @@ object Crawler {
    * ever passes CrawlerUrlSafety.validateResolved. A refusal is an IOException with the reason,
    * which the endpoint answers as its error like any other failed fetch.
    */
-  private[logics] def fetch(url: String, validate: String => Either[String, Unit]): Document = {
-    @tailrec def hop(url: String, cookies: Map[String, String], redirectsLeft: Int): Document = {
+  private def answer(url: String, validate: String => Either[String, Unit], ask: Connection => Connection): Connection.Response = {
+    @tailrec def hop(url: String, cookies: Map[String, String], redirectsLeft: Int): Connection.Response = {
       validate(url).left.foreach(reason => throw new IOException(reason))
-      val response = Jsoup.connect(url)
+      val response = ask(Jsoup.connect(url))
         .userAgent("crawler.aha00a.com")
         .timeout(5000)
-        .maxBodySize(1024 * 1024)
         .followRedirects(false)
         .cookies(cookies.asJava)
         .execute()
       val location = Option(response.header("Location")).filter(_ => response.statusCode() / 100 == 3)
       location match {
-        case None => response.parse()
+        case None => response
         case Some(_) if redirectsLeft <= 0 => throw new IOException("Too many redirects")
         case Some(to) => hop(new URL(new URL(url), to).toExternalForm, cookies ++ response.cookies().asScala, redirectsLeft - 1)
       }

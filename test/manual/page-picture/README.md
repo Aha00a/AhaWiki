@@ -4,7 +4,8 @@ Draws the picture a page's `#!Schema` block names (`image`, `logo`) in the three
 it, with the real stylesheets and scripts: the block itself, the card of a link to the page
 (`AhaWiki.PageView.js`) and the page's dot in the Adjacent Pages graph
 (`AhaWiki.AdjacentPagesGraph.js`). It draws each in the light theme and in the dark one, and reads
-what is behind the picture -- the graph's off its canvas.
+what is behind the picture -- the graph's off its canvas. And it draws a film's whole page twice over,
+before its pictures have come and after, and measures what moved.
 
 What is checked:
 
@@ -25,6 +26,15 @@ What is checked:
  * **The graph shows a logo whose file says no size as it shows one that does.** The two are one
    drawing, `dark-letters.svg` with a width and a height and `dark-letters-no-size.svg` with a
    `viewBox` only, and the letters have to begin equally far from the middle.
+ * **A picture whose size the page says has its place before it comes.** `film.html` is what the server
+   draws for a page with a `Movie` block, a poster and a logo in it, and a `Rating` block under that;
+   `ServicePictureSizeSpec` keeps it so, having had this directory's `poster.png` and
+   `dark-letters.svg` asked how large they are. It is drawn in a frame 1100px wide in the light theme
+   and in one 360px wide in the dark, far enough down that the browser leaves the pictures for later,
+   and every title, name, value, box, paragraph and Edit button is where it was once they have come.
+ * **It is as large as one whose size nobody knew**, and in its own shape.
+ * **What is under one of no known size goes down when it comes, and takes its Edit button along.** The
+   same page with the sizes taken out, which is what a page is until its pictures have been asked.
 
 It exists because until 2026-12-26 the letters of macOS's, GitHub's, Node.js's and some thirty more
 pages' logos could not be seen in the dark theme, on the pages themselves, in the cards or in the
@@ -39,6 +49,11 @@ blank. It told the canvas which part of the picture to draw, in the picture's ow
 file has none; Chrome measured the part in the canvas's. The wiki page MacroAdjacentPages has the
 rest, «점의 그림».
 
+The film's page came on 2026-12-27. Until then no picture said how large it is, and on some 630 pages
+everything under a poster went down 340 to 370px when it came, while the Edit button of the box under
+it stayed up there until the page was scrolled. The wiki page Dev Page has how, and what was not
+chosen, «글은 스크립트를 기다리지 않는다».
+
 ## Running it
 
 `npm run harnesses page-picture`, or serve the repository root (`python -m http.server 9998`) and
@@ -47,22 +62,33 @@ open <http://localhost:9998/test/manual/page-picture/>. It ends in `PASS — N c
 
 ## Trusting it
 
-`?from=` takes the three stylesheets and the graph's script from another directory. With the ones
-from before the change:
+`?from=` takes the three stylesheets, the graph's script and `js.js` from another directory. With the
+ones from before the first change:
 
 ```bash
 mkdir test/manual/page-picture/_old
-for f in app/assets/less.css app/assets/wiki.css app/assets/adjacent.css public/js/AhaWiki.AdjacentPagesGraph.js; do
+for f in app/assets/less.css app/assets/wiki.css app/assets/adjacent.css public/js/AhaWiki.AdjacentPagesGraph.js public/js/js.js; do
   git show ee8512c9:$f > test/manual/page-picture/_old/$(basename $f)
 done
 node scripts/harnesses.mjs "page-picture?from=_old/"
 ```
 
-it says `FAIL — 8 of 13`: every check of the dark theme but the poster's and the missing picture's,
-the logo without a size, and a whole logo in the graph and in the card. With the files of `231fc653`
-only the last three, and with those of `69013841` only the last two. Delete the directory afterwards.
+it says `FAIL — 11 of 21`: every check of the dark theme but the poster's and the missing picture's,
+the logo without a size, a whole logo in the graph and in the card, and three of the film's page: at
+either width the poster comes out squeezed to the height the page says, and at 1100px the Rating
+box's Edit button is left 321px above its box. With the files of `231fc653` it is 6, without the dark
+theme's; with those of `69013841` 5, the logo without a size drawn right as well; and with those of
+`ae25d55d` only the film's 3. Delete the directory afterwards.
+
+That nothing moves is not among them, because the sizes are in `film.html` and no old file takes them
+out: the last check, of the same page without them, is what says that the measuring sees a page move.
+
+The frame is `test/manual/lib/framed-page.js`.
 
 ## What it cannot see
+
+Whether the server knows the size of a real page's pictures: a log line `PictureSize` for each it has
+asked, wiki page Dev Cache.
 
 Paper. The dark theme's tokens are under `@media screen`, so a page printed from it prints its
 pictures on white, and nothing here prints. And whether a logo looks right on the ground: the
