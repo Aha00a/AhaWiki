@@ -11,7 +11,7 @@ opens them all. In the preview, which is drawn again on every edit:
  * what the cursor opened and what the reader folded or opened stay so when the preview is drawn
    again, until the heading is written the other way -- `==` where it was `==>`, or back -- and is
    then drawn as written;
- * no Edit or Copy button: pressing one would leave the edit;
+ * no Edit or Copy button: pressing one would leave the edit; nor room for one at a heading's end;
  * in a partial edit the preview follows the line the cursor is on, counted from 1 as the preview
    counts the section it was sent.
 

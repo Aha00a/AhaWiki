@@ -160,11 +160,14 @@ async function check() {
     // What AhaWiki.PageView.js does on every page. The filter widget finishes setting up after the
     // call returns, and a sort asked for before then is applied without a sortEnd to wait on.
     const ready = $('.tablesorter').get().map(table => new Promise(resolve => $(table).one('filterInit', resolve)));
-    // The server draws a row in the filter row's place (TablesorterMarkup), which setting a table
-    // up takes away as the widget puts its own in: nothing under a table moves. ?unescaped has no
-    // AhaWiki.Tablesorter.js, so it does the same here by hand, without the file.
-    // ?noplaceholder takes the server's row away first, as a page was until 2026-12-21, to see the first check fail.
+    // Setting a table up moves none of its cells and makes none larger. The server draws a row in
+    // the filter row's place (TablesorterMarkup), which goes as the widget puts its own in, and a
+    // heading has the sort arrows' room before it has the arrows (_wiki_table.less). ?unescaped has
+    // no AhaWiki.Tablesorter.js, so it does the same here by hand, without the file.
+    // To see the first check fail: ?noplaceholder takes the server's row away first, as a page was
+    // until 2026-12-21, and ?lateroom the arrows' room, as one was until 2026-12-27.
     if (new URLSearchParams(location.search).has('noplaceholder')) $('tr.filterRowPlaceholder').remove();
+    if (new URLSearchParams(location.search).has('lateroom')) $('<style>.AhaWiki .tablesorter > thead > tr > th:not(.tablesorter-header) { padding: var(--table-cell-padding, 10px 12px); }</style>').appendTo('head');
     // ?onebody puts the grouped table's headings and works into one body, as a #!Query table had
     // them until 2026-12-26, to see the checks of the groups fail.
     if (new URLSearchParams(location.search).has('onebody')) {
@@ -172,12 +175,13 @@ async function check() {
         first.classList.remove('tablesorter-infoOnly');
         for (const body of rest) { first.append(...body.rows); body.remove(); }
     }
-    const bodyTops = () => $('.tablesorter').get().map(table => table.tBodies[0].getBoundingClientRect().top);
-    const before = bodyTops();
+    const cellBoxes = () => $('.tablesorter').get().map(table => [...table.rows].filter(row => !row.matches('.tablesorter-filter-row'))
+        .flatMap(row => [...row.cells]).map(cell => { const { left, top, width, height } = cell.getBoundingClientRect(); return [left, top, width, height].map(Math.round).join(); }));
+    const before = cellBoxes();
     if (window.AhaWiki && window.AhaWiki.Tablesorter) window.AhaWiki.Tablesorter.setUp($('.tablesorter'));
     else $('.tablesorter').children('thead').children('tr.filterRowPlaceholder').remove().end().end().tablesorter({ widgets: ['filter'] });
-    const after = bodyTops();
-    expect('setting the tables up moves nothing under their headings', after.map((top, i) => Math.round((top - before[i]) * 100) / 100), before.map(() => 0));
+    const after = cellBoxes();
+    expect('setting the tables up moves none of their cells and makes none larger (how many, table by table)', after.map((boxes, i) => boxes.filter((box, j) => box !== before[i][j]).length), before.map(() => 0));
     expect('each table has one filter row, the widget\'s', $('.tablesorter').get().map(table => [table.querySelectorAll('.tablesorter-filter-row').length, table.querySelectorAll('.filterRowPlaceholder').length]), $('.tablesorter').get().map(() => [1, 0]));
     await Promise.all(ready);
 

@@ -265,9 +265,21 @@
 }
 
 .tablesorter {
+	// The sort arrows' room, in the headings as the server writes them. The arrows come with
+	// .tablesorter-header, which the page's scripts add when they set the table up, and that is
+	// after the page has been drawn. Until 2026-12-27 their room came with them: each column grew
+	// 18px wider under the reader's eyes, and in a phone's width, where a wide table has its columns
+	// at their narrowest, cells of two lines became one and every row below moved up.
+	> thead > tr:not(.tablesorter-filter-row) > th {
+		padding-right: 30px;
+
+		@media print {
+			padding-right: 0;
+		}
+	}
+
 	.tablesorter-header {
 		position: relative;
-		padding-right: 30px;
 		cursor: pointer;
 
 		// A column not sorted shows both ways, faint; a sorted one only its way, in the link's
@@ -342,7 +354,6 @@
 		display: none;
 	}
 	.tablesorter .tablesorter-header {
-		padding-right: 0;
 		cursor: default;
 		&::before,
 		&::after {

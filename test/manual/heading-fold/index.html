@@ -173,6 +173,7 @@ async function redraw(transform) {
     check('preview: the folded heading points right, an open one down', arrow(pane(), 'Folded') === 'right' && arrow(pane(), 'Open') === 'down',
         arrow(pane(), 'Folded') + ' / ' + arrow(pane(), 'Open'));
     check('preview: no Edit or Copy button, which would leave the edit', pane().querySelectorAll('.InterpreterRenderEditLink, .InterpreterRenderCopyButton').length === 0);
+    check('preview: and no room kept for one at a heading\'s end, as a page keeps it until the button is there', Array.from(pane().querySelectorAll('.InterpreterRenderContent > :is(h1, h2, h3, h4, h5, h6)')).every((h) => parseFloat(getComputedStyle(h).paddingRight) < 15));
 
     await cursorTo(6);
     check('preview: the cursor in a folded section\'s text opens it, and not the ===> below',

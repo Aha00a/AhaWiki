@@ -1414,6 +1414,24 @@
 	// left), which it measures. The selectors name the wrapper so that they outweigh the page's
 	// own `a` and `a:visited` colours, which the inline styles used to.
 	.InterpreterRenderMetaWrapper {
+		// What is to get its Edit button, and what its fold button, when it is a heading. The page's
+		// scripts put them in once the page has been drawn, so each rule below that makes room for
+		// a button in a heading makes it for these too, from the start. Until 2026-12-27 the room
+		// came with the button: a section's title moved 20 to 32px to the right as the reader looked
+		// at it, and in a phone's width one title in forty took a line more, which moved all that is
+		// under it. These say what js.js and AhaWiki.Fold.js ask before they put one in: neither goes
+		// into a slide deck or an example, Edit not into the editor's preview, a fold not into a
+		// Paper; and a fold goes into a #!Schema box's title too. The two are one selector here and
+		// one condition there because the room has to be there before the scripts are.
+		// test/manual/phone-layout/ draws a page without its scripts, then with them, and compares.
+		@toGetEdit: ~"[data-edit-link] > .InterpreterRenderContent > :first-child:not(:has(> a.InterpreterRenderEditLink), .slideDeck *, .previewPane *, [data-render-inert] *)";
+		@toGetFold: ~":is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *)";
+		// The Edit button's height, and on a phone, where it is its icon alone, its width and how far
+		// it stands from the title's end: said to the button and to what keeps its place.
+		@editHeight: 20px;
+		@editIconWidth: 24px;
+		@editIconGap: 8px;
+
 		a.InterpreterRenderEditLink, .InterpreterRenderCopyButton, .InterpreterRenderFoldToggle {
 			display: inline-flex;
 			align-items: center;
@@ -1446,7 +1464,7 @@
 
 		a.InterpreterRenderEditLink {
 			width: 50px;
-			height: 20px;
+			height: @editHeight;
 		}
 
 		.InterpreterRenderCopyButton {
@@ -1463,7 +1481,8 @@
 		// it, which on a phone was most titles.
 		// Screen only, here and for the fold button's room below: print has no buttons.
 		@media screen {
-			:is(h1, h2, h3, h4, h5, h6):has(> a.InterpreterRenderEditLink) {
+			:is(h1, h2, h3, h4, h5, h6):has(> a.InterpreterRenderEditLink),
+			&@{toGetEdit}:is(h1, h2, h3, h4, h5, h6) {
 				padding-right: 64px;
 			}
 		}
@@ -1480,17 +1499,28 @@
 		// title still had to stop short of it, and a month page's «2026-11-09 Mon» did not fit.
 		@media @widthTablet {
 			a.InterpreterRenderEditLink, .InterpreterRenderCopyButton {
-				width: 24px;
+				width: @editIconWidth;
 			}
 			.InterpreterRenderEditLinkText, .InterpreterRenderCopyButtonText {
 				display: none;
 			}
-			:is(h1, h2, h3, h4, h5, h6):has(> a.InterpreterRenderEditLink) {
+			:is(h1, h2, h3, h4, h5, h6):has(> a.InterpreterRenderEditLink),
+			&@{toGetEdit}:is(h1, h2, h3, h4, h5, h6) {
 				padding-right: 5px;
 			}
 			:is(h1, h2, h3, h4, h5, h6) > a.InterpreterRenderEditLink {
 				position: static;
-				margin-left: 8px;
+				margin-left: @editIconGap;
+			}
+			// As large as the button, where it is going to be.
+			&@{toGetEdit}:is(h1, h2, h3, h4, h5, h6)::after {
+				content: "";
+				display: inline-block;
+				width: @editIconWidth;
+				height: @editHeight;
+				margin-left: @editIconGap;
+				border: 1px solid transparent;
+				vertical-align: middle;
 			}
 		}
 
@@ -1525,11 +1555,20 @@
 			}
 		}
 		@media screen {
-			:is(h1, h2, h3):has(> .InterpreterRenderFoldToggle) {
+			:is(h1, h2, h3):has(> .InterpreterRenderFoldToggle),
+			@{toGetFold}:is(h2, h3) {
 				padding-left: calc(5px + 12px + .625em);
 			}
-			:is(h4, h5, h6):has(> .InterpreterRenderFoldToggle) {
+			:is(h4, h5, h6):has(> .InterpreterRenderFoldToggle),
+			@{toGetFold}:is(h4, h5, h6) {
 				padding-left: calc(3px + 12px + .625em);
+			}
+			// The button takes no width of the line -- its margin is as wide as it is -- but it stands
+			// before the title: the space InterpreterSchema writes there is drawn after it, and is not
+			// at the start of a line. So something of no width stands there until it comes.
+			@{toGetFold}:is(h2, h3, h4, h5, h6)::before {
+				content: "";
+				display: inline-block;
 			}
 		}
 	}

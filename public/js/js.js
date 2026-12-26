@@ -155,7 +155,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // The heading a section's Edit button goes into, when the block is a heading: the button
         // follows its title on a phone instead of lying over the title's end (wiki.less). Only
         // a heading that is the block itself -- a #!Schema box's class title is a heading inside
-        // a block, and the button belongs to the box.
+        // a block, and the button belongs to the box. The stylesheet asks the same (wiki.less,
+        // @toGetEdit), to keep the button's room in the heading until the button is there.
         var ownHeading = content.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6');
         // The block's own code: in it, but not in a block of its own inside it, which has its own
         // Copy button. A block whose HTML leaves a <table> open has the blocks after it put inside

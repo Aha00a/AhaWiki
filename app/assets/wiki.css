@@ -3316,9 +3316,16 @@
   top: calc(var(--sticky-offset, 0px) + var(--sticky-top, 0px) - 3px);
   box-shadow: inset 0 1px var(--color-table-border), inset 0 -1px var(--color-table-border);
 }
+.AhaWiki .tablesorter > thead > tr:not(.tablesorter-filter-row) > th {
+  padding-right: 30px;
+}
+@media print {
+  .AhaWiki .tablesorter > thead > tr:not(.tablesorter-filter-row) > th {
+    padding-right: 0;
+  }
+}
 .AhaWiki .tablesorter .tablesorter-header {
   position: relative;
-  padding-right: 30px;
   cursor: pointer;
 }
 .AhaWiki .tablesorter .tablesorter-header::before,
@@ -3380,7 +3387,6 @@
     display: none;
   }
   .AhaWiki .tablesorter .tablesorter-header {
-    padding-right: 0;
     cursor: default;
   }
   .AhaWiki .tablesorter .tablesorter-header::before,
@@ -3459,7 +3465,8 @@
   cursor: pointer;
 }
 @media screen {
-  .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3, h4, h5, h6):has(> a.InterpreterRenderEditLink) {
+  .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3, h4, h5, h6):has(> a.InterpreterRenderEditLink),
+  .AhaWiki .InterpreterRenderMetaWrapper[data-edit-link] > .InterpreterRenderContent > :first-child:not(:has(> a.InterpreterRenderEditLink), .slideDeck *, .previewPane *, [data-render-inert] *):is(h1, h2, h3, h4, h5, h6) {
     padding-right: 64px;
   }
 }
@@ -3477,12 +3484,22 @@
   .AhaWiki .InterpreterRenderMetaWrapper .InterpreterRenderCopyButtonText {
     display: none;
   }
-  .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3, h4, h5, h6):has(> a.InterpreterRenderEditLink) {
+  .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3, h4, h5, h6):has(> a.InterpreterRenderEditLink),
+  .AhaWiki .InterpreterRenderMetaWrapper[data-edit-link] > .InterpreterRenderContent > :first-child:not(:has(> a.InterpreterRenderEditLink), .slideDeck *, .previewPane *, [data-render-inert] *):is(h1, h2, h3, h4, h5, h6) {
     padding-right: 5px;
   }
   .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3, h4, h5, h6) > a.InterpreterRenderEditLink {
     position: static;
     margin-left: 8px;
+  }
+  .AhaWiki .InterpreterRenderMetaWrapper[data-edit-link] > .InterpreterRenderContent > :first-child:not(:has(> a.InterpreterRenderEditLink), .slideDeck *, .previewPane *, [data-render-inert] *):is(h1, h2, h3, h4, h5, h6)::after {
+    content: "";
+    display: inline-block;
+    width: 24px;
+    height: 20px;
+    margin-left: 8px;
+    border: 1px solid transparent;
+    vertical-align: middle;
   }
 }
 .AhaWiki .InterpreterRenderMetaWrapper .InterpreterRenderFoldToggle {
@@ -3508,11 +3525,17 @@
   }
 }
 @media screen {
-  .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3):has(> .InterpreterRenderFoldToggle) {
+  .AhaWiki .InterpreterRenderMetaWrapper :is(h1, h2, h3):has(> .InterpreterRenderFoldToggle),
+  .AhaWiki .InterpreterRenderMetaWrapper :is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h2, h3) {
     padding-left: calc(5px + 12px + 0.625em);
   }
-  .AhaWiki .InterpreterRenderMetaWrapper :is(h4, h5, h6):has(> .InterpreterRenderFoldToggle) {
+  .AhaWiki .InterpreterRenderMetaWrapper :is(h4, h5, h6):has(> .InterpreterRenderFoldToggle),
+  .AhaWiki .InterpreterRenderMetaWrapper :is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h4, h5, h6) {
     padding-left: calc(3px + 12px + 0.625em);
+  }
+  .AhaWiki .InterpreterRenderMetaWrapper :is(.InterpreterRenderContent > :first-child, .InterpreterRenderContent .InterpreterSchema > dl > .schemaClassTitle):not(:has(> .InterpreterRenderFoldToggle), .slideDeck *, .paperContent *, [data-render-inert] *):is(h2, h3, h4, h5, h6)::before {
+    content: "";
+    display: inline-block;
   }
 }
 @media print {

@@ -96,15 +96,39 @@ const pageTop = (w) => '<div role="main" class="wikiContent"><div class="limitWi
     + '<p>The page begins.</p>'
     + '</div></div>';
 
-// What a wiki page loads that AhaWiki.PageView.js uses, in the page's order; it is told the page is
-// an old revision, which is how it leaves its socket alone. The words the scripts show are
-// FrameText's `js.` ones, which _base.scala.html writes into every page.
-const pageViewScripts = (w) => '<script>window.AhaWikiFrameText = ' + JSON.stringify(w.script) + ';<\/script>'
-    + '<script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"><\/script><script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"><\/script><script src="../../../public/js/AhaWiki.Tablesorter.js"><\/script>'
-    + '<script src="../../../public/js/AhaWiki.DomUtil.js"><\/script><script src="../../../public/js/AhaWiki.Color.js"><\/script>';
-const pageViewScript = '<script src="../../../public/js/AhaWiki.PageView.js" data-page-name="Harness" data-old-revision="true"><\/script>';
+// A page to watch while its scripts come: titles of every length, so that at any width some end
+// where a button does not fit after them; three that get no button, or one of the two; a #!Schema
+// box, as InterpreterSchema writes one, whose title has a button and is wider than its fields;
+// then a table wider than a phone, as InterpreterQuery writes one, whose names take two lines
+// while its columns are at their narrowest. The headings are the block above's, the filter row
+// logics.wikis.TablesorterMarkup's.
+const titled = (level, letters) => '<div class="HeadingWrapper"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="#edit" data-line-start="1" data-line-end="1" data-edit-title="Edit">'
+    + '<div class="InterpreterRenderContent"><h' + level + ' id="h' + level + '-' + letters + '" class=""><a href="#h' + level + '-' + letters + '" aria-label="Link to this heading" class="headingNumber">1.</a> '
+    + '가나다 라마바 '.repeat(8).slice(0, letters).trim() + '</h' + level + '></div></div></div>';
+const schemaBox = '<div class="InterpreterRenderMetaWrapper Schema" style="position: relative;" data-edit-link="#edit" data-line-start="1" data-line-end="3" data-edit-title="Edit"><div class="InterpreterRenderContent"><div class="schema InterpreterSchema"><dl vocab="https://schema.org/" typeof="SoftwareSourceCode">\n        <h5 class="schemaClassTitle">\n          <a href="#c">Software Source Code</a>\n        </h5>\n        <div class="schemaFields"><div class="schemaFieldRow"><dt class="schemaFieldKey"><a href="#k">Name</a></dt><dd class="schemaFieldValue"><span property="name">A</span></dd></div></div>\n      </dl></div></div></div>';
+const filterCell = '<td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td>';
+const arriving = '<div role="main" class="wikiContent"><div class="limitWidth">'
+    + [1, 2, 3, 4, 5, 6].flatMap((level) => Array.from({ length: 40 }, (_, i) => titled(level, i + 1))).join('')
+    + '<div class="slideDeck"><section class="slide">' + titled(2, 5) + '</section></div><div class="paperContent">' + titled(2, 5) + '</div><div data-render-inert>' + titled(2, 5) + '</div>'
+    + schemaBox
+    + '<div class="InterpreterQuery"><table class="wikiTableSimple tablesorter" data-sorted-column="1" data-sorted-order="1"><thead><tr><th>Name</th><th class="ratingHeading" title="ratingValue" aria-label="ratingValue">★</th><th>startDate</th><th>author</th></tr>'
+    + '<tr class="tablesorter-filter-row filterRowPlaceholder" aria-hidden="true">' + filterCell.repeat(4) + '</tr></thead><tbody>'
+    + ['두 낱말 이름', '짧은 이름', '조금 더 긴 이름의 드라마', 'Series (TVSeries)', '이름'].map((name, i) => '<tr><td><strong><a href="#w">' + name + '</a></strong></td><td>' + (9 - i / 2).toFixed(1) + '</td><td><a href="#d">2019-0' + (i + 1) + '-18</a></td>'
+        + '<td class="several"><a href="#p">쓴 사람</a>, <a href="#p">다른 사람 (Director)</a></td></tr>').join('')
+    + '</tbody></table></div><p>The page goes on.</p></div></div>';
 
-async function drawn(width, body = page, scripts = '', after = '', ready = (doc) => doc.querySelector('.InterpreterRenderFoldToggle')) {
+// The scripts of a wiki page that AhaWiki.PageView.js uses, that one last, in the page's order; it
+// is told the page is an old revision, which is how it leaves its socket alone. The words the
+// scripts show are FrameText's `js.` ones, which _base.scala.html writes into every page.
+const usedByPageView = ['vendor/tablesorter/jquery.tablesorter.min.js', 'vendor/tablesorter/jquery.tablesorter.widgets.min.js', 'js/AhaWiki.Tablesorter.js', 'js/AhaWiki.StickyHeadings.js', 'js/AhaWiki.DomUtil.js', 'js/AhaWiki.Color.js'];
+const blockScripts = ['js/AhaWiki.Fold.js', 'js/js.js'];
+const pageViewData = { 'data-page-name': 'Harness', 'data-old-revision': 'true' };
+const tag = (src, data = {}) => '<script src="../../../public/' + src + '"' + Object.entries(data).map(([name, value]) => ' ' + name + '="' + value + '"').join('') + '><\/script>';
+const pageViewScripts = (w) => '<script>window.AhaWikiFrameText = ' + JSON.stringify(w.script) + ';<\/script>' + usedByPageView.map((src) => tag(src)).join('');
+const pageViewScript = tag('js/AhaWiki.PageView.js', pageViewData);
+
+// A frame that wide with that page in it: the stylesheets a page links, jQuery, and `scripts`.
+function framed(width, body, scripts) {
     const frame = document.body.appendChild(document.createElement('iframe'));
     frame.width = width; frame.height = 700;
     const inside = frame.contentDocument;
@@ -112,14 +136,51 @@ async function drawn(width, body = page, scripts = '', after = '', ready = (doc)
     inside.write('<!DOCTYPE html><html lang="ko" class="theme-ahawiki-light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         + '<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">'
         + '<link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css"><link rel="stylesheet" href="../../../app/assets/less.css"><link rel="stylesheet" href="../../../app/assets/wiki.css"><link rel="stylesheet" href="../../../app/assets/interpreter.css">'
-        + '<script src="../../../public/vendor/jquery/jquery.min.js"><\/script>' + scripts + '<script src="../../../public/js/AhaWiki.Fold.js"><\/script><script src="../../../public/js/js.js"><\/script>'
-        // What takes a press, asked by the file scripts/click-sweep.mjs --measure asks by.
-        + '<script src="../lib/floating-box.js"><\/script>' + after
-        + '</head><body class="AhaWiki no-mathjax">' + body + '</body></html>');
+        + tag('vendor/jquery/jquery.min.js') + scripts + '</head><body class="AhaWiki no-mathjax">' + body + '</body></html>');
     inside.close();
-    for (let i = 0; i < 100 && !(inside.readyState === 'complete' && ready(inside) && frame.contentWindow.pressedAt); i++) await wait(50);
-    await wait(300);
     return { frame, doc: inside, win: frame.contentWindow };
+}
+
+// Up to five seconds for what has to be there first.
+async function until(there) {
+    for (let i = 0; i < 100 && !there(); i++) await wait(50);
+}
+
+async function drawn(width, body = page, scripts = '', after = '', ready = (doc) => doc.querySelector('.InterpreterRenderFoldToggle')) {
+    const drawing = framed(width, body, scripts + blockScripts.map((src) => tag(src)).join('')
+        // What takes a press, asked by the file scripts/click-sweep.mjs --measure asks by.
+        + '<script src="../lib/floating-box.js"><\/script>' + after);
+    await until(() => drawing.doc.readyState === 'complete' && ready(drawing.doc) && drawing.win.pressedAt);
+    await wait(300);
+    return drawing;
+}
+
+// Where every title, paragraph and cell is, and where its words begin when they begin with a link,
+// as a title's do with its number.
+const places = (doc) => Array.from(doc.querySelectorAll('.wikiContent :is(h1, h2, h3, h4, h5, h6, p, th, td)')).filter((e) => !e.closest('.tablesorter-filter-row')).map((e) => {
+    const box = e.getBoundingClientRect(), begins = (e.querySelector('a') || e).getBoundingClientRect();
+    return { what: e.tagName.toLowerCase() + ' «' + e.textContent.trim().slice(0, 24) + '»', at: [box.left, box.top, box.width, box.height, begins.left].map(Math.round).join(' ') };
+});
+
+// The page above as its reader first sees it -- it waits for no script but jQuery -- and as it is
+// once the rest have come. They act on DOMContentLoaded, which is past by then: it is said again.
+// js.js puts the table in a box that scrolls sideways. A phone draws that box's scrollbar over the
+// page; this browser gives it 15px of its own, which would come with the scripts too.
+async function arrival(width) {
+    const { doc, win } = framed(width, arriving, '<style>.wikiTableSimpleScroll { scrollbar-width: none; }</style>');
+    await until(() => doc.readyState === 'complete');
+    await doc.fonts.ready;
+    const before = places(doc);
+    for (const src of [...usedByPageView, ...blockScripts, 'js/AhaWiki.PageView.js']) {
+        const script = doc.createElement('script');
+        script.src = '../../../public/' + src;
+        if (src.endsWith('PageView.js')) Object.entries(pageViewData).forEach(([name, value]) => script.setAttribute(name, value));
+        await new Promise((done, failed) => { script.onload = done; script.onerror = () => failed(new Error(src + ' did not come')); doc.head.appendChild(script); });
+    }
+    doc.dispatchEvent(new win.Event('DOMContentLoaded'));
+    await until(() => doc.querySelector('.InterpreterRenderFoldToggle') && doc.querySelector('.InterpreterRenderEditLink') && doc.querySelector('.tablesorter-header'));
+    await wait(300);
+    return { before, after: places(doc), doc, win };
 }
 
 // Whether a press `dy` px above or below the element's middle lands on it (test/manual/lib/floating-box.js).
@@ -239,6 +300,32 @@ const pressedAt = (win, element, dy) => win.pressedAt(element, dy);
                 on + 'a page without contents: the line alone, and the title under it',
                 `line ${Math.round(rect(info).top)}-${Math.round(rect(info).bottom)}, title at ${Math.round(rect(titleBlock).top)}`);
         }
+    }
+
+    // What the scripts add to a page that has been drawn -- a heading's buttons, a sorted table's
+    // arrows and filter row -- has its place from the start, on a phone and on a wide screen.
+    for (const width of [360, 320, 1100]) {
+        const { before, after, doc, win } = await arrival(width);
+        const moved = before.map((place, i) => [place, after[i]]).filter(([was, is]) => !is || was.at !== is.at);
+        check(before.length === after.length && moved.length === 0, width + 'px: the page\'s scripts move no title and no cell',
+            `${moved.length} of ${before.length} moved (left, top, width, height, where the words begin), first: ${moved.slice(0, 3).map(([was, is]) => `${was.what} ${was.at} → ${is && is.at}`).join('; ')}`);
+        // On a phone the Edit button is in the title's last line, and where it does not fit there it
+        // has one of its own: the titles above are to hold such ones, or the check sees nothing.
+        const alone = Array.from(doc.querySelectorAll('.InterpreterRenderEditLink')).filter((link) => {
+            const words = doc.createRange();
+            words.selectNodeContents(link.previousSibling);
+            const lines = words.getClientRects();
+            return lines.length && link.getBoundingClientRect().top >= lines[lines.length - 1].bottom - 4;
+        }).length;
+        if (width < 768) check(alone > 0, width + 'px: and among the titles are some whose Edit button takes a line of its own');
+        // A title no button comes to has no room for one: there is no «before» and «after» to see it by.
+        const spare = Array.from(doc.querySelectorAll('.wikiContent :is(h1, h2, h3, h4, h5, h6)')).filter((h) => {
+            const its = win.getComputedStyle(h);
+            return (!h.querySelector('.InterpreterRenderFoldToggle') && parseFloat(its.paddingLeft) > 15)
+                || (!h.querySelector('.InterpreterRenderEditLink') && (parseFloat(its.paddingRight) > 15 || win.getComputedStyle(h, '::after').content !== 'none'));
+        });
+        check(spare.length === 0, width + 'px: a title no button comes to -- in a slide deck, a Paper, an example -- has no room for one',
+            spare.map((h) => `${h.tagName} in ${h.closest('.slideDeck, .paperContent, [data-render-inert]')?.outerHTML.split('>')[0] || 'the page'}`).join(', '));
     }
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
 })().catch(e => say('FAIL — ' + e.message));

@@ -30,7 +30,14 @@ It checks, at each width:
   that row; pressed, the contents open under the line, which takes the page's width again; pressed
   again, the button is back; and a page without contents has the line alone. The owner chose this
   on 2026-12-19 from three drawings (wiki page Dev Less, «휴대폰에서 지키는 것»). Before it, 12 of
-  the 38 checks the harness then had failed against the stylesheets and scripts of `768ff0ed`.
+  the 38 checks the harness then had failed against the stylesheets and scripts of `768ff0ed`;
+- the scripts, which come after the page has been drawn, move nothing in it: a page of 240 titles of
+  every length, a `#!Schema` box and a sorted table wider than a phone is drawn without them, then
+  they are loaded, and each title, cell and paragraph is where it was, as large, its words
+  beginning where they did -- here, and at 1100px as well. Among the titles are some whose Edit
+  button takes a line of its own, which is where a phone's page jumped. And a title no button
+  comes to, in a slide deck, a Paper or an example, has no room for one. (Since 2026-12-27; wiki
+  page Dev Page, «글은 스크립트를 기다리지 않는다».)
 
 Why it exists. A survey of 242 pages at 360px on 2026-12-19 (all of ahawiki.net and a sample of
 aha00a.com) found each of those: filter boxes zooming iOS on 46 pages; a fold button 12px high
@@ -53,3 +60,7 @@ With the stylesheets of `e9578d71` (`git show e9578d71:app/assets/wiki.css`, and
 the same) put in place of this checkout's, it says `FAIL — 18 of 22`: every field under 16px, both
 buttons too low to press beside, the picture wider than the page, Raw beside Preview, the history's
 dates broken. Put the files back with `git checkout` afterwards.
+
+With `wiki.css` of `737ba7ad` the last of them fail, at all three widths: 257 of the 269 places move
+at 360px. The scrollbar this browser gives the box a wide table scrolls in is taken away for that
+check: a phone draws it over the page, and here it would come with the box, 15px high.

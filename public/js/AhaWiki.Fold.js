@@ -41,6 +41,8 @@
         // `==` title on a slide, and folding a slide's only section would leave it empty. It is the
         // heading that must not be in a deck, not only the block: the block of a [[[#!Slide]]]
         // holds the deck, and the heading lookup above reaches the deck's first `==` title.
+        // The stylesheet asks the same (wiki.less, @toGetFold), to keep the button's room in a
+        // heading until the button is there: change both.
         if (!heading || wrapper.closest('.paperContent') || heading.closest('.slideDeck')) {
             return null;
         }

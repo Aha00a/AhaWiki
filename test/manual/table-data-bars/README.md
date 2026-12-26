@@ -59,12 +59,16 @@ argued from tablesorter's minified source when the numeric columns went in, by r
    `24:00`, and a comma between two parts stood on a line of its own. Without the rule each part
    breaks onto two to four lines; the last check makes sure the box is narrow enough to show that.
 
- * **Setting the tables up moves nothing under them.** Each table carries the row the server
+ * **Setting the tables up moves none of their cells.** Each table carries the row the server
    draws in the filter row's place (`logics.wikis.TablesorterMarkup`), and
-   `AhaWiki.Tablesorter.setUp` -- what a page calls -- takes it away as the widget puts its own in.
-   The body of every table is where it was, and each has one filter row. Until 2026-12-21 the row
+   `AhaWiki.Tablesorter.setUp` -- what a page calls -- takes it away as the widget puts its own in;
+   and a heading has the sort arrows' room before it has the arrows (`_wiki_table.less`). So every
+   cell is where it was and as large, and each table has one filter row. Until 2026-12-21 the row
    came after the page had been drawn and pushed what was under a table down by it, 28px a table
-   here; `?noplaceholder` takes the server's row away first, to see that check fail.
+   here; until 2026-12-27 the arrows' room did, 18px a column, and in a phone's width rows of two
+   lines became one. `?noplaceholder` takes the server's row away first, and `?lateroom` the
+   arrows' room, to see that check fail. Run it at a phone's width too:
+   `node scripts/harnesses.mjs table-data-bars --width=360`.
 
 That every number spelling reads to tablesorter as the value the server gives it is
 `test/table.number-contract.test.mjs`, under `npm test`; this page is for what needs a browser.
