@@ -1,6 +1,8 @@
-@(title:String)(implicit wikiContext: models.ContextWikiPage)
-@* The page a reader may not see. Its words follow the reader's language (FrameText). *@
-@f(key: String) = @{ logics.FrameText(key, logics.ScreenLanguage.Language.current(wikiContext)) }
+@(title:String)(implicit contextSite: models.ContextSite)
+@* What a reader may not see: a page of the wiki, or an admin screen (Admin.denied). A reader who is
+   not logged in gets the login button, and the login comes back to the address this was drawn at.
+   Its words follow the reader's language (FrameText). *@
+@f(key: String) = @{ logics.FrameText(key, logics.ScreenLanguage.Language.current(contextSite)) }
 @_base(title, f("denied")) {
 } {
     <div class="wikiContent">
@@ -11,7 +13,7 @@
                     <i class="fas fa-lock"></i>
                 </div>
                 <p class="errorPageMessage">@f("denied")</p>
-                @if(!wikiContext.requestWrapper.getUser) {
+                @if(!contextSite.requestWrapper.getUser) {
                     <a href="@(routes.Auth.login)" class="errorPageLoginButton">
                         <i class="fas fa-right-to-bracket"></i>
                         @f("login")

@@ -51,19 +51,10 @@ class ApiErrorEnvelopeSpec extends PlaySpec with GuiceOneAppPerSuite with Before
     TestApplication.resetMemoryCaches()
   }
 
+  // An admin screen's own address is a person's to open, and answers with a page (AdminRoutesSpec).
   "AccessDenied" should {
     "answer an API route with the JSON error envelope" in {
       val result = route(app, FakeRequest(GET, "/api/Admin/Sites")).get
-      status(result) mustBe FORBIDDEN
-      contentType(result) mustBe Some(JSON)
-      (contentAsJson(result) \ "error").as[String] mustBe "Access denied."
-    }
-
-    "answer an HTML admin route with the same envelope, deliberately" in {
-      // A non-admin navigating to /Admin/Sites directly sees JSON instead of a plain
-      // sentence. That is the decision, not an accident: the admin UI never links a
-      // non-admin here, and one denial shape beats two.
-      val result = route(app, FakeRequest(GET, "/Admin/Sites")).get
       status(result) mustBe FORBIDDEN
       contentType(result) mustBe Some(JSON)
       (contentAsJson(result) \ "error").as[String] mustBe "Access denied."

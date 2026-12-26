@@ -4,6 +4,8 @@ import anorm.SQL
 import com.aha00a.tests.TestApplication
 import com.aha00a.tests.TestSchema
 import logics.SessionLogic
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import org.scalatest.BeforeAndAfterAll
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
@@ -17,9 +19,11 @@ import play.api.test.CSRFTokenHelper._
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 
+import scala.jdk.CollectionConverters._
+
 /**
- * Every /api/Admin route refuses a caller who is not an admin -- read from the router, so a route
- * added tomorrow is checked without anyone remembering to add it here.
+ * Every /api/Admin route, and every /Admin page, refuses a caller who is not an admin -- read from the
+ * router, so a route added tomorrow is checked without anyone remembering to add it here.
  *
  * Each action checks for itself (AdminAuth); nothing in front of them does it for all. Until
  * 2026-11-21 35 of the 48 routes had no test that would fail if its one line were dropped, and
@@ -63,10 +67,19 @@ class AdminRoutesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
   }
 
   // Each route as the router documents it: (method, path with its parameters filled in).
-  private lazy val adminRoutes: Seq[(String, String)] =
+  private def routes(under: String): Seq[(String, String)] =
     app.injector.instanceOf[Router].documentation
-      .collect { case (method, path, _) if path.startsWith("/api/Admin/") => method -> path.replaceAll("""\$[A-Za-z]+<[^>]*>""", "1") }
+      .collect { case (method, path, _) if path.startsWith(under) => method -> path.replaceAll("""\$[A-Za-z]+<[^>]*>""", "1") }
       .distinct
+
+  private lazy val adminRoutes: Seq[(String, String)] = routes("/api/Admin/")
+  private lazy val adminPages: Seq[String] = routes("/Admin").map { case (_, path) => path }
+
+  private def open(path: String, session: (String, String)*): (Int, Document) = {
+    val result = route(app, FakeRequest(GET, path).withHeaders(HOST -> host).withSession(session: _*)).get
+    withClue(path) { contentType(result) mustBe Some(HTML) }
+    (status(result), Jsoup.parse(contentAsString(result)))
+  }
 
   // What any of them may need in the query; an action reads what it wants and ignores the rest.
   private val query = "?seq=1&siteSeq=1&userSeq=1&key=x&url=https%3A%2F%2Fexample.com%2F&pageName=x&objectKey=x&name=x"
@@ -103,6 +116,29 @@ class AdminRoutesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
     "refuse a logged-in user who is neither the instance admin nor this site's admin" in {
       adminRoutes.flatMap { case (m, p) => refusedByTheAction(m, p, asUser = true) } mustBe empty
     }
+  }
 
+  // Until 2026-12-27 a person who may not see one was shown {"error": "Access denied."}. The
+  // administrator's Telegram has links to them, opened where nobody has logged in.
+  "every /Admin page" should {
+    "be found in the router, so the checks below are not vacuous" in {
+      adminPages must contain allOf ("/Admin", "/Admin/Sites", "/Admin/Site/1", "/Admin/Site/1/1", "/Admin/1")
+    }
+
+    def refusedWith(link: String, session: (String, String)*): Unit = adminPages.foreach { path =>
+      val (code, page) = open(path, session: _*)
+      withClue(path) {
+        code mustBe FORBIDDEN
+        page.select(".errorPage a").eachAttr("href").asScala mustBe Seq(link)
+      }
+    }
+
+    "be refused to a caller with no session, with the login to press" in {
+      refusedWith("/login")
+    }
+
+    "be refused to a logged-in user who is no admin, with where to ask for a wiki of their own" in {
+      refusedWith("/site/request", SessionLogic.sessionKeySeq -> "41", SessionLogic.sessionKeyNickname -> "plainuser")
+    }
   }
 }

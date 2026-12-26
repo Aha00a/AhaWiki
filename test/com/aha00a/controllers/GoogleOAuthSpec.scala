@@ -177,6 +177,7 @@ class GoogleOAuthSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
       }
       comesBackTo(None) mustBe "/"
       comesBackTo(Some(s"http://$parent/w/Some%20Page?action=edit")) mustBe "/w/Some%20Page?action=edit"
+      comesBackTo(Some(s"http://$parent/Admin/NicknameRequests")) mustBe "/Admin/NicknameRequests"
       // Another site's page is not somewhere this site sends anyone, and neither is that page's path here.
       comesBackTo(Some("https://evil.example/phish")) mustBe "/"
       comesBackTo(Some(s"http://$parent.evil.example/w/Page")) mustBe "/"

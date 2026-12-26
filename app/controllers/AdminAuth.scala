@@ -17,9 +17,8 @@ import play.api.mvc._
  * The rejection was `text/plain` until 2026-08-29 and is now the shared JSON envelope.
  * That took checking every first-party consumer first: the admin UI's `fetchJson` throws
  * `HTTP <status>` on any non-ok response without reading the body, and nothing else parses
- * a denial. The HTML routes in `Admin` answer with the same JSON — a non-admin navigating
- * there directly sees an envelope instead of a sentence, which costs nothing measurable
- * and keeps the denial in one shape. `ApiErrorEnvelopeSpec` pins both.
+ * a denial. `ApiErrorEnvelopeSpec` pins it. The HTML routes in `Admin` answered with the same
+ * JSON until 2026-12-27; a person opens those, so they draw a page (`Admin.denied`).
  */
 trait AdminAuth extends JsonResults { self: BaseController =>
   protected def isAdmin(implicit request: RequestHeader): Boolean =
