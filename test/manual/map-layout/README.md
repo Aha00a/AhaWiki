@@ -45,7 +45,7 @@ It checks:
   are open now, reckoned here from the hours in the table;
 - the map dragged, taken to a part of the city, loaded again; the dots small with all forty in sight,
   and large with four; a place pointed at, reached with the keyboard, opened, closed with Escape, and
-  rated; the table in the map's stead; the reader's own place; Google not coming, or
+  rated; the table in the map's stead; the reader's own place, with something asked for before it; Google not coming, or
   refusing the site's key; the dark theme, of the map and of Google's buttons, and the theme changed.
 
 The frames are drawn small, so that all of each is in the harness's own window: a map is loaded when it
@@ -85,7 +85,7 @@ It ends in `PASS — N checks` or `FAIL — n of N`. To look at the page itself,
 ## Trusting it
 
 It has been seen to fail. On 2026-12-26 one rule or line was taken out at a time, the files on disk as
-they were, and each of the forty-two was found:
+they were, and each of the forty-three was found:
 
 | taken out | what failed |
 |---|---|
@@ -108,6 +108,7 @@ they were, and each of the forty-two was found:
 | the view kept for Back and a reload | loaded again, the map as it was left |
 | `gm_authFailure` | a key that Google refuses |
 | the event of a saved rating | it is another in the list, on the map, in the window and in the table |
+| `update`, for the `updateAll` that has tablesorter forget its filters | a score asked for, and then the places nearby: both |
 | the map's colours changing with the theme | light when the theme is changed |
 | the look at how far a dot was dragged | dragged by a dot, the map opens no window |
 | the wiki's font on the buttons it puts on Google's map | they are written as the rest of the page |

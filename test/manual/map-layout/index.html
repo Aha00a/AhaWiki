@@ -504,6 +504,15 @@ async function aPlace() {
     const row = w.$$('.tableArea tbody tr').find((r) => r.cells[0].textContent.trim() === name);
     const has = [w.card(name), pinOf(name), w.$('.popupBox')].map((e) => e.classList.contains('score9') && e.textContent.includes('9.5'));
     check(has.every(Boolean) && !!row.querySelector('.circle.score9') && row.textContent.includes('9.5'), 'saved, it is another in the list, on the map, in the window and in the table', has.join());
+
+    // With a score asked for that it then no longer has.
+    await w.press('.popupClose');
+    await w.press(w.button('.mapScores', '9점'));
+    const best = w.rows();
+    w.doc.dispatchEvent(new w.win.CustomEvent('ahawiki:ratingSaved', { detail: { page: name, rating: '5.0' } }));
+    await wait(400);
+    check(best.includes(name) && same(w.rows(), best.filter((one) => one !== name)) && !w.listed().includes(name) && w.address().get('Score') === '>=9',
+        'and with a score asked for that it no longer has, it is gone from the list and the table, and the others stay', `${best.length}, then ${w.rows().length}; ${w.win.location.search}`);
 }
 
 /** The table in the map's stead. */
@@ -544,6 +553,23 @@ async function whereTheReaderIs() {
     w.win.StandInMaps[0].look(w.win.StandInMaps[0].at, w.win.StandInMaps[0].zoom + 1);
     await wait(120);
     check(near(w.box('.mapHead').top, w.box('.mapArea').bottom, 2), 'the map moved with the list scrolled: the list begins again, under the map', `${px(w.box('.mapHead').top)}, the map to ${px(w.box('.mapArea').bottom)}`);
+
+    // Asked for before the distances are written into the table, and still.
+    const asks = await open(1280, 860);
+    asks.win.where = { latitude: 37.5725, longitude: 126.985 };
+    await asks.press(asks.button('.mapScores', '7점'));
+    const those = asks.rows();
+    await asks.press('.mapNear');
+    await wait(200);
+    check(those.length < 40 && same(asks.rows(), those) && asks.address().get('Score') === '>=7' && asks.address().get('mapSort') === 'near', 'a score asked for, and then the places nearby: both, in the table and in the address', `${those.length}, then ${asks.rows().length}; ${asks.win.location.search}`);
+    await asks.press(asks.button('.mapTags', '술'));
+    const both = asks.rows();
+    check(both.length > 0 && both.length < those.length && both.every((name) => those.includes(name)), 'and a tag besides: the score is asked for still', `${those.length}, then ${both.length}`);
+    await asks.press(asks.$('.mapViews').lastElementChild);
+    asks.win.$(asks.$('.tableArea thead th.Distance')).trigger('sort');
+    await wait(200);
+    const written = asks.$$('.tableArea tbody tr').filter((row) => asks.win.getComputedStyle(row).display !== 'none').map((row) => Number(row.querySelector('td.distance').textContent.replace(/,/g, '')));
+    check(written.length === both.length && written.every((m, i) => m > 0 && (i === 0 || m >= written[i - 1])), 'and the table sorts by how far they are', written.join(', '));
 }
 
 async function noMap() {

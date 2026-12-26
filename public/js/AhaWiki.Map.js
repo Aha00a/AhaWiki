@@ -654,7 +654,8 @@
                     aside.prepend(make('span', { class: 'placeFar' }, distanceText(place.metres)));
                     place.row.querySelector('td.distance').textContent = Math.round(place.metres).toLocaleString();
                 }
-                $table.trigger('updateAll', [true, () => {}]);
+                // Not updateAll, which has the table forget what is asked of its columns.
+                $table.trigger('update', [true]);
                 if (pins) pins.again();
                 then();
             }, otherwise, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
