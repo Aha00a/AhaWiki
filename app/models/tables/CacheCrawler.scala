@@ -3,6 +3,7 @@ package models.tables
 import anorm.SqlParser.long
 import anorm.SqlParser.str
 import anorm._
+import com.aha00a.commons.utils.SqlLikeUtil
 import com.aha00a.play.AnormSqlParser.localDateTime
 import java.time.LocalDateTime
 
@@ -94,7 +95,7 @@ object CacheCrawler {
     val safePage = math.max(1, page)
     val safePageSize = math.max(1, math.min(pageSize, 100))
     val offset = (safePage - 1) * safePageSize
-    val normalizedSearch = s"%${search.trim}%"
+    val normalizedSearch = SqlLikeUtil.containing(search.trim)
     val normalizedSortBy = sortBy match {
       case "id" => "id"
       case "url" => "url"
@@ -125,7 +126,7 @@ object CacheCrawler {
   }
 
   def countPaged(search: String = "")(implicit connection: Connection): Long = {
-    val normalizedSearch = s"%${search.trim}%"
+    val normalizedSearch = SqlLikeUtil.containing(search.trim)
     SQL"""
       SELECT COUNT(*)
       FROM CacheCrawler

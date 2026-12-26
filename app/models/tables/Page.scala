@@ -7,6 +7,7 @@ import anorm.SqlParser.bool
 import anorm._
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.RangeUtil
+import com.aha00a.commons.utils.SqlLikeUtil
 import com.aha00a.play.AnormSqlParser._
 import models.WithDateTime
 import models.tables
@@ -278,6 +279,7 @@ INSERT INTO Page
    * the same gap, for the same reason (Dev Page).
    */
   def pageSearch(q:String, limit: Int)(implicit connection: Connection, site: Site): immutable.Seq[SearchResult] = {
+    val qLike = SqlLikeUtil.containing(q)
     //language=sql
     SQL"""
 SELECT P.name, P.dateTime, P.content
@@ -285,8 +287,8 @@ SELECT P.name, P.dateTime, P.content
      INNER JOIN Page P ON P.site = PM.site AND P.name = PM.name AND P.revision = PM.revision
      WHERE
          PM.site = ${site.seq} AND (
-             P.name LIKE CONCAT('%', $q, '%') COLLATE utf8mb4_general_ci OR
-             P.content LIKE CONCAT('%', $q, '%') COLLATE utf8mb4_general_ci
+             P.name LIKE $qLike COLLATE utf8mb4_general_ci OR
+             P.content LIKE $qLike COLLATE utf8mb4_general_ci
          )
      ORDER BY CASE WHEN P.name = $q THEN 0 ELSE 1 END, P.dateTime DESC
      LIMIT $limit"""

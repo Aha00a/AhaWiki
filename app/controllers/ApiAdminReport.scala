@@ -3,6 +3,7 @@ package controllers
 import anorm.SqlParser.{bool, get, int, long, str}
 import anorm._
 import com.aha00a.commons.Implicits._
+import com.aha00a.commons.utils.SqlLikeUtil
 import com.aha00a.play.AnormSqlParser.localDateTime
 import io.circe.generic.auto._
 import io.circe.syntax._
@@ -103,7 +104,7 @@ class ApiAdminReport @Inject()(
         }
         val sortOrder = if (sortOrderRaw == "asc") "ASC" else "DESC"
         val offset = (page - 1) * pageSize
-        val searchLike = s"%$search%"
+        val searchLike = SqlLikeUtil.containing(search)
 
         val count = SQL"""
           SELECT COUNT(*) AS count_value
@@ -489,7 +490,7 @@ class ApiAdminReport @Inject()(
         }
         val sortOrder = if (sortOrderRaw == "asc") "ASC" else "DESC"
         val offset = (page - 1) * pageSize
-        val searchLike = s"%$search%"
+        val searchLike = SqlLikeUtil.containing(search)
         val siteSeqIsEmpty = siteSeq.isEmpty
         val siteSeqValue: Long = siteSeq.getOrElse(0L)
         val searchIsEmpty = search.isEmpty

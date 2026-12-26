@@ -2,6 +2,7 @@ package models.tables
 
 import anorm.SqlParser.{flatten, long, str}
 import anorm._
+import com.aha00a.commons.utils.SqlLikeUtil
 import com.aha00a.commons.utils.StopWatch
 import com.aha00a.play.AnormSqlParser.localDateTime
 import models.PageLatestSummary
@@ -141,7 +142,7 @@ object PageMeta {
     }
     val normalizedSortOrder = if (sortOrder.equalsIgnoreCase("asc")) "ASC" else "DESC"
     val offset = (page - 1).max(0) * pageSize
-    val searchLike = s"%${search.trim}%"
+    val searchLike = SqlLikeUtil.containing(search.trim)
     SQL(s"""
       SELECT name, revision, dateUpdated, image, description, size
       FROM PageMeta
@@ -159,7 +160,7 @@ object PageMeta {
   }
 
   def countPagedForAdmin(search: String)(implicit connection: Connection, site: Site): Long = {
-    val searchLike = s"%${search.trim}%"
+    val searchLike = SqlLikeUtil.containing(search.trim)
     SQL"""
       SELECT COUNT(*) count_value
       FROM PageMeta

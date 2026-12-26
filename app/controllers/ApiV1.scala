@@ -4,6 +4,7 @@ import logics.wikis.PageNameUrl
 import actors.ActorPageCalculator.Calculate
 import anorm.SqlParser._
 import anorm._
+import com.aha00a.commons.utils.SqlLikeUtil
 import com.aha00a.play.Implicits.RichRequest
 import com.aha00a.play.AnormSqlParser.{localDateTime, optionLong, optionStr}
 import io.circe.Json
@@ -93,7 +94,7 @@ class ApiV1 @Inject()(
 
   private def selectLatestPages(prefix: String, limit: Int)(implicit connection: java.sql.Connection, site: Site): Seq[Page] = {
     val prefixTrimmed = prefix.trim
-    val prefixLike = s"$prefixTrimmed%"
+    val prefixLike = SqlLikeUtil.startingWith(prefixTrimmed)
     val boundedLimit = limit.max(1).min(5000)
     SQL"""
       SELECT P.name, P.revision, P.dateTime, U.nickname AS nickname, P.`user` AS `user`, P.remoteAddress, P.comment, P.isMinorEdit, P.content, P.viaApi, P.userApiKey
@@ -251,7 +252,7 @@ class ApiV1 @Inject()(
         val wikiPermission = WikiPermission()
         val nameTrimmed = name.trim
         val prefixTrimmed = prefix.trim
-        val prefixLike = s"$prefixTrimmed%"
+        val prefixLike = SqlLikeUtil.startingWith(prefixTrimmed)
         val sinceOptEither: Either[Throwable, Option[LocalDateTime]] =
           if (since.trim.isEmpty) Right(None) else Try(LocalDateTime.parse(since.trim)).toEither.map(Some(_))
         if (sinceOptEither.isLeft) {

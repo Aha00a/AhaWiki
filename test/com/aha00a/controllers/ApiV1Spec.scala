@@ -286,6 +286,18 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       }
     }
 
+    "read the letters of a prefix as themselves" in {
+      val created = createApiKey()
+      Seq("Api_Like", "Api-Like", "100% of it").foreach(name => insertPage(name, 1, s"= $name"))
+      def names(prefix: String): Seq[String] =
+        (contentAsJson(route(app, apiV1Request(GET, s"/api/v1/pages?prefix=$prefix", created.rawKey)).get) \ "pages" \\ "name").map(_.as[String]).toSeq
+
+      names("Api_L") mustBe Seq("Api_Like")
+      names("100%25") mustBe Seq("100% of it")
+      names("%25") mustBe Seq()
+      names("%5C") mustBe Seq()
+    }
+
     "name the API key that saved a page, in the list as well" in {
       val created = createApiKey()
       insertPage("ApiListKeyed", 1, "= ApiListKeyed\nold")
