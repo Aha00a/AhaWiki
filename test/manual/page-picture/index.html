@@ -26,10 +26,10 @@ for (const css of ['less.css', 'wiki.css', 'adjacent.css']) document.write(`<lin
 <script src="../lib/graph-pages.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
-    .aspectRatioWrapper, .aspectRatioWrapper canvas { width: 340px; height: 340px; }
+    .aspectRatioWrapper, .aspectRatioWrapper canvas { width: 280px; height: 280px; }
     .aspectRatioWrapper { margin: 8px 0 24px; }
-    /* Side by side, each under its name: a graph out of sight is not drawn again when its picture comes. */
-    #graphs { display: grid; grid-auto-flow: column; grid-template: auto auto / repeat(2, 340px); gap: 0 24px; }
+    /* In one row, each under its name: a graph out of sight is not drawn again when its picture comes. */
+    #graphs { display: grid; grid-auto-flow: column; grid-template: auto auto / repeat(4, 280px); gap: 0 16px; }
 </style>
 </head>
 <body class="AhaWiki no-mathjax">
@@ -39,18 +39,23 @@ for (const css of ['less.css', 'wiki.css', 'adjacent.css']) document.write(`<lin
 <div role="main" class="wikiContent">
 <!-- As InterpreterSchema writes a block whose image is a logo, a poster and a picture that is gone. -->
 <div class="schema InterpreterSchema" id="box"><dl vocab="https://schema.org/" typeof="OperatingSystem"><h5 class="schemaClassTitle">OperatingSystem</h5><div class="schemaFields"><div class="schemaFieldRow"><dt class="schemaFieldKey">Image</dt><dd class="schemaFieldValue schemaFieldImage" property="image"><img id="logo" src="dark-letters.svg" alt="Logo image"></dd><dd class="schemaFieldValue schemaFieldImage" property="image"><img id="poster" src="../../../public/img/screenshots/project.png" alt="Poster image"></dd><dd class="schemaFieldValue schemaFieldImage" property="image"><img id="gone" src="data:image/png;base64,AAAA" alt="Gone image"></dd></div></div></dl></div>
-<p><a id="link" href="/w/Logo">Logo</a></p>
+<p id="links"><a href="/w/Logo">Logo</a> <a href="/w/Wide%20logo">Wide logo</a> <a href="/w/Poster">Poster</a></p>
 <div id="graphs"></div>
 </div>
 
 <script>
+// Three times as wide as it is high, green in the middle and red at either side: cut to its middle, green alone.
+const stripes = Object.assign(document.createElement('canvas'), { width: 300, height: 100 });
+for (const [colour, x] of [['#f00', 0], ['#080', 100], ['#f00', 200]]) Object.assign(stripes.getContext('2d'), { fillStyle: colour }).fillRect(x, 0, 100, 100);
+// The pages and their pictures. A logo twice, from a file that says its size and from one that has a
+// viewBox only; one five times as wide as it is high, a letter at either end, as the PNG Wikimedia
+// makes of an .svg; and a poster.
+const pictures = { 'Logo': 'dark-letters.svg', 'Logo of no size': 'dark-letters-no-size.svg', 'Wide logo': 'wide-letters.svg.png', 'Poster': stripes.toDataURL() };
 $.ajax = function (options) {
-    const known = options.url === '/api/pagePreview/Logo';
-    setTimeout(() => known ? options.success({ success: true, title: 'Logo', image: 'dark-letters.svg', color: '', description: 'A page whose picture is dark letters on nothing.', revision: 1 }) : options.error({ status: 404 }, 'error', 'Not Found'), 40);
+    const name = decodeURIComponent(options.url.replace('/api/pagePreview/', ''));
+    setTimeout(() => pictures[name] ? options.success({ success: true, title: name, image: pictures[name], color: '', description: 'A page with a picture.', revision: 1 }) : options.error({ status: 404 }, 'error', 'Not Found'), 40);
 };
-// The same logo twice: from a file that says its size, and from one that has a viewBox only.
-const logos = { 'Logo': 'dark-letters.svg', 'Logo of no size': 'dark-letters-no-size.svg' };
-adjacentGraph.answerLinks((name) => logos[name] ? [{ src: name, dst: 'Another', srcImageUrl: logos[name] }] : []);
+adjacentGraph.answerLinks((name) => pictures[name] ? [{ src: name, dst: 'Another', srcImageUrl: pictures[name] }] : []);
 adjacentGraph.neverHidden();
 document.write('<script src="../../../public/js/AhaWiki.PageView.js" data-page-name="Harness" data-old-revision="true"><\/script>');
 </script>
@@ -86,7 +91,7 @@ const size = (img) => { const at = img.getBoundingClientRect(); return Math.roun
 $(async () => {
     await Promise.all([$id('logo'), $id('poster')].map((img) => img.decode()));
     const canvases = {};
-    for (const name of Object.keys(logos)) {
+    for (const name of Object.keys(pictures)) {
         const graph = await adjacentGraph.draw(file('public/js/AhaWiki.AdjacentPagesGraph.js'), name, $id('graphs'));
         for (let waited = 0; graph.nodes() < 2 && waited < 10000; waited += 100) await sleep(100);
         graph.engine.stop();
@@ -94,26 +99,33 @@ $(async () => {
     }
     await sleep(500);                       // the picture comes after the page it is of
 
-    // What a root page's picture shows, so far to the side of its middle: the logo has nothing in the
-    // middle, and a letter on either side from a third of the way out.
-    function drawnAt(name, aside) {
+    // What the dot of a graph's first page shows, so far from its middle, and how large that dot is.
+    function drawnAt(name, aside, down) {
         const canvas = canvases[name], at = graphPages.picture(canvas)[name], dots = canvas.width / canvas.clientWidth;
-        const [r, g, b, a] = canvas.getContext('2d').getImageData(Math.round((at.x + aside) * dots), Math.round(at.y * dots), 1, 1).data;
+        const [r, g, b, a] = canvas.getContext('2d').getImageData(Math.round((at.x + aside) * dots), Math.round((at.y + (down || 0)) * dots), 1, 1).data;
         return a ? [r, g, b] : null;
     }
-    // How far out its letters begin, on the left and on the right.
-    const lettersFrom = (name) => [-1, 1].map((side) => {
-        for (let aside = 0; aside < 60; aside++) if (contrast(drawnAt(name, side * aside), [0, 0, 0]) < 1.2) return aside;
-        return null;
+    const radius = (name) => graphPages.picture(canvases[name])[name].r;
+    // How far out a logo's letters begin and where they end, on the left and on the right; it has
+    // nothing in its middle.
+    const lettersOf = (name) => [-1, 1].map((side) => {
+        const black = [];
+        for (let aside = 0; aside < radius(name); aside++) black.push(contrast(drawnAt(name, side * aside), [0, 0, 0]) < 1.2);
+        return { from: black.indexOf(true), to: black.lastIndexOf(true) };
     });
-    async function card() {
-        $id('link').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+    // How far out the corners of a logo are, in parts of the dot: 1 is on its edge. Its letters are as
+    // high as it is, and end where it does. 0 for one whose letters are out of sight.
+    const cornersAt = (name, ratio) => Math.max(...lettersOf(name).map(({ to }) => to < 0 ? 0 : Math.hypot(to + 1, (to + 1) / ratio) / radius(name)));
+    async function card(name) {
+        const link = [...document.querySelectorAll('#links a')].find((a) => a.textContent === name);
+        link.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
         for (let waited = 0; !document.querySelector('.crawlerPreview img.preview') && waited < 3000; waited += 50) await sleep(50);
         const img = document.querySelector('.crawlerPreview img.preview');
-        const ground = img && rgb(getComputedStyle(img).backgroundColor);
-        $id('link').dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+        const style = img && getComputedStyle(img);
+        const seen = img ? { ground: rgb(style.backgroundColor), how: `${style.objectFit}, ${parseFloat(style.paddingLeft)}px around, ${size(img)}` } : {};
+        link.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
         await sleep(100);
-        return ground;
+        return seen;
     }
     async function look(theme) {
         document.documentElement.className = 'theme-ahawiki-' + theme;
@@ -122,7 +134,11 @@ $(async () => {
         const style = getComputedStyle($id('logo')), gone = getComputedStyle($id('gone'));
         const box = $id('box').getBoundingClientRect();
         return {
-            box: rgb(style.backgroundColor), card: await card(), graph: drawnAt('Logo', 0), letters: Object.keys(logos).map(lettersFrom),
+            box: rgb(style.backgroundColor), graph: drawnAt('Logo', 0), letters: ['Logo', 'Logo of no size'].map(lettersOf),
+            card: (await card('Logo')).ground, cards: [(await card('Logo')).how, (await card('Wide logo')).how, (await card('Poster')).how],
+            corners: [cornersAt('Logo', 1), cornersAt('Logo of no size', 1), cornersAt('Wide logo', 5)],
+            // Eight points near the edge of the poster's dot, all around.
+            rim: [0, 1, 2, 3, 4, 5, 6, 7].map((n) => drawnAt('Poster', 0.88 * radius('Poster') * Math.cos(n * Math.PI / 4), 0.88 * radius('Poster') * Math.sin(n * Math.PI / 4))),
             around: parseFloat(style.paddingLeft), logo: size($id('logo')), poster: size($id('poster')), posterAround: parseFloat(getComputedStyle($id('poster')).paddingLeft),
             alt: rgb(gone.color), altOn: rgb(gone.backgroundColor) || token('--color-surface'),
             inside: ['logo', 'poster'].every((id) => { const at = $id(id).getBoundingClientRect(); return at.left >= box.left && at.right <= box.right; }),
@@ -139,9 +155,15 @@ $(async () => {
     check(same(dark.box, ground), 'in the dark theme a logo in the box is on the ground for pictures', `${said(dark.box)}, the token ${said(ground)}`);
     check(same(dark.card, ground), 'so is the picture of a link\'s card', said(dark.card));
     check(same(dark.graph, ground), 'and the picture of a page in the graph', said(dark.graph));
-    check(dark.letters[0].every((from) => from > 0) && [dark.box, dark.card, dark.graph].every((on) => on && contrast(on, [0, 0, 0]) >= 10), 'where black letters read', [dark.box, dark.card, dark.graph].map((on) => on ? contrast(on, [0, 0, 0]).toFixed(1) : 'nothing').join(', ') + ' to 1');
-    check([light, dark].every(({ letters: [sized, unsized] }) => sized.every((from, side) => from > 0 && Math.abs(from - unsized[side]) <= 1)),
-        'in either theme the graph shows as much of a logo whose file says no size as of one that does', 'its letters begin ' + [light, dark].map(({ letters }) => letters.map((ends) => ends.join(' and ')).join('px out, ')).join('px; ') + 'px');
+    check(dark.letters[0].every(({ from }) => from > 0) && [dark.box, dark.card, dark.graph].every((on) => on && contrast(on, [0, 0, 0]) >= 10), 'where black letters read', [dark.box, dark.card, dark.graph].map((on) => on ? contrast(on, [0, 0, 0]).toFixed(1) : 'nothing').join(', ') + ' to 1');
+    check([light, dark].every(({ letters: [sized, unsized] }) => sized.every(({ from }, side) => from > 0 && Math.abs(from - unsized[side].from) <= 1)),
+        'in either theme the graph shows as much of a logo whose file says no size as of one that does', 'its letters begin ' + [light, dark].map(({ letters }) => letters.map((sides) => sides.map(({ from }) => from).join(' and ')).join('px out, ')).join('px; ') + 'px');
+    check([light, dark].every(({ corners }) => corners.every((at) => at > 0.8 && at < 1)),
+        'and a logo whole, a square one and one five times as wide as it is high', 'corners at ' + [light, dark].map(({ corners }) => corners.map((at) => at.toFixed(2)).join(', ')).join('; ') + ' of the dot');
+    // The name of the page beside it may lie over the dot, thin enough to see through.
+    check([light, dark].every(({ rim }) => rim.every(([r, g, b]) => g > 100 && r < 80 && b < 80)), 'but fills the dot with the middle of a poster', [light, dark].map(({ rim }) => [...new Set(rim.map(said))].join(', ')).join('; '));
+    check([light, dark].every(({ cards: [logo, wide, poster] }) => logo === 'contain, 8px around, 114x114' && wide === logo && poster === 'cover, 0px around, 114x114'),
+        'a link\'s card does the same, a logo with some of the ground around it', [...new Set([...light.cards, ...dark.cards])].join('; '));
     check(dark.around === 8 && dark.inside, 'a logo has some of the ground around it, and stays in its box', `${dark.around}px, ${dark.logo}, ${light.logo} in the light theme`);
     check(dark.poster === light.poster && dark.posterAround === 0, 'a poster is as large as in the light theme, with nothing around it', `${dark.poster}, ${light.poster}`);
     check(contrast(dark.alt, dark.altOn) >= 4.5, 'and the words in place of a picture that did not load can be read', contrast(dark.alt, dark.altOn).toFixed(1) + ' to 1');

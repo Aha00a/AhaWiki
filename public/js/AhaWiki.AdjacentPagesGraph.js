@@ -271,6 +271,8 @@ window.AhaWikiAdjacentPagesGraph = {
 
                 var retryCount = state.imageRetryCount.get(node.imageUrl) || 0;
                 var img = new Image();
+                // As far as its address can say, by the endings .whenALogo() has in _mixins.less.
+                img._isLogo = /\.svg(\.png)?$/.test(node.imageUrl);
                 img._loading = true;
                 img._failed = false;
                 img._retryScheduled = false;
@@ -308,16 +310,21 @@ window.AhaWikiAdjacentPagesGraph = {
 
 
 
-            // Fills the square with the middle of the picture, as the card of a link does
-            // (`object-fit: cover`), and leaves what is outside it to the caller's clip. The whole
-            // picture is drawn, and not a part of it taken: a part is measured in the picture's own
-            // pixels, and an .svg that says no size (a viewBox only) has none. Chrome measured it in
-            // the canvas's, and until 2026-12-26 Telegram's dot was the top left corner of its logo.
-            function drawImageCover(img, dx, dy, dSize) {
+            // Draws a page's picture in its dot, whose middle is (x, y). A photograph or a poster fills
+            // the dot with its own middle, as it does the card of a link (`object-fit: cover`), and
+            // what is outside is left to the caller's clip. A logo is drawn whole, its corners clear of
+            // the ring a dot has: its letters go right to its edges, and until 2026-12-26 Ubuntu's dot
+            // said «Ubu».
+            //
+            // The whole picture is drawn either way, and not a part of it taken: a part is measured in
+            // the picture's own pixels, and an .svg that says no size (a viewBox only) has none. Chrome
+            // measured it in the canvas's, and until that day Telegram's dot was the top left corner of
+            // its logo.
+            function drawPicture(img, x, y, radius) {
                 var ratio = (img.naturalWidth / img.naturalHeight) || 1;
-                var width = dSize * Math.max(1, ratio);
-                var height = dSize * Math.max(1, 1 / ratio);
-                ctx.drawImage(img, dx - (width - dSize) / 2, dy - (height - dSize) / 2, width, height);
+                var height = 2 * radius * (img._isLogo ? 0.88 / Math.hypot(ratio, 1) : Math.max(1, 1 / ratio));
+                var width = height * ratio;
+                ctx.drawImage(img, x - width / 2, y - height / 2, width, height);
             }
 
             function hasLoadedNodeImage(node) {
@@ -436,7 +443,7 @@ window.AhaWikiAdjacentPagesGraph = {
                             ctx.clip();
                             ctx.fillStyle = palette.imageBg;
                             ctx.fillRect(p.x - rScreen, p.y - rScreen, rScreen * 2, rScreen * 2);
-                            drawImageCover(image, p.x - rScreen, p.y - rScreen, rScreen * 2);
+                            drawPicture(image, p.x, p.y, rScreen);
                             ctx.restore();
                         }
                     }

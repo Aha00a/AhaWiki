@@ -209,7 +209,7 @@ CPU 시간	10초	무거운 페이지도 1초 안쪽이다
 
 == 링크 미리보기
 
-위키 안의 링크에 마우스를 올리면 그 페이지의 이름·글 앞부분·대표 이미지·색을 담은 카드가 뜬다. 화면은 `AhaWiki.PageView.js` 가 그리고, 내용은 `GET /api/pagePreview/*nameEncoded`(`Api.pagePreview`)가 답한다. 밖으로 나가는 링크는 같은 카드를 `/api/crawler` 로 채운다.
+위키 안의 링크에 마우스를 올리면 그 페이지의 이름·글 앞부분·대표 이미지·색을 담은 카드가 뜬다. 화면은 `AhaWiki.PageView.js` 가 그리고, 내용은 `GET /api/pagePreview/*nameEncoded`(`Api.pagePreview`)가 답한다. 밖으로 나가는 링크는 같은 카드를 `/api/crawler` 로 채운다. 그림이 사진이나 포스터면 가운데만 남기고, 로고면 통째로 넣는다 — 무엇을 로고로 보는지와 그 까닭은 [MacroAdjacentPages] «점의 그림» 에 있다.
 
 [[[#!Table tsv 1
 링크가 가리키는 것	카드에 나오는 것

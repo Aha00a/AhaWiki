@@ -37,6 +37,20 @@
 	overflow-wrap: anywhere;
 }
 
+// For an img that is a logo, as far as its address can say: an .svg, or the .svg.png Wikimedia makes of
+// one. A logo's letters go right to its edges, so it gets room around it, and then what the caller
+// gives it: the box of a #!Schema block (wiki.less) and the card of a link (adjacent.less). A dot of
+// the graph is drawn and not styled, and asks the address the same itself: ensureNodeImage in
+// AhaWiki.AdjacentPagesGraph.js.
+.whenALogo(@rules) {
+	&[src$=".svg"],
+	&[src$=".svg.png"] {
+		box-sizing: border-box;
+		padding: 8px;
+		@rules();
+	}
+}
+
 // Figures that line up: right-aligned, equal-width digits. Nothing about weight or colour.
 .tabularFigures() {
 	text-align: right;

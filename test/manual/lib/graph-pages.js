@@ -8,8 +8,8 @@ window.graphPages = (function () {
     const drawn = new Map();
     let circle = null;
     const { arc, fillText } = CanvasRenderingContext2D.prototype;
-    CanvasRenderingContext2D.prototype.arc = function (x, y) {
-        circle = { x, y };
+    CanvasRenderingContext2D.prototype.arc = function (x, y, r) {
+        circle = { x, y, r };
         return arc.apply(this, arguments);
     };
     CanvasRenderingContext2D.prototype.fillText = function (name) {
@@ -17,7 +17,7 @@ window.graphPages = (function () {
         drawn.get(this.canvas)[name] = circle;
         return fillText.apply(this, arguments);
     };
-    // The pages of a canvas as last drawn, in its px: name → { x, y }.
+    // The pages of a canvas as last drawn, in its px: name → { x, y, r }.
     const picture = (canvas) => ({ ...drawn.get(canvas) });
 
     // How every page moved between two pictures: by how much the first did, and how far the one that
