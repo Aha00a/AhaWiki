@@ -60,8 +60,17 @@ object Crawler {
   private[logics] def fetch(url: String, validate: String => Either[String, Unit]): Document =
     answer(url, validate, _.maxBodySize(1024 * 1024)).parse()
 
+  // The server is asked for that much and no more, and for the file as it is: the beginning of a
+  // compressed one could not be unpacked. One that does not know `Range` sends all of it, and the
+  // reading stops at maxBytes. Wikimedia's also refuses those who ask for whole files far more
+  // often (wiki page Dev Cache, «PictureSize»).
   private[logics] def fetchHead(url: String, maxBytes: Int, validate: String => Either[String, Unit]): Array[Byte] =
-    answer(url, validate, _.maxBodySize(maxBytes).ignoreContentType(true)).bodyAsBytes()
+    answer(url, validate, _
+      .maxBodySize(maxBytes)
+      .ignoreContentType(true)
+      .header("Range", s"bytes=0-${maxBytes - 1}")
+      .header("Accept-Encoding", "identity")
+    ).bodyAsBytes()
 
   /**
    * What `url` answers, with every hop on the way to it checked.

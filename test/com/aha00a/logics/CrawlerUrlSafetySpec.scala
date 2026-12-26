@@ -137,6 +137,19 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
           scala.util.Try(exchange.getResponseBody.write(picture))
           exchange.close()
         case "/moved-picture" => answer(exchange, 301, Seq("Location" -> "/picture"), "")
+        case "/part-of-picture" =>
+          // One that sends the part it is asked for, and refuses whoever asks for more or for less than the file is.
+          val sent = exchange.getRequestHeaders
+          """bytes=0-(\d+)""".r.findFirstMatchIn(Option(sent.getFirst("Range")).getOrElse("")) match {
+            case Some(asked) if sent.getFirst("Accept-Encoding") == "identity" =>
+              val part = picture.take(asked.group(1).toInt + 1)
+              exchange.getResponseHeaders.add("Content-Type", "image/jpeg")
+              exchange.getResponseHeaders.add("Content-Range", s"bytes 0-${part.length - 1}/${picture.length}")
+              exchange.sendResponseHeaders(206, part.length)
+              exchange.getResponseBody.write(part)
+              exchange.close()
+            case _ => answer(exchange, 400, Seq.empty, "<html><body>all of it?</body></html>")
+          }
         case "/cookie" => answer(exchange, 302, Seq("Set-Cookie" -> "seen=1; Path=/", "Location" -> "/wants-cookie"), "")
         case "/wants-cookie" =>
           val sent = Option(exchange.getRequestHeaders.getFirst("Cookie")).getOrElse("")
@@ -198,6 +211,11 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
     "reads the beginning of a file of any kind, and no more of it than it is told" in {
       assert(Crawler.fetchHead(s"$base/picture", 1000, onlyTheStandIn).toSeq === picture.take(1000).toSeq)
       assert(Crawler.fetchHead(s"$base/moved-picture", picture.length + 1, onlyTheStandIn).toSeq === picture.toSeq)
+    }
+
+    "asks for that beginning alone, as it is in the file" in {
+      assert(Crawler.fetchHead(s"$base/part-of-picture", 1000, onlyTheStandIn).toSeq === picture.take(1000).toSeq)
+      assert(Crawler.fetchHead(s"$base/part-of-picture", picture.length + 1, onlyTheStandIn).toSeq === picture.toSeq)
     }
 
     "does not follow a redirect to a host the check refuses, and is refused by the real check" in {

@@ -25,10 +25,10 @@ import scala.util.Try
  * It goes slowly on purpose. Nearly every picture is Wikimedia's, and on 2026-12-27 its server
  * began to answer 429 to four requests a second after some thirty of them.
  *
- * And it is not put off by a 429. The server this wiki runs on is told so at this pace too, that
- * day 7 times in 37, and answered soon after. The first release took each for the answer: it kept
- * the picture as one that says no size and left the rest to the next run, which came to some two
- * of Wikimedia's pictures in five minutes.
+ * And it is not put off by a 429. The server this wiki runs on is told so now and then at this pace
+ * too, and answered later. The first release took each for the answer: it kept the picture as one
+ * that says no size and left the rest to the next run, which came to some two of Wikimedia's
+ * pictures in five minutes (wiki page Dev Cache, «PictureSize»).
  */
 @Singleton
 class ServicePictureSize @Inject()(database: Database) extends Logging {
