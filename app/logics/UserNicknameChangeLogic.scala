@@ -91,7 +91,10 @@ object UserNicknameChangeLogic {
           case Left(error) => Left(RequestError.Invalid(error))
           case Right(valid) =>
             val nickname = valid.value
-            if (nickname.equalsIgnoreCase(user.nickname)) Left(RequestError.SameAsCurrent)
+            // Letter for letter: capitals alone are a change to ask for. The name an account
+            // begins with is all in lower case (User.insert), and until 2026-12-27 whoever wanted
+            // their own capitals in it was told it was their nickname already.
+            if (nickname == user.nickname) Left(RequestError.SameAsCurrent)
             else if (takenByAnotherUser(nickname, userSeq)) Left(RequestError.NicknameTaken)
             else if (UserNicknameChangeRequest.selectPendingByUser(userSeq).nonEmpty) Left(RequestError.AlreadyPending)
             else if (UserNicknameChangeRequest.selectPendingByNickname(nickname).nonEmpty) Left(RequestError.NicknameRequested)

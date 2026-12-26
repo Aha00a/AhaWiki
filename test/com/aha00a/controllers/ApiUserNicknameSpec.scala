@@ -86,11 +86,14 @@ class ApiUserNicknameSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeA
     telegram.take()
   }
 
-  private def newPendingRequest(): Long = {
-    val result = requestNickname(aliceSeq, "alicewiki", "새이름한글")
+  private def newPendingRequest(wanted: String = "새이름한글"): Long = {
+    val result = requestNickname(aliceSeq, "alicewiki", wanted)
     status(result) mustBe OK
     (contentAsJson(result) \ "seq").as[Long]
   }
+
+  private def answer(seq: Long, verb: String, fields: (String, String)*): Int =
+    status(route(app, as(AdminLogic.SuperAdminUserSeq, "superadmin")(POST, s"/api/Admin/NicknameRequests/$seq/$verb").withFormUrlEncodedBody(fields: _*)).get)
 
   "the account endpoints" should {
     "refuse anonymous callers" in {
@@ -140,6 +143,16 @@ class ApiUserNicknameSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeA
 
       status(result) mustBe BAD_REQUEST
       (contentAsJson(result) \ "error").as[String] must include("already your nickname")
+    }
+
+    // An account begins with its e-mail's name, all in lower case (User.insert).
+    "take one that is the requester's own but for its capitals, and give it to them when approved" in {
+      resetState()
+      val seq = newPendingRequest("AliceWiki")
+
+      answer(seq, "approve") mustBe OK
+      nicknameOf(aliceSeq) mustBe "AliceWiki"
+      db.withConnection(implicit c => UserNicknameHistory.selectByUser(aliceSeq)).map(h => (h.old, h.updated)) mustBe Seq(("alicewiki", "AliceWiki"))
     }
 
     "allow only one pending request per user" in {
@@ -269,9 +282,6 @@ class ApiUserNicknameSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeA
   // Until 2026-12-27 nothing told the administrator that somebody had asked: the first request in
   // production waited six weeks.
   "the administrator's Telegram" should {
-    def answer(seq: Long, verb: String, fields: (String, String)*): Int =
-      status(route(app, as(AdminLogic.SuperAdminUserSeq, "superadmin")(POST, s"/api/Admin/NicknameRequests/$seq/$verb").withFormUrlEncodedBody(fields: _*)).get)
-
     "say who asks for which name, and where to answer" in {
       resetState()
       // By the name the table has, whatever the cookie remembers.
