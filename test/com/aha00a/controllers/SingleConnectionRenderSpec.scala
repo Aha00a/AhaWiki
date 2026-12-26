@@ -28,10 +28,8 @@ import scala.jdk.CollectionConverters._
   * 500 -- three times in the week before 2026-10-03, each when one crawler opened many pages
   * together.
   *
-  * A pool of one makes that deterministic: any second connection asked for while the first is
-  * held can never arrive. The timeout is a second rather than Hikari's minimum so that waiting for
-  * another thread's short use of the connection (the page calculation an edit queues, or the check
-  * a view's request for one makes) still succeeds; waiting for oneself never does.
+  * A pool of one, which every spec has (TestApplication.baseConfiguration), makes that
+  * deterministic: any second connection asked for while the first is held can never arrive.
   *
   * The site has a seq and host of its own, because the memory caches are shared by every spec in
   * the JVM and keyed by site. */
@@ -45,9 +43,6 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
       .configure(TestApplication.baseConfiguration(dbName) ++ Map(
-        "db.default.hikaricp.maximumPoolSize" -> 1,
-        "db.default.hikaricp.minimumIdle" -> 1,
-        "db.default.hikaricp.connectionTimeout" -> 1000,
         // Without them a #!Map block draws an error box instead of the map. The address is in
         // GeocodeCache below, so nothing asks Google for it -- an address missing there would.
         "AhaWiki.google.credentials.api.Geocoding.key" -> "spec-only",

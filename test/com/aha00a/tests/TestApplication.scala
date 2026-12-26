@@ -70,12 +70,18 @@ object TestApplication {
    * `play.modules.disabled`, which does nothing: it is no module but a binding of Module.scala,
    * and the controllers want it. A job failed three tests of RenderLimitSpec that day.
    *
-   * And a pool of one connection that gives up after a second. A request that opens a second
-   * connection while it holds one waits for itself and fails here, where a pool of ten in
-   * production waits only when ten requests do it at once -- the deadlock of 2026-10-03. With
-   * this, every spec that serves a request checks for it, not only SingleConnectionRenderSpec.
-   * Turning it on first, on 2026-11-18, failed 36 tests in 11 specs; what they found is in the
-   * wiki page Dev Database.
+   * And a pool of one connection. A request that opens a second connection while it holds one
+   * waits for itself and fails here, where a pool of ten in production waits only when ten
+   * requests do it at once -- the deadlock of 2026-10-03. With this, every spec that serves a
+   * request checks for it, not only SingleConnectionRenderSpec. Turning it on first, on
+   * 2026-11-18, failed 36 tests in 11 specs; what they found is in the wiki page Dev Database.
+   *
+   * It gives up after five seconds: a request may have to wait for another thread's short use of
+   * the connection -- the calculation of a page just saved or viewed, or the check whether it
+   * needs one -- and that has to succeed, where waiting for oneself never does. It was one second
+   * until 2026-12-27, when the first calculation of a JVM took two on a busy computer and the
+   * request after it failed. Less than the twenty the test helpers wait for an answer, so that
+   * what fails says it was the connection.
    */
   def baseConfiguration(dbName: String): Map[String, Any] = Map(
     "db.default.driver" -> "org.h2.Driver",
@@ -90,7 +96,7 @@ object TestApplication {
     "AhaWiki.accessLog.sampleRate" -> 0,
     "db.default.hikaricp.maximumPoolSize" -> 1,
     "db.default.hikaricp.minimumIdle" -> 1,
-    "db.default.hikaricp.connectionTimeout" -> 1000,
+    "db.default.hikaricp.connectionTimeout" -> 5000,
   )
   /**
    * The JVM-wide memory singletons survive across suites in one test JVM. A suite that
