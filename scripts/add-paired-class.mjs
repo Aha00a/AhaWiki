@@ -17,6 +17,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {rootDir} from './lib/ahawiki.net.mjs';
 import {readVocabularyFile} from './lib/schema-org.mjs';
+import {startedDirectly} from './lib/started-directly.mjs';
+import {report, rewriteOptions, wikiPages} from './lib/wiki-api.mjs';
 
 const Paired = {
     SoftwareApplication: 'SoftwareSourceCode',
@@ -122,13 +124,10 @@ export function planFor(content, vocabulary) {
 }
 
 async function main() {
-    const apiKey = process.env.AHAWIKI_API_KEY;
-    const apply = process.argv.includes('--apply');
-    const comment = (process.argv.find(a => a.startsWith('--comment=')) || '').slice('--comment='.length);
+    const options = rewriteOptions();
     const pageList = process.env.PAIRED_PAGES_FILE;
 
-    if (!apiKey) { console.error('AHAWIKI_API_KEY is not set.'); return 1; }
-    if (apply && !comment) { console.error('--apply needs --comment="..."'); return 1; }
+    if (options.missing) { console.error(options.missing); return 1; }
     if (!pageList) { console.error('PAIRED_PAGES_FILE is not set (tsv of "site<TAB>page").'); return 1; }
 
     const vocabulary = loadVocabulary();
@@ -137,22 +136,10 @@ async function main() {
         .map(([site, page]) => ({host: SiteHost[site.trim()], page: page.trim()}))
         .filter(r => r.host && r.page);
 
-    async function api(host, method, apiPath, body) {
-        const response = await fetch(`https://${host}${apiPath}`, {
-            method,
-            headers: {authorization: `Bearer ${apiKey}`, ...(body ? {'content-type': 'application/json'} : {})},
-            ...(body ? {body: JSON.stringify(body)} : {}),
-        });
-        const text = await response.text();
-        let json = null;
-        try { json = JSON.parse(text); } catch { /* not json */ }
-        return {ok: response.ok, status: response.status, text, json};
-    }
-
     const buckets = {rewrite: [], 'duplicate-of-sibling': [], unresolved: [], 'already-fits': [], 'no-schema-block': [], failed: []};
     for (const {host, page} of rows) {
-        const apiPath = `/api/v1/page/${encodeURIComponent(page)}`;
-        const current = await api(host, 'GET', apiPath);
+        const {read, write} = wikiPages(`https://${host}`, options);
+        const current = await read(page);
         if (!current.ok || !current.json) { buckets.failed.push(`${host} ${page}: read ${current.status}`); continue; }
 
         const plan = planFor(current.json.content, vocabulary);
@@ -168,20 +155,14 @@ async function main() {
         if (plan.kind !== 'rewrite') { buckets[plan.kind].push(`${host} ${page}`); continue; }
 
         const summary = plan.changes.map(c => `[${c.from.join(' ')}] -> [${c.to.join(' ')}] for ${c.because.join(',')}`).join('; ');
-        if (!apply) { buckets.rewrite.push(`${host} ${page}: ${summary}`); continue; }
+        if (!options.apply) { buckets.rewrite.push(`${host} ${page}: ${summary}`); continue; }
 
-        const saved = await api(host, 'POST', apiPath, {revision: current.json.revision, text: plan.next, comment, minorEdit: false});
+        const saved = await write(page, plan.next, current.json.revision);
         if (saved.ok) buckets.rewrite.push(`OK   ${host} ${page} r${current.json.revision} -> r${current.json.revision + 1}: ${summary}`);
         else buckets.failed.push(`${host} ${page}: save ${saved.status} ${saved.text.slice(0, 120)}`);
     }
 
-    for (const [name, list] of Object.entries(buckets)) {
-        console.log(`\n${name}: ${list.length}`);
-        list.forEach(l => console.log('  ' + l));
-    }
-    if (!apply) console.log('\nReport only. Pass --apply --comment="..." to rewrite.');
-    return buckets.failed.length ? 1 : 0;
+    return report(buckets, options.apply);
 }
 
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()))
-    process.exit(await main());
+if (startedDirectly(import.meta.url)) process.exit(await main());

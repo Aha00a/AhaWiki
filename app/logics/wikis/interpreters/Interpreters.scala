@@ -51,7 +51,9 @@ object Interpreters extends TraitInterpreterOfPageContent with Logging {
     map.get(interpreterName(content).getOrElse("wiki").toLowerCase)
   }
 
-  private def interpreterName(content: String): Option[String] = {
+  // The first word after the `#!` lines that say something of the page -- who may read it, a variable --
+  // or none, when there are only such lines.
+  private[wikis] def interpreterName(content: String): Option[String] = {
     if (content == null) {
       None
     } else {

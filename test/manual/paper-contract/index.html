@@ -115,10 +115,11 @@ document.write('<link rel="stylesheet" href="../../../app/assets/interpreter.css
 </div>
 </div>
 <pre id="result">running…</pre>
+<script src="../../../public/js/AhaWiki.DomUtil.js"></script>
 <script>
 // What the contract layout is for, measured: two columns that hold, labels at the body's size,
 // no word cut in two or cut off, and a header whose three places do not waste the row.
-function check() {
+async function check() {
     const out = [];
     const notes = [];
     const say = (ok, text) => out.push((ok ? 'PASS' : 'FAIL') + ' ' + text);
@@ -275,6 +276,25 @@ function check() {
     // 7. All of it on the page.
     const rooms = pages.map(each => Math.round(box(each.querySelector('.pageFooter')).top - box(each.querySelector('.pageContent > div')).bottom));
     say(rooms.every(room => room >= 0), 'the content of each page ends above its footer (' + rooms.join('px, ') + 'px to spare)');
+
+    // 8. A page whose text comes past its footer is marked, and says so on the screen; the others are
+    //    not. The page and the editor's preview both ask this of AhaWiki.DomUtil.js.
+    const marked = async () => {
+        window.AhaWiki.DomUtil.markOverflowingPages(document);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        return pages.map(each => each.classList.contains('pageOverflow') ? 'marked' : '-').join(' ');
+    };
+    const before = await marked();
+    say(before === '- - -', 'no page is marked as overflowing (' + before + ')');
+    const filler = content.appendChild(document.createElement('div'));
+    filler.style.height = rooms[0] - 1 + 'px';
+    const full = await marked();
+    filler.style.height = rooms[0] + 2 + 'px';
+    const over = await marked();
+    say(full === '- - -' && over === 'marked - -' && /overflows/.test(getComputedStyle(page, '::after').content),
+        'a page is, once its text is past its footer, and says so (full: ' + full + '; 2px more: ' + over + ')');
+    filler.remove();
+    page.classList.remove('pageOverflow');
 
     const failed = out.filter(line => line.startsWith('FAIL')).length;
     const last = (failed ? 'FAIL — ' + failed + ' of ' + out.length : 'PASS — ' + out.length + ' checks') + (notes.length ? ', and ' + notes.length + ' not seen' : '');

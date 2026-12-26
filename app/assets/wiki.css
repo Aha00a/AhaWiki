@@ -2780,8 +2780,6 @@
   }
   .AhaWiki .slideDeck.presenting .slideStage .slide {
     position: absolute;
-    top: 50%;
-    left: 50%;
     width: 1280px;
     height: 720px;
     aspect-ratio: auto;
@@ -2789,6 +2787,8 @@
     border: none;
     box-shadow: none;
     padding: var(--slide-padding, 64px 89.6px);
+    top: 50%;
+    left: 50%;
     transform-origin: center;
     transform: translate(-50%, -50%) scale(var(--slide-scale, 1));
     display: none;
@@ -2798,17 +2798,17 @@
   }
   .AhaWiki .slideDeck.presenting .slideThumbItem .slide {
     position: absolute;
-    inset: auto;
-    top: 0;
-    left: 0;
     width: 1280px;
     height: 720px;
     aspect-ratio: auto;
-    display: flex;
     margin: 0;
     border: none;
     box-shadow: none;
     padding: var(--slide-padding, 64px 89.6px);
+    inset: auto;
+    top: 0;
+    left: 0;
+    display: flex;
     transform-origin: top left;
     transform: scale(var(--thumb-scale, 1));
     pointer-events: none;
@@ -3028,8 +3028,6 @@
   }
   .AhaWiki .slideDeck.presenting.filmstrip .slideStage .slide {
     position: absolute;
-    top: 50%;
-    left: 50%;
     width: 1280px;
     height: 720px;
     aspect-ratio: auto;
@@ -3037,6 +3035,8 @@
     border: none;
     box-shadow: none;
     padding: var(--slide-padding, 64px 89.6px);
+    top: 50%;
+    left: 50%;
     transform-origin: center;
     transform: translate(-50%, -50%) scale(var(--slide-scale, 1));
     display: none;

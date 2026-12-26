@@ -23,6 +23,30 @@
 	// filmstrip cannot disagree, and the script that sizes a `big` title measures what each shows.
 	@slideDesignPadding: 64px 89.6px;
 
+	.slideAtDesignSize() {
+		position: absolute;
+		width: 1280px;
+		height: 720px;
+		aspect-ratio: auto;
+		margin: 0;
+		border: none;
+		box-shadow: none;
+		padding: var(--slide-padding, @slideDesignPadding);
+	}
+
+	// On a stage: the current slide alone, in the middle, as large as fits. The script sets the scale, and a
+	// stage that is not 16:9, as in fullscreen, keeps the rest of itself around the slide.
+	.slideOnStage() {
+		.slideAtDesignSize();
+		top: 50%;
+		left: 50%;
+		transform-origin: center;
+		transform: translate(-50%, -50%) scale(var(--slide-scale, 1));
+		display: none;
+
+		&.current { display: flex; }
+	}
+
 	.slide {
 		container-type: inline-size;
 		box-sizing: border-box;
@@ -564,40 +588,17 @@
 				overflow: hidden;
 				background-color: var(--color-surface);
 
-				.slide {
-					position: absolute;
-					top: 50%;
-					left: 50%;
-					width: 1280px;
-					height: 720px;
-					aspect-ratio: auto;
-					margin: 0;
-					border: none;
-					box-shadow: none;
-					padding: var(--slide-padding, @slideDesignPadding);
-					transform-origin: center;
-					transform: translate(-50%, -50%) scale(var(--slide-scale, 1));
-					display: none;
-
-					&.current { display: flex; }
-				}
+				.slide { .slideOnStage(); }
 			}
 
 			// A thumbnail's clone: same 1280x720, scaled to the item and pinned top-left (the item is
 			// itself 16:9, so it fills). Scoped under .presenting to outrank the stage rules above.
 			.slideThumbItem .slide {
-				position: absolute;
+				.slideAtDesignSize();
 				inset: auto;
 				top: 0;
 				left: 0;
-				width: 1280px;
-				height: 720px;
-				aspect-ratio: auto;
 				display: flex;
-				margin: 0;
-				border: none;
-				box-shadow: none;
-				padding: var(--slide-padding, @slideDesignPadding);
 				transform-origin: top left;
 				transform: scale(var(--thumb-scale, 1));
 				pointer-events: none;
@@ -819,23 +820,7 @@
 				background-color: var(--color-surface);
 				border: 1px solid var(--color-border);
 
-				.slide {
-					position: absolute;
-					top: 50%;
-					left: 50%;
-					width: 1280px;
-					height: 720px;
-					aspect-ratio: auto;
-					margin: 0;
-					border: none;
-					box-shadow: none;
-					padding: var(--slide-padding, @slideDesignPadding);
-					transform-origin: center;
-					transform: translate(-50%, -50%) scale(var(--slide-scale, 1));
-					display: none;
-
-					&.current { display: flex; }
-				}
+				.slide { .slideOnStage(); }
 			}
 
 			> .slideChrome {

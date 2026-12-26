@@ -32,4 +32,12 @@ trait AdminAuth extends JsonResults { self: BaseController =>
   // compiles and only surfaces as an NPE at construction. Building a Result costs nothing
   // worth that risk.
   protected def AccessDenied: Result = JsonError(Forbidden, "Access denied.")
+
+  /**
+   * An administrator's answer to what someone asked for -- a nickname (ApiUserNickname), a wiki
+   * (ApiSiteRequest): `review` is given who answers and why not, as much of that as its column holds.
+   */
+  protected def withAdminReview(review: (Long, Option[String]) => Result)(implicit request: Request[AnyContent]): Result =
+    if (!isAdmin) AccessDenied
+    else withLoginUser(admin => review(admin.seq, bodyField("rejectReason").map(_.take(1000))))
 }

@@ -14,27 +14,13 @@
 // novelist while `writer` holds the screenwriter, and merging them would claim they are the same
 // person. Those are for a human to decide.
 
+import { startedDirectly } from './lib/started-directly.mjs';
+import { report, rewriteOptions, wikiPages } from './lib/wiki-api.mjs';
+
 // The pages to visit: a tsv of "site<TAB>page", from CalculatedSchemaOrg where prop = 'writer'.
 const PageList = process.env.WRITER_PAGES_FILE;
 
-const apiKey = process.env.AHAWIKI_API_KEY;
-const apply = process.argv.includes('--apply');
-const comment = (process.argv.find(a => a.startsWith('--comment=')) || '').slice('--comment='.length);
-
-async function api(host, method, path, body) {
-    const response = await fetch(`https://${host}${path}`, {
-        method,
-        headers: {
-            authorization: `Bearer ${apiKey}`,
-            ...(body ? {'content-type': 'application/json'} : {}),
-        },
-        ...(body ? {body: JSON.stringify(body)} : {}),
-    });
-    const text = await response.text();
-    let json = null;
-    try { json = JSON.parse(text); } catch { /* not json */ }
-    return {ok: response.ok, status: response.status, text, json};
-}
+const options = rewriteOptions();
 
 // Only a line that starts a field with the bare property name; a "# Writer" comment is left alone.
 const isWriter = line => line.startsWith('writer\t');
@@ -68,8 +54,7 @@ export function planFor(content) {
 }
 
 async function main() {
-    if (!apiKey) { console.error('AHAWIKI_API_KEY is not set.'); return 1; }
-    if (apply && !comment) { console.error('--apply needs --comment="..."'); return 1; }
+    if (options.missing) { console.error(options.missing); return 1; }
     if (!PageList) { console.error('WRITER_PAGES_FILE is not set (tsv of "site<TAB>page").'); return 1; }
 
     const fs = await import('node:fs');
@@ -82,33 +67,22 @@ async function main() {
     const buckets = {rewrite: [], conflict: [], 'no-writer-line': [], failed: []};
 
     for (const {host, page} of rows) {
-        const path = `/api/v1/page/${encodeURIComponent(page)}`;
-        const current = await api(host, 'GET', path);
+        const {read, write} = wikiPages(`https://${host}`, options);
+        const current = await read(page);
         if (!current.ok || !current.json) { buckets.failed.push(`${host} ${page}: read ${current.status}`); continue; }
 
         const plan = planFor(current.json.content);
         if (plan.kind !== 'rewrite') { buckets[plan.kind].push(`${host} ${page}`); continue; }
 
-        if (!apply) { buckets.rewrite.push(`${host} ${page} (${plan.hits} line(s))`); continue; }
+        if (!options.apply) { buckets.rewrite.push(`${host} ${page} (${plan.hits} line(s))`); continue; }
 
-        const saved = await api(host, 'POST', path, {
-            revision: current.json.revision,
-            text: plan.next,
-            comment,
-            minorEdit: false,
-        });
+        const saved = await write(page, plan.next, current.json.revision);
         if (saved.ok) buckets.rewrite.push(`OK   ${host} ${page} r${current.json.revision} -> r${current.json.revision + 1}`);
         else buckets.failed.push(`${host} ${page}: save ${saved.status} ${saved.text.slice(0, 120)}`);
     }
 
-    for (const [name, list] of Object.entries(buckets)) {
-        console.log(`\n${name}: ${list.length}`);
-        list.forEach(l => console.log('  ' + l));
-    }
-    if (!apply) console.log('\nReport only. Pass --apply --comment="..." to rewrite.');
-    return buckets.failed.length ? 1 : 0;
+    return report(buckets, options.apply);
 }
 
 // Importing this file must not start rewriting pages -- the test below only wants planFor.
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()))
-    process.exit(await main());
+if (startedDirectly(import.meta.url)) process.exit(await main());

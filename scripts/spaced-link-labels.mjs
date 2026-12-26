@@ -38,6 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { regexLink } from './lib/ahamark.mjs';
 import { rootDir } from './lib/ahawiki.net.mjs';
+import { startedDirectly } from './lib/started-directly.mjs';
 
 /** InterpreterWiki.regexLink until 2026-09-14: the grammar every revision before then was written for. */
 export const regexLinkUntil20260914 =
@@ -353,7 +354,7 @@ function main(dumpFile, siteNamesFile, outDir) {
     console.log(lines.join('\n'));
 }
 
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())) {
+if (startedDirectly(import.meta.url)) {
     if (process.argv.length < 5) {
         console.error('usage: node scripts/spaced-link-labels.mjs <dump.tsv> <site-names.tsv> <out-dir>   (see the header)');
         process.exit(2);

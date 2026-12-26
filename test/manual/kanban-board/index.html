@@ -156,7 +156,7 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
         // -- a [User:Name] comes back with that person's picture, when they have one -- and to save.
         const pictured = { Alice: '#c0392b', Bob: '#2980b9' };
         const picture = colour => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="' + colour + '"/></svg>');
-        const asked = [];
+        const asked = [], saved = [];
         const realFetch = window.fetch.bind(window);
         const answer = (body, type) => Promise.resolve(new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 200, headers: { 'Content-Type': type || 'application/json' } }));
         window.fetch = (url, options) => {
@@ -165,6 +165,8 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
             asked.push((options && options.method || 'GET') + ' ' + path);
             if (path.startsWith('/api/pageRevision/')) return answer({ revision: 1 });
             if (path === '/api/csrf') return answer({ value: 'harness' });
+            if (path === '/api/uploadAttachment') return answer({ attachmentMacro: '[[Attachment(' + options.body.get('file').name + ')]]' });
+            if (path.startsWith('/w/') && options && options.method === 'POST') saved.push(new URLSearchParams(options.body));
             if (path.startsWith('/api/renderAhaMark/')) {
                 const comment = String(JSON.parse(options.body).comment || '');
                 const user = /^\[User:(\w+)\]$/.exec(comment.trim());
@@ -456,6 +458,33 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
             await stage('files over the dialog');
             drag('dragleave', modal);
             say(!outlined(modal) && css(hint).display === 'none', 'and is as it was when they leave');
+
+            // Let go: over a list they are cards at its end, over the board beside its lists cards of
+            // the nearest one, and over a card's dialog that card's. One save each time.
+            const letGo = async (el, point, ...names) => {
+                const data = new DataTransfer(), saves = saved.length;
+                names.forEach(name => data.items.add(new File(['x'], name, { type: 'text/plain' })));
+                drag('dragenter', el);
+                el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, dataTransfer: data }));
+                await until(() => saved.length > saves, 'the board to save what was let go on it');
+                await sleep(slideMs);
+                return saved.slice(saves);
+            };
+            const cardsIn = i => [...listOf(columns()[i]).querySelectorAll('.kanban-card-text')].map(text => text.textContent);
+            const upTo = (cards, n) => cards.slice(0, cards.length - n).join() + ' + ' + cards.slice(cards.length - n).join();
+            const dialogSaves = await letGo(modal, at(modal), 'to the card.txt');
+            say(dialogSaves.length === 1 && /====+ .*#card-a[\s\S]*?Attachment: \[\[Attachment\(to the card\.txt\)\]\]/.test(dialogSaves[0].get('text')) && !outlined(modal), 'let go on the dialog, a file is the card\'s, and that is saved once');
+            document.querySelector('.kanban-modal-btn-close').click();
+
+            const inFirst = cardsIn(0), inLast = cardsIn(2);
+            const listSaves = await letGo(listOf(columns()[0]), at(listOf(columns()[0])), 'one.txt', 'two.txt');
+            say(listSaves.length === 1 && upTo(cardsIn(0), 2) === inFirst.join() + ' + one.txt,two.txt' && !outlined(listOf(columns()[0])), 'let go on a list, two files are two cards at its end, saved once (' + cardsIn(0).join() + ')');
+            say(/one\.txt and 1 more card/.test(listSaves[0].get('comment')), 'and the save says so (' + listSaves[0].get('comment') + ')');
+            const beside = { x: box(columns()[2]).right + 4, y: box(columns()[2]).bottom + 4 };
+            const boardSaves = await letGo(board, beside, 'three.txt');
+            say(boardSaves.length === 1 && upTo(cardsIn(2), 1) === inLast.join() + ' + three.txt' && !outlined(board), 'let go beside the lists, a file is a card of the nearest, the last (' + cardsIn(2).join() + ')');
+            say(boardSaves[0].get('comment').includes('three.txt') && !/more card/.test(boardSaves[0].get('comment')), 'and that is saved too (' + boardSaves[0].get('comment') + ')');
+            await openDialog();
         }
 
         // The dialog, in a window: in the middle, and no wider or taller than the window lets it be.

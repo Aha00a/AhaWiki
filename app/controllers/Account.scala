@@ -15,6 +15,7 @@ import play.api.db.Database
 import play.api.libs.ws.WSClient
 import play.api.mvc._
 
+import java.sql.Connection
 import javax.inject.Inject
 import scala.concurrent.ExecutionContext
 
@@ -42,27 +43,12 @@ class Account @Inject()(
     }
   }
 
+  /** The two steps of joining another account to the reader's, by an e-mail of it: the page that asks, and the joining. */
   def mergeEmail(email: String): Action[AnyContent] = Action { implicit request =>
-    SessionLogic.getUser(request) match {
-      case None =>
-        Redirect(routes.Auth.login).flashing("error" -> "Login required.")
-      case Some(user) =>
-        database.withConnection { implicit connection =>
-          if (!request.session.get(SessionLogic.sessionKeyPendingMergeEmail).contains(email)) {
-            Redirect(routes.Account.settings()).flashing("error" -> "Google email verification is required before merge.")
-          } else UserEmail.selectByEmail(email) match {
-            case Some(existing) if existing.user == user.seq =>
-              Redirect(routes.Account.settings())
-                .withSession(request.session - SessionLogic.sessionKeyPendingMergeEmail)
-                .flashing("success" -> "Email is already connected.")
-            case Some(existing) =>
-              implicit val site: Site = SiteLogic.get(request.host)
-              implicit val contextSite: ContextSite = ContextSite().holding(connection)
-              Ok(views.html.Account.mergeEmail(email, User.selectBySeq(existing.user)))
-            case None =>
-              Redirect(routes.Account.settings()).flashing("error" -> "Email is not connected to another account.")
-          }
-        }
+    withAccountToMerge(email) { (_, other) => implicit connection =>
+      implicit val site: Site = SiteLogic.get(request.host)
+      implicit val contextSite: ContextSite = ContextSite().holding(connection)
+      Ok(views.html.Account.mergeEmail(email, User.selectBySeq(other)))
     }
   }
 
@@ -72,29 +58,39 @@ class Account @Inject()(
       .map(_.trim)
       .getOrElse("")
 
+    withAccountToMerge(email) { (reader, other) => implicit connection =>
+      UserMerge.mergeInto(canonicalUser = reader, duplicateUser = other)
+      mergeDone("Accounts were merged.")
+    }
+  }
+
+  /**
+   * Hands `merge` the reader's account and the other one that has this e-mail. It does not for an e-mail Google has not
+   * just said is the reader's (Auth leaves it in the session): any account could be had by its address otherwise.
+   */
+  private def withAccountToMerge(email: String)(merge: (Long, Long) => Connection => Result)(implicit request: RequestHeader): Result = {
+    def refused(why: String): Result = Redirect(routes.Account.settings()).flashing("error" -> why)
+
     SessionLogic.getUser(request) match {
       case None =>
         Redirect(routes.Auth.login).flashing("error" -> "Login required.")
-      case Some(user) if email.isEmpty =>
-        Redirect(routes.Account.settings()).flashing("error" -> "Email is required.")
+      case Some(_) if email.isEmpty =>
+        refused("Email is required.")
+      case Some(_) if !request.session.get(SessionLogic.sessionKeyPendingMergeEmail).contains(email) =>
+        refused("Google email verification is required before merge.")
       case Some(user) =>
         database.withConnection { implicit connection =>
-          if (!request.session.get(SessionLogic.sessionKeyPendingMergeEmail).contains(email)) {
-            Redirect(routes.Account.settings()).flashing("error" -> "Google email verification is required before merge.")
-          } else UserEmail.selectByEmail(email) match {
-            case Some(existing) if existing.user == user.seq =>
-              Redirect(routes.Account.settings())
-                .withSession(request.session - SessionLogic.sessionKeyPendingMergeEmail)
-                .flashing("success" -> "Email is already connected.")
-            case Some(existing) =>
-              UserMerge.mergeInto(canonicalUser = user.seq, duplicateUser = existing.user)
-              Redirect(routes.Account.settings())
-                .withSession(request.session - SessionLogic.sessionKeyPendingMergeEmail)
-                .flashing("success" -> "Accounts were merged.")
-            case None =>
-              Redirect(routes.Account.settings()).flashing("error" -> "Email is not connected to another account.")
+          UserEmail.selectByEmail(email).map(_.user) match {
+            case None => refused("Email is not connected to another account.")
+            case Some(user.seq) => mergeDone("Email is already connected.")
+            case Some(other) => merge(user.seq, other)(connection)
           }
         }
     }
   }
+
+  private def mergeDone(what: String)(implicit request: RequestHeader): Result =
+    Redirect(routes.Account.settings())
+      .withSession(request.session - SessionLogic.sessionKeyPendingMergeEmail)
+      .flashing("success" -> what)
 }

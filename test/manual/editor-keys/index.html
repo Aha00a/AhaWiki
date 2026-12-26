@@ -4,9 +4,15 @@
 <meta charset="utf-8"/>
 <title>editor key harness</title>
 <link rel="stylesheet" href="/public/vendor/codemirror/codemirror.css"/>
+<!-- Where the list of suggestions stands: over the page, so going through it does not scroll the page,
+     which would close it. -->
+<link rel="stylesheet" href="/app/assets/edit.css"/>
 <script>
 // edit.page.js reads this. Only the candidate list is faked, and only because fetching the real
 // one needs a login; everything the keys actually go through is the real script.
+// With ?plain the page is one whose CodeMirror did not come, for the checks of its plain text box.
+const PLAIN = new URLSearchParams(location.search).has('plain');
+if (PLAIN) Object.defineProperty(window, 'CodeMirror', { get() { return undefined; }, set() {} });
 window.AhaWikiEditConfig = {
     pageName: 'HarnessPage',
     api: {
@@ -56,7 +62,43 @@ function say(s) {
 //   Enter ->  " * [JIH0\n * ]" the list continuation split it inside the brackets
 const EXPECTED = { value: ' * [JIH0]', ch: 8 };
 
-(async () => {
+// The other keys the list takes while it is shown, in either of the page's editors: the arrows go
+// through it and round its ends, Escape closes it, and Tab takes the one gone to. `begin` types the
+// J of `[J]`, `field` is what the keys go to, `value` is the text then.
+async function suggestionKeys(name, field, begin, value) {
+    const popup = document.getElementById('macroAutocomplete');
+    const press = async (key) => {
+        const event = new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true });
+        field.dispatchEvent(event);
+        await sleep(60);
+        return event.defaultPrevented ? '' : 'not taken: ';
+    };
+    const chosen = () => (popup.querySelector('.active') || {}).textContent;
+    const state = () => [popup.offsetParent !== null ? 'open' : 'closed', value()];
+    const got = [];
+    begin();
+    await sleep(350);
+    got.push(chosen());
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp']) got.push(await press(key) + chosen());
+    got.push(await press('Escape') + state().join(' '));
+    begin();
+    await sleep(350);
+    await press('ArrowDown');
+    got.push(await press('Tab') + state().join(' '));
+    const expected = ['JIH0', 'JIH1', 'JavaScript', 'JIH0', 'JavaScript', 'closed [J]', 'closed [JIH1]'];
+    const ok = JSON.stringify(got) === JSON.stringify(expected);
+    say('--- the arrows, Escape and Tab in ' + name);
+    say('    ' + JSON.stringify(got) + '  ' + (ok ? 'OK' : 'MISMATCH, expected ' + JSON.stringify(expected)));
+    return ok;
+}
+
+if (PLAIN) (async () => {
+    await sleep(1200);
+    const box = document.getElementById('text');
+    window.plain = await suggestionKeys('a plain text box', box,
+        () => { box.value = '[J]'; box.setSelectionRange(2, 2); box.dispatchEvent(new Event('input', { bubbles: true })); }, () => box.value);
+})();
+else (async () => {
     await sleep(1200);
     const cm = window.AhaWikiCodeMirrorEditor;
     if (!cm) { say('FAIL: no CodeMirror instance — check the console for a script that threw'); document.title = 'done'; return; }
@@ -202,6 +244,17 @@ const EXPECTED = { value: ' * [JIH0]', ch: 8 };
         say('    after  ' + JSON.stringify(cm.getLine(1)) + '  ' + (okValue ? 'OK' : 'MISMATCH, expected "genre\\tDrama"'));
     }
 
+    // The two editors have one list, and until 2026-12-27 its keys were written once for each.
+    if (!await suggestionKeys('CodeMirror', cm.getInputField(),
+        () => { cm.setValue('[]'); cm.setCursor({ line: 0, ch: 1 }); cm.replaceSelection('J'); }, () => cm.getValue())) bad++;
+    {
+        const frame = document.body.appendChild(Object.assign(document.createElement('iframe'), { src: '?plain', width: 800, height: 400 }));
+        for (let i = 0; i < 60 && frame.contentWindow.plain === undefined; i++) await sleep(100);
+        out.push(...frame.contentDocument.getElementById('result').textContent.split('\n'));
+        if (frame.contentWindow.plain !== true) { bad++; say('    MISMATCH in the plain text box'); }
+        frame.remove();
+    }
+
     // A file dropped on the page, and a picture pasted into it: each goes out with the token in its
     // header. The server looks for one nowhere else in an upload, and until 2026-12-26 these two
     // had it in the body alone.
@@ -236,8 +289,8 @@ const EXPECTED = { value: ' * [JIH0]', ch: 8 };
     }
 
     say(bad === 0
-        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, only a written quote is closed, a Schema value is offered, a block of two classes is offered what a block of one is, and an upload shows its token'
-        : 'FAIL — ' + bad + ' of 11');
+        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, only a written quote is closed, a Schema value is offered, a block of two classes is offered what a block of one is, the list takes its keys in both editors, and an upload shows its token'
+        : 'FAIL — ' + bad + ' of 13');
     document.title = 'done';
 })();
 </script>

@@ -21,10 +21,10 @@
 // the renderer's order, with regions blanked to the same length so offsets stay true.
 
 import { regexLink, maskUnlinkable } from './lib/ahamark.mjs';
+import { startedDirectly } from './lib/started-directly.mjs';
+import { report, rewriteOptions, wikiPages } from './lib/wiki-api.mjs';
 
-const apiKey = process.env.AHAWIKI_API_KEY;
-const apply = process.argv.includes('--apply');
-const comment = (process.argv.find(a => a.startsWith('--comment=')) || '').slice('--comment='.length);
+const options = rewriteOptions();
 // Repeat --only to name pages. The first run of any rewrite should be one page, read back.
 const only = process.argv.filter(a => a.startsWith('--only=')).map(a => a.slice('--only='.length));
 
@@ -71,32 +71,16 @@ export function planFor(content) {
     return {kind: 'rewrite', edits, next};
 }
 
-async function api(host, method, path, body) {
-    const response = await fetch(`https://${host}${path}`, {
-        method,
-        headers: {
-            authorization: `Bearer ${apiKey}`,
-            ...(body ? {'content-type': 'application/json'} : {}),
-        },
-        ...(body ? {body: JSON.stringify(body)} : {}),
-    });
-    const text = await response.text();
-    let json = null;
-    try { json = JSON.parse(text); } catch { /* not json */ }
-    return {ok: response.ok, status: response.status, text, json};
-}
-
 async function main() {
-    if (!apiKey) { console.error('AHAWIKI_API_KEY is not set.'); return 1; }
-    if (apply && !comment) { console.error('--apply needs --comment="..."'); return 1; }
+    if (options.missing) { console.error(options.missing); return 1; }
 
     const failed = [];
     let changed = 0;
 
     for (const {host, page} of Repairs) {
         if (only.length && !only.includes(page)) continue;
-        const path = `/api/v1/page/${encodeURIComponent(page)}`;
-        const current = await api(host, 'GET', path);
+        const {read, write} = wikiPages(`https://${host}`, options);
+        const current = await read(page);
         if (!current.ok || !current.json) { failed.push(`${host} ${page}: read ${current.status}`); continue; }
 
         const plan = planFor(current.json.content);
@@ -109,23 +93,15 @@ async function main() {
         }
         changed += plan.edits.length;
 
-        if (!apply) continue;
-        const saved = await api(host, 'POST', path, {
-            revision: current.json.revision,
-            text: plan.next,
-            comment,
-            minorEdit: false,
-        });
+        if (!options.apply) continue;
+        const saved = await write(page, plan.next, current.json.revision);
         if (saved.ok) console.log(`  saved r${current.json.revision} -> r${current.json.revision + 1}`);
         else failed.push(`${host} ${page}: save ${saved.status} ${saved.text.slice(0, 120)}`);
     }
 
-    console.log(`\n${changed} link(s) ${apply ? 'rewritten' : 'to rewrite'}`);
-    if (failed.length) { console.log(`\nfailed: ${failed.length}`); failed.forEach(f => console.log('  ' + f)); }
-    if (!apply) console.log('Report only. Pass --apply --comment="..." to rewrite.');
-    return failed.length ? 1 : 0;
+    console.log(`\n${changed} link(s) ${options.apply ? 'rewritten' : 'to rewrite'}`);
+    return report({failed}, options.apply);
 }
 
 // Importing this file must not start rewriting pages -- the test only wants planFor.
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()))
-    process.exit(await main());
+if (startedDirectly(import.meta.url)) process.exit(await main());

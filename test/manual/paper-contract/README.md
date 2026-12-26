@@ -15,6 +15,9 @@ Draws a `#!Paper contract` document of three pages with the real `less.css`, `wi
  * **The header and the footer:** each of the three places on one line, the middle one in the
    middle of the page, the right one ending at the right edge.
  * **All of it above the footer.**
+ * **A page whose text comes past its footer is marked** and says so on the screen, and one that is
+   full to the last pixel is not: `markOverflowingPages` of `AhaWiki.DomUtil.js`, which the page and
+   the editor's preview both ask. Each had it written out until 2026-12-27, and nothing checked it.
 
 The page exists because, until 2026-11-26, most of those were not so, and no server-side spec
 can see any of them. A Paper's `.pageContent` calls `.commonAhaWiki()`, whose heading rules are

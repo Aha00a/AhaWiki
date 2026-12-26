@@ -47,16 +47,10 @@ class WikiAttachment @Inject()(
   telegramLogic: TelegramLogic,
 ) extends BaseController with JsonResults with Logging {
 
-  private def toAttachmentMacroArgument(objectKey: String, siteSeq: Long, pageName: String): String = {
-    val sitePrefix = AttachmentLogic.sitePrefix(siteSeq)
-    val pagePrefix = AttachmentLogic.pagePrefix(siteSeq, pageName)
-    if (objectKey.startsWith(pagePrefix)) {
-      objectKey.stripPrefix(pagePrefix)
-    } else if (objectKey.startsWith(sitePrefix)) {
-      objectKey.stripPrefix(sitePrefix)
-    } else {
-      objectKey
-    }
+  /** What shows a stored file when it is put in the page's text; shorter for a file of the page's own, or of its site's. */
+  private def attachmentMacro(objectKey: String, pageName: String)(implicit site: Site): String = {
+    val prefixes = Seq(AttachmentLogic.pagePrefix(site.seq, pageName), AttachmentLogic.sitePrefix(site.seq))
+    s"[[Attachment(${prefixes.find(objectKey.startsWith).fold(objectKey)(objectKey.stripPrefix)})]]"
   }
 
   private def resolveAttachmentObjectKey(siteSeq: Long, pageName: String, rawObjectKey: String): String = {
@@ -140,44 +134,76 @@ class WikiAttachment @Inject()(
   private def fileExtension(originalFileName: String): String =
     Some(originalFileName.split('.').lastOption.getOrElse("").replaceAll("[^a-zA-Z0-9]", "").toLowerCase).filter(_.nonEmpty).getOrElse("bin")
 
+  // Empty when there is none to be had: the file is stored all the same.
+  private def presignedUrl(objectKey: String): String =
+    logics.wikis.macros.S3AttachmentUrlLogic.generatePresignedUrl(applicationConf, objectKey).getOrElse("")
+
   /** What a file upload answers, from the editor or from the API: the editor and an agent both paste `attachmentMacro`. */
   private def fileUploadedJson(objectKey: String, contentType: String, pageName: String)(implicit site: Site): play.api.libs.json.JsObject =
     Json.obj(
       "objectKey" -> objectKey,
-      "attachmentMacro" -> s"[[Attachment(${toAttachmentMacroArgument(objectKey, site.seq, pageName)})]]",
-      "fileUrl" -> logics.wikis.macros.S3AttachmentUrlLogic.generatePresignedUrl(applicationConf, objectKey).fold(_ => "", url => url),
+      "attachmentMacro" -> attachmentMacro(objectKey, pageName),
+      "fileUrl" -> presignedUrl(objectKey),
       "contentType" -> contentType,
     )
 
-  def uploadAttachment(): Action[MultipartFormData[TemporaryFile]] = Action(uploadBodyParser) { implicit request =>
-    val pageNameOption = request.body.dataParts.get("pageName").flatMap(_.headOption).map(_.trim).filter(_.nonEmpty)
-    val fileOption = request.body.file("file")
+  /** A file sent from the editor to a page, by somebody who may upload to it. */
+  private class EditorUpload(val pageName: String, val file: MultipartFormData.FilePart[TemporaryFile], val host: String, val user: Option[User.SessionUser])
+                            (implicit val connection: Connection, val site: Site) {
+    def nickname: String = user.map(_.nickname).getOrElse("Guest")
+  }
 
-    (pageNameOption, fileOption) match {
-      case (Some(pageName), Some(filePart)) =>
+  /** The editor's two uploads, up to the storing: which page the file is for, and whether it may go there. */
+  private def editorUpload(store: EditorUpload => Result): Action[MultipartFormData[TemporaryFile]] = Action(uploadBodyParser) { implicit request =>
+    val pageNameOption = request.body.dataParts.get("pageName").flatMap(_.headOption).map(_.trim).filter(_.nonEmpty)
+    (pageNameOption, request.body.file("file")) match {
+      case (Some(pageName), Some(file)) =>
         database.withConnection { implicit connection =>
           getPageContextFor(pageName)(_.isUploadable(pageName)) match {
             case Left(result) => result
-            case Right((site0, contextWikiPage0, provider0)) =>
-              implicit val site: Site = site0
-              implicit val contextWikiPage: ContextWikiPage = contextWikiPage0
-              implicit val provider: RequestWrapper = provider0
-              val originalFileName = filePart.filename.trim
-              if (originalFileName.isEmpty) {
-                BadRequest("invalid file name")
-              } else {
-                val contentType = filePart.contentType.getOrElse("application/octet-stream")
-                storeFile(pageName, originalFileName, fileExtension(originalFileName), contentType, filePart, provider.getUser) match {
-                  case Failure(_) => InternalServerError("File upload failed.")
-                  case Success(objectKey) =>
-                    telegramLogic.notifyAttachmentUploaded(request.host, pageName, originalFileName, provider.getUser.map(_.nickname).getOrElse("Guest"), Config.Query.Telegram.chatId())
-                    Ok(fileUploadedJson(objectKey, contentType, pageName))
-                }
-              }
+            case Right((site, _, provider)) => store(new EditorUpload(pageName, file, request.host, provider.getUser)(connection, site))
           }
         }
       case _ =>
         BadRequest("pageName and file are required")
+    }
+  }
+
+  /** A file dropped on the editor. */
+  def uploadAttachment(): Action[MultipartFormData[TemporaryFile]] = editorUpload { upload =>
+    import upload._
+    val originalFileName = file.filename.trim
+    if (originalFileName.isEmpty) {
+      BadRequest("invalid file name")
+    } else {
+      val contentType = file.contentType.getOrElse("application/octet-stream")
+      storeFile(pageName, originalFileName, fileExtension(originalFileName), contentType, file, user) match {
+        case Failure(_) => InternalServerError("File upload failed.")
+        case Success(objectKey) =>
+          telegramLogic.notifyAttachmentUploaded(host, pageName, originalFileName, nickname, Config.Query.Telegram.chatId())
+          Ok(fileUploadedJson(objectKey, contentType, pageName))
+      }
+    }
+  }
+
+  /** A picture pasted into the editor. The name it comes with is the browser's, so it is stored under one of its own. */
+  def uploadClipboardImage(): Action[MultipartFormData[TemporaryFile]] = editorUpload { upload =>
+    import upload._
+    val contentType = file.contentType.getOrElse("")
+    if (!contentType.startsWith("image/")) {
+      BadRequest("only image is supported")
+    } else {
+      val extension = contentType.split("/").lastOption.getOrElse("png").replace("+xml", "").replaceAll("[^a-zA-Z0-9]", "").toLowerCase
+      storeFile(pageName, "clipboard", extension, contentType, file, user) match {
+        case Failure(_) => InternalServerError("Image upload failed.")
+        case Success(objectKey) =>
+          telegramLogic.notifyClipboardImageUploaded(host, pageName, nickname, Config.Query.Telegram.chatId())
+          Ok(Json.obj(
+            "objectKey" -> objectKey,
+            "attachmentMacro" -> attachmentMacro(objectKey, pageName),
+            "imageUrl" -> presignedUrl(objectKey),
+          ))
+      }
     }
   }
 
@@ -261,7 +287,7 @@ class WikiAttachment @Inject()(
                 "fileSize" -> 0,
                 "fileUrl" -> presignedUrlOption,
                 "integrityStatus" -> "S3_ONLY",
-                "attachmentMacro" -> s"[[Attachment(${toAttachmentMacroArgument(objectKey, site.seq, pageName)})]]",
+                "attachmentMacro" -> attachmentMacro(objectKey, pageName),
               )
             }
             Ok(Json.obj(
@@ -272,7 +298,7 @@ class WikiAttachment @Inject()(
                 "fileSize" -> attachment.fileSize,
                 "fileUrl" -> presignedUrlOption,
                 "integrityStatus" -> AttachmentLogic.integrityStatus(attachment.objectKey, presignedUrlOption.isDefined, listing),
-                "attachmentMacro" -> s"[[Attachment(${toAttachmentMacroArgument(attachment.objectKey, site.seq, pageName)})]]",
+                "attachmentMacro" -> attachmentMacro(attachment.objectKey, pageName),
               )} ++ s3OnlyJson)
             ))
         }
@@ -339,45 +365,5 @@ class WikiAttachment @Inject()(
           }
         }
     })
-  }
-
-  def uploadClipboardImage(): Action[MultipartFormData[TemporaryFile]] = Action(uploadBodyParser) { implicit request =>
-    import logics.wikis.macros.S3AttachmentUrlLogic
-    import play.api.libs.json.Json
-
-    val pageNameOption = request.body.dataParts.get("pageName").flatMap(_.headOption).map(_.trim).filter(_.nonEmpty)
-    val fileOption = request.body.file("file")
-
-    (pageNameOption, fileOption) match {
-      case (Some(pageName), Some(filePart)) =>
-        database.withConnection { implicit connection =>
-          getPageContextFor(pageName)(_.isUploadable(pageName)) match {
-            case Left(result) => result
-            case Right((site0, contextWikiPage0, provider0)) =>
-              implicit val site: Site = site0
-              implicit val contextWikiPage: ContextWikiPage = contextWikiPage0
-              implicit val provider: RequestWrapper = provider0
-              val contentType = filePart.contentType.getOrElse("")
-              if (!contentType.startsWith("image/")) {
-                BadRequest("only image is supported")
-              } else {
-                val extension = contentType.split("/").lastOption.getOrElse("png").replace("+xml", "").replaceAll("[^a-zA-Z0-9]", "").toLowerCase
-                storeFile(pageName, "clipboard", extension, contentType, filePart, provider.getUser) match {
-                  case Failure(_) => InternalServerError("Image upload failed.")
-                  case Success(objectKey) =>
-                    val imageUrl = S3AttachmentUrlLogic.generatePresignedUrl(objectKey).toOption.getOrElse("")
-                    telegramLogic.notifyClipboardImageUploaded(request.host, pageName, provider.getUser.map(_.nickname).getOrElse("Guest"), Config.Query.Telegram.chatId())
-                    Ok(Json.obj(
-                      "objectKey" -> objectKey,
-                      "attachmentMacro" -> s"[[Attachment(${toAttachmentMacroArgument(objectKey, site.seq, pageName)})]]",
-                      "imageUrl" -> imageUrl,
-                    ))
-                }
-              }
-          }
-        }
-      case _ =>
-        BadRequest("pageName and file are required")
-    }
   }
 }

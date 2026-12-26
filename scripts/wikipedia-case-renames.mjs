@@ -23,14 +23,14 @@
 // purpose, and every old link keeps working through it.
 
 import { maskUnlinkable } from './lib/ahamark.mjs';
+import { startedDirectly } from './lib/started-directly.mjs';
+import { report, rewriteOptions, wikiPages } from './lib/wiki-api.mjs';
 
-const apiKey = process.env.AHAWIKI_API_KEY;
-const apply = process.argv.includes('--apply');
-const comment = (process.argv.find(a => a.startsWith('--comment=')) || '').slice('--comment='.length);
+const options = rewriteOptions();
 const planName = process.argv[2];
-// Set from the plan before anything is read or written. Most plans are aha00a.com; the ToDo one
-// is on ahawiki.net, whose pages are also committed under docs/ahawiki.net/.
-let host = 'aha00a.com';
+// The pages of the plan's wiki, set before anything is read or written. Most plans are aha00a.com;
+// the ToDo one is on ahawiki.net, whose pages are also committed under docs/ahawiki.net/.
+let wiki = null;
 
 // English Wikipedia, checked through its API on 2026-09-09 with displaytitle and the
 // disambiguation flag: PHP and ASP.NET are articles under exactly these names. `ASP` is a
@@ -113,25 +113,6 @@ const Plans = {
     },
 };
 
-async function api(method, path, body) {
-    const response = await fetch(`https://${host}${path}`, {
-        method,
-        headers: {
-            authorization: `Bearer ${apiKey}`,
-            ...(body ? {'content-type': 'application/json'} : {}),
-        },
-        ...(body ? {body: JSON.stringify(body)} : {}),
-    });
-    const text = await response.text();
-    let json = null;
-    try { json = JSON.parse(text); } catch { /* not json */ }
-    return {ok: response.ok, status: response.status, text, json};
-}
-
-const read = name => api('GET', `/api/v1/page/${encodeURIComponent(name)}`);
-const write = (name, text, revision) =>
-    api('POST', `/api/v1/page/${encodeURIComponent(name)}`, {revision, text, comment, minorEdit: false});
-
 /**
  * Collapse `[old|alias]` to `[alias]` where the rename made the alias the page's own name.
  *
@@ -178,9 +159,9 @@ export function rewriteLinks(content, moved) {
 const failures = [];
 
 async function renameOne({from, to}) {
-    const source = await read(from);
+    const source = await wiki.read(from);
     if (!source.ok || !source.json) { failures.push(`${from}: read ${source.status}`); return false; }
-    const target = await read(to);
+    const target = await wiki.read(to);
 
     // Already done: the old name is the redirect the rename leaves behind, and the new name is
     // there. This script stays in the repository as the record of what was changed, so running it
@@ -195,32 +176,32 @@ async function renameOne({from, to}) {
         return false;
     }
     console.log(`  ${from}  r${source.json.revision}  ->  ${to}`);
-    if (!apply) return true;
-    const done = await api('POST', '/api/v1/rename', {name: from, newName: to, revision: source.json.revision, comment});
+    if (!options.apply) return true;
+    const done = await wiki.api('POST', '/api/v1/rename', {name: from, newName: to, revision: source.json.revision, comment: options.comment});
     if (!done.ok) { failures.push(`${from} -> ${to}: ${done.status} ${done.text.slice(0, 140)}`); return false; }
     return true;
 }
 
 async function editPage(name, transform, describe) {
-    const current = await read(name);
+    const current = await wiki.read(name);
     // In report mode the renames have not run, so a page this plan is about to create is not
     // there yet. That is the dry run working, not a failure.
-    if (!apply && current.status === 404) { console.log(`  ${name}: ${describe} (after the rename)`); return; }
+    if (!options.apply && current.status === 404) { console.log(`  ${name}: ${describe} (after the rename)`); return; }
     if (!current.ok || !current.json) { failures.push(`${name}: read ${current.status}`); return; }
     const next = transform(current.json.content);
     if (next === null || next === current.json.content) { console.log(`  ${name}: nothing to change`); return; }
     console.log(`  ${name}  r${current.json.revision}  ${describe}`);
-    if (!apply) return;
-    const saved = await write(name, next, current.json.revision);
+    if (!options.apply) return;
+    const saved = await wiki.write(name, next, current.json.revision);
     if (!saved.ok) failures.push(`${name}: save ${saved.status} ${saved.text.slice(0, 140)}`);
 }
 
 async function main() {
-    if (!apiKey) { console.error('AHAWIKI_API_KEY is not set.'); return 1; }
-    if (apply && !comment) { console.error('--apply needs --comment="..."'); return 1; }
+    if (options.missing) { console.error(options.missing); return 1; }
     const plan = Plans[planName];
     if (!plan) { console.error(`usage: node scripts/wikipedia-case-renames.mjs <${Object.keys(Plans).join('|')}> [--apply --comment="..."]`); return 2; }
-    if (plan.host) host = plan.host;
+    const host = plan.host ?? 'aha00a.com';
+    wiki = wikiPages(`https://${host}`, options);
     console.log(`site: ${host}\n`);
 
     console.log(`=== rename: ${plan.renames.length} ===`);
@@ -262,14 +243,8 @@ async function main() {
             }, 'links -> the new names');
     }
 
-    if (failures.length) {
-        console.log(`\nfailed: ${failures.length}`);
-        failures.forEach(f => console.log(`  ${f}`));
-    }
-    if (!apply) console.log('\nReport only. Pass --apply --comment="..." to do it.');
-    return failures.length ? 1 : 0;
+    return report({failed: failures}, options.apply);
 }
 
 // Importing this file must not start renaming pages -- the test only wants rewriteLinks.
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()))
-    process.exit(await main());
+if (startedDirectly(import.meta.url)) process.exit(await main());

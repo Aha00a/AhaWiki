@@ -36,8 +36,6 @@ class ApiSiteRequest @Inject()(
   executionContext: ExecutionContext,
 ) extends BaseController with JsonResults with AdminAuth {
 
-  private val rejectReasonMaxLength = 1000
-
   private def parentDomain: String = applicationConf.AhaWiki.siteRequest.parentDomain()
 
   def page: Action[AnyContent] = Action { implicit request =>
@@ -112,36 +110,23 @@ class ApiSiteRequest @Inject()(
   }
 
   def adminApprove(seq: Long): Action[AnyContent] = Action { implicit request =>
-    withAdminReview(seq) { (adminSeq, _) => implicit connection =>
-      SiteRequestLogic.approve(seq, adminSeq, parentDomain)
-    }
+    answered((adminSeq, _) => implicit connection => SiteRequestLogic.approve(seq, adminSeq, parentDomain))
   }
 
   def adminReject(seq: Long): Action[AnyContent] = Action { implicit request =>
-    withAdminReview(seq) { (adminSeq, reason) => implicit connection =>
-      SiteRequestLogic.reject(seq, adminSeq, reason)
-    }
+    answered((adminSeq, reason) => implicit connection => SiteRequestLogic.reject(seq, adminSeq, reason))
   }
 
-  private def withAdminReview(seq: Long)(
-    review: (Long, Option[String]) => java.sql.Connection => Either[SiteRequestLogic.SiteRequestError, SiteRequest]
-  )(implicit request: Request[AnyContent]): Result = {
-    if (!isAdmin) {
-      AccessDenied
-    } else {
-      val reason = bodyField("rejectReason").map(_.take(rejectReasonMaxLength))
-      SessionLogic.getUser(request) match {
-        case None => JsonError(Unauthorized, "Login required.")
-        case Some(admin) =>
-          val result = database.withTransaction(connection => review(admin.seq, reason)(connection))
-          // After the commit: see SiteRequestLogic.approve.
-          AhaWikiCacheMemoryDomainSite.invalidate()
-          result match {
-            case Left(SiteRequestLogic.SiteRequestError.NotFound) => JsonError(NotFound, "Request not found.")
-            case Left(error) => JsonError(BadRequest, error.message)
-            case Right(row) => database.withConnection(implicit connection => Ok(requestJson(row, User.selectBySeq(row.user))))
-          }
-      }
+  private def answered(
+    answer: (Long, Option[String]) => java.sql.Connection => Either[SiteRequestLogic.SiteRequestError, SiteRequest]
+  )(implicit request: Request[AnyContent]): Result = withAdminReview { (adminSeq, reason) =>
+    val result = database.withTransaction(connection => answer(adminSeq, reason)(connection))
+    // After the commit: see SiteRequestLogic.approve.
+    AhaWikiCacheMemoryDomainSite.invalidate()
+    result match {
+      case Left(SiteRequestLogic.SiteRequestError.NotFound) => JsonError(NotFound, "Request not found.")
+      case Left(error) => JsonError(BadRequest, error.message)
+      case Right(row) => database.withConnection(implicit connection => Ok(requestJson(row, User.selectBySeq(row.user))))
     }
   }
 }

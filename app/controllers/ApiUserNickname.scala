@@ -1,7 +1,6 @@
 package controllers
 
 import io.circe.Json
-import logics.SessionLogic
 import logics.UserNicknameChangeLogic
 import models.tables.User
 import models.tables.UserNicknameChangeRequest
@@ -23,8 +22,6 @@ class ApiUserNickname @Inject()(
   controllerComponents: ControllerComponents,
   database: Database,
 ) extends BaseController with JsonResults with AdminAuth {
-
-  private val rejectReasonMaxLength = 1000
 
   private def requestJson(row: UserNicknameChangeRequest, user: Option[User] = None): Json = Json.obj(
     "seq" -> Json.fromLong(row.seq),
@@ -90,13 +87,11 @@ class ApiUserNickname @Inject()(
   }
 
   def adminApproveNicknameRequest(seq: Long): Action[AnyContent] = Action { implicit request =>
-    withAdminReview(seq)((requestSeq, adminSeq, _) => connection =>
-      UserNicknameChangeLogic.approve(requestSeq, adminSeq)(connection))
+    answered((adminSeq, _) => implicit connection => UserNicknameChangeLogic.approve(seq, adminSeq))
   }
 
   def adminRejectNicknameRequest(seq: Long): Action[AnyContent] = Action { implicit request =>
-    withAdminReview(seq)((requestSeq, adminSeq, reason) => connection =>
-      UserNicknameChangeLogic.reject(requestSeq, adminSeq, reason)(connection))
+    answered((adminSeq, reason) => implicit connection => UserNicknameChangeLogic.reject(seq, adminSeq, reason))
   }
 
   /**
@@ -104,23 +99,14 @@ class ApiUserNickname @Inject()(
    * are 404 and which are 400. Writing that twice is how the two drift into disagreeing about
    * what a missing request is.
    */
-  private def withAdminReview(seq: Long)(
-    review: (Long, Long, Option[String]) => java.sql.Connection => Either[UserNicknameChangeLogic.ReviewError, UserNicknameChangeRequest]
-  )(implicit request: Request[AnyContent]): Result = {
-    if (!isAdmin) {
-      AccessDenied
-    } else {
-      val reason = bodyField("rejectReason").map(_.take(rejectReasonMaxLength))
-      SessionLogic.getUser(request) match {
-        case None => JsonError(Unauthorized, "Login required.")
-        case Some(admin) =>
-          database.withTransaction { implicit connection =>
-            review(seq, admin.seq, reason)(connection) match {
-              case Left(UserNicknameChangeLogic.ReviewError.NotFound) => JsonError(NotFound, "Request not found.")
-              case Left(error) => JsonError(BadRequest, error.message)
-              case Right(row) => Ok(requestJson(row, User.selectBySeq(row.user)))
-            }
-          }
+  private def answered(
+    answer: (Long, Option[String]) => java.sql.Connection => Either[UserNicknameChangeLogic.ReviewError, UserNicknameChangeRequest]
+  )(implicit request: Request[AnyContent]): Result = withAdminReview { (adminSeq, reason) =>
+    database.withTransaction { implicit connection =>
+      answer(adminSeq, reason)(connection) match {
+        case Left(UserNicknameChangeLogic.ReviewError.NotFound) => JsonError(NotFound, "Request not found.")
+        case Left(error) => JsonError(BadRequest, error.message)
+        case Right(row) => Ok(requestJson(row, User.selectBySeq(row.user)))
       }
     }
   }

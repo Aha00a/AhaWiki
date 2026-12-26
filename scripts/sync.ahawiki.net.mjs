@@ -15,8 +15,9 @@
 // when this file is the entry point.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 import { baseUrl, docsGitPath, fileNameCollisions, manifestFileName, rootDir, safeFileName } from './lib/ahawiki.net.mjs';
+import { startedDirectly } from './lib/started-directly.mjs';
+import { wikiApi } from './lib/wiki-api.mjs';
 
 // How far back to look for the remote content among a file's older committed versions. Deep
 // enough to recognise a page last synced many commits ago, bounded so a drifted page cannot
@@ -230,27 +231,7 @@ async function main(argv) {
     return 1;
   }
 
-  async function api(method, path, body) {
-    const response = await fetch(`${baseUrl}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${apiKey}`,
-        ...(body ? { 'content-type': 'application/json' } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-
-    const text = await response.text();
-    let json = null;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      // Left null; callers report `text` instead.
-    }
-
-    return { ok: response.ok, status: response.status, json, text };
-  }
-
+  const api = wikiApi(baseUrl, apiKey);
   const listed = await api('GET', '/api/v1/pages?limit=5000');
   if (!listed.ok) {
     console.error(`Page list failed: ${listed.status} ${listed.text.slice(0, 300)}`);
@@ -359,9 +340,6 @@ async function main(argv) {
   return 0;
 }
 
-const invokedDirectly = process.argv[1] !== undefined
-  && pathToFileURL(process.argv[1]).href === import.meta.url;
-
-if (invokedDirectly) {
+if (startedDirectly(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2));
 }

@@ -19,6 +19,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startedDirectly } from './lib/started-directly.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const assetsDir = path.join(rootDir, 'app', 'assets');
@@ -40,7 +41,7 @@ export function compile(name, dir) {
   if (result.status !== 0) throw new Error(`lessc failed on ${name}.less (exit ${result.status}):\n${result.stderr}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (startedDirectly(import.meta.url)) {
   for (const name of stylesheets) {
     compile(name, assetsDir);
     console.log(`${name}.less -> ${name}.css`);

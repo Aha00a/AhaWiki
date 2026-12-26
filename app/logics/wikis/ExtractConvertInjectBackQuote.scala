@@ -3,7 +3,7 @@ package logics.wikis
 import com.aha00a.commons.Implicits._
 import logics.HtmlJson
 import logics.wikis.RenderLimit.LimitedPattern
-import logics.wikis.interpreters.InterpreterMarkdown
+import logics.wikis.interpreters.{InterpreterMarkdown, Interpreters}
 import logics.wikis.macros.{MacroCopyable, MacroSecret}
 import models.ContextWikiPage
 
@@ -157,25 +157,10 @@ object ExtractConvertInjectBackQuote {
     }
   }
 
-  // The interpreter a [[[block]]] body reads as, matching how Interpreters/ShebangUtil resolve it:
-  // a body with no shebang is Text, a body that has only directives (#!read etc.) is Wiki, otherwise
-  // the first shebang word.
+  // The interpreter a [[[block]]] body reads as: a body with no shebang is Text (ShebangUtil), and
+  // otherwise it is the one Interpreters reads there, Wiki when it names none.
   private def interpreterOf(body: String): String =
-    if (!body.trim.startsWith("#!")) "text"
-    else {
-      val normalized = if (body.startsWith("\n#!")) body.substring(1) else body
-      normalized.linesIterator
-        .takeWhile(_.startsWith("#!"))
-        .map(_.substring(2))
-        .filterNot(_.startsWith("read"))
-        .filterNot(_.startsWith("write"))
-        .filterNot(_.startsWith("redirect"))
-        .filterNot(d => d == "var" || d.startsWith("var ") || d.startsWith("var\t"))
-        .flatMap(_.split("""\s+"""))
-        .find(_.nonEmpty)
-        .map(_.toLowerCase)
-        .getOrElse("wiki")
-    }
+    if (!body.trim.startsWith("#!")) "text" else Interpreters.interpreterName(body).getOrElse("wiki").toLowerCase
 
   /**
    * What of a [[[block]]] keeps its backticks: all of it for the ones named above, and of a #!Markdown

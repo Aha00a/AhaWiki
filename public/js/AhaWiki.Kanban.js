@@ -1933,6 +1933,27 @@
         var types = dt.types ? Array.prototype.slice.call(dt.types) : [];
         return types.indexOf('Files') >= 0;
     };
+    var filesOfDrop = function (evt) {
+        return Array.prototype.slice.call((evt && evt.dataTransfer && evt.dataTransfer.files) || []).filter(Boolean);
+    };
+    // The list of cards whose middle is nearest to a point, of those in `container`: a card dragged
+    // beside the lists scrolls it, and files let go beside them become its cards.
+    var findNearestCardList = function (container, clientX, clientY) {
+        if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
+            return null;
+        }
+        var nearest = null;
+        var nearestDistance = Number.POSITIVE_INFINITY;
+        Array.prototype.forEach.call(container.querySelectorAll('.kanban-column > .kanban-card-list'), function (candidate) {
+            var rect = candidate.getBoundingClientRect();
+            var distance = Math.hypot(clientX - (rect.left + rect.width / 2), clientY - (rect.top + rect.height / 2));
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = candidate;
+            }
+        });
+        return nearest;
+    };
     var getOpenedCardOverlay = function () {
         return document.querySelector('.kanban-card-detail-overlay');
     };
@@ -1944,7 +1965,7 @@
         }
         return false;
     };
-    var createColumnElement = function (root, columns, column, index, shiftLineNumbersAfterInsert, getCardInsertLineStart, enqueueMutation, rerenderColumns, persistColumns, isWritable, boardAutoScroll) {
+    var createColumnElement = function (root, columns, column, index, shiftLineNumbersAfterInsert, getCardInsertLineStart, enqueueMutation, rerenderColumns, persistColumns, isWritable, boardAutoScroll, addFilesAsCards) {
         var columnElement = document.createElement('div');
         var pageName = root.getAttribute('data-page-name') || '';
         boardAutoScroll = boardAutoScroll || {
@@ -2091,22 +2112,7 @@
         };
 
         if (isWritable) {
-        cardList.addEventListener('dragenter', function (evt) {
-            logDragEvent('list', evt, { columnIndex: index, overlayOpen: Boolean(getOpenedCardOverlay()) });
-            if (!isFileDragEvent(evt)) {
-                return;
-            }
-            if (getOpenedCardOverlay()) {
-                return;
-            }
-            evt.preventDefault();
-            evt.stopPropagation();
-            cardList.style.setProperty('outline', '2px dashed var(--kanban-primary)');
-            cardList.style.setProperty('background', 'var(--color-link-hover-bg)');
-            listDropHint.style.display = '';
-        });
-
-        cardList.addEventListener('dragover', function (evt) {
+        var showListTakesFiles = function (evt) {
             logDragEvent('list', evt, { columnIndex: index, overlayOpen: Boolean(getOpenedCardOverlay()) });
             if (!isFileDragEvent(evt)) {
                 return;
@@ -2122,7 +2128,9 @@
             cardList.style.setProperty('outline', '2px dashed var(--kanban-primary)');
             cardList.style.setProperty('background', 'var(--color-link-hover-bg)');
             listDropHint.style.display = '';
-        });
+        };
+        cardList.addEventListener('dragenter', showListTakesFiles);
+        cardList.addEventListener('dragover', showListTakesFiles);
 
         cardList.addEventListener('dragleave', function (evt) {
             logDragEvent('list', evt, { columnIndex: index, relatedTargetInList: Boolean(evt && evt.relatedTarget && cardList.contains(evt.relatedTarget)) });
@@ -2134,33 +2142,14 @@
 
         cardList.addEventListener('drop', function (evt) {
             logDragEvent('list', evt, { columnIndex: index, overlayOpen: Boolean(getOpenedCardOverlay()) });
-            if (!evt || !evt.dataTransfer || !evt.dataTransfer.files) {
-                return;
-            }
-            var files = Array.prototype.slice.call(evt.dataTransfer.files || []).filter(function (file) { return Boolean(file); });
+            var files = filesOfDrop(evt);
             if (!files.length) {
                 return;
             }
             evt.preventDefault();
             evt.stopPropagation();
             resetListDropFeedback();
-
-            createCardsFromFiles(pageName, column, files).then(function (cards) {
-                if (!cards.length) {
-                    return;
-                }
-                rerenderColumns();
-                enqueueMutation(function () {
-                    var firstCard = cards[0] || {};
-                    var revisionCardTitle = cards.length === 1 ? (firstCard.text || '') : ((firstCard.text || '') + ' and ' + String(cards.length - 1) + ' more cards');
-                    return persistColumns('card:add', { eventPrefix: 'User:' + getCurrentAuthor(), cardId: firstCard.id || '', cardTitle: revisionCardTitle }).catch(function (error) {
-                        console.error('[Kanban] failed to save dropped file cards', error);
-                    });
-                });
-            }).catch(function (error) {
-                console.error('[Kanban] failed to create dropped file cards', error);
-                alert('File upload failed. ' + (error && error.message ? error.message : ''));
-            });
+            addFilesAsCards(column, files);
         });
         }
 
@@ -2512,28 +2501,6 @@
                 dragCancelled = true;
             };
 
-            var findNearestCardList = function (clientX, clientY) {
-                if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
-                    return null;
-                }
-                var candidates = root.querySelectorAll('.kanban-card-list');
-                var nearest = null;
-                var nearestDistance = Number.POSITIVE_INFINITY;
-                Array.prototype.forEach.call(candidates, function (candidate) {
-                    if (!candidate || !candidate.parentElement || !candidate.parentElement.classList.contains('kanban-column')) {
-                        return;
-                    }
-                    var rect = candidate.getBoundingClientRect();
-                    var centerX = rect.left + (rect.width / 2);
-                    var centerY = rect.top + (rect.height / 2);
-                    var distance = Math.hypot(clientX - centerX, clientY - centerY);
-                    if (distance < nearestDistance) {
-                        nearestDistance = distance;
-                        nearest = candidate;
-                    }
-                });
-                return nearest;
-            };
             var isPointInsideRect = function (clientX, clientY, rect) {
                 if (!rect || !Number.isFinite(clientX) || !Number.isFinite(clientY)) {
                     return false;
@@ -2590,7 +2557,7 @@
                     latestPointerForCardDrag.y = evt.clientY;
                 }
                 var activeDropList = findCardDropListAtPoint(latestPointerForCardDrag.x, latestPointerForCardDrag.y);
-                var nearestList = activeDropList || findNearestCardList(latestPointerForCardDrag.x, latestPointerForCardDrag.y);
+                var nearestList = activeDropList || findNearestCardList(root, latestPointerForCardDrag.x, latestPointerForCardDrag.y);
                 if (!activeDropList) {
                     restoreDraggedItem();
                 }
@@ -3051,6 +3018,25 @@
                 });
             return mutationQueue;
         };
+        // Files let go on a list, or beside the lists, are cards at its end: one save for all of them.
+        var addFilesAsCards = function (column, files) {
+            createCardsFromFiles(pageName, column, files).then(function (cards) {
+                if (!cards.length) {
+                    return;
+                }
+                rerenderColumns();
+                enqueueMutation(function () {
+                    var firstCard = cards[0] || {};
+                    var revisionCardTitle = cards.length === 1 ? (firstCard.text || '') : ((firstCard.text || '') + ' and ' + String(cards.length - 1) + ' more cards');
+                    return persistColumns('card:add', { eventPrefix: 'User:' + getCurrentAuthor(), cardId: firstCard.id || '', cardTitle: revisionCardTitle }).catch(function (error) {
+                        console.error('[Kanban] failed to save dropped file cards', error);
+                    });
+                });
+            }).catch(function (error) {
+                console.error('[Kanban] failed to create dropped file cards', error);
+                alert('File upload failed. ' + (error && error.message ? error.message : ''));
+            });
+        };
         var getNextListInsertLineStart = function () {
             var currentLineEnd = Number(metaWrapper ? metaWrapper.getAttribute('data-line-end') : interpreterLineEnd) || interpreterLineEnd;
             return Math.max(1, currentLineEnd - 1);
@@ -3064,25 +3050,6 @@
             board.appendChild(readOnlyNotice);
         }
 
-        var findNearestBoardCardList = function (clientX, clientY) {
-            if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
-                return null;
-            }
-            var candidates = board.querySelectorAll('.kanban-card-list');
-            var nearest = null;
-            var nearestDistance = Number.POSITIVE_INFINITY;
-            Array.prototype.forEach.call(candidates, function (candidate) {
-                var rect = candidate.getBoundingClientRect();
-                var centerX = rect.left + (rect.width / 2);
-                var centerY = rect.top + (rect.height / 2);
-                var distance = Math.hypot(clientX - centerX, clientY - centerY);
-                if (distance < nearestDistance) {
-                    nearestDistance = distance;
-                    nearest = candidate;
-                }
-            });
-            return nearest;
-        };
         var boardFileDragDepth = 0;
         var setBoardFileDropFeedback = function (active) {
             if (active) {
@@ -3293,7 +3260,7 @@
             if (!isFileDragEvent(evt) || getOpenedCardOverlay()) {
                 return;
             }
-            var files = Array.prototype.slice.call((evt.dataTransfer && evt.dataTransfer.files) || []).filter(Boolean);
+            var files = filesOfDrop(evt);
             if (!files.length) {
                 return;
             }
@@ -3302,7 +3269,7 @@
             boardFileDragDepth = 0;
             setBoardFileDropFeedback(false);
 
-            var nearestList = findNearestBoardCardList(evt.clientX, evt.clientY);
+            var nearestList = findNearestCardList(board, evt.clientX, evt.clientY);
             if (!nearestList || !nearestList.parentElement) {
                 return;
             }
@@ -3311,22 +3278,7 @@
             if (!targetColumn) {
                 return;
             }
-            createCardsFromFiles(pageName, targetColumn, files).then(function (cards) {
-                if (!cards.length) {
-                    return;
-                }
-                rerenderColumns();
-                enqueueMutation(function () {
-                    var firstCard = cards[0] || {};
-                    var revisionCardTitle = cards.length === 1 ? (firstCard.text || '') : ((firstCard.text || '') + ' and ' + String(cards.length - 1) + ' more cards');
-                    return persistColumns('card:add', { eventPrefix: 'User:' + getCurrentAuthor(), cardId: firstCard.id || '', cardTitle: revisionCardTitle }).catch(function (error) {
-                        console.error('[Kanban] failed to save dropped file cards from board', error);
-                    });
-                });
-            }).catch(function (error) {
-                console.error('[Kanban] failed to create dropped file cards from board', error);
-                alert('File upload failed. ' + (error && error.message ? error.message : ''));
-            });
+            addFilesAsCards(targetColumn, files);
         });
 
 
@@ -3468,7 +3420,7 @@
                     start: startBoardAutoScroll,
                     update: updateBoardAutoScrollPointer,
                     stop: stopBoardAutoScroll
-                }), isWritable ? addListWrapper : null);
+                }, addFilesAsCards), isWritable ? addListWrapper : null);
             });
 
             if (isTouchPrimary) {
@@ -4885,10 +4837,7 @@
                     return;
                 }
                 logModalDragEvent(source, evt, { cardId: card.id || '' });
-                if (!evt || !evt.dataTransfer || !evt.dataTransfer.files) {
-                    return;
-                }
-                var files = Array.prototype.slice.call(evt.dataTransfer.files || []).filter(function (file) { return Boolean(file); });
+                var files = filesOfDrop(evt);
                 if (!files.length) {
                     return;
                 }

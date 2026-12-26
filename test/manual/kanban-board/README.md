@@ -37,7 +37,11 @@ What it checks:
    another card, a button, a list's title, the board, a link in the page's text, the page.
  * **Files dragged in from outside.** A list they are over is outlined with dashes and tinted; so
    is the board when they are over none of its lists, and a card's dialog, which also says what
-   dropping them does. Each is as it was when they leave.
+   dropping them does. Each is as it was when they leave. Let go, they are a card's files on its
+   dialog, cards at the end of the list they are over, and cards of the nearest list beside the
+   lists; the board saves once each time, and says in the comment which files they were. Until
+   2026-12-27 a file let go was checked nowhere, and the list and the board each had their own copy
+   of what becomes of one (`addFilesAsCards` of `AhaWiki.Kanban.js` now).
  * **The dialog**, in a window: 720px wide and in the middle, stopping 16px short of the window's
    top and bottom and scrolling, its heading running to its edges. What it keeps hidden until it
    is asked for is hidden. Its button closes it.

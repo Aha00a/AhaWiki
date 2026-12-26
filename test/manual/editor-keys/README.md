@@ -46,6 +46,13 @@ that is answered 403, and no spec would say so: `FiltersSpec` knows what the ser
 not what the editor sends. The editor script from before
 (`git show 861b047d:public/js/Wiki/edit.page.js`) fails both.
 
+And it goes through the list of suggestions with the other keys the list takes: the arrows, round its
+ends, Escape, and Tab on the one gone to -- in CodeMirror, and in a frame of its own (`?plain`) in the
+plain text box the page has when CodeMirror did not come. The two editors have one list, and each had
+its keys written out for itself until 2026-12-27 (`takeAutocompleteKey` of `Wiki/edit.page.js` now).
+The page links the editor's stylesheet for it: without that the list stands at the end of the page, and
+going through it scrolls the page, which closes it.
+
 ## Running it
 
 ```bash
@@ -92,7 +99,7 @@ Point those two entries of `../lib/edit-page.js`, the list of the editor's scrip
 ...
     after  "가나 ㅌ'" ch=4  MISMATCH, expected "가나 ㅌ" ch=4
 ...
-FAIL — 3 of 11
+FAIL — 3 of 13
 ```
 
 (The ㅌ check fails there too: the guess it catches came in on 2026-05-02, before `e7d28758`.)

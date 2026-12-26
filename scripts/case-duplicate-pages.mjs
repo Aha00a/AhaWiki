@@ -23,10 +23,11 @@
 // room would have destroyed the older history of the two. Writing both pages instead keeps every
 // revision of both names; the cost is that the content's history stays under the old name.
 
-const apiKey = process.env.AHAWIKI_API_KEY;
-const apply = process.argv.includes('--apply');
-const comment = (process.argv.find(a => a.startsWith('--comment=')) || '').slice('--comment='.length);
-const host = 'aha00a.com';
+import { startedDirectly } from './lib/started-directly.mjs';
+import { report, rewriteOptions, wikiPages } from './lib/wiki-api.mjs';
+
+const options = rewriteOptions();
+const {read, write} = wikiPages('https://aha00a.com', options);
 
 // What English Wikipedia calls each, checked 2026-09-09 through its API, with the display title
 // and the disambiguation flag. `article` means Wikipedia has a page under that exact name.
@@ -69,28 +70,6 @@ const Pointers = [
     {page: 'Snmp', to: 'SNMP', was: 'see [wiki:SNMP]'},
 ];
 
-async function api(method, path, body) {
-    const response = await fetch(`https://${host}${path}`, {
-        method,
-        headers: {
-            authorization: `Bearer ${apiKey}`,
-            ...(body ? {'content-type': 'application/json'} : {}),
-        },
-        ...(body ? {body: JSON.stringify(body)} : {}),
-    });
-    const text = await response.text();
-    let json = null;
-    try { json = JSON.parse(text); } catch { /* not json */ }
-    return {ok: response.ok, status: response.status, text, json};
-}
-
-const read = name => api('GET', `/api/v1/page/${encodeURIComponent(name)}`);
-
-async function write(name, text, revision) {
-    return api('POST', `/api/v1/page/${encodeURIComponent(name)}`,
-        {revision, text, comment, minorEdit: false});
-}
-
 /** The heading names the page; a move that leaves it behind says the old name in a new place. */
 export function retitle(content, [pattern, replacement]) {
     if (!pattern.test(content)) return {ok: false, reason: `no heading matching ${pattern}`};
@@ -128,7 +107,7 @@ async function moveContent({from, to, why, heading}) {
     console.log(`\n${from} -> ${to}  (${why})`);
     console.log(`  ${to}   r${target.json.revision}  "${target.json.content.trim()}"  ->  the content, ${retitled.content.length} bytes`);
     console.log(`  ${from}  r${source.json.revision}  ${source.json.content.length} bytes  ->  "${redirectTo(to).trim()}"`);
-    if (!apply) return;
+    if (!options.apply) return;
 
     const wroteTarget = await write(to, retitled.content, target.json.revision);
     if (!wroteTarget.ok) { failures.push(`${to}: save ${wroteTarget.status} ${wroteTarget.text.slice(0, 120)}`); return; }
@@ -151,27 +130,20 @@ async function makeRedirect({page, to, was}) {
         return;
     }
     console.log(`\n${page}  r${current.json.revision}  "${was}"  ->  "${redirectTo(to).trim()}"`);
-    if (!apply) return;
+    if (!options.apply) return;
     const saved = await write(page, redirectTo(to), current.json.revision);
     if (saved.ok) console.log(`  saved r${current.json.revision} -> r${current.json.revision + 1}`);
     else failures.push(`${page}: save ${saved.status} ${saved.text.slice(0, 120)}`);
 }
 
 async function main() {
-    if (!apiKey) { console.error('AHAWIKI_API_KEY is not set.'); return 1; }
-    if (apply && !comment) { console.error('--apply needs --comment="..."'); return 1; }
+    if (options.missing) { console.error(options.missing); return 1; }
 
     for (const move of Moves) await moveContent(move);
     for (const pointer of Pointers) await makeRedirect(pointer);
 
-    if (failures.length) {
-        console.log(`\nfailed: ${failures.length}`);
-        failures.forEach(f => console.log(`  ${f}`));
-    }
-    if (!apply) console.log('\nReport only. Pass --apply --comment="..." to write.');
-    return failures.length ? 1 : 0;
+    return report({failed: failures}, options.apply);
 }
 
 // Importing this file must not start writing pages -- the test only wants the pure helpers.
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()))
-    process.exit(await main());
+if (startedDirectly(import.meta.url)) process.exit(await main());

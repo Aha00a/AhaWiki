@@ -13,6 +13,12 @@ the editor's own; since 2026-12-01 it is the one every page script uses, `escape
 `public/js/AhaWiki.DomUtil.js`, which this page loads before the editor's scripts as a page does.
 With the old script this page prints five FAILs, with the text each cell came out as.
 
+Then it moves rows of a `#!gantt` grid, with Alt and an arrow and by their numbers with the mouse, one
+and two together, up, down, to the end and onto themselves, and reads the order, which rows are
+picked, the row the cursor is on and the text written; and takes one move back. The two ways had
+their own copy of how a row goes past another until 2026-12-27, when they became one function
+(`putGanttRowsAfter` of `Wiki/edit.page.js`); these checks were written first, against the two.
+
 ## Running it
 
 ```bash

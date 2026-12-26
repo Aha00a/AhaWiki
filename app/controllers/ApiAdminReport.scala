@@ -65,6 +65,24 @@ class ApiAdminReport @Inject()(
     }
   }
 
+  /**
+   * What a long list, of users or of requests, is asked for in its address: which page of it, of how many rows, words
+   * to look for, and an order. `columns` are the orders the list knows, by the name the screen sends, and it knows
+   * `seq`, which is its order when nothing else is asked. The order goes into the SQL as it stands, so nothing that is
+   * not one of them gets there.
+   */
+  private class ListAsked(columns: Map[String, String])(implicit request: RequestHeader) {
+    private def number(name: String): Option[Int] = request.getQueryString(name).flatMap(_.toIntOption)
+    private def word(name: String): String = request.getQueryString(name).getOrElse("").trim
+
+    val page: Int = number("page").getOrElse(1).max(1)
+    val pageSize: Int = number("pageSize").getOrElse(20).max(1).min(1000)
+    val offset: Long = (page - 1L) * pageSize
+    val search: String = word("search")
+    val searchLike: String = SqlLikeUtil.containing(search)
+    val orderBy: String = columns.getOrElse(word("sortBy"), columns("seq")) + (if (word("sortOrder").equalsIgnoreCase("asc")) " ASC" else " DESC")
+  }
+
   def adminUsers: Action[AnyContent] = Action { implicit request =>
     if (!isAdmin) {
       AccessDenied
@@ -81,40 +99,26 @@ class ApiAdminReport @Inject()(
           lastViewed: Option[String],
         )
 
-        val page = request.getQueryString("page")
-          .flatMap(raw => scala.util.Try(raw.toInt).toOption)
-          .map(_.max(1))
-          .getOrElse(1)
-        val pageSize = request.getQueryString("pageSize")
-          .flatMap(raw => scala.util.Try(raw.toInt).toOption)
-          .map(_.max(1).min(1000))
-          .getOrElse(20)
-        val search = request.getQueryString("search").map(_.trim).getOrElse("")
-        val sortByRaw = request.getQueryString("sortBy").map(_.trim).getOrElse("seq")
-        val sortOrderRaw = request.getQueryString("sortOrder").map(_.trim.toLowerCase).getOrElse("desc")
-
-        val sortBy = sortByRaw match {
-          case "created" => "U.created"
-          case "updated" => "U.updated"
-          case "email" => "email"
-          case "nickname" => "U.nickname"
-          case "visitCount" => "visit_count"
-          case "lastViewed" => "last_viewed_raw"
-          case _ => "U.seq"
-        }
-        val sortOrder = if (sortOrderRaw == "asc") "ASC" else "DESC"
-        val offset = (page - 1) * pageSize
-        val searchLike = SqlLikeUtil.containing(search)
+        val asked = new ListAsked(Map(
+          "seq" -> "U.seq",
+          "created" -> "U.created",
+          "updated" -> "U.updated",
+          "email" -> "email",
+          "nickname" -> "U.nickname",
+          "visitCount" -> "visit_count",
+          "lastViewed" -> "last_viewed_raw",
+        ))
+        import asked._
 
         val count = SQL"""
           SELECT COUNT(*) AS count_value
           FROM User U
           LEFT JOIN (
             SELECT
-              user,
+              `user`,
               GROUP_CONCAT(email ORDER BY isPrimary DESC, email SEPARATOR ', ') AS emails
             FROM UserEmail
-            GROUP BY user
+            GROUP BY `user`
           ) UE ON UE.user = U.seq
           WHERE (
             ${search.isEmpty} = TRUE OR
@@ -124,7 +128,6 @@ class ApiAdminReport @Inject()(
           )
         """.as(long("count_value").single)
 
-        val orderBySql = s"$sortBy $sortOrder"
         val users = SQL(s"""
           SELECT
             U.seq,
@@ -139,21 +142,21 @@ class ApiAdminReport @Inject()(
           FROM User U
           LEFT JOIN (
             SELECT
-              user,
+              `user`,
               COUNT(*) AS visit_count,
               MAX(dateInserted) AS last_viewed_raw,
               DATE_FORMAT(MAX(dateInserted), '%Y-%m-%d %H:%i:%s') AS last_viewed
             FROM UserViewHistory
-            GROUP BY user
+            GROUP BY `user`
           ) UV ON UV.user = U.seq
           LEFT JOIN (
             SELECT
-              user,
+              `user`,
               MIN(CASE WHEN isPrimary THEN email ELSE NULL END) AS primary_email,
               MIN(email) AS fallback_email,
               GROUP_CONCAT(email ORDER BY isPrimary DESC, email SEPARATOR ', ') AS emails
             FROM UserEmail
-            GROUP BY user
+            GROUP BY `user`
           ) UE ON UE.user = U.seq
           WHERE (
             {searchIsEmpty} = TRUE OR
@@ -161,7 +164,7 @@ class ApiAdminReport @Inject()(
             U.nickname LIKE {searchLike} OR
             CAST(U.seq AS CHAR) LIKE {searchLike}
           )
-          ORDER BY $orderBySql
+          ORDER BY $orderBy
           LIMIT {pageSize} OFFSET {offset}
         """).on(
           "searchIsEmpty" -> search.isEmpty,
@@ -215,11 +218,7 @@ class ApiAdminReport @Inject()(
             DATE_FORMAT(UV.dateInserted, '%Y-%m-%d %H:%i:%s') AS viewed_at
           FROM UserViewHistory UV
           INNER JOIN Site S ON S.seq = UV.site
-          LEFT JOIN (
-            SELECT site, MIN(domain) AS site_domain
-            FROM SiteDomain
-            GROUP BY site
-          ) SD ON SD.site = UV.site
+          LEFT JOIN #${ApiAdminReport.siteDomain} SD ON SD.site = UV.site
           WHERE UV.user = $userSeq
           ORDER BY UV.seq DESC
           LIMIT $limit
@@ -325,11 +324,7 @@ class ApiAdminReport @Inject()(
             DATE_FORMAT(MAX(UV.dateInserted), '%Y-%m-%d %H:%i:%s') AS last_viewed_at
           FROM UserViewHistory UV
           INNER JOIN Site S ON S.seq = UV.site
-          LEFT JOIN (
-            SELECT site, MIN(domain) AS site_domain
-            FROM SiteDomain
-            GROUP BY site
-          ) SD ON SD.site = UV.site
+          LEFT JOIN #${ApiAdminReport.siteDomain} SD ON SD.site = UV.site
           GROUP BY UV.site, S.name, SD.site_domain, UV.pageName
           ORDER BY view_count DESC, MAX(UV.dateInserted) DESC
           LIMIT $limit
@@ -399,11 +394,7 @@ class ApiAdminReport @Inject()(
             AK.name AS userApiKeyName
           FROM Page P
           INNER JOIN Site S ON S.seq = P.site
-          LEFT JOIN (
-            SELECT site, MIN(domain) AS site_domain
-            FROM SiteDomain
-            GROUP BY site
-          ) SD ON SD.site = P.site
+          LEFT JOIN #${ApiAdminReport.siteDomain} SD ON SD.site = P.site
           LEFT JOIN User U ON U.seq = P.user
           LEFT JOIN UserApiKey AK ON AK.seq = P.userApiKey
           WHERE (${includeMinorEdit} OR P.isMinorEdit = false)
@@ -459,15 +450,16 @@ class ApiAdminReport @Inject()(
           dateInserted: String,
         )
 
-        val page = request.getQueryString("page")
-          .flatMap(raw => scala.util.Try(raw.toInt).toOption)
-          .map(_.max(1))
-          .getOrElse(1)
-        val pageSize = request.getQueryString("pageSize")
-          .flatMap(raw => scala.util.Try(raw.toInt).toOption)
-          .map(_.max(1).min(1000))
-          .getOrElse(20)
-        val search = request.getQueryString("search").map(_.trim).getOrElse("")
+        val asked = new ListAsked(Map(
+          "seq" -> "AL.seq",
+          "dateInserted" -> "AL.dateInserted",
+          "status" -> "AL.status",
+          "durationMilli" -> "AL.durationMilli",
+          "remoteAddress" -> "AL.remoteAddress",
+          "method" -> "AL.method",
+          "uri" -> "AL.uri",
+        ))
+        import asked._
         // SiteAdmin은 자신의 사이트로 siteSeq 강제 적용
         val siteSeq = if (isAdmin) {
           request.getQueryString("siteSeq")
@@ -476,21 +468,6 @@ class ApiAdminReport @Inject()(
         } else {
           requestedSiteSeq
         }
-        val sortByRaw = request.getQueryString("sortBy").map(_.trim).getOrElse("seq")
-        val sortOrderRaw = request.getQueryString("sortOrder").map(_.trim.toLowerCase).getOrElse("desc")
-
-        val sortBy = sortByRaw match {
-          case "dateInserted" => "AL.dateInserted"
-          case "status" => "AL.status"
-          case "durationMilli" => "AL.durationMilli"
-          case "remoteAddress" => "AL.remoteAddress"
-          case "method" => "AL.method"
-          case "uri" => "AL.uri"
-          case _ => "AL.seq"
-        }
-        val sortOrder = if (sortOrderRaw == "asc") "ASC" else "DESC"
-        val offset = (page - 1) * pageSize
-        val searchLike = SqlLikeUtil.containing(search)
         val siteSeqIsEmpty = siteSeq.isEmpty
         val siteSeqValue: Long = siteSeq.getOrElse(0L)
         val searchIsEmpty = search.isEmpty
@@ -511,7 +488,6 @@ class ApiAdminReport @Inject()(
           )
         """.as(long("count_value").single)
 
-        val orderBySql = s"$sortBy $sortOrder"
         val rows = SQL(s"""
           SELECT
             AL.seq,
@@ -540,7 +516,7 @@ class ApiAdminReport @Inject()(
             AL.remoteAddress LIKE {searchLike} OR
             AL.userAgent LIKE {searchLike}
           )
-          ORDER BY $orderBySql
+          ORDER BY $orderBy
           LIMIT {pageSize} OFFSET {offset}
         """).on(
           "searchIsEmpty" -> searchIsEmpty,
@@ -576,6 +552,9 @@ class ApiAdminReport @Inject()(
 }
 
 object ApiAdminReport {
+  /** The one address shown for a site, which may have several: joined as SD, by its site. */
+  private val siteDomain = "(SELECT site, MIN(domain) AS site_domain FROM SiteDomain GROUP BY site)"
+
   /** How many months the monthly series goes back, the current one included. */
   val monthsReported = 12
 
@@ -685,11 +664,7 @@ object ApiAdminReport {
         L.first_edited_at,
         L.last_edited_at
       FROM Site S
-      LEFT JOIN (
-        SELECT site, MIN(domain) AS site_domain
-        FROM SiteDomain
-        GROUP BY site
-      ) SD ON SD.site = S.seq
+      LEFT JOIN #$siteDomain SD ON SD.site = S.seq
       LEFT JOIN (
         SELECT
           P.site,

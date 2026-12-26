@@ -96,17 +96,7 @@ function editText(key) {
                 if (window.AhaWiki && window.AhaWiki.PageMap) window.AhaWiki.PageMap.initAll($previewPane[0]);
                 if (window.AhaWiki && window.AhaWiki.Map) window.AhaWiki.Map.initAll($previewPane[0]);
                 adjustEditorLayoutHeight();
-                $previewPane.find('.paperContent .page').each(function() {
-                    var $page = $(this);
-                    var $content = $page.find('.pageContent > div').first();
-                    var $footer  = $page.find('.pageFooter').first();
-                    if (!$content.length || !$footer.length) return;
-                    var contentBottom = $content.offset().top + $content.outerHeight(true);
-                    var footerTop     = $footer.offset().top;
-                    if (contentBottom > footerTop) {
-                        $page.addClass('pageOverflow');
-                    }
-                });
+                AhaWiki.DomUtil.markOverflowingPages($previewPane[0]);
             });
         }
 
@@ -832,37 +822,29 @@ function editText(key) {
             function moveGanttRow(direction) {
                 commitPendingGanttInputHistory();
                 const rows = ganttGridAsRows();
-                if (!rows.length) return;
-                const cursorRow = Math.max(0, Math.min(ganttCursor.row, rows.length - 1));
-                let selectedIndices = Array.from(ganttSelectedRows)
-                    .filter(i => i >= 0 && i < rows.length)
-                    .sort((a, b) => a - b);
-                if (!ganttSelectedRows.has(cursorRow)) selectedIndices = [cursorRow];
+                const selectedIndices = getGanttTargetRowIndices(rows);
                 if (!selectedIndices.length) return;
-                if (direction < 0 && selectedIndices[0] <= 0) return;
-                if (direction > 0 && selectedIndices[selectedIndices.length - 1] >= rows.length - 1) return;
+                const first = selectedIndices[0];
+                const last = selectedIndices[selectedIndices.length - 1];
+                if (direction < 0 ? first <= 0 : last >= rows.length - 1) return;
+                putGanttRowsAfter(direction < 0 ? first - 2 : last + 1, rows, selectedIndices, ganttCursor.row);
+            }
 
+            // Takes the picked rows out and puts them after the row `target` -- -1 for the top -- which
+            // is not one of them. They stay picked, and the cursor stays on its row.
+            function putGanttRowsAfter(target, rows, selectedIndices, cursorRow) {
                 const beforeSnapshot = makeGanttSnapshot();
                 const selectedSet = new Set(selectedIndices);
-                const selectedData = selectedIndices.map(i => rows[i]);
-                const remaining = rows.filter((_, i) => !selectedSet.has(i));
-                const cursorOffset = Math.max(0, selectedIndices.indexOf(cursorRow));
-                let insertIdx;
-                if (direction < 0) {
-                    insertIdx = selectedIndices[0] - 1;
-                } else {
-                    const targetIdx = selectedIndices[selectedIndices.length - 1] + 1;
-                    const removedBefore = selectedIndices.filter(i => i < targetIdx).length;
-                    insertIdx = Math.min(targetIdx - removedBefore + 1, remaining.length);
-                }
-                remaining.splice(insertIdx, 0, ...selectedData);
-                ganttSelectedRows = new Set();
-                for (let i = insertIdx; i < insertIdx + selectedData.length; i++) ganttSelectedRows.add(i);
-                ganttLastClickedRow = insertIdx + cursorOffset;
-                ganttCursor = { row: insertIdx + cursorOffset, col: ganttCursor.col };
-                renderGanttGrid(remaining);
+                const moved = rows.filter((_, i) => !selectedSet.has(i));
+                const insertIdx = target + 1 - selectedIndices.filter(i => i < target).length;
+                const nextCursorRow = insertIdx + Math.max(0, selectedIndices.indexOf(cursorRow));
+                moved.splice(insertIdx, 0, ...selectedIndices.map(i => rows[i]));
+                ganttSelectedRows = new Set(selectedIndices.map((_, i) => insertIdx + i));
+                ganttLastClickedRow = nextCursorRow;
+                ganttCursor = { row: nextCursorRow, col: ganttCursor.col };
+                renderGanttGrid(moved);
                 focusGanttCell(ganttCursor.row, ganttCursor.col, true);
-                if (pushGanttHistoryIfRowsChanged(beforeSnapshot, remaining)) {
+                if (pushGanttHistoryIfRowsChanged(beforeSnapshot, moved)) {
                     scheduleGanttAutoApply();
                 }
             }
@@ -1100,28 +1082,12 @@ function editText(key) {
                 $ganttInlineEditorGrid.find('tr').removeClass('ganttRowDragOver');
                 if (state.mode === 'move' && state.moved) {
                     commitPendingGanttInputHistory();
-                    const beforeSnapshot = makeGanttSnapshot();
-                    const rows = ganttGridAsRows();
                     const selectedIndices = Array.from(ganttSelectedRows).sort((a, b) => a - b);
                     if (selectedIndices.includes(state.currentRow)) {
                         focusGanttCell(state.startRow, ganttCursor.col, true);
                         return;
                     }
-                    const selectedData = selectedIndices.map(i => rows[i]);
-                    const remaining = rows.filter((_, i) => !ganttSelectedRows.has(i));
-                    const cursorOffset = Math.max(0, selectedIndices.indexOf(state.startRow));
-                    const removedBefore = selectedIndices.filter(i => i < state.currentRow).length;
-                    const insertIdx = Math.min(state.currentRow - removedBefore + 1, remaining.length);
-                    remaining.splice(insertIdx, 0, ...selectedData);
-                    ganttSelectedRows = new Set();
-                    for (let i = insertIdx; i < insertIdx + selectedData.length; i++) ganttSelectedRows.add(i);
-                    ganttLastClickedRow = insertIdx + cursorOffset;
-                    ganttCursor = { row: insertIdx + cursorOffset, col: ganttCursor.col };
-                    renderGanttGrid(remaining);
-                    focusGanttCell(ganttCursor.row, ganttCursor.col, true);
-                    if (pushGanttHistoryIfRowsChanged(beforeSnapshot, remaining)) {
-                        scheduleGanttAutoApply();
-                    }
+                    putGanttRowsAfter(state.currentRow, ganttGridAsRows(), selectedIndices, state.startRow);
                 } else if (state.mode === 'select' && state.moved) {
                     focusGanttCell(state.currentRow, ganttCursor.col, true);
                 }
@@ -1508,6 +1474,24 @@ function editText(key) {
             const autocompleteOwnedKeys = ['Tab', 'Enter', 'ArrowUp', 'ArrowDown', 'Escape'];
             function autocompleteOwnsKey(e) {
                 return !!e && autocompleteOwnedKeys.indexOf(e.key) !== -1 && $macroAutocomplete.is(':visible');
+            }
+
+            // What those keys do to the list, in either of the two editors.
+            function takeAutocompleteKey(e) {
+                if (!autocompleteOwnsKey(e))
+                    return;
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    moveMacroSuggestion(e.key === 'ArrowDown' ? 1 : -1);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    hideMacroAutocomplete();
+                } else if (shouldSkipAutocompleteApply(readSource(), activeMacroSuggestionIndex)) {
+                    hideMacroAutocomplete();
+                } else {
+                    e.preventDefault();
+                    applyMacroAutocompleteSuggestion(activeMacroSuggestionIndex);
+                }
             }
 
             function renderMacroAutocomplete() {
@@ -2298,33 +2282,7 @@ function editText(key) {
                 // 한다. 반대 순서였을 때는 ` * [JIH|]`에서 Tab을 누르면 AhaWiki.Editor의 리스트
                 // 들여쓰기가 먼저 줄 앞에 한 칸을 넣어 뒤 글자를 전부 한 칸씩 밀어 놓고, 그 다음
                 // 자동완성이 밀리기 전 좌표로 치환해서 `  * JIH0H]`가 됐다.
-                editor.on('keydown', function (cm, e) {
-                    if (!$macroAutocomplete.is(':visible'))
-                        return;
-                    if (e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        moveMacroSuggestion(1);
-                        return;
-                    }
-                    if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        moveMacroSuggestion(-1);
-                        return;
-                    }
-                    if (e.key === 'Enter' || e.key === 'Tab') {
-                        if (shouldSkipAutocompleteApply(cm.getValue(), activeMacroSuggestionIndex)) {
-                            hideMacroAutocomplete();
-                            return;
-                        }
-                        e.preventDefault();
-                        applyMacroAutocompleteSuggestion(activeMacroSuggestionIndex);
-                        return;
-                    }
-                    if (e.key === 'Escape') {
-                        e.preventDefault();
-                        hideMacroAutocomplete();
-                    }
-                });
+                editor.on('keydown', function (cm, e) { takeAutocompleteKey(e); });
                 AhaWiki.Editor.addCodeMirrorEventListener(editor, { skipWhen: autocompleteOwnsKey });
                 editor.on('blur', function () {
                     setTimeout(hideMacroAutocomplete, 120);
@@ -2340,35 +2298,7 @@ function editText(key) {
             $textarea.on('click keyup', function () {
                 scrollPreviewToCurrentLine();
             });
-            $textarea.on('keydown', function (e) {
-                if (!$macroAutocomplete.is(':visible'))
-                    return;
-                if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    moveMacroSuggestion(1);
-                    return;
-                }
-                if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    moveMacroSuggestion(-1);
-                    return;
-                }
-                if (e.key === 'Enter' || e.key === 'Tab') {
-                    const element = $textarea.get(0);
-                    const currentValue = element ? element.value : '';
-                    if (shouldSkipAutocompleteApply(currentValue, activeMacroSuggestionIndex)) {
-                        hideMacroAutocomplete();
-                        return;
-                    }
-                    e.preventDefault();
-                    applyMacroAutocompleteSuggestion(activeMacroSuggestionIndex);
-                    return;
-                }
-                if (e.key === 'Escape') {
-                    e.preventDefault();
-                    hideMacroAutocomplete();
-                }
-            });
+            $textarea.on('keydown', function (e) { takeAutocompleteKey(e); });
             // CodeMirror가 없을 때의 경로.
             AhaWiki.Editor.addEventListener('textarea[name=text]', { skipWhen: autocompleteOwnsKey });
             $textarea.on('blur', function () {

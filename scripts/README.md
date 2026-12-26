@@ -10,6 +10,15 @@ stops at the first `]`, so `[[Include(["Aws EC2"])]]` was not masked at all and 
 it counted as real. A test caught it. Anything in that file is a claim about
 `app/logics/wikis/`; change it only alongside that code.
 
+`lib/wiki-api.mjs` is how a script asks a wiki through its API -- the bearer key, JSON in and out, and
+what came back whatever the status -- and what the five that rewrite pages share besides: `--apply`
+and `--comment="..."`, the refusal to start without a key, and the report at the end with its exit
+status. `lib/started-directly.mjs` tells a script run by hand from one a test imports. Until
+2026-12-27 the request was written out in seven scripts and that question in nine, in three ways. The
+five are one-offs, each begun from the one before, and the next one can begin here. What each does with
+a page is its own and was left so: they stop, skip and report at different places, for reasons their
+sections below give.
+
 `lib/headless-chrome.mjs` holds what the scripts that open pages in Chrome all need: finding
 Chrome, starting it with a profile of its own, talking to it over the DevTools protocol, and the
 list of a site's pages. It was the first half of `browser-sweep.mjs` until

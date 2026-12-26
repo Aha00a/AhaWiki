@@ -11,8 +11,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
-import { pathToFileURL } from "node:url";
 import { createServer } from "./lib/mcp.mjs";
+import { startedDirectly } from "./lib/started-directly.mjs";
+import { wikiApi } from "./lib/wiki-api.mjs";
 
 const encode = (name) => encodeURIComponent(name);
 
@@ -215,24 +216,12 @@ export function wikiTools({ call, write, read = readFile }) {
   return tools;
 }
 
-/**
- * `call` for a real wiki: bearer key, JSON in and out, a readable error for anything but 2xx. A
- * `FormData` body goes as it is, and fetch writes its multipart content type with the boundary.
- */
+/** `call` for a real wiki: what it answers, and a readable error for anything but 2xx. */
 export function wikiCaller({ baseUrl, apiKey, fetchImpl = fetch }) {
+  const api = wikiApi(baseUrl, apiKey, fetchImpl);
   return async function call(method, path, body) {
-    const isForm = body instanceof FormData;
-    const response = await fetchImpl(`${baseUrl}${path}`, {
-      method,
-      headers: { authorization: `Bearer ${apiKey}`, ...(body && !isForm ? { "content-type": "application/json" } : {}) },
-      ...(body ? { body: isForm ? body : JSON.stringify(body) } : {}),
-    });
-    const text = await response.text();
-    let json = null;
-    try { json = JSON.parse(text); } catch { /* answered with something that is not JSON */ }
-    if (!response.ok) {
-      throw new Error(`${response.status} ${json?.error ?? json?.message ?? text.slice(0, 200)}`);
-    }
+    const { ok, status, text, json } = await api(method, path, body);
+    if (!ok) throw new Error(`${status} ${json?.error ?? json?.message ?? text.slice(0, 200)}`);
     return json;
   };
 }
@@ -267,4 +256,4 @@ function main() {
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();
+if (startedDirectly(import.meta.url)) main();

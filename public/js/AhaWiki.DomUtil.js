@@ -15,6 +15,19 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;'),
+        // The pages of a #!Paper in `root` whose text comes down to their footer or past it: each says so
+        // in red on the screen (.pageOverflow in _paper.less). Asked once the fonts are there, since what
+        // fits is theirs to say. The page asks it (AhaWiki.PageView.js), and so does the editor's preview.
+        markOverflowingPages: root => {
+            const mark = () => root.querySelectorAll('.paperContent .page').forEach(page => {
+                const content = page.querySelector('.pageContent > div'), footer = page.querySelector('.pageFooter');
+                if (!content || !footer) return;
+                const bottom = content.getBoundingClientRect().bottom + parseFloat(getComputedStyle(content).marginBottom);
+                if (bottom > footer.getBoundingClientRect().top) page.classList.add('pageOverflow');
+            });
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(mark);
+            else mark();
+        },
         input: {
             resizeInputToContent: input => {
                 const mirror = document.createElement('span');
