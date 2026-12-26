@@ -193,15 +193,26 @@ object MacroOnThisDay extends TraitMacro {
    * A day page's description without what every one of them begins with, its own date and weekday
    * (MacroDayHeader): the year is under the picture, and the day is over it. The weekday is in the
    * language of whoever had the description made.
+   *
+   * Every date it begins with goes, not only its own. A description is as old as its page's last
+   * calculation (PageLogic.ViewRecalculationInterval), and one made before 2026-12-27 has the dates of
+   * the links around the day before its words, twelve of them (Interpreters.toSnippet).
    */
-  private def wordsOf(date: String, description: String): String =
-    if (!description.startsWith(date)) description
+  private def wordsOf(date: String, description: String): String = {
+    val said = withoutLeadingDates(description)
+    if (said == description) description
     else {
-      val said = description.drop(date.length).trim
       val weekdays = Try(LocalDate.parse(date)).toOption.toSeq
         .flatMap(d => Seq(Locale.KOREAN, Locale.ENGLISH).map(d.getDayOfWeek.getDisplayName(TextStyle.SHORT, _)))
       weekdays.find(w => said == w || said.startsWith(s"$w ")).map(w => said.drop(w.length).trim).getOrElse(said)
     }
+  }
+
+  @scala.annotation.tailrec
+  private def withoutLeadingDates(text: String): String = {
+    val (word, rest) = text.span(_ != ' ')
+    if (DateTimeUtil.regexIsoLocalDate.matches(word)) withoutLeadingDates(rest.trim) else text
+  }
 
   /**
    * Dated entries newest first, then the undated ones; within one date, by page name.

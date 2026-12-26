@@ -218,6 +218,13 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(read("2019-12-20 월 결산.").words === "월 결산.")
     }
 
+    "says it without the dates of the links around it, which a description made before 2026-12-27 begins with" in {
+      val around = (17 to 23).map(d => s"2019-12-$d") ++ Seq.fill(4)("2019-12-20")
+
+      assert(read((around ++ Seq("2019-12-20", "금", "2019-12-31", "까지 쉬다.")).mkString(" ")).words === "2019-12-31 까지 쉬다.")
+      assert(read(around.mkString(" ")).words === "")
+    }
+
     "has the picture of the page it speaks of first, by the words its link is drawn with" in {
       val links = Seq(link("Attached"), link("Film", "그 영화"), link("Later"), link("No Picture", "비가"))
 
