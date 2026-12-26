@@ -3,6 +3,7 @@ package logics.wikis.macros
 import com.aha00a.commons.Implicits.RichString
 import logics.wikis.PageSection
 import logics.wikis.RawHtml
+import logics.wikis.TextSource
 import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
 import models.tables.CalculatedLink
@@ -40,15 +41,19 @@ object MacroInclude extends TraitMacro {
       // addresses again for each -- see ContextSite.wikiPermission.
       if (wikiContext.wikiPermission.isReadable(pageName)) {
         val included: ContextWikiPage = wikiContext.push(pageName)
-        pageLastRevision.map(w => heading match {
-          case None => Interpreters.toHtmlString(preprocessor(w.content))(included)
-          // The section is drawn as wiki text, whatever the page is: a page that is #!text shows what
-          // its own section would run (RawHtml.PartOf).
-          case Some(title) => PageSection.extract(w.content, title)(included)
-            .map(section => Interpreters.toHtmlString(preprocessor(section))(
-              included.withRawHtml(new RawHtml.PartOf(RawHtml.written(w.content)(included)))))
-            .getOrElse(MacroError.toHtmlString(s"Section Not Found - ${macroCall(argument)}"))
-        }).getOrElse("Error: " + argument.escapeHtml())
+        pageLastRevision.map { w =>
+          // The revision that is drawn, whichever is asked for of the page that includes this one.
+          val source = new TextSource.OfPage(pageName, w.revision)
+          heading match {
+            case None => Interpreters.toHtmlString(preprocessor(w.content))(included.standing(source))
+            // The section is drawn as wiki text, whatever the page is: a page that is #!text shows what
+            // its own section would run (RawHtml.PartOf).
+            case Some(title) => PageSection.extract(w.content, title)(included)
+              .map(section => Interpreters.toHtmlString(preprocessor(section.markup))(
+                included.withRawHtml(new RawHtml.PartOf(RawHtml.written(w.content)(included))).standing(source.after(section.linesBefore))))
+              .getOrElse(MacroError.toHtmlString(s"Section Not Found - ${macroCall(argument)}"))
+          }
+        }.getOrElse("Error: " + argument.escapeHtml())
       } else {
         MacroError.toHtmlString(s"Permission Denied - ${macroCall(argument)}")
       }

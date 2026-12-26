@@ -2,6 +2,7 @@ package logics.wikis.interpreters
 
 import com.aha00a.commons.Implicits._
 import logics.wikis.RenderLimit
+import logics.wikis.TextSource
 import logics.wikis.macros.MacroError
 import models.{PageContent, ContextWikiPage}
 import org.jsoup.Jsoup
@@ -87,9 +88,10 @@ object Interpreters extends TraitInterpreterOfPageContent with Logging {
   /** What stands where a text that is too much to draw would have been. */
   def notDrawn(reason: String)(implicit wikiContext: ContextWikiPage): String = MacroError.toHtmlString(s"Not drawn - $reason.")
 
+  // Under a context that says where the text stands, so that all that is drawn in the page asks for its revision once.
   override def toHtmlString(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = limited(wikiContext.pictures.whileDrawing(pageContent.raw)(
     getInterpreter(pageContent)
-      .map(render(_, pageContent))
+      .map(render(_, pageContent)(wikiContext.standing(TextSource.current)))
       .getOrElse(MacroError.html(s"Interpreter not found.<br/><pre>${s"[[[${pageContent.raw}]]]".escapeHtml()}</pre>"))
   ))(notDrawn)
 

@@ -58,6 +58,12 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     val Normal, Hr, Heading, List = Value
   }
 
+  /**
+   * A heading and what is under it, down to the next heading of its level or a higher one: from the
+   * heading's own line until `end`, both counted from 1 in the text's content.
+   */
+  final case class Section(start: Int, end: Int)
+
   abstract class Handler[T](val pageContent: PageContent)(implicit wikiContext: ContextWikiPage) {
     val extractConvertInjectVariable = {
       val eciv = new ExtractConvertInjectVariable()
@@ -84,6 +90,29 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     // Step 5: [[macro]] 추출
     val chunkMacroExtracted: String = extractConvertInjectMacro.extract(chunkExtracted)
 
+    /** The lines of that, each with the number of the line of the content it begins on: a block stands in one. */
+    protected lazy val numberedLines: Seq[(String, Int)] =
+      chunkMacroExtracted.split("""(\r\n|\n)""", -1).toVector.zipWithIndex.map { case (line, index) =>
+        line -> extractConvertInjectInterpreter.originalLineNumber(index + 1)
+      }
+
+    /**
+     * The sections of the text, in its order.
+     *
+     * A line in a block is no heading, whatever it looks like. Until 2026-12-27 these were read off the
+     * content as it is written, so a section with an example in it ended at the example's `== ` line, and its
+     * Edit button opened it up to there.
+     */
+    protected lazy val sections: Seq[Section] = {
+      val headings = numberedLines.collect { case (regexHeading(heading, _, _, _, _), lineNumber) => (lineNumber, heading.length) }
+      val afterTheLast = pageContent.content.count(_ == '\n') + 2
+      // From the last heading to the first, with the headings that may still end a section, the nearest first.
+      headings.foldRight((List.empty[Section], List.empty[(Int, Int)])) { case ((lineNumber, level), (following, ending)) =>
+        val asHigh = ending.dropWhile { case (_, levelBelow) => levelBelow > level }
+        (Section(lineNumber, asHigh.headOption.fold(afterTheLast)(_._1)) :: following, (lineNumber, level) :: asHigh)
+      }._1
+    }
+
     /**
      * What was read off the text while keys stand in it, a heading's title or what a page is stored
      * with, as words: a code span is what it says, and a macro nothing, since what one says is not known
@@ -101,8 +130,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
 
   abstract class HandlerContentIterateBase[T](override val pageContent: PageContent)(implicit wikiContext: ContextWikiPage) extends Handler[T](pageContent) {
     override def process(): T = {
-      for((s, index) <- chunkMacroExtracted.split("""(\r\n|\n)""", -1).zipWithIndex) {
-        val lineNumber = extractConvertInjectInterpreter.originalLineNumber(index + 1)
+      for ((s, lineNumber) <- numberedLines) {
         s match {
           case "" => emptyLine()
           case regexHr() => hr(s)
@@ -127,8 +155,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
 
   class HandlerToHtmlString(
                              override val pageContent: PageContent,
-                             suppressToc: Boolean = false,
-                             sourceAt: Int => Option[InlinedSource] = InlinedSource.nowhere
+                             suppressToc: Boolean = false
                            )(implicit wikiContext:ContextWikiPage) extends HandlerContentIterateBase[String](pageContent) {
     val arrayBuffer: ArrayBuffer[String] = ArrayBuffer[String]()
     private def put(html: String): Unit = arrayBuffer += RenderLimit.made(html)
@@ -136,8 +163,8 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     val headingNumber = new HeadingNumber()
     /** The level of the folded section (`==>`) being written, until a heading as high ends it. */
     private var foldedLevel: Option[Int] = None
-    private val revision = PartialEdit.revision
-    private val headingLineRangeByLineStart: Map[Int, Int] = InterpreterWiki.buildHeadingLineRangeByLineStart(variableExtractedContent)
+    private lazy val source: TextSource = TextSource.current
+    private lazy val sectionEnds: Map[Int, Int] = this.sections.map(section => section.start -> section.end).toMap
 
     var oldIndent = 0
     private def previewLineStartAttr(lineNumber: Int): String =
@@ -153,41 +180,33 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     })
 
     override def process(): String = {
-      val lines = chunkMacroExtracted.split("""(\r\n|\n)""", -1).toVector
-      var index = 0
-      while (index < lines.length) {
-        val s = lines(index)
-        val lineNumber = extractConvertInjectInterpreter.originalLineNumber(index + 1)
+      for ((s, lineNumber) <- numberedLines) {
         s match {
-          case _ =>
-            s match {
-              case regexColumnsStart(attrsRaw) =>
-                variableHolderState := State.Normal
-                put(renderColumnsOpen(attrsRaw))
-              case regexColumnsEnd() =>
-                variableHolderState := State.Normal
-                put("</div>")
-              case regexDivStart(attrsRaw) =>
-                variableHolderState := State.Normal
-                put(s"<div${renderAllowedAttributes(attrsRaw)}>")
-              case regexDivEnd() =>
-                variableHolderState := State.Normal
-                put("</div>")
-              case regexSpanStart(attrsRaw) =>
-                variableHolderState := State.Normal
-                put(s"<span${renderAllowedAttributes(attrsRaw)}>")
-              case regexSpanEnd() =>
-                variableHolderState := State.Normal
-                put("</span>")
-              case "" => emptyLine()
-              case regexHr() => hr(s)
-              case regexHr2() => hr2(s)
-              case regexHeading(heading, collapseMarker, title, _, idAndClass) => this.heading(heading, title, idAndClass, lineNumber, collapseMarker != null)
-              case regexList(indentString, style, _, content) => list(indentString, style, content, lineNumber)
-              case regexTabList(tabs, content) => list(tabs, "*", content, lineNumber)
-              case _ => others(s, lineNumber)
-            }
-            index += 1
+          case regexColumnsStart(attrsRaw) =>
+            variableHolderState := State.Normal
+            put(renderColumnsOpen(attrsRaw))
+          case regexColumnsEnd() =>
+            variableHolderState := State.Normal
+            put("</div>")
+          case regexDivStart(attrsRaw) =>
+            variableHolderState := State.Normal
+            put(s"<div${renderAllowedAttributes(attrsRaw)}>")
+          case regexDivEnd() =>
+            variableHolderState := State.Normal
+            put("</div>")
+          case regexSpanStart(attrsRaw) =>
+            variableHolderState := State.Normal
+            put(s"<span${renderAllowedAttributes(attrsRaw)}>")
+          case regexSpanEnd() =>
+            variableHolderState := State.Normal
+            put("</span>")
+          case "" => emptyLine()
+          case regexHr() => hr(s)
+          case regexHr2() => hr2(s)
+          case regexHeading(heading, collapseMarker, title, _, idAndClass) => this.heading(heading, title, idAndClass, lineNumber, collapseMarker != null)
+          case regexList(indentString, style, _, content) => list(indentString, style, content, lineNumber)
+          case regexTabList(tabs, content) => list(tabs, "*", content, lineNumber)
+          case _ => others(s, lineNumber)
         }
       }
       result()
@@ -207,25 +226,6 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       variableHolderState := State.Hr
       put(s"""<hr class="hr${s.length} pageBreakAfterAlways"/>""")
     }
-
-    /**
-     * Where a section's edit control should point: which page, at which lines of it.
-     *
-     * The page being rendered, normally. In a document assembled out of others — a month page
-     * built by `InlineDays` — the page the section was spliced in from. A section whose end
-     * falls outside what was spliced in, or inside the next page, stops at the end of its own
-     * page rather than running on into a page it does not belong to.
-     */
-    private def editTarget(lineStart: Int, lineEndExclusive: Int): (String, Long, Int, Int) =
-      sourceAt(lineStart) match {
-        case None => (wikiContext.name, revision, lineStart, lineEndExclusive)
-        case Some(source) =>
-          val end = sourceAt(lineEndExclusive) match {
-            case Some(atEnd) if atEnd.page == source.page => atEnd.line
-            case _ => source.lineCount + 1
-          }
-          (source.page, source.revision, source.line, end)
-      }
 
     override def heading(heading: String, title: String, id: String, lineNumber: Int, isInitiallyCollapsed: Boolean): Unit = {
       variableHolderState := State.Heading
@@ -254,16 +254,9 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       ).filter(_.nonEmpty).mkString(" ")
       val normalizedHeadingClasses = if (isGeneratedHeading) headingClasses :+ "generated" else headingClasses
       val headingClassAttribute = normalizedHeadingClasses.distinct.mkString(" ")
-      val lineEndExclusive = headingLineRangeByLineStart.getOrElse(lineNumber, lineNumber) + 1
-      val (editPage, editRevision, editLineStart, editLineEnd) = editTarget(lineNumber, lineEndExclusive)
-      val editUrl = PartialEdit.editUrl(editPage, editRevision, editLineStart, editLineEnd)
-      val editTitle =
-        if (editPage == wikiContext.name) s"Edit section (r$editRevision, L$editLineStart-L${editLineEnd - 1})"
-        else s"Edit $editPage (r$editRevision, L$editLineStart-L${editLineEnd - 1})"
-      val editDataAttrs = if (isGeneratedHeading) {
-        ""
-      } else {
-        s""" data-edit-link="${escapeHtmlAttr(editUrl)}" data-line-start="$lineNumber" data-line-end="$lineEndExclusive" data-edit-title="${escapeHtmlAttr(editTitle)}""""
+      val lineEndExclusive = sectionEnds(lineNumber)
+      val editDataAttrs = Option.when(!isGeneratedHeading)(source.lines(lineNumber, lineEndExclusive)).flatten.fold("") { lines =>
+        s""" data-edit-link="${escapeHtmlAttr(PartialEdit.editUrl(lines))}" data-line-start="$lineNumber" data-line-end="$lineEndExclusive" data-edit-title="${escapeHtmlAttr(PartialEdit.editTitle("Edit section", lines))}""""
       }
 
       // The id comes from the heading title, and the title of a not-found page is the page name,
@@ -336,7 +329,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       if (!suppressTocFinal && arrayBufferHeading.length > 6)
         arrayBuffer.insert(0,
           """<div class="toc" data-default-collapsed-mobile="true"><button type="button" class="tocToggle" aria-label="Toggle table of contents" aria-expanded="true"><i class="fas fa-chevron-down fa-fw"></i></button><div class="tocBody">""" +
-            InterpreterWiki.toHtmlString(arrayBufferHeading.mkString("\n"))(wikiContext.withRawHtml(RawHtml.AsText)) +
+            InterpreterWiki.toHtmlString(arrayBufferHeading.mkString("\n"))(wikiContext.withRawHtml(RawHtml.AsText).standing(TextSource.Nowhere)) +
             """</div></div>""")
 
       val str = arrayBuffer.mkString("<div>", "\n", "</div>")
@@ -389,24 +382,6 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
         .replace("<", "&lt;")
         .replace(">", "&gt;")
   }
-
-  /** The last line of each heading's section, by the line the heading is on, both counted from 1. */
-  private def buildHeadingLineRangeByLineStart(content: String): Map[Int, Int] = {
-    val lines = content.split("""\r\n|\n""", -1)
-    val lineEnds = Map.newBuilder[Int, Int]
-    // The headings whose sections go on, the innermost first: where each began, and its level.
-    var open = List.empty[(Int, Int)]
-    for ((line, index) <- lines.iterator.zipWithIndex) line match {
-      case regexHeading(heading, _, _, _, _) =>
-        val (ended, goingOn) = open.span(_._2 >= heading.length)
-        ended.foreach { case (lineStart, _) => lineEnds += lineStart -> index }
-        open = (index + 1, heading.length) :: goingOn
-      case _ =>
-    }
-    open.foreach { case (lineStart, _) => lineEnds += lineStart -> lines.length }
-    lineEnds.result()
-  }
-
 
   class HandlerToSeqLink(override val pageContent: PageContent)(implicit wikiContext:ContextWikiPage) extends Handler[Seq[CalculatedLink]](pageContent) {
     override def process(): Seq[CalculatedLink] = {
@@ -590,21 +565,6 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
   override def toHtmlString(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String =
     Interpreters.limited(new HandlerToHtmlString(pageContent).process())(Interpreters.notDrawn)
 
-  /**
-   * Renders a document assembled out of other pages, knowing where each line came from.
-   *
-   * Only the edit controls change. `sourceAt` answers, for a line of `content`, which page that
-   * line was taken from and where it sits in it; a line it has no answer for is treated as
-   * belonging to the page being rendered, exactly as [[toHtmlString]] treats every line.
-   *
-   * Separate from [[toHtmlString]] rather than an extra parameter on it, because that name is
-   * passed around as a function value and an overload would make those call sites ambiguous.
-   */
-  def toHtmlStringInlined(content: String, sourceAt: Int => Option[InlinedSource])(implicit wikiContext: ContextWikiPage): String = {
-    val pageContent: PageContent = PageContent(content)
-    Interpreters.limited(new HandlerToHtmlString(pageContent, sourceAt = sourceAt).process())(Interpreters.notDrawn)
-  }
-
   override def toSeqLink(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = {
     pageContent.redirect match {
       // Stored as any other link is, by the page's name: `#!redirect Page#section` goes to Page.
@@ -621,6 +581,12 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
   def blocks(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[String] =
     Interpreters.limited(new Handler[Seq[String]](pageContent) {
       override def process(): Seq[String] = extractConvertInjectInterpreter.blocks.map(withoutKeys)
+    }.process())(_ => Seq())
+
+  /** The page's sections as the renderer finds them, for PageSection, which cuts one out of a page. */
+  def sections(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[Section] =
+    Interpreters.limited(new Handler[Seq[Section]](pageContent) {
+      override def process(): Seq[Section] = this.sections
     }.process())(_ => Seq())
 
   override def toSeqSchemaOrg(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[CalculatedSchemaOrg] = {

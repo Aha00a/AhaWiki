@@ -3,9 +3,11 @@ package logics.wikis.macros
 import com.aha00a.commons.Implicits._
 import logics.wikis.ExtractConvertInject
 import logics.wikis.InlinedSource
+import logics.wikis.PageLines
 import logics.wikis.RawHtml
 import logics.wikis.RenderLimit
 import logics.wikis.RenderLimit.LimitedPattern
+import logics.wikis.TextSource
 import logics.wikis.interpreters.InterpreterWiki
 import models.ContextWikiPage
 import models.PageContent
@@ -65,7 +67,7 @@ object MacroInlineDays extends TraitMacro {
           // others, so a day that is #!text is markup here, and a block one day leaves open ends in
           // the next.
           val ofDays = new RawHtml.PartOf(pages.flatMap(day => RawHtml.written(day.content)(wikiContext.push(day.name))))
-          InterpreterWiki.toHtmlStringInlined(assembled.markup, assembled.sourceAt)(wikiContext.withRawHtml(ofDays))
+          InterpreterWiki.toHtmlString(assembled.markup)(wikiContext.withRawHtml(ofDays).standing(assembled))
         }
         RenderLimit.notInsideItself(macroCall(argument))(draw)(MacroError.toHtmlString(s"Circular InlineDays - ${macroCall(argument)}"))
       }
@@ -73,8 +75,14 @@ object MacroInlineDays extends TraitMacro {
   }
 
   /** The month's markup, and where each of its lines was taken from. */
-  case class Assembled(markup: String, sources: Vector[InlinedSource]) {
+  case class Assembled(markup: String, sources: Vector[InlinedSource]) extends TextSource {
     def sourceAt(line: Int): Option[InlinedSource] = sources.lift(line - 1)
+
+    /** A section, or a block, that ends where the next day begins ends with its own day's page. */
+    override def lines(start: Int, end: Int): Option[PageLines] = sourceAt(start).map { first =>
+      val next = sourceAt(end).filter(_.page == first.page)
+      PageLines(first.page, first.revision, first.line, next.fold(first.lineCount + 1)(_.line))
+    }
   }
 
   /**

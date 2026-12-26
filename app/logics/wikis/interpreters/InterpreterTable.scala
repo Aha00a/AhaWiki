@@ -8,6 +8,7 @@ import com.aha00a.commons.utils.Using
 import logics.wikis.RenderLimit
 import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.TablesorterMarkup
+import logics.wikis.TextSource
 import models.{PageContent, ContextWikiPage}
 import org.supercsv.io.CsvListReader
 import org.supercsv.prefs.CsvPreference
@@ -447,7 +448,9 @@ object InterpreterTable extends TraitInterpreter {
       // The cache is keyed by the cell's text, so it holds what the text becomes -- the inner
       // HTML -- and not the <td>, whose class and bar depend on the column the cell is in.
       val cellHtmlCache = scala.collection.mutable.HashMap.empty[String, String]
-      def cachedCellToHtml(cell: String): String = RenderLimit.made(cellHtmlCache.getOrElseUpdate(normalizeCell(cell), cellToHtml(cell)))
+      // So one drawing may be of several cells, and none of them is said to be on a line of the page.
+      val ofCells = wikiContext.standing(TextSource.Nowhere)
+      def cachedCellToHtml(cell: String): String = RenderLimit.made(cellHtmlCache.getOrElseUpdate(normalizeCell(cell), cellToHtml(cell)(ofCells)))
       val columns = Columns.of(shebang, rows)
 
       rows.zipWithIndex.foreach { case (row, rowIndex) =>

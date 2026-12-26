@@ -25,6 +25,7 @@ import logics.wikis.PageLogic
 import logics.wikis.RawHtml
 import logics.wikis.WikiPermission
 import logics.wikis.SignedReadUrlLogic
+import logics.wikis.TextSource
 import logics.wikis.ExtractConvertInjectMacro
 import logics.wikis.interpreters.Interpreters
 import logics.wikis.interpreters.InterpreterWiki
@@ -275,8 +276,9 @@ class Api @Inject()(
         implicit val site: Site = SiteLogic.get(request.host)
         // The text comes from the browser of whoever is looking at the board -- out of the page,
         // as far as anyone here can tell, and from anyone who could write the page. HTML in it is
-        // shown as text (RawHtml); a page `[[Include]]`d in it is drawn as that page is.
-        implicit val wikiContext: ContextWikiPage = ContextWikiPage(pageName).withRawHtml(RawHtml.AsText)
+        // shown as text (RawHtml); a page `[[Include]]`d in it is drawn as that page is. Nor does it say
+        // which lines of the page it is.
+        implicit val wikiContext: ContextWikiPage = ContextWikiPage(pageName).withRawHtml(RawHtml.AsText).standing(TextSource.Nowhere)
         val html = InterpreterWiki.toHtmlString(comment)
         // Consumers read `.html` on success and `payload.message || payload.error` on
         // failure (AhaWiki.Kanban.js renderComment), so both sides of this move fit what

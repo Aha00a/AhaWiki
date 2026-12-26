@@ -1,12 +1,10 @@
 package logics.wikis.macros
 
+import com.aha00a.tests.provider.EmptyContextWikiPage
 import logics.wikis.ExtractConvertInjectMacro
-import models.ContextWikiPage
 import org.scalatest.freespec.AnyFreeSpec
 
-class MacroSparklineSpec extends AnyFreeSpec {
-  private implicit val dummyContext: ContextWikiPage = null
-
+class MacroSparklineSpec extends AnyFreeSpec with EmptyContextWikiPage {
   private def points(html: String): Seq[(Double, Double)] =
     """points="([^"]*)"""".r.findFirstMatchIn(html).get.group(1).split(" ").toSeq.map(_.split(",") match {
       case Array(x, y) => (x.toDouble, y.toDouble)

@@ -1,8 +1,10 @@
 package logics.wikis
 
+import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.ShebangUtil
 import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
+import models.PageContent
 
 class ExtractConvertInjectInterpreter() extends ExtractConvertInject {
   private case class InterpreterChunk(lineStart: Int, lineEnd: Int)
@@ -108,25 +110,31 @@ class ExtractConvertInjectInterpreter() extends ExtractConvertInject {
   override def convert(s: String)(implicit wikiContext: ContextWikiPage): String = Interpreters.toHtmlString(withInterpreter(s))
 
   override def inject(s: String)(implicit wikiContext: ContextWikiPage): String = {
-    lazy val revision = PartialEdit.revision
+    lazy val source = TextSource.current
     injectEach(s) { (key, value) =>
-      val converted = convert(value)
       val maybeInterpreter = Interpreters.getInterpreter(withInterpreter(value))
 
       chunkMap.get(key) match {
         case Some(chunk) =>
+          val body = PageContent(withInterpreter(value))
+          // What the block draws counts its lines from the first after its #! lines. The one a bare block
+          // was given here is on no line of the page.
+          val linesBefore = chunk.lineStart - 1 + body.linesBeforeContent - (if (body.raw == value) 0 else 1)
+          val converted = Interpreters.toHtmlString(body)(wikiContext.standing(source.after(linesBefore)))
           val lineEndExclusive = chunk.lineEnd + 1
-          val editUrl = PartialEdit.editUrl(revision, chunk.lineStart, lineEndExclusive)
-          val editTitle = s"Edit (r$revision, L${chunk.lineStart}-L${lineEndExclusive - 1})"
+          val (editLink, editTitle) = source.lines(chunk.lineStart, lineEndExclusive).fold(("", "")) { lines => (
+            s"""data-edit-link="${PartialEdit.editUrl(lines)}"""",
+            s"""data-edit-title="${PartialEdit.editTitle("Edit", lines).escapeHtmlAttribute()}"""",
+          )}
           s"""<div class="InterpreterRenderMetaWrapper ${maybeInterpreter.map(_.name).getOrElse("")}" style="position: relative;"
-             |  data-edit-link="$editUrl"
+             |  $editLink
              |  data-line-start="${chunk.lineStart}"
              |  data-line-end="$lineEndExclusive"
-             |  data-edit-title="$editTitle">
+             |  $editTitle>
              |  <div class="InterpreterRenderContent">$converted</div>
              |</div>""".stripMargin
         case None =>
-          converted
+          convert(value)
       }
     }
   }

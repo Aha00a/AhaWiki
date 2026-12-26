@@ -25,37 +25,43 @@ class PageSectionSpec extends AnyFreeSpec with EmptyContextWikiPage {
       |a second heading with the same title
       |""".stripMargin
 
+  private def extract(markup: String, title: String): Option[String] = PageSection.extract(markup, title).map(_.markup)
+
   "a section" - {
     "is the heading and what is under it, up to the next heading of its level" in {
-      assert(PageSection.extract(page, "Notes") === Some("== Notes\na note"))
+      assert(extract(page, "Notes") === Some("== Notes\na note"))
     }
 
     "takes its sub-sections along" in {
-      assert(PageSection.extract(page, "Usage") === Some("== Usage\nuse it\n=== Examples\nan example"))
+      assert(extract(page, "Usage") === Some("== Usage\nuse it\n=== Examples\nan example"))
     }
 
     "stops at the next heading of a higher level, not only the same one" in {
-      assert(PageSection.extract(page, "Examples") === Some("=== Examples\nan example"))
+      assert(extract(page, "Examples") === Some("=== Examples\nan example"))
     }
 
     "of the top heading runs to the end of the page" in {
-      assert(PageSection.extract(page, "Title").exists(_.endsWith("a second heading with the same title\n")))
+      assert(extract(page, "Title").exists(_.endsWith("a second heading with the same title")))
     }
 
     "is the first one, when two headings share a title" in {
-      assert(PageSection.extract(page, "Usage").exists(!_.contains("a second heading")))
+      assert(extract(page, "Usage").exists(!_.contains("a second heading")))
     }
 
     "is found by its title trimmed" in {
-      assert(PageSection.extract(page, "  Notes ") === Some("== Notes\na note"))
+      assert(extract(page, "  Notes ") === Some("== Notes\na note"))
     }
 
     "is None when there is no such heading" in {
-      assert(PageSection.extract(page, "Nope") === None)
+      assert(extract(page, "Nope") === None)
     }
 
     "is not found by the text of a line that is not a heading" in {
-      assert(PageSection.extract(page, "intro") === None)
+      assert(extract(page, "intro") === None)
+    }
+
+    "says how many of the page's lines come before it, its `#!` lines left out" in {
+      assert(PageSection.extract("#!read all\n" + page, "Notes") === Some(PageSection("== Notes\na note", 6)))
     }
   }
 
@@ -71,11 +77,15 @@ class PageSectionSpec extends AnyFreeSpec with EmptyContextWikiPage {
         |""".stripMargin
 
     "a heading inside a block is not found" in {
-      assert(PageSection.extract(withBlock, "Fake") === None)
+      assert(extract(withBlock, "Fake") === None)
     }
 
     "a heading inside a block does not end the section around it" in {
-      assert(PageSection.extract(withBlock, "Real") === Some("== Real\n[[[#!Text\n== Fake\ninside the block\n]]]\nafter the block"))
+      assert(extract(withBlock, "Real") === Some("== Real\n[[[#!Text\n== Fake\ninside the block\n]]]\nafter the block"))
+    }
+
+    "a mark of one that is quoted in a code span begins none" in {
+      assert(extract("== Real\nA `[[[` begins one.\n== Next\nA `]]]` ends one.", "Next") === Some("== Next\nA `]]]` ends one."))
     }
   }
 }

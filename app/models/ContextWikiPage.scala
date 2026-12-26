@@ -6,6 +6,7 @@ import logics.wikis.PagePictures
 import logics.wikis.RawHtml
 import logics.wikis.RenderingMode
 import logics.wikis.RenderingMode.RenderingMode
+import logics.wikis.TextSource
 import models.tables.Site
 import play.api.db.Database
 import play.api.mvc.Request
@@ -66,6 +67,8 @@ class ContextWikiPage(
   val saidBySpan: mutable.Map[String, String] = mutable.HashMap(),
   /** The pictures in the page's text and their sizes, shared for the same reason. */
   val pictures: PagePictures = new PagePictures(),
+  /** Which lines of which page the text drawn under this is, when it is not the page's own (TextSource.current). */
+  val textSource: Option[TextSource] = None,
 )(
   implicit
   database: Database,
@@ -110,7 +113,7 @@ class ContextWikiPage(
 
   /** The same page as of another date. Specs use it to pin "today". */
   def at(localDateNow: LocalDate): ContextWikiPage = {
-    val copy = new ContextWikiPage(seqName, renderingMode, parent, rawHtml, saidBySpan, pictures)(
+    val copy = new ContextWikiPage(seqName, renderingMode, parent, rawHtml, saidBySpan, pictures, textSource)(
       database, wikiActors, applicationConf, ahaWikiCache, requestWrapper, site, localDateNow,
     )
     heldConnection.foreach(copy.holding)
@@ -121,8 +124,14 @@ class ContextWikiPage(
    * The same page, drawing its author's HTML as `rawHtml` says. Under this one, so that what it has
    * worked out about the site and the reader is worked out once.
    */
-  def withRawHtml(rawHtml: RawHtml): ContextWikiPage =
-    new ContextWikiPage(seqName, renderingMode, Some(this), rawHtml, saidBySpan, pictures)(
+  def withRawHtml(rawHtml: RawHtml): ContextWikiPage = under(rawHtml = rawHtml)
+
+  /** The same page, for a text that is made of the lines `textSource` says. Under this one, as above. */
+  def standing(textSource: TextSource): ContextWikiPage =
+    if (this.textSource.exists(_ eq textSource)) this else under(textSource = Some(textSource))
+
+  private def under(rawHtml: RawHtml = this.rawHtml, textSource: Option[TextSource] = this.textSource): ContextWikiPage =
+    new ContextWikiPage(seqName, renderingMode, Some(this), rawHtml, saidBySpan, pictures, textSource)(
       database, wikiActors, applicationConf, ahaWikiCache, requestWrapper, site, localDateNow,
     )
 }

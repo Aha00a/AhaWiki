@@ -1,12 +1,10 @@
 package logics.wikis.macros
 
+import com.aha00a.tests.provider.EmptyContextWikiPage
 import logics.wikis.ExtractConvertInjectMacro
-import models.ContextWikiPage
 import org.scalatest.freespec.AnyFreeSpec
 
-class MacroKbdSpec extends AnyFreeSpec {
-  private implicit val dummyContext: ContextWikiPage = null
-
+class MacroKbdSpec extends AnyFreeSpec with EmptyContextWikiPage {
   "toHtmlString" - {
     "renders one key" in {
       val html = MacroKbd.toHtmlString("Esc")

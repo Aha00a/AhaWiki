@@ -1,5 +1,6 @@
 package logics
 
+import logics.wikis.TextSource
 import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
 
@@ -133,7 +134,7 @@ object EditHelp {
 
   def rows(group: Group, language: Language)(implicit wikiContext: ContextWikiPage): Seq[Row] =
     group.examples.map { example =>
-      Row(example, if (example.drawn) Interpreters.toHtmlString("#!wiki\n" + example.markup(language)) else "")
+      Row(example, if (example.drawn) Interpreters.toHtmlString("#!wiki\n" + example.markup(language))(wikiContext.standing(TextSource.Nowhere)) else "")
     }
 
   def pageUrl(page: String): String =

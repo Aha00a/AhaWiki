@@ -2,6 +2,7 @@ package com.aha00a.logics.wikis.macros
 
 import com.aha00a.tests.provider.EmptyContextWikiPage
 import logics.wikis.InlinedSource
+import logics.wikis.PageLines
 import logics.wikis.macros.MacroInlineDays
 import models.tables.Page
 import org.scalatest.freespec.AnyFreeSpec
@@ -169,6 +170,19 @@ class MacroInlineDaysSpec extends AnyFreeSpec with EmptyContextWikiPage {
       val assembled = MacroInlineDays.assemble(Seq(page("2020-01-04", 8, "[[DayHeader]]\nAte out.")))
 
       assert(assembled.sourceAt(99) === None)
+      assert(assembled.lines(99, 100) === None)
+    }
+
+    "says which lines of the day a section of it is" in {
+      val assembled = MacroInlineDays.assemble(Seq(
+        page("2020-01-05", 2, "#!read all\n[[DayHeader]]\n== Morning\nGot up.\n== Evening\nAte out."),
+        page("2020-01-04", 8, "[[DayHeader]]\nFirst day."),
+      ))
+
+      assert(assembled.lines(1, 6) === Some(PageLines("2020-01-05", 2, 1, 6)), "the day's own heading")
+      assert(assembled.lines(2, 4) === Some(PageLines("2020-01-05", 2, 2, 4)), "Morning")
+      assert(assembled.lines(4, 6) === Some(PageLines("2020-01-05", 2, 4, 6)), "Evening, which the next day ends")
+      assert(assembled.lines(6, 8) === Some(PageLines("2020-01-04", 8, 1, 3)), "the last day's heading, which nothing ends")
     }
 
     "still shifts the day's own headings down" in {

@@ -180,6 +180,13 @@ class ExtractConvertInjectMacro extends ExtractConvertInject {
 
   private def wrapMacro(name: String, body: String): String = ExtractConvertInjectMacro.wrapByName(name, body)
 
+  /**
+   * Each macro drawn in its place. What one makes is on no line of the page -- a list's headings, say --
+   * unless the macro knows of what page it is (MacroInclude, MacroInlineDays).
+   */
+  override def inject(s: String)(implicit wikiContext: ContextWikiPage): String =
+    if (arrayBuffer.isEmpty) s else super.inject(s)(wikiContext.standing(TextSource.Nowhere))
+
   def isBlockToken(token: String): Boolean = {
     extracted(token).exists {
       case regex(name, _) => ExtractConvertInjectMacro.mapMacros.get(name).exists(_.isBlock)

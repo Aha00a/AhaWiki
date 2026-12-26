@@ -77,10 +77,10 @@ object Wiki {
    * renders a section's link and checks it opens that section).
    */
   def partialEdit(pageContent: String, lineStart: Option[Int], lineEnd: Option[Int]): (String, Option[(Int, Int)]) = {
-    val numDirectiveLines = models.PageContent(pageContent).directives.length
+    val linesBeforeContent = models.PageContent(pageContent).linesBeforeContent
     val partialRange = for {
-      start <- lineStart.filter(_ > 0).map(_ + numDirectiveLines)
-      end <- lineEnd.filter(_ > 0).map(_ + numDirectiveLines)
+      start <- lineStart.filter(_ > 0).map(_ + linesBeforeContent)
+      end <- lineEnd.filter(_ > 0).map(_ + linesBeforeContent)
       if end >= start
     } yield (start, end)
 

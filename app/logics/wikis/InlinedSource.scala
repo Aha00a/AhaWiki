@@ -12,14 +12,8 @@ package logics.wikis
  * @param page      the page the line was taken from
  * @param revision  that page's revision at the time it was read, so the editor can detect that
  *                  it moved underneath
- * @param line      the line's position in that page, counting its directives
- * @param lineCount how long that page is, for a section that runs past the end of what was
- *                  spliced in
+ * @param line      the line's position in that page, among its content lines (MacroInlineDays.Body)
+ * @param lineCount how many content lines that page has, for a section that runs past the end of
+ *                  what was spliced in
  */
 case class InlinedSource(page: String, revision: Long, line: Int, lineCount: Int)
-
-object InlinedSource {
-
-  /** What a document that is only itself knows about its lines, which is nothing. */
-  val nowhere: Int => Option[InlinedSource] = _ => None
-}

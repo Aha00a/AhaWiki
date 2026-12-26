@@ -9,6 +9,8 @@ case class PageContent(raw: String) {
 
   val directives: Seq[String] = split.iterator.takeWhile(_.startsWith("#!")).map(_.substring(2)).toSeq
   val content: String = split.iterator.dropWhile(_.startsWith("#!")).mkString("\n")
+  /** How many lines of `raw` come before the first of `content`: its `#!` lines, and the empty one that may stand before them. */
+  val linesBeforeContent: Int = directives.length + (if (raw.startsWith("\n#!")) 1 else 0)
 
   val redirect: Option[String] = extractDirective("redirect")
 

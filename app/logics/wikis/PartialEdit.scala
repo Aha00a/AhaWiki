@@ -12,7 +12,8 @@ import models.tables.Site
  * and what the link looks like — were written out twice, once in
  * [[ExtractConvertInjectInterpreter]] for interpreter blocks and once in
  * [[logics.wikis.interpreters.InterpreterWiki]] for headings. The two renderers chunk a page
- * differently, which is why they stay apart; what they cannot disagree about is the link.
+ * differently, which is why they stay apart; what they cannot disagree about is the link, nor
+ * about where what they draw stands ([[TextSource]]).
  */
 object PartialEdit {
 
@@ -26,8 +27,8 @@ object PartialEdit {
    * Carrying the revision in the link is what lets the save detect that the page moved under
    * the editor while a section was open.
    *
-   * Every renderer of a page asks, so one view asks several times. It reads the number alone:
-   * until 2026-10-07 it read the whole latest revision -- content and all -- each time.
+   * It reads the number alone: until 2026-10-07 it read the whole latest revision, content and all.
+   * A view asks once (TextSource.OfPage), until 2026-12-27 once for each text drawn in the page.
    */
   def revision(implicit wikiContext: ContextWikiPage): Long = {
     wikiContext.requestWrapper
@@ -43,17 +44,14 @@ object PartialEdit {
       }
   }
 
-  /** The link a section's edit control points at. */
-  def editUrl(revision: Long, lineStart: Int, lineEnd: Int)(implicit wikiContext: ContextWikiPage): String =
-    editUrl(wikiContext.name, revision, lineStart, lineEnd)
+  /** The link that opens these lines for editing. */
+  def editUrl(lines: PageLines): String =
+    s"/w/${PageNameUrl.encode(lines.page)}?action=edit&revision=${lines.revision}&lineStart=${lines.start}&lineEnd=${lines.end}"
 
   /**
-   * The same link, for a section that came from somewhere else.
-   *
-   * A document assembled out of other pages — see [[InlinedSource]] — has sections that belong
-   * to those pages rather than to the one being read, and an edit control naming the page being
-   * read would open the wrong thing, or nothing.
+   * What the link's button says when it is pointed at: `edit`, "Edit section" say, and the lines -- or
+   * whose they are, when they are another page's, as a day's are on its month's page.
    */
-  def editUrl(page: String, revision: Long, lineStart: Int, lineEnd: Int): String =
-    s"/w/${PageNameUrl.encode(page)}?action=edit&revision=$revision&lineStart=$lineStart&lineEnd=$lineEnd"
+  def editTitle(edit: String, lines: PageLines)(implicit wikiContext: ContextWikiPage): String =
+    s"${if (lines.page == wikiContext.name) edit else s"Edit ${lines.page}"} (r${lines.revision}, L${lines.start}-L${lines.end - 1})"
 }
