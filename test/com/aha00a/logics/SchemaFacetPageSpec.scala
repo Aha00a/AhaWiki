@@ -1,5 +1,6 @@
 package com.aha00a.logics
 
+import logics.CalculatedSchemaOrg.classAndBelow
 import logics.DefaultPageLogic
 import logics.DefaultPageLogic.SchemaFacet
 import models.tables.CalculatedSchemaOrg
@@ -257,7 +258,7 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
     val country = Seq(of("Novel", "BookSeries", "countryOfOrigin", "KR"), of("Comic", "ComicSeries", "countryOfOrigin", "KR"), of("Chinese", "BookSeries", "countryOfOrigin", "CN"), of("Other", "BookSeries", "countryOfOrigin", "KR"), of("Thing", "Article", "countryOfOrigin", "KR"))
     def shown(name: String, rows: Seq[CalculatedSchemaOrg] = genre ++ country) = {
       val facet = DefaultPageLogic.parseSchemaFacet(name).get
-      val declaring = rows.filter(row => facet.cls.contains(row.cls)).map(_.page).toSet
+      val declaring = rows.filter(row => classAndBelow(facet.cls.toSeq: _*).contains(row.cls)).map(row => row.page -> row.cls).toSet
       DefaultPageLogic.schemaConditionsPageContent(facet, facet.having.map { case (prop, value) => rows.filter(row => row.prop == prop && row.value == value) }, declaring)
     }
 
@@ -287,6 +288,21 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       assert(page.contains(""" * ["schema:BookSeries:genre:Drama" Genre Drama] (1)"""))
       assert(page.contains(""" * ["schema:BookSeries:countryOfOrigin:CN" Country Of Origin CN] (1)"""))
       assert(!page.contains("#!Query"))
+    }
+
+    "of a class that has others under it are listed under the heading of each" in {
+      val page = shown("schema:CreativeWork:genre:무협:countryOfOrigin:KR")
+
+      assert(page.linesIterator.filter(_.startsWith("== ")).toSeq === Seq(
+        """== ["schema:Article:countryOfOrigin:KR:genre:무협" Article] (1)""",
+        """== ["schema:BookSeries:countryOfOrigin:KR:genre:무협" Book Series] (1)""",
+        """== ["schema:ComicSeries:countryOfOrigin:KR:genre:무협" Comic Series] (1)"""))
+      assert(page.contains("[[[#!Query BookSeries\nwhere\tgenre\t=\t무협\nwhere\tcountryOfOrigin\t=\tKR\n"))
+
+      // Each condition's own page is that class's too: it lists what is under the class as well.
+      val none = shown("schema:CreativeWork:genre:Drama:countryOfOrigin:CN")
+      assert(none.contains(""" * ["schema:CreativeWork:genre:Drama" Genre Drama] (1)"""))
+      assert(none.contains(""" * ["schema:CreativeWork:countryOfOrigin:CN" Country Of Origin CN] (1)"""))
     }
 
     // Until 2026-12-26 a page had to have them all in one block, and a rating is in a block of its own.
@@ -376,17 +392,130 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
 
   "a class's properties" - {
     "link to the class's page of each, counting pages once" in {
-      val section = DefaultPageLogic.schemaClassPropertiesSection("TVSeries", Seq(
-        CalculatedSchemaOrg("A", "TVSeries", "actor", "x"),
-        CalculatedSchemaOrg("A", "TVSeries", "actor", "y"),
-        CalculatedSchemaOrg("B", "TVSeries", "actor", "x"),
-      ))
+      val section = DefaultPageLogic.schemaClassPropertiesSection("TVSeries", Seq("A" -> "publisher", "A" -> "actor", "B" -> "actor", "B" -> "actor"))
 
-      assert(section.contains("""["schema:TVSeries:actor" Actor] (2)"""))
+      assert(section.linesIterator.next() === "== Properties")
+      assert(section.linesIterator.filter(_.startsWith(" 1. ")).toSeq === Seq(
+        """ 1. ["schema:TVSeries:actor" Actor] (2)""",
+        """ 1. ["schema:TVSeries:publisher" Publisher] (1)"""))
     }
 
     "leave out a label the vocabulary does not have" in {
-      assert(DefaultPageLogic.schemaClassPropertiesSection("Movie", Seq(CalculatedSchemaOrg("A", "Movie", "Cinematography", "x"))) === "")
+      assert(DefaultPageLogic.schemaClassPropertiesSection("Movie", Seq("A" -> "Cinematography")) === "")
+    }
+  }
+
+  // Until 2026-12-26 a class's lists had the pages that name that very class. A restaurant's page
+  // says Restaurant and nothing more, so the page of Place was empty.
+  "a class stands for those under it as well" - {
+    def is(page: String, cls: String) = CalculatedSchemaOrg(page, cls, "", s"schema:$cls")
+    def at(page: String, cls: String, address: String) = CalculatedSchemaOrg(page, cls, "address", address)
+
+    "on its own page: its own pages, then those of each class under it, the one with the most first" in {
+      val section = DefaultPageLogic.schemaClassPagesSection("Place", Seq(
+        is("Seoul", "City"), is("Rice", "Restaurant"), is("Noodles", "Restaurant"), is("Moon", "Place"), is("Busan", "City"), is("Bread", "Restaurant"), is("Green", "Park")))
+
+      assert(section.linesIterator.filter(line => line.startsWith("==") || line.startsWith(" 1. ")).toSeq === Seq(
+        "== Pages (7)",
+        """ 1. ["Moon"]""",
+        """=== ["schema:Restaurant" Restaurant] (3)""", """ 1. ["Bread"]""", """ 1. ["Noodles"]""", """ 1. ["Rice"]""",
+        """=== ["schema:City" City] (2)""", """ 1. ["Busan"]""", """ 1. ["Seoul"]""",
+        """=== ["schema:Park" Park] (1)""", """ 1. ["Green"]"""))
+    }
+
+    // SoftwareApplication and SoftwareSourceCode, as 27 pages of aha00a.com are.
+    "and a page that is two of them is under both, and counted once" in {
+      val section = DefaultPageLogic.schemaClassPagesSection("CreativeWork", Seq(is("Git", "SoftwareApplication"), is("Git", "SoftwareSourceCode")))
+
+      assert(section.contains("== Pages (1)"))
+      assert(section.contains("""=== ["schema:SoftwareApplication" Software Application] (1)"""))
+      assert(section.contains("""=== ["schema:SoftwareSourceCode" Software Source Code] (1)"""))
+    }
+
+    "with names alone under it, of a rated class too, and a rated class's own page the table it was" in {
+      val films = DefaultPageLogic.schemaClassPagesSection("CreativeWork", Seq(is("Film", "Movie")))
+      assert(films.contains("""=== ["schema:Movie" Movie] (1)"""))
+      assert(films.contains(""" 1. ["Film"]"""))
+      assert(!films.contains("#!Query"))
+
+      assert(DefaultPageLogic.schemaClassPagesSection("Movie", Seq(is("Film", "Movie"), is("Other", "Movie"))) ===
+        "== Pages (2)\n[[[#!Query Movie\nshow\tratingValue\tdatePublished\tdirector\nsort\tratingValue\tdesc\nlimit\t500\n]]]")
+    }
+
+    "with none, of any of them, says 0" in {
+      assert(DefaultPageLogic.schemaClassPagesSection("Volcano", Seq()).trim === "== Pages (0)")
+    }
+
+    // Each row's page is another, so that a count is told from a count of rows.
+    val rows = Seq(
+      at("Moon", "Place", "Sky"), at("Star", "Restaurant", "Sky"),
+      at("Rice", "Restaurant", "Seoul"), at("Noodles", "Restaurant", "Seoul"),
+      at("Hall", "CityHall", "Busan"), at("Bread", "Restaurant", "Busan"),
+      at("Clinic", "Hospital", "Daegu"), at("Soup", "Restaurant", "Daegu"), at("Someone", "Person", "Daegu"),
+      at("Nobody", "Person", "Jeju"),
+    )
+    def places(value: Option[String]) = DefaultPageLogic.schemaFacetPageContent(SchemaFacet(Some("Place"), "address", value), rows)
+
+    // The same pages have an address already, in all but the last case. Named with Place, every value
+    // of every class under it would be one address more for the crawlers that follow each.
+    "on the page of a property, where a value leads to the page that has its pages" in {
+      val page = places(None)
+
+      // Place has it itself.
+      assert(page.contains(""" 1. ["schema:Place:address:Sky" Sky] (2)"""))
+      // One class under it has it.
+      assert(page.contains(""" 1. ["schema:Restaurant:address:Seoul" Seoul] (2)"""))
+      // Two have it, and no page outside Place.
+      assert(page.contains(""" 1. ["schema:address:Busan" Busan] (2)"""))
+      // Two have it, and a person, who is no place.
+      assert(page.contains(""" 1. ["schema:Place:address:Daegu" Daegu] (2)"""))
+      assert(!page.contains("Jeju"))
+    }
+
+    "on the page of a value, with a heading for each class under it that leads to that class's own" in {
+      val page = places(Some("Daegu"))
+
+      assert(page.linesIterator.filter(line => line.startsWith("== ") || line.startsWith(" 1. ")).toSeq === Seq(
+        """== ["schema:Hospital:address:Daegu" Hospital] (1)""", """ 1. ["Clinic"]""",
+        """== ["schema:Restaurant:address:Daegu" Restaurant] (1)""", """ 1. ["Soup"]"""))
+      assert(page.contains("""["schema:Place:address" All values]"""))
+
+      assert(places(Some("Sky")).linesIterator.filter(line => line.startsWith("== ") || line.startsWith(" 1. ")).toSeq === Seq(
+        """ 1. ["Moon"]""",
+        """== ["schema:Restaurant:address:Sky" Restaurant] (1)""", """ 1. ["Star"]"""))
+    }
+
+    "on the page of a value, where a rated class under it has its table" in {
+      val page = DefaultPageLogic.schemaFacetPageContent(SchemaFacet(Some("CreativeWork"), "inLanguage", Some("ko")), Seq(CalculatedSchemaOrg("Film", "Movie", "inLanguage", "ko")))
+
+      assert(page.contains("== [\"schema:Movie:inLanguage:ko\" Movie] (1)\n[[[#!Query Movie\nwhere\tinLanguage\t=\tko\n"))
+    }
+
+    "and a value no page of the class has offers those its pages have" in {
+      val page = places(Some("Jeju"))
+
+      assert(page.contains("No page has this value."))
+      assert(page.contains(""" 1. ["schema:Restaurant:address:Seoul" Seoul] (2)"""))
+      assert(!page.contains("Nobody"))
+    }
+  }
+
+  "the classes over a class" - {
+    "are a line, from the widest down to it, each a link to its own page" in {
+      assert(DefaultPageLogic.schemaClassPaths("OperatingSystem") ===
+        """["schema:Thing" Thing] › ["schema:CreativeWork" Creative Work] › ["schema:SoftwareApplication" Software Application] › ["schema:OperatingSystem" Operating System]""" + "\n")
+    }
+
+    "are a line for each way down to it, a paragraph each" in {
+      val paths = DefaultPageLogic.schemaClassPaths("Hospital").split("\n\n").map(_.split(" › ").map(_.replaceAll("^\\[\"schema:|\" .*$", "").trim).toSeq).toSeq
+
+      assert(paths.size === 4)
+      paths.foreach(path => assert(path.head === "Thing" && path.last === "Hospital", path))
+      Seq("CivicStructure", "EmergencyService", "MedicalOrganization").foreach(parent => assert(paths.exists(_.contains(parent)), parent))
+    }
+
+    "are nothing for a class that is under none" in {
+      assert(DefaultPageLogic.schemaClassPaths("Thing") === "")
     }
   }
 

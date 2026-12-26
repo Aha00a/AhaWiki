@@ -150,6 +150,7 @@ curl -G "https://aha00a.com/api/v1/query" \
 ]]]
 
  * 블록과 같은 답입니다(`InterpreterQuery.answer`). API Key 소유자가 읽을 수 없는 페이지는 목록에서도 수에서도 빠집니다.
+ * 이름 댄 클래스는 그 아래 클래스까지 모읍니다(2026-12-26). `Place` 로 물으면 `Restaurant` 라고 적은 페이지도 나옵니다. 스스로 그 클래스라고 적은 페이지만 받으려면 `where	class	=	Place` 를 더합니다([InterpreterQuery] «하위 class»).
  * `values` 에는 질의가 이름 댄 속성(`where`·`show`·`sort`·`group`)의 값이 다 들어 있습니다. `show` 는 블록이 칸으로 그릴 속성입니다.
   * 질의가 `class` 를 이름 댔으면 그 페이지가 무엇인지도 `class` 로 들어 있습니다(2026-12-25) — `"class": ["Movie"]`. 무엇이 나오는지는 [InterpreterQuery] 의 «무엇인지».
  * `limit` 줄이 없으면 블록과 같은 기본 개수까지입니다. `total` 이 `pages` 보다 크면 잘린 것입니다.

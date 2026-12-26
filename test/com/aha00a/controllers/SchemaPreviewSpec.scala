@@ -24,7 +24,9 @@ import java.nio.charset.StandardCharsets
   * its own, because the memory caches are shared by every spec in the JVM and keyed by site.
   *
   * And what it says of a saved page that has a #!Schema block: the page's own words, not its
-  * infobox's. */
+  * infobox's.
+  *
+  * And what the editor is offered in such a block, which is read from the same rows. */
 class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
 
   private val host = "schema-preview.test"
@@ -118,6 +120,13 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
       said("schema:Book") mustBe "A book."
     }
 
+    // Two films, and Notes, which is an Article and a Poem and one page.
+    "count the pages of the classes under it, as its page does" in {
+      said("schema:CreativeWork") must endWith (" 3 page(s).")
+      said("schema:Thing") must endWith (" 3 page(s).")
+      said("schema:Person") must not include ("page(s)")
+    }
+
     // Its description is longer than a preview. It is cut short, and the count still follows it.
     "say the same of a class this wiki defines itself, and count its pages after a long description too" in {
       said("schema:Poem") must (startWith ("A poem. schema.org already has ShortStory") and endWith ("... 1 page(s)."))
@@ -150,6 +159,7 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     "count its pages and name its values" in {
       said("schema:Movie:director") mustBe "2 page(s). 봉준호"
       said("schema:Article:inLanguage") mustBe "1 page(s). ko"
+      said("schema:CreativeWork:inLanguage") mustBe "2 page(s). ko"
     }
   }
 
@@ -157,6 +167,8 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     "name the pages that have it, in one class or in every" in {
       said("schema:Movie:director:봉준호") mustBe "2 page(s). Mother, Parasite"
       said("schema:inLanguage:ko") mustBe "2 page(s). Notes, Parasite"
+      said("schema:CreativeWork:inLanguage:ko") mustBe "2 page(s). Notes, Parasite"
+      said("schema:CreativeWork:inLanguage:ko:director:봉준호") mustBe "1 page(s). Parasite"
     }
 
     "say so when no page has it" in {
@@ -181,7 +193,8 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
       // Hidden is a Movie directed by Nobody: the third film, and the only page with that value.
       said("schema:director") must endWith (" 2 page(s).")
       said("schema:director:Nobody") mustBe "No page has this value."
-      Seq("schema:Movie", "schema:director", "schema:Movie:director", "schema:Movie:director:Nobody", "schema:director:Nobody", "schema:Schema").foreach { name =>
+      Seq("schema:Movie", "schema:director", "schema:Movie:director", "schema:Movie:director:Nobody", "schema:director:Nobody", "schema:Schema",
+        "schema:CreativeWork", "schema:CreativeWork:director", "schema:CreativeWork:director:Nobody").foreach { name =>
         withClue(name) {
           said(name) must not include ("Hidden")
           said(name) must not include ("Nobody,")
@@ -205,6 +218,42 @@ class SchemaPreviewSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
 
     "be the infobox when the page says nothing else" in {
       said("OnlyABox") must (include ("KIM Aha") and include ("Writer"))
+    }
+  }
+
+  "The properties the editor offers" should {
+    def offered(query: String): Seq[String] = {
+      val answer = route(app, FakeRequest(GET, "/api/schemaPropertyNames" + query).withHeaders("Host" -> host)).get
+      status(answer) mustBe OK
+      contentAsJson(answer).as[Seq[String]]
+    }
+
+    "be those the class's pages have, then what the vocabulary gives the class, of the classes over it too" in {
+      val movie = offered("?schemaClass=Movie")
+      movie.take(2) mustBe Seq("director", "inLanguage")
+      movie must contain allOf ("duration", "datePublished", "name")
+      movie must not contain ("ratingValue")
+      movie.distinct mustBe movie
+    }
+
+    // The block names them with a space between, and so does the address.
+    "be those of every class a block names" in {
+      offered("?schemaClass=Movie+Article&source=recommended") mustBe Seq("director", "inLanguage", "author")
+      offered("?schemaClass=Movie+Article").take(3) mustBe Seq("director", "inLanguage", "author")
+      offered("?schemaClass=Movie+Restaurant") must contain allOf ("servesCuisine", "duration")
+    }
+
+    "be, of the vocabulary alone, without what a page has, for who asks for that" in {
+      offered("?schemaClass=OperatingSystem&source=recommended") mustBe Seq()
+      offered("?schemaClass=OperatingSystem&source=class") must contain allOf ("softwareVersion", "author", "name")
+    }
+
+    "be every property there is, by name, when no class is named" in {
+      Seq("", "?schemaClass=", "?schemaClass=+").foreach { query =>
+        val all = offered(query)
+        all must contain allOf ("ratingValue", "servesCuisine", "director")
+        all mustBe all.sorted
+      }
     }
   }
 

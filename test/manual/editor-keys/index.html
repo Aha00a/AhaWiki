@@ -12,8 +12,9 @@ window.AhaWikiEditConfig = {
     api: {
         macroNames: './empty.json',
         interpreterNames: './empty.json',
-        schemaClassNames: './empty.json',
-        schemaPropertyNames: './empty.json',
+        // The harness's own, whichever classes the properties are asked for.
+        schemaClassNames: './schemaClasses.json',
+        schemaPropertyNames: './schemaProperties.json',
         // The values a property already has; the harness's own, whatever property is asked for.
         schemaPropertyValues: './schemaValues.json',
         pageNames: './pageNames.json'
@@ -153,6 +154,54 @@ const EXPECTED = { value: ' * [JIH0]', ch: 8 };
         say('    after  ' + JSON.stringify(cm.getLine(1)) + '  ' + (ok ? 'OK' : 'MISMATCH, expected "genre\\tDrama" and Drama alone offered'));
     }
 
+    // A block of two classes, as a program and its source on one page are. Until 2026-12-26 the
+    // editor read one class and nothing after it, and offered such a block no property, no value
+    // and no second class.
+    {
+        const visible = () => popup && popup.offsetParent !== null ? popup.innerText.trim().split('\n').map(t => t.trim()).filter(Boolean) : [];
+        const press = async (key) => {
+            cm.getInputField().dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+            await sleep(250);
+        };
+        async function typed(before, text) {
+            cm.setValue(before);
+            cm.setCursor(cm.posFromIndex(before.length));
+            cm.replaceSelection('');
+            await sleep(350);
+            const early = visible();
+            cm.replaceSelection(text);
+            await sleep(450);
+            return { early, offered: visible() };
+        }
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+        // The one the line has already is not offered again, and none is after the space alone: an
+        // Enter there ends the line.
+        const second = await typed('[[[#!Schema SoftwareApplication ', 'Sof');
+        await press('Tab');
+        const okClass = second.early.length === 0 && same(second.offered, ['SoftwareSourceCode']) && cm.getValue() === '[[[#!Schema SoftwareApplication SoftwareSourceCode';
+        if (!okClass) bad++;
+        say('--- a second Schema class after "SoftwareApplication Sof" | before a letter ' + JSON.stringify(second.early) + ', offered ' + JSON.stringify(second.offered));
+        say('    after  ' + JSON.stringify(cm.getValue()) + '  ' + (okClass ? 'OK' : 'MISMATCH, expected SoftwareSourceCode alone offered, after a letter'));
+
+        // With a space at the line's end, which says nothing.
+        const block = '[[[#!Schema SoftwareApplication SoftwareSourceCode \n';
+        const property = await typed(block, 'codeR');
+        await press('Tab');
+        const asked = performance.getEntriesByType('resource').map(r => new URL(r.name)).filter(u => u.pathname.endsWith('/schemaProperties.json')).map(u => u.searchParams.get('schemaClass')).filter(Boolean);
+        const okProperty = same(property.offered, ['codeRepository']) && cm.getLine(1) === 'codeRepository' && asked.at(-1) === 'SoftwareApplication SoftwareSourceCode';
+        if (!okProperty) bad++;
+        say('--- a property of a block of two classes after "codeR" | asked for ' + JSON.stringify(asked.at(-1)) + ', offered ' + JSON.stringify(property.offered));
+        say('    after  ' + JSON.stringify(cm.getLine(1)) + '  ' + (okProperty ? 'OK' : 'MISMATCH, expected codeRepository, asked for both classes'));
+
+        const value = await typed(block + 'genre\t', 'Dr');
+        await press('Tab');
+        const okValue = value.early.length === 0 && same(value.offered, ['Drama']) && cm.getLine(1) === 'genre\tDrama';
+        if (!okValue) bad++;
+        say('--- a value in it after "genre<Tab>Dr" | offered ' + JSON.stringify(value.offered));
+        say('    after  ' + JSON.stringify(cm.getLine(1)) + '  ' + (okValue ? 'OK' : 'MISMATCH, expected "genre\\tDrama"'));
+    }
+
     // A file dropped on the page, and a picture pasted into it: each goes out with the token in its
     // header. The server looks for one nowhere else in an upload, and until 2026-12-26 these two
     // had it in the body alone.
@@ -187,8 +236,8 @@ const EXPECTED = { value: ' * [JIH0]', ch: 8 };
     }
 
     say(bad === 0
-        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, only a written quote is closed, a Schema value is offered, and an upload shows its token'
-        : 'FAIL — ' + bad + ' of 8');
+        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, only a written quote is closed, a Schema value is offered, a block of two classes is offered what a block of one is, and an upload shows its token'
+        : 'FAIL — ' + bad + ' of 11');
     document.title = 'done';
 })();
 </script>

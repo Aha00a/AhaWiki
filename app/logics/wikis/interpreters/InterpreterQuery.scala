@@ -24,9 +24,10 @@ import models.tables.Site
  *   sort    birthDate
  *   ]]]
  *
- * The arguments name the classes; the body is `where` / `show` / `sort` / `group` / `limit` / `view`
- * lines, tab-separated like `#!Schema`'s. What the lines mean is `QueryEngine`'s; this reads the
- * rows the database has, asks the engine, and draws the answer.
+ * The arguments name the classes, each with every class under it (answer); the body is `where` /
+ * `show` / `sort` / `group` / `limit` / `view` lines, tab-separated like `#!Schema`'s. What the
+ * lines mean is `QueryEngine`'s; this reads the rows the database has, asks the engine, and draws
+ * the answer.
  *
  * It reads when the page is drawn, so a page it lists appears as soon as its `#!Schema` has been
  * calculated -- after the save, one page at a time (`ActorPageCalculator`).
@@ -65,17 +66,22 @@ object InterpreterQuery extends TraitInterpreter {
    * What a page is, is one more fact when the query asks (`class`, QueryEngine.ClassProp, since
    * 2026-12-25): of the classes the query names, the ones the page declares, read with the pages
    * themselves; of every class, when it names none. It is filtered as the rest is.
+   *
+   * A class the query names stands for those under it too, since 2026-12-26, as on the class's own
+   * page: `#!Query Place` lists the restaurants, whose blocks say Restaurant and not Place. Until
+   * then it listed none of them.
    */
   def answer(spec: QueryEngine.Spec)(implicit wikiContext: ContextWikiPage, connection: java.sql.Connection): QueryEngine.Result = {
     implicit val site: Site = wikiContext.site
+    val classes = logics.CalculatedSchemaOrg.classAndBelow(spec.classes: _*)
     val classesOf: Map[String, Seq[String]] =
-      if (spec.classes.isEmpty && !spec.readsClasses) Map.empty
-      else CalculatedSchemaOrg.selectPageClasses(spec.classes)
+      if (classes.isEmpty && !spec.readsClasses) Map.empty
+      else CalculatedSchemaOrg.selectPageClasses(classes)
         .filter { case (page, _) => wikiContext.pageCanSee(page) }
         .groupMap(_._1)(_._2)
-        .map { case (page, classes) => page -> classes.sorted }
-    val inClass = if (spec.classes.isEmpty) None else Some(classesOf.keySet)
-    val read = CalculatedSchemaOrg.selectFacts(spec.schemaProps, spec.classes)
+        .map { case (page, declared) => page -> declared.sorted }
+    val inClass = if (classes.isEmpty) None else Some(classesOf.keySet)
+    val read = CalculatedSchemaOrg.selectFacts(spec.schemaProps, classes)
       .filter { case (page, _, _) => wikiContext.pageCanSee(page) }
       .groupBy(_._1)
       .map { case (page, rows) => page -> rows.groupBy(_._2).map { case (prop, vs) => prop -> vs.map(_._3).sorted } }

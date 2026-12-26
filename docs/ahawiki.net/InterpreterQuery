@@ -4,7 +4,7 @@
 
 == 기본 문법
 
-인자는 schema.org class 이름이고(공백으로 여러 개), 본문은 탭으로 구분한 줄입니다. 빈 줄과 `#` 로 시작하는 줄은 무시합니다. `#!Schema` 와 같은 모양입니다.
+인자는 schema.org class 이름이고(공백으로 여러 개, 그 아래 class 까지 모읍니다 — 아래 «하위 class»), 본문은 탭으로 구분한 줄입니다. 빈 줄과 `#` 로 시작하는 줄은 무시합니다. `#!Schema` 와 같은 모양입니다.
 
 [[[#!WikiSyntaxPreview Query Person
 where	birthDate	has
@@ -68,6 +68,24 @@ where	keywords	=	History
  * 두 값이 시작과 끝인지, 따로 떨어진 두 시점인지는 구별하지 못합니다. 1980년과 2006년의 두 시점만 다룬 작품도 1990년대를 물으면 나옵니다.
  * 한 값이 두 줄을 다 통과해야 한다고 말하는 방법은 없습니다.
 
+== 하위 class
+이름 댄 class 는 그 아래 class 를 모두 포함합니다(2026-12-26). 식당 페이지는 `Restaurant` 라고만 적고 `LocalBusiness` 나 `Place` 를 함께 적지 않습니다. 그래도 `#!Query Place` 는 식당도 도시도 대학교도 다 모읍니다. 어느 class 가 어느 class 아래인지는 schema.org 의 어휘가 정합니다.
+
+[[[#!Vim text
+[[[#!Query Place
+where	address	~	서울
+show	class	address
+]]]
+]]]
+
+ * '''스스로 그 class 라고 적은 페이지만 보려면''' `where	class	=	Place` 를 더합니다. `class` 는 페이지가 적은 이름 그대로입니다(아래 «무엇인지»).
+ * 상위가 여럿인 class 는 어느 쪽으로 물어도 나옵니다. 식당은 `Place` 이기도 하고 `Organization` 이기도 합니다.
+ * [schema:Place] 같은 class 의 페이지와 링크 미리보기의 쪽수도 같은 규칙입니다([InterpreterSchema] «하위 클래스까지 모읍니다»).
+ * 그 전에는 적힌 이름과 똑같은 것만 찾았습니다. aha00a.com 에는 장소가 마흔아홉 쪽 있는데 `#!Query Place` 는 한 쪽도 찾지 못했고, 다 모으려면 그때 쓰이던 class 열 개를 다 적어야 했습니다.
+ * 켜고 끄는 낱말은 만들지 않았습니다. 그때 aha00a.com 에 있던 질의 17개는 이름 댄 class 아래에 쓰인 class 가 없어 하나도 달라지지 않았고, 한 class 만 보는 길은 위의 `where class` 로 이미 있습니다.
+ * 이름을 스무 개로 늘려도 느려지지 않습니다. class 로 찾는 색인이 없어서 하나를 물어도 사이트의 행을 다 봅니다. class 하나는 50ms, 스무 개(686쪽)는 80ms 였습니다.
+ * 검사: `ApiV1Spec`(데이터로 받은 답), `AccessControlFilteringSpec`(상위 class 로 물어도 읽을 수 없는 페이지는 나오지 않는지).
+
 == 무엇인지 (`class`)
 여러 class 를 한 표에 모으면 어느 줄이 영화이고 어느 줄이 책인지 알 수 없습니다. 속성 자리에 `class` 라고 적으면 그 페이지가 무엇인지 — `#!Schema` 블록에 적은 class — 를 읽습니다(2026-12-25). `show` 에 적으면 칸이 되고, `where`·`sort`·`group` 에도 속성처럼 씁니다.
 
@@ -78,7 +96,7 @@ show	ratingValue	class	datePublished
 ]]]
 ]]]
 
- * '''질의가 이름 댄 class 가운데 그 페이지가 가진 것이 나옵니다.''' 영화 페이지에는 평점을 적는 `Rating` 블록도 있지만, 위 표에서 그 줄은 `Movie` 입니다. 블록이 둘이어서 둘 다 해당하는 페이지는 둘 다 나옵니다.
+ * '''질의가 이름 댄 class 와 그 아래 class 가운데 그 페이지가 적은 것이 나옵니다.''' `#!Query Place` 에서 식당의 줄은 `Restaurant` 입니다. 영화 페이지에는 평점을 적는 `Rating` 블록도 있지만, 위 표에서 그 줄은 `Movie` 입니다. 블록이 둘이어서 둘 다 해당하는 페이지는 둘 다 나옵니다.
  * '''class 를 적지 않은 질의에서는 페이지가 선언한 class 가 모두 나옵니다.''' 평점 블록이 있는 영화는 `Movie, Rating` 입니다.
  * '''칸의 값은 그 class 의 페이지(`schema:Movie`)로 가는 링크입니다.''' 이름은 질의 첫 줄에 적는 그대로(`TVSeries`)여서, 보이는 값을 `where	class	=	TVSeries` 에 그대로 씁니다. 이름 앞의 그림(🎞️, 📚 …)은 class 로 가는 링크에 늘 붙는 것입니다.
  * '''`class` 는 속성이 아닙니다.''' schema.org 에 그런 이름의 속성은 없고, `#!Schema` 블록에 `class` 라는 줄을 적어도 여기서는 읽지 않습니다.
@@ -143,7 +161,7 @@ limit	500
 
 == 구현
  * `QueryEngine` — 순수 함수: 줄을 읽고(`parse`), 조건을 평가하고, 정렬·묶기·자르기를 합니다. 데이터베이스도 HTML 도 모릅니다. `QueryEngineSpec` 이 확인합니다.
- * `InterpreterQuery` — 블록의 글을 질의로 풀고(`specOf`), `CalculatedSchemaOrg` 에서 필요한 속성만(`selectFacts`) 읽은 가운데 읽는 사람이 볼 수 있는 것만 엔진에 줘 답을 받고(`answer`), 그립니다. 페이지가 무엇인지(`class`)는 `selectPageClasses` 가 읽습니다. class 를 이름 댄 질의에서는 후보 페이지를 고르는 그 읽기가 class 까지 알려 주므로, `class` 를 물어도 읽기가 늘지 않습니다. 한 번에 읽는 행은 2만으로 막아 두었습니다 — 거의 모든 페이지가 가진 속성으로 물으면 «앞의 행들» 로 줄어들 뿐 테이블을 통째로 읽지는 않습니다.
+ * `InterpreterQuery` — 블록의 글을 질의로 풀고(`specOf`), `CalculatedSchemaOrg` 에서 필요한 속성만(`selectFacts`) 읽은 가운데 읽는 사람이 볼 수 있는 것만 엔진에 줘 답을 받고(`answer`), 그립니다. 페이지가 무엇인지(`class`)는 `selectPageClasses` 가 읽습니다. class 를 이름 댄 질의에서는 후보 페이지를 고르는 그 읽기가 class 까지 알려 주므로, `class` 를 물어도 읽기가 늘지 않습니다. 이름 댄 class 에 그 아래 class 를 더하는 것은 `CalculatedSchemaOrg.classAndBelow` 입니다. 한 번에 읽는 행은 2만으로 막아 두었습니다 — 거의 모든 페이지가 가진 속성으로 물으면 «앞의 행들» 로 줄어들 뿐 테이블을 통째로 읽지는 않습니다.
  * 질의가 그리는 칸(`div.InterpreterQuery`)은 `display: flow-root` 입니다(2026-12-18). 보통 블록이면 오른쪽에 떠 있는 목차 밑까지 넓어져, 그 높이에 있는 목차 링크의 클릭을 받아 갑니다. 경위와 검사는 [InterpreterTable] 의 «머리글 고정» 에 표의 상자와 함께 적었습니다.
  * '''평점 칸의 머리글은 ★ 입니다(2026-12-19).''' 다른 칸의 머리글은 `show` 에 적은 속성 이름 그대로인데, 평점만 별 하나로 쓰고 이름(`ratingValue`)은 마우스를 올리면 보이는 제목과 화면 낭독기가 읽는 이름으로 둡니다. 표의 칸은 낱말이 허락하는 만큼 좁아지는데, 평점 칸은 «9.0» 이나 «+» 뿐이라 머리글이 곧 칸의 폭이었습니다. aha00a.com 의 KR History and Media 가 표 열다섯에 평점 칸을 넣자 휴대폰(360px)에서 표가 803px 에서 963px 로 넓어졌습니다.
   * 읽는 사람의 언어에 맞춘 낱말(«평점»/«Rating»)은 쓰지 않았습니다. 머리글은 화면의 틀이 아니라 페이지 내용이라 사이트의 언어로 그려지고, 다른 머리글은 글쓴이가 적은 이름이라 하나만 낱말이 되면 섞입니다.

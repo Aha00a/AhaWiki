@@ -65,7 +65,7 @@ AhaWiki 자체의 설명서는 https://ahawiki.net 에 있고, 로그인 없이 
 
 ## 쓸 수 있는 API (페이지 이름은 URL 인코딩: 공백은 %20, 한글도 인코딩)
 - 검색: GET /api/v1/search?q=<낱말>&limit=20 → {pages:[{name, dateTime, snippet}], truncated}
-- 질의(#!Query 를 데이터로): GET /api/v1/query?q=<블록의 글: 첫 줄 클래스, 다음 줄부터 탭으로 나눈 where·show·sort·limit> → {total, show, pages:[{name, values}]}
+- 질의(#!Query 를 데이터로): GET /api/v1/query?q=<블록의 글: 첫 줄 클래스(그 아래 클래스까지 모은다), 다음 줄부터 탭으로 나눈 where·show·sort·limit> → {total, show, pages:[{name, values}]}
 - 목록: GET /api/v1/pages?prefix=<접두사>&limit=100 → {pages:[{name, revision, dateTime, size, contentHash}]}
 - 읽기: GET /api/v1/page/<이름> → {name, revision, content, dateTime, ...}
 - 최근 변경: GET /api/v1/changes?since=2026-11-01T00:00:00&limit=100

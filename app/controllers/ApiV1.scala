@@ -145,7 +145,8 @@ class ApiV1 @Inject()(
    * first line, `#!Query` before them or not, then its `where` / `show` / `sort` / `group` / `limit`
    * lines, tab-separated -- and the answer is the pages it lists, of those the key's user may read,
    * each with the values the query named. The same answer a block draws (InterpreterQuery.answer),
-   * so an agent need not read a table off a page to ask «the Korean films rated 8 or more».
+   * a class standing for those under it as it does there, so an agent need not read a table off a
+   * page to ask «the Korean films rated 8 or more».
    */
   def query(q: String): Action[AnyContent] = Action { implicit request =>
     withApiUser(request) { user =>

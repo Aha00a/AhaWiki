@@ -30,6 +30,14 @@ so the popup offers `Drama` alone and Tab writes `genre<Tab>Drama` -- and on the
 before `Dr`, nothing is offered, so an Enter there ends the line. The editor script from before
 (`git show 7bf721b1:public/js/Wiki/edit.page.js`) fails there.
 
+And it does the same in a block of two classes, `#!Schema SoftwareApplication SoftwareSourceCode`
+with a space at the line's end: the second class is offered once a letter of it is typed, without
+the one the line has, and nothing before that, so an Enter after the space ends the line; the
+properties are asked for with both names (`schemaProperties.json` answers here, whatever is asked);
+and the value is offered as in a block of one. Until 2026-12-26 the editor read one class and
+nothing after it, and such a block was offered nothing at all. The editor script from before
+(`git show 231fc653:public/js/Wiki/edit.page.js`) fails those three.
+
 And it drops a file on the page and pastes a picture into it, answers the upload itself, and
 reads what went out: the CSRF token in the `Csrf-Token` header and not in the body. The server
 looks for an upload's token in the header alone since 2026-12-26 (`Filters.scala`, wiki page
@@ -84,7 +92,7 @@ Point those two entries of `../lib/edit-page.js`, the list of the editor's scrip
 ...
     after  "가나 ㅌ'" ch=4  MISMATCH, expected "가나 ㅌ" ch=4
 ...
-FAIL — 3 of 8
+FAIL — 3 of 11
 ```
 
 (The ㅌ check fails there too: the guess it catches came in on 2026-05-02, before `e7d28758`.)
@@ -92,8 +100,8 @@ FAIL — 3 of 8
 The table check has its own old version: `Wiki/edit.page.js` from the parent of the commit that
 added `Wiki/edit.tableOptions.js` (`git log --diff-filter=A --format=%h -- public/js/Wiki/edit.tableOptions.js`).
 Point the `edit.page.js` entry of `../lib/edit-page.js` at that copy and it offers `tsv`, `csv` and the whole first lines
-after `tsv 1 `, and fails there -- and at what the editor learned later: the Schema value and the
-two uploads.
+after `tsv 1 `, and fails there -- and at what the editor learned later: the Schema value, the
+block of two classes and the two uploads.
 
 Then `git checkout` `../lib/edit-page.js` and delete `_old`. If it prints `PASS` against those scripts,
 the harness is lying and the result means nothing.

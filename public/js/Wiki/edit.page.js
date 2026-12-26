@@ -1349,18 +1349,28 @@ function editText(key) {
                 if (lineStart !== shebangLineStart)
                     return null;
                 const shebangText = left.slice(shebangLineStart);
-                const match = shebangText.match(/^\[\[\[#!\s*Schema(?:\s+([A-Za-z0-9_]*))?$/i);
+                // A block may name several classes. The first is offered at once, and one after it
+                // when a letter of it is typed: an Enter after a space at the line's end is to end
+                // the line, and would take the first offer.
+                const match = shebangText.match(/^\[\[\[#!\s*Schema()(?:\s+([A-Za-z0-9_]*))?$/i)
+                    || shebangText.match(/^\[\[\[#!\s*Schema((?:\s+\S+)+)\s+([A-Za-z0-9_]+)$/i);
                 if (!match)
                     return null;
-                const prefix = match[1] || '';
+                const prefix = match[2] || '';
                 return {
                     start: cursorIndex - prefix.length,
-                    prefix: prefix
+                    prefix: prefix,
+                    named: schemaClassesIn(match[1])
                 };
             }
 
-            // The line of a #!Schema block's body the cursor is on: the block's class, and the line
-            // up to the cursor. Null on the shebang line, outside a Schema block, or on a comment.
+            function schemaClassesIn(text) {
+                return text.split(/\s+/).filter(Boolean);
+            }
+
+            // The line of a #!Schema block's body the cursor is on: the block's classes, as one text
+            // with a space between them, and the line up to the cursor. Null on the shebang line,
+            // outside a Schema block, or on a comment.
             function getSchemaBodyLine(value, cursorIndex) {
                 const left = value.slice(0, cursorIndex);
                 const schemaBlockStart = getSchemaBlockStart(left);
@@ -1371,14 +1381,16 @@ function editText(key) {
                 if (shebangLineEnd < 0 || cursorIndex <= shebangLineEnd)
                     return null;
                 const schemaShebangLine = value.slice(schemaBlockStart, shebangLineEnd);
-                const schemaClassMatch = schemaShebangLine.match(/^\[\[\[#!\s*Schema(?:\s+([A-Za-z0-9_]+))?$/i);
+                // Until 2026-12-26 this took one class and nothing after it, so a block of two
+                // classes, or with a space at the line's end, was offered no property and no value.
+                const schemaClassMatch = schemaShebangLine.match(/^\[\[\[#!\s*Schema((?:\s+\S+)*)\s*$/i);
                 if (!schemaClassMatch)
                     return null;
 
                 const lineLeft = left.slice(left.lastIndexOf('\n') + 1);
                 if (/^\s*#/.test(lineLeft))
                     return null;
-                return { schemaClass: schemaClassMatch[1] || '', lineLeft: lineLeft };
+                return { schemaClass: schemaClassesIn(schemaClassMatch[1]).join(' '), lineLeft: lineLeft };
             }
 
             function getSchemaPropertyPrefix(value, cursorIndex) {
@@ -1623,7 +1635,7 @@ function editText(key) {
                     : autocompleteType === 'table-option'
                         ? tableOptionPrefixInfo.names
                     : autocompleteType === 'schema-class'
-                        ? schemaClassNames
+                        ? schemaClassNames.filter(name => !schemaClassPrefixInfo.named.includes(name))
                     : autocompleteType === 'schema-property'
                         ? (schemaPropertyNamesByClass.get(schemaPropertyCacheKey((prefixInfo && prefixInfo.schemaClass) || '')) || [])
                     : autocompleteType === 'macro'

@@ -55,6 +55,19 @@ object SchemaOrgUnit {
       true
     )
 
+    // A class with those under it, each once, and a class of several parents under each of them.
+    assertEquals(CalculatedSchemaOrg.classAndBelow("SoftwareApplication").toSet, Set("SoftwareApplication", "MobileApplication", "OperatingSystem", "RuntimePlatform", "VideoGame", "WebApplication"))
+    assertEquals(CalculatedSchemaOrg.classAndBelow("Place").head, "Place")
+    Seq("Place", "Organization", "LocalBusiness", "FoodEstablishment", "Thing").foreach { cls =>
+      assertEquals(CalculatedSchemaOrg.classAndBelow(cls).count(_ == "Restaurant"), 1)
+    }
+    assertEquals(CalculatedSchemaOrg.classAndBelow("Restaurant"), Seq("Restaurant"))
+    assertEquals(CalculatedSchemaOrg.classAndBelow("CreativeWork").contains("Standard"), true)
+    assertEquals(CalculatedSchemaOrg.classAndBelow("NotAClassAnywhere"), Seq("NotAClassAnywhere"))
+    assertEquals(CalculatedSchemaOrg.classAndBelow("Movie", "Restaurant", "Movie"), Seq("Movie", "Restaurant"))
+    assertEquals(CalculatedSchemaOrg.classAndBelow("OperatingSystem", "SoftwareApplication").distinct.size, CalculatedSchemaOrg.classAndBelow("SoftwareApplication").size)
+    assertEquals(CalculatedSchemaOrg.classAndBelow(), Seq())
+
     // Ours and schema.org's, told apart — the class pages link to schema.org only for the latter,
     // because https://schema.org/Standard is a 404.
     assertEquals(CalculatedSchemaOrg.isCustom("Standard"), true)
@@ -80,6 +93,25 @@ object SchemaOrgUnit {
     assertEquals(schemaType.toXmlSpan().toString(), """<a href="/w/schema:Movie" title="A movie." class="">Movie</a>""")
 
     assertEquals(logics.CalculatedSchemaOrg.renderExistingPages(Map()), "")
+
+    // A restaurant is a LocalBusiness, which is a Place and an Organization. The tree has what is
+    // under LocalBusiness in one of the two alone, and until 2026-12-26 the counts were that tree's:
+    // Place had the LocalBusiness that says no more of itself, and no restaurant.
+    {
+      val rendered = CalculatedSchemaOrg.renderExistingPages(Map("Restaurant" -> Seq("Noodles", "Rice"), "LocalBusiness" -> Seq("Barber"), "Park" -> Seq("Green")))
+      def headings(cls: String) = rendered.linesIterator.filter(_.contains(s"""["schema:$cls" """)).toSeq
+
+      assertEquals(headings("Place"), Seq("""== ["schema:Place" Place] (4) == #Place"""))
+      assertEquals(headings("Organization"), Seq("""== ["schema:Organization" Organization] (3) == #Organization"""))
+      assertEquals(headings("Thing"), Seq("""= ["schema:Thing" Thing] (4) = #Thing"""))
+      // In both, with all its pages counted. What they are is listed where the tree has the classes
+      // under it, and in the other place it is a heading that leads to its own page.
+      assertEquals(headings("LocalBusiness"), Seq.fill(2)("""=== ["schema:LocalBusiness" Local Business] (3) === #LocalBusiness"""))
+      assertEquals(headings("Restaurant").size, 1)
+      Seq("Noodles", "Rice", "Barber", "Green").foreach { page =>
+        assertEquals(rendered.linesIterator.count(_ == s""" 1. ["$page"]"""), 1)
+      }
+    }
 
     assertEquals(
       CalculatedSchemaOrg.renderExistingPages(Map(

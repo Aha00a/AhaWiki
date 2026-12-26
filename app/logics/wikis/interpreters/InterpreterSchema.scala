@@ -450,15 +450,11 @@ object InterpreterSchema extends TraitInterpreter {
         // Recommendations come from every declared class, deduplicated: a page typed as both a
         // program and its source should be offered the properties of both.
         val recommendedProperties = if (parseResult.hasClass) {
-          val listPropCount = wikiContext.withConnection { implicit connection =>
-            import models.tables.CalculatedSchemaOrg
-            parseResult.schemaClasses.flatMap(CalculatedSchemaOrg.selectPropCountWhereCls)
+          val used = wikiContext.withConnection { implicit connection =>
+            models.tables.CalculatedSchemaOrg.selectPropCounts(parseResult.schemaClasses)
           }
-          listPropCount
-            .filterNot(pc => propertiesUsed.contains(pc.prop))
-            .groupMapReduce(_.prop)(_.cnt)(_ + _)
-            .toSeq
-            .sortBy { case (prop, cnt) => (-cnt, prop) }
+          logics.SchemaPropertySuggestions.mostWritten(used)
+            .filterNot { case (prop, _) => propertiesUsed.contains(prop) }
             .map { case (prop, cnt) => s"$prop($cnt)" }
             .mkString(", ")
         } else {

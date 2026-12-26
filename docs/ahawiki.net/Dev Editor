@@ -64,8 +64,8 @@ Style class:
  * `[Pa` 또는 `["Pa` - page name
  * `[[[#!Ta` - interpreter name
  * `[[[#!table ts` - table option. 몇 번째 낱말인지 보고 고른다(`edit.tableOptions.js`): 첫 낱말에는 `tsv`·`csv` 와 첫 줄 통째(`tsv 1 bar=all` 등), 형식 뒤 숫자만 이어지는 동안에는 머리글 수 `1`(둘까지), 그 뒤에는 옵션(목록은 `edit.tableOptions.js` 에만 있다) 가운데 아직 안 적은 것. 2026-11-15 전에는 한 목록을 어느 낱말에서나 내밀어, `tsv 1 ` 뒤에서 고르면 `tsv 1 tsv 1 bar=all` 이 됐다. 옵션 목록이 `InterpreterTable.parseRules` 가 읽는 키를 빠뜨리면 `test/editor.table-options.test.mjs` 가 실패한다.
- * `[[[#!Schema Pe` - schema.org class
- * `[[[#!Schema Person` 블록 내부 property line - schema.org property
+ * `[[[#!Schema Pe` - schema.org class. 한 블록에 class 를 여럿 적을 수 있고, 둘째부터는 한 글자 이상 쓴 뒤에 띄운다(2026-12-26) — 빈칸 뒤에서 띄우면 줄을 끝내려는 `Enter` 가 첫 후보를 넣는다. 그 줄에 이미 적은 class 는 내지 않는다.
+ * `[[[#!Schema Person` 블록 내부 property line - schema.org property. 차례는 아래 «어떤 property 를 먼저 내나».
  * `[[[#!Schema Movie` 블록 내부 `genre<Tab>Dr` - 그 property 에 이 위키가 이미 쓴 값(2026-12-21, 소유자 «진행»). 한 줄에 값이 여럿이면 마지막 칸. 한 글자 이상 쓴 뒤에만 띄운다 — 빈 칸에서 띄우면 값 없이 줄을 끝내려는 `Enter` 가 첫 후보를 넣는다. 값은 많이 쓴 순이고(한 페이지는 클래스를 몇 개 적든 한 번), '''읽을 수 있는 페이지의 값만'''이다 — 값은 페이지의 내용이다. 날짜 property 와 `name`·`description`·`url`·`image`·`sameAs` 처럼 페이지마다 제 값을 갖는 것, 80자가 넘는 값은 내지 않는다(`logics.SchemaValueSuggestions`). 그 전에는 값을 늘 끝까지 쳤다.
 
 Source API:
@@ -73,7 +73,7 @@ Source API:
  * `GET /api/interpreterNames`
  * `GET /api/pageNames`
  * `GET /api/schemaClassNames`
- * `GET /api/schemaPropertyNames`
+ * `GET /api/schemaPropertyNames?schemaClass=` — class 가 여럿이면 빈칸으로 나눈다. `source=recommended` 는 그 class 의 쪽들이 쓴 것만, `source=class` 는 어휘가 그 class 에 주는 것만이다.
  * `GET /api/schemaPropertyValues?property=`
 
 동작:
@@ -83,6 +83,29 @@ Source API:
  * `Enter` / `Tab`으로 선택 항목을 적용한다.
  * `Escape`, blur, editor 외부 click/scroll에서 popup을 닫는다.
  * macro 자동완성은 선택 시 `MacroName()`을 삽입하고 cursor를 괄호 안에 둔다.
+
+=== 어떤 property 를 먼저 내나 (2026-12-26)
+목록은 서른 개까지만 보이므로 차례가 곧 내용이다. `logics.SchemaPropertySuggestions` 가 정한다.
+
+ 1. 그 class 의 쪽들이 쓴 것, 많이 쓴 것부터.
+ 1. 가까운 class 의 쪽들이 쓴 것 가운데 그 class 가 가질 수 있는 것. 먼저 그 class 아래를 보고, 거기 쓴 쪽이 없으면 바로 위 class 의 아래를, 또 없으면 그 위를 본다. 첫 양조장 페이지는 식당들이 쓴 `address`·`servesCuisine` 을 받는다.
+ 1. 어휘가 주는 나머지. 그 class 에 직접 붙은 것, 바로 위 class 에 붙은 것, 그 위의 것 차례이고 `Thing` 의 것이 마지막이다.
+
+그 전에는 첫째와, 셋째 가운데 그 class 에 직접 붙은 것만 냈다. 페이지가 적는 것은 대부분 더 위의 class 에 붙어 있다 — `name` 은 `Thing` 의 것이고 `address` 는 `Place` 의 것이다. `Restaurant`·`City`·`OperatingSystem` 처럼 직접 붙은 것이 하나도 없는 class 도 많아서(aha00a.com 이 쓰는 class 쉰 개 가운데 열여섯), 그런 class 를 처음 쓰는 사람은 아무것도 받지 못했다.
+
+aha00a.com 의 공개 페이지가 적은 property 로 견줬다. 그 class 의 쪽이 아직 하나도 없다고 치고, 실제로 적은 것이 제안에 있는지를 쪽마다 셌다.
+
+[[[#!Table tsv 1
+차례	제안에 있음	앞의 서른 개 안에 있음	앞의 열 개 안에 있음
+직접 붙은 것만 (그 전)	31%	31%	29%
+직접 붙은 것, 그 위의 것	97%	37%	31%
+가까운 class 가 쓴 것, 직접 붙은 것, 그 위의 것 (지금)	97%	94%	61%
+]]]
+
+ * 위의 것을 더하기만 하면 서른 개 안에 드는 것은 거의 늘지 않는다. `CreativeWork` 의 것이 백 개가 넘어서 이름순으로는 뒤로 밀린다. 그래서 둘째를 앞에 둔다.
+ * 어휘에 없는 이름은 그 class 의 쪽이 이미 쓴 것일 때만 낸다. 가까운 class 에서 빌려 오지 않는다.
+
+'''class 를 둘 적은 블록은 2026-12-26 까지 아무것도 받지 못했다.''' 편집기가 `#!Schema` 뒤에 class 하나만 있는 줄만 알아보아서, `#!Schema SoftwareApplication SoftwareSourceCode` 의 본문에서는 property 도 값도 나오지 않았다. aha00a.com 에 그런 페이지가 스물일곱이다. 줄 끝에 빈칸이 하나 남아 있어도 같았다. 검사는 `SchemaPropertySuggestionsSpec`(차례), `SchemaPreviewSpec`(API), `test/manual/editor-keys/`(실제 편집기).
 
 == Preview
  * editor 변경 시 debounce 후 `POST /preview`로 미리보기를 갱신한다.

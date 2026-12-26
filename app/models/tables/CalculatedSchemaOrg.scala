@@ -45,22 +45,18 @@ object CalculatedSchemaOrg {
     }
   }
 
-  case class PropCnt(prop: String, cnt: Int)
+  case class ClsPropCnt(cls: String, prop: String, cnt: Int)
   case class ClsCnt(cls: String, cnt: Int)
 
-  def selectPropCountWhereCls(cls: String)(implicit connection: Connection, site: Site): List[PropCnt] = {
-    SQL"""
-        SELECT prop, COUNT(*) cnt
-            FROM CalculatedSchemaOrg
-            WHERE
-                site = ${site.seq} AND
-                cls = $cls AND
-                prop <> ''
-            GROUP BY prop
-            ORDER BY cnt DESC
-      """
-      .as(str("prop") ~ int("cnt") *).map(flatten)
-      .map(PropCnt.tupled)
+  /** How many values each property has in the blocks of each of these classes, or of every class when none is named. */
+  def selectPropCounts(classes: Seq[String])(implicit connection: Connection, site: Site): List[ClsPropCnt] = {
+    val rows = if (classes.isEmpty) {
+      SQL"SELECT cls, prop, COUNT(*) cnt FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND prop <> '' GROUP BY cls, prop"
+    } else {
+      SQL"SELECT cls, prop, COUNT(*) cnt FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND cls IN ($classes) AND prop <> '' GROUP BY cls, prop"
+    }
+    rows.as(str("cls") ~ str("prop") ~ int("cnt") *).map(flatten)
+      .map(ClsPropCnt.tupled)
   }
 
   def selectClsCount()(implicit connection: Connection, site: Site): List[ClsCnt] = {
@@ -83,16 +79,23 @@ object CalculatedSchemaOrg {
       .map(tables.CalculatedSchemaOrg.tupled)
   }
 
-  def selectWhereCls(cls: String)(implicit connection: Connection, site: Site): List[CalculatedSchemaOrg] = {
-    SQL"SELECT page, cls, prop, value FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND cls = $cls AND prop = ''"
+  /**
+   * The row that says a page is one of these classes, for each such page and class. `classes` are
+   * the names as they are: who means a class with those under it asks for them all
+   * (logics.CalculatedSchemaOrg.classAndBelow), here and in what follows.
+   */
+  def selectWhereClsIn(classes: Seq[String])(implicit connection: Connection, site: Site): List[CalculatedSchemaOrg] = {
+    if (classes.isEmpty) return List.empty
+    SQL"SELECT page, cls, prop, value FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND cls IN ($classes) AND prop = ''"
       .as(str("page") ~ str("cls") ~ str("prop") ~ str("value") *).map(flatten)
       .map(tables.CalculatedSchemaOrg.tupled)
   }
 
-  def selectPropertiesWhereCls(cls: String)(implicit connection: Connection, site: Site): List[CalculatedSchemaOrg] = {
-    SQL"SELECT page, cls, prop, value FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND cls = $cls AND prop <> ''"
-      .as(str("page") ~ str("cls") ~ str("prop") ~ str("value") *).map(flatten)
-      .map(tables.CalculatedSchemaOrg.tupled)
+  /** `(page, property)` for each property a page has in a block of one of these classes, without its values. */
+  def selectPropertiesWhereClsIn(classes: Seq[String])(implicit connection: Connection, site: Site): List[(String, String)] = {
+    if (classes.isEmpty) return List.empty
+    SQL"SELECT DISTINCT page, prop FROM CalculatedSchemaOrg WHERE site = ${site.seq} AND cls IN ($classes) AND prop <> ''"
+      .as(str("page") ~ str("prop") *).map(flatten)
   }
 
   def selectWhereProp(prop: String)(implicit connection: Connection, site: Site): List[CalculatedSchemaOrg] = {

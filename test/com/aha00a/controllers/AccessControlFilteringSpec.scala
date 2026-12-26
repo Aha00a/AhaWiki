@@ -244,6 +244,20 @@ class AccessControlFilteringSpec extends PlaySpec with GuiceOneAppPerSuite with 
       html must include("""<div class="queryCount">1 page(s)</div>""")
       renderedOf("")(asReader(POST, "/api/renderAhaMark/SomePage"), "where\tclass\t=\tPerson") must include("""<div class="queryCount">2 page(s)</div>""")
     }
+
+    // Since 2026-12-26 a class stands for those under it, and both are Persons, which are Things.
+    "not find an unreadable page by a class over the one it is, either" in {
+      val html = renderedOf("Thing")(anonymous(POST, "/api/renderAhaMark/SomePage"), "show\tclass\tbirthPlace")
+      html must include("PublicPage")
+      html must include("schema:Person")
+      html must not include "PrivatePage"
+      html must not include "Busan"
+      html must include("""<div class="queryCount">1 page(s)</div>""")
+      renderedOf("Thing")(asReader(POST, "/api/renderAhaMark/SomePage"), "show\tbirthPlace") must include("""<div class="queryCount">2 page(s)</div>""")
+      // What a page is stays the class it says: neither says Thing itself.
+      renderedOf("Thing")(asReader(POST, "/api/renderAhaMark/SomePage"), "where\tclass\t=\tThing") must include("No pages match")
+      renderedOf("Place")(asReader(POST, "/api/renderAhaMark/SomePage")) must include("No pages match")
+    }
   }
 
   // Search is the third surface and is NOT covered here: `Page.pageSearch` forces

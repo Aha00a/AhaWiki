@@ -84,10 +84,12 @@ object CalculatedSchemaOrg {
     }
   }
 
+  private def childrenOf(node: JsValue): Seq[JsValue] = (node \ "children").asOpt[Seq[JsValue]].getOrElse(Seq())
+
   /** `tree` with `{"id": child}` appended to the children of the node named `parent`. */
   private def graftChild(tree: JsValue, parent: String, child: String): JsValue = tree match {
     case node: JsObject =>
-      val children = (node \ "children").asOpt[Seq[JsValue]].getOrElse(Seq())
+      val children = childrenOf(node)
       if ((node \ "id").asOpt[String].contains(parent))
         node ++ Json.obj("children" -> (children :+ Json.obj("id" -> child)))
       else if (children.isEmpty) node
@@ -142,26 +144,39 @@ object CalculatedSchemaOrg {
 
   }
 
+  /**
+   * The classes that have pages, as the tree has them: each a heading that says how many pages are
+   * of it or of a class under it, and the names of its own.
+   *
+   * The pages are counted by the vocabulary (classAndBelow) and not by the tree's nodes. The tree
+   * has the classes under a class of several parents in one of that class's places alone:
+   * LocalBusiness has thirty under Organization, and none under Place. Counted by the nodes, until
+   * 2026-12-26, Place had 15 pages on aha00a.com and Series 1, where there are 49 and 173. In a
+   * place without them such a class is its heading alone. What it has is listed in the other, and
+   * on the page the heading leads to.
+   */
   def renderSchemaClassTreeWithExistingPages(map: Map[String, Seq[String]], node:JsValue = jsonTree, depth: Int = 1): String = {
-    renderSchemaClassTreeWithExistingPagesAndPages(map, node, depth)._1
+    val id = (node \ "id").as[String]
+    val pages = classAndBelow(id).flatMap(map.getOrElse(_, Seq())).distinct
+    if(pages.isEmpty) {
+      ""
+    } else {
+      val children = childrenOf(node)
+      val listedElsewhere = children.isEmpty && parentsInTree(id)
+      s"""${"=" * depth} ${WikiSnippet.pageLink(s"schema:$id", EnglishCaseConverter.pascalCase2TitleCase(id))} (${pages.size}) ${"=" * depth} #${WikiSnippet.headingId(id)}
+         |${if (listedElsewhere) "" else renderPageListColumns(map.getOrElse(id, Seq()))}
+         |${children.map(renderSchemaClassTreeWithExistingPages(map, _, depth + 1)).filter(_.nonEmpty).mkString(System.lineSeparator)}
+         |""".stripMargin
+    }
   }
 
-  private def renderSchemaClassTreeWithExistingPagesAndPages(map: Map[String, Seq[String]], node:JsValue = jsonTree, depth: Int = 1): (String, Set[String]) = {
-    val id = (node \ "id").as[String]
-    val children = (node \ "children").asOpt[Seq[JsValue]].getOrElse(Seq())
-
-    val seqNodeSeqWithPages: Seq[(String, Set[String])] = children.map(j => renderSchemaClassTreeWithExistingPagesAndPages(map, j, depth + 1)).filter(_._1.nonEmpty)
-    val seqNodeSeq: Seq[String] = seqNodeSeqWithPages.map(_._1)
-    val seq = map.getOrElse(id, Seq())
-    val pages = seq.toSet ++ seqNodeSeqWithPages.flatMap(_._2)
-    if(pages.isEmpty) {
-      ("", Set())
-    } else {
-      (s"""${"=" * depth} ${WikiSnippet.pageLink(s"schema:$id", EnglishCaseConverter.pascalCase2TitleCase(id))} (${pages.size}) ${"=" * depth} #${WikiSnippet.headingId(id)}
-         |${renderPageListColumns(seq)}
-         |${seqNodeSeq.mkString(System.lineSeparator)}
-         |""".stripMargin, pages)
+  /** The classes that have others under them somewhere in the tree. */
+  private lazy val parentsInTree: Set[String] = {
+    def of(node: JsValue): Seq[String] = {
+      val children = childrenOf(node)
+      if (children.isEmpty) Seq() else (node \ "id").as[String] +: children.flatMap(of)
     }
+    of(jsonTree).toSet
   }
 
   private def renderPageListColumns(seq: Seq[String]): String = if (seq.isEmpty) "" else WikiSnippet.pageColumns(seq)
@@ -300,6 +315,34 @@ object CalculatedSchemaOrg {
       case Some(n) => n.subClassOf
       case None => Seq()
     }
+  }
+
+  /** The classes right under each class, those of custom.jsonld among them. */
+  private lazy val mapChildren: Map[String, Seq[String]] =
+    seqClass.flatMap(c => c.subClassOf.map(_ -> c.id)).groupMap(_._1)(_._2)
+
+  /**
+   * Classes and every class under them, each once: what a class stands for wherever pages are
+   * looked for by it -- its own page, the lists of its properties and their values, the counts of
+   * schema:Schema and of a link's preview, a `#!Query` and the API's.
+   *
+   * A page says the narrowest thing it knows of itself: a restaurant is a Restaurant, and not a
+   * LocalBusiness or a Place as well. Until 2026-12-26 a class stood for its name alone, so on
+   * aha00a.com the pages of 22 classes that have others under them were empty, Place's among them,
+   * where schema:Schema said how many pages they had and linked to them. `#!Query Place` found
+   * nothing either.
+   *
+   * By the vocabulary's `subClassOf` and not by jsonTree, which has the classes under a class of
+   * several parents in one place alone (renderSchemaClassTreeWithExistingPages). A name that is no
+   * class is by itself.
+   *
+   * A class's colour and icon are not looked for up or down the classes: PageColor.ClassColours.
+   */
+  def classAndBelow(classes: String*): Seq[String] = {
+    val found = mutable.LinkedHashSet[String]()
+    def add(cls: String): Unit = if (found.add(cls)) mapChildren.getOrElse(cls, Seq()).foreach(add)
+    classes.foreach(add)
+    found.toSeq
   }
 
   def traverse(path: Seq[String], callback: Seq[String] => Unit): Unit = {

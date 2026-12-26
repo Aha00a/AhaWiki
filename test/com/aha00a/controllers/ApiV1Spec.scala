@@ -259,6 +259,33 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       }
     }
 
+    // A restaurant's page says Restaurant, and not LocalBusiness or Place as well.
+    "answer for a class with the pages of those under it, each with the class it says" in {
+      val created = createApiKey()
+      Seq("QNoodles" -> "Restaurant", "QMoon" -> "Place", "QSomebody" -> "Person").foreach { case (page, cls) =>
+        insertPage(page, 1, s"[[[#!Schema $cls\naddress\tQSeoul\n]]]")
+        db.withConnection { implicit connection =>
+          models.tables.PageMeta.upsert(page, 1, None, None, 0)
+          Seq("" -> s"schema:$cls", "address" -> "QSeoul").foreach { case (prop, value) =>
+            SQL"INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (1, $page, $cls, $prop, $value)".executeUpdate()
+          }
+        }
+      }
+      app.injector.instanceOf[SyncCacheApi].asInstanceOf[TestApplication.TestSyncCacheApi].clear()
+      def found(text: String): Seq[(String, Seq[String])] = {
+        val result = query(text + "\nwhere\taddress\t=\tQSeoul\nshow\tclass", created.rawKey)
+        status(result) mustBe OK
+        (contentAsJson(result) \ "pages").as[Seq[play.api.libs.json.JsValue]].map(page => (page \ "name").as[String] -> (page \ "values" \ "class").as[Seq[String]])
+      }
+
+      found("Place") mustBe Seq("QMoon" -> Seq("Place"), "QNoodles" -> Seq("Restaurant"))
+      found("Organization") mustBe Seq("QNoodles" -> Seq("Restaurant"))
+      found("Restaurant") mustBe Seq("QNoodles" -> Seq("Restaurant"))
+      found("Restaurant Person") mustBe Seq("QNoodles" -> Seq("Restaurant"), "QSomebody" -> Seq("Person"))
+      // One class alone.
+      found("Place\nwhere\tclass\t=\tPlace") mustBe Seq("QMoon" -> Seq("Place"))
+    }
+
     "say what is wrong with a query it cannot read, and ask for one when there is none" in {
       val created = createApiKey()
       val wrong = query("QMovie\nfrobnicate\tx", created.rawKey)

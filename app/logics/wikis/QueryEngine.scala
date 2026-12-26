@@ -29,10 +29,13 @@ object QueryEngine {
    * The name a query reads what a page is by, since 2026-12-25: `show class`, and `where`, `sort`
    * and `group` as with a property. It is no schema.org property -- none has the name. Its values
    * are the classes the page's `#!Schema` blocks declare, which come with the facts
-   * (InterpreterQuery.answer): of the classes the query names, the ones the page has, so that in a
-   * list of films and books a film with a Rating block is a Movie; and every class it declares
-   * when the query names none. A list of several classes had no way to say which row was which:
-   * a novel among films in aha00a.com's KR History and Media read as one more film.
+   * (InterpreterQuery.answer): of the classes the query names and those under them, the ones the
+   * page has, so that in a list of films and books a film with a Rating block is a Movie; and every
+   * class it declares when the query names none. A list of several classes had no way to say which
+   * row was which: a novel among films in aha00a.com's KR History and Media read as one more film.
+   *
+   * It is the name the page wrote. `where class = Place` keeps, of what `#!Query Place` finds, the
+   * pages that say Place themselves, without the restaurants: a class alone is asked for this way.
    */
   val ClassProp: String = "class"
 

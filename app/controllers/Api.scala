@@ -345,29 +345,29 @@ class Api @Inject()(
     }
   }
 
+  /**
+   * The properties to offer in a `#!Schema` block, the likeliest first: logics.SchemaPropertySuggestions.
+   * `schemaClass` is the block's class, or its classes with spaces between them, as the block has
+   * them. Without one it is every property there is.
+   *
+   * `source` asks for a part: `recommended` for what the pages of the class have, `class` for what
+   * the vocabulary gives it.
+   */
   def schemaPropertyNames: Action[AnyContent] = Action { implicit request =>
-    val schemaClass: String = request.getQueryString("schemaClass").map(_.trim).getOrElse("")
+    val classes: Seq[String] = request.getQueryString("schemaClass").getOrElse("").split("\\s+").filter(_.nonEmpty).distinct.toSeq
     val source: String = request.getQueryString("source").map(_.trim).filter(_.nonEmpty).getOrElse("class-or-recommended")
     implicit val site: Site = SiteLogic.get(request.host)
 
-    val allProperties: Seq[String] = logics.CalculatedSchemaOrg.mapProperty.keys.toSeq.sorted
-
-    val properties = if (schemaClass.isEmpty) {
-      allProperties
+    def used(of: Seq[String]) = database.withConnection { implicit connection =>
+      models.tables.CalculatedSchemaOrg.selectPropCounts(of)
+    }
+    val properties = if (classes.isEmpty) {
+      logics.CalculatedSchemaOrg.mapProperty.keys.toSeq.sorted
     } else {
-      val classProperties = logics.CalculatedSchemaOrg.seqProperty
-        .filter(_.domainIncludes.contains(schemaClass))
-        .map(_.id)
-        .distinct
-        .sorted
-      val recommendedProperties = database.withConnection { implicit connection =>
-        models.tables.CalculatedSchemaOrg.selectPropCountWhereCls(schemaClass).map(_.prop)
-      }
-
       source match {
-        case "recommended" => recommendedProperties
-        case "class" => classProperties
-        case _ => (recommendedProperties ++ classProperties).distinct
+        case "recommended" => logics.SchemaPropertySuggestions.mostWritten(used(classes)).map(_._1)
+        case "class" => logics.SchemaPropertySuggestions.ofVocabulary(classes)
+        case _ => logics.SchemaPropertySuggestions.of(classes, used(Seq.empty))
       }
     }
 
