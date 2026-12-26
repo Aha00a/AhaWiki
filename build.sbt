@@ -56,6 +56,11 @@ libraryDependencies ++= Seq(
 Compile / doc / sources := Seq.empty
 Test / doc / sources := Seq.empty
 
+// An actor system waits for its logger to have started, five seconds unless told otherwise, and fails
+// when it has not. The first one of a test JVM took longer on a busy computer, 2026-12-27, and the
+// spec that made it was ABORTED before its first test.
+Test / javaOptions += "-Dpekko.logger-startup-timeout=60s"
+
 
 // Adds additional packages into Twirl
 //TwirlKeys.templateImports += "com.example.controllers._"
