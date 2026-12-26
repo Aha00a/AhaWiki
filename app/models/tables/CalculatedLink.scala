@@ -37,6 +37,8 @@ object CalculatedLink {
   //noinspection TypeAnnotation
   def tupled = (apply _).tupled
 
+  private val rowParser = (str("src") ~ str("dst") ~ str("alias")).map(flatten).map(tables.CalculatedLink.tupled)
+
   case class DstMaxMinCount(dst: String, max: String, min: String, count: Long)
   // `IN ()` is a syntax error, not an empty match -- see the same guard in GeocodeCache.select.
   def selectDstMaxMinCountWhereSrcIsDatePage(seqName: Seq[String])(implicit connection: Connection, site: Site): Seq[DstMaxMinCount] = {
@@ -66,20 +68,25 @@ object CalculatedLink {
                 dst != '' AND
                 (src = $name OR dst = $name)
       """
-      .as(str("src") ~ str("dst") ~ str("alias") *).map(flatten)
-      .map(tables.CalculatedLink.tupled)
+      .as(rowParser *)
+  }
+
+  /** The links the given pages have to others, in no order. */
+  def selectWhereSrcIn(seqSrc: Seq[String])(implicit connection: Connection, site: Site): Seq[CalculatedLink] = {
+    if (seqSrc.isEmpty) return Seq.empty
+
+    SQL"SELECT src, dst, alias FROM CalculatedLink WHERE site = ${site.seq} AND src IN ($seqSrc) AND dst != ''"
+      .as(rowParser *)
   }
 
   def selectDst(dst: String)(implicit connection: Connection, site: Site): List[CalculatedLink] = {
     SQL"SELECT src, dst, alias FROM CalculatedLink WHERE site = ${site.seq} AND dst = $dst"
-      .as(str("src") ~ str("dst") ~ str("alias") *).map(flatten)
-      .map(tables.CalculatedLink.tupled)
+      .as(rowParser *)
   }
 
   def selectAllButNotEmpty()(implicit connection: Connection, site: Site): List[CalculatedLink] = {
     SQL"SELECT src, dst, alias FROM CalculatedLink WHERE site = ${site.seq} AND src != '' AND dst != ''"
-      .as(str("src") ~ str("dst") ~ str("alias") *).map(flatten)
-      .map(tables.CalculatedLink.tupled)
+      .as(rowParser *)
   }
 
   def selectDistinctDstWhereDstIsYear()(implicit connection: Connection, site: Site): List[String] = {

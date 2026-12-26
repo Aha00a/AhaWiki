@@ -986,15 +986,12 @@
   line-height: 1.4;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay .when,
-.AhaWiki .wikiContent div.Macro.OnThisDay .what,
-.AhaWiki .wikiContent div.Macro.OnThisDay .year,
-.AhaWiki .wikiContent div.Macro.OnThisDay .label {
+.AhaWiki .wikiContent div.Macro.OnThisDay .what {
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay .when a,
-.AhaWiki .wikiContent div.Macro.OnThisDay .what a,
-.AhaWiki .wikiContent div.Macro.OnThisDay .year a,
-.AhaWiki .wikiContent div.Macro.OnThisDay .label a {
+.AhaWiki .wikiContent div.Macro.OnThisDay .what a {
   color: var(--color-muted-strong);
   text-decoration-color: var(--color-border);
 }
@@ -1011,32 +1008,10 @@
 .AhaWiki .wikiContent div.Macro.OnThisDay .what > a {
   white-space: nowrap;
 }
-.AhaWiki .wikiContent div.Macro.OnThisDay .when,
-.AhaWiki .wikiContent div.Macro.OnThisDay .year,
-.AhaWiki .wikiContent div.Macro.OnThisDay .dayPages {
-  font-variant-numeric: tabular-nums;
-}
-.AhaWiki .wikiContent div.Macro.OnThisDay a.schema {
-  text-decoration: none;
-}
-.AhaWiki .wikiContent div.Macro.OnThisDay a.schema::before {
-  display: inline;
-  margin: 0;
-}
-.AhaWiki .wikiContent div.Macro.OnThisDay .dayPages {
-  font-size: 0.9em;
-  line-height: 1.7;
-}
-.AhaWiki .wikiContent div.Macro.OnThisDay .dayPages .label {
-  margin-right: 0.4em;
-}
-.AhaWiki .wikiContent div.Macro.OnThisDay .dayPages a {
-  margin-right: 0.35em;
-}
 .AhaWiki .wikiContent div.Macro.OnThisDay .days {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px 22px;
+  flex-direction: column;
+  gap: 16px;
   padding: 11px 9px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
@@ -1044,27 +1019,19 @@
   overflow: hidden;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay .day {
-  box-sizing: border-box;
-  max-width: 100%;
   padding-left: 9px;
   border-left: 3px solid var(--color-border-subtle);
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay .day.today {
   border-left-color: var(--color-link);
 }
-.AhaWiki .wikiContent div.Macro.OnThisDay .day .dayPages {
-  margin-top: 3px;
-}
-.AhaWiki .wikiContent div.Macro.OnThisDay .day .posters + .dayPages {
-  margin-top: 8px;
-  padding-top: 7px;
-  border-top: 1px solid var(--color-border-subtle);
+.AhaWiki .wikiContent div.Macro.OnThisDay .day .posters {
+  margin-top: 7px;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay .posters {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 10px;
-  margin-top: 7px;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay .poster {
   width: 92px;
@@ -1089,11 +1056,11 @@
   border: 1px solid var(--color-border-subtle);
   border-radius: 6px;
   overflow: hidden;
-  font-size: 34px;
   text-decoration: none;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay a.picture::before {
   margin: 0;
+  font-size: 34px;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay a.picture img {
   position: absolute;
@@ -1109,32 +1076,29 @@
   padding: 8px;
   object-fit: contain;
 }
-.AhaWiki .wikiContent div.Macro.OnThisDay ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  column-gap: 12px;
+.AhaWiki .wikiContent div.Macro.OnThisDay .words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 0.77em;
+  line-height: 1.3;
 }
-.AhaWiki .wikiContent div.Macro.OnThisDay ul li {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 2.8em 1fr;
-  grid-template-columns: subgrid;
-  column-gap: 12px;
-  align-items: baseline;
-  padding: 3px 0;
+.AhaWiki .wikiContent div.Macro.OnThisDay a.picture .words {
+  -webkit-line-clamp: 8;
+  align-self: flex-start;
+  width: 100%;
+  margin: 5px 6px;
+  color: var(--color-text);
 }
-.AhaWiki .wikiContent div.Macro.OnThisDay ul .year {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+@media (max-width: 768px) {
+  .AhaWiki .wikiContent div.Macro.OnThisDay a.picture .words {
+    -webkit-line-clamp: 7;
+  }
 }
-.AhaWiki .wikiContent div.Macro.OnThisDay ul .year:empty::before {
-  content: '\2014';
-}
-.AhaWiki .wikiContent div.Macro.OnThisDay .dayPages + ul {
-  margin-top: 4px;
+.AhaWiki .wikiContent div.Macro.OnThisDay .dayPage a.picture:empty::before {
+  content: '📅';
 }
 .AhaWiki .wikiContent .previewPane tr.filterRowPlaceholder {
   display: none;
@@ -2088,15 +2052,12 @@
   line-height: 1.4;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .when,
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .what,
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .year,
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .label {
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .what {
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .when a,
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .what a,
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .year a,
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .label a {
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .what a {
   color: var(--color-muted-strong);
   text-decoration-color: var(--color-border);
 }
@@ -2113,32 +2074,10 @@
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .what > a {
   white-space: nowrap;
 }
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .when,
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .year,
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .dayPages {
-  font-variant-numeric: tabular-nums;
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay a.schema {
-  text-decoration: none;
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay a.schema::before {
-  display: inline;
-  margin: 0;
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .dayPages {
-  font-size: 0.9em;
-  line-height: 1.7;
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .dayPages .label {
-  margin-right: 0.4em;
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .dayPages a {
-  margin-right: 0.35em;
-}
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .days {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px 22px;
+  flex-direction: column;
+  gap: 16px;
   padding: 11px 9px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
@@ -2146,27 +2085,19 @@
   overflow: hidden;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .day {
-  box-sizing: border-box;
-  max-width: 100%;
   padding-left: 9px;
   border-left: 3px solid var(--color-border-subtle);
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .day.today {
   border-left-color: var(--color-link);
 }
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .day .dayPages {
-  margin-top: 3px;
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .day .posters + .dayPages {
-  margin-top: 8px;
-  padding-top: 7px;
-  border-top: 1px solid var(--color-border-subtle);
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .day .posters {
+  margin-top: 7px;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .posters {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 10px;
-  margin-top: 7px;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .poster {
   width: 92px;
@@ -2191,11 +2122,11 @@
   border: 1px solid var(--color-border-subtle);
   border-radius: 6px;
   overflow: hidden;
-  font-size: 34px;
   text-decoration: none;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay a.picture::before {
   margin: 0;
+  font-size: 34px;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay a.picture img {
   position: absolute;
@@ -2211,32 +2142,29 @@
   padding: 8px;
   object-fit: contain;
 }
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  column-gap: 12px;
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 0.77em;
+  line-height: 1.3;
 }
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul li {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 2.8em 1fr;
-  grid-template-columns: subgrid;
-  column-gap: 12px;
-  align-items: baseline;
-  padding: 3px 0;
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay a.picture .words {
+  -webkit-line-clamp: 8;
+  align-self: flex-start;
+  width: 100%;
+  margin: 5px 6px;
+  color: var(--color-text);
 }
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul .year {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+@media (max-width: 768px) {
+  .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay a.picture .words {
+    -webkit-line-clamp: 7;
+  }
 }
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay ul .year:empty::before {
-  content: '\2014';
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .dayPages + ul {
-  margin-top: 4px;
+.AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .dayPage a.picture:empty::before {
+  content: '📅';
 }
 .AhaWiki .paperContent .page .pageContent .previewPane tr.filterRowPlaceholder {
   display: none;

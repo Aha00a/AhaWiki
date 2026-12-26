@@ -52,9 +52,9 @@ function lines(node) {
     return [...range.getClientRects()].filter((r) => r.width > 0);
 }
 
-/** What holds for both drawings: nothing sideways or out of its box, every link pressed. */
-function checkDrawn(name, doc, win) {
-    const macro = doc.querySelector('.Macro.OnThisDay');
+/** What holds for both drawings: nothing sideways or out of its box, every link pressed, and the posters. */
+async function checkDrawn(name, width, theme, body, doc, win) {
+    const macro = doc.querySelector('.Macro.OnThisDay'), style = (e) => win.getComputedStyle(e);
     const root = doc.documentElement;
     check(root.scrollWidth <= root.clientWidth, `${name}: nothing to be scrolled sideways`, `${root.scrollWidth} of ${root.clientWidth}`);
     const right = macro.getBoundingClientRect().right;
@@ -67,12 +67,49 @@ function checkDrawn(name, doc, win) {
     });
     const links = [...macro.querySelectorAll('a')], dead = links.filter((a) => !pressed(a));
     check(links.length && !dead.length, `${name}: each of its ${links.length} links can be pressed where it is drawn`, dead.map((a) => a.outerHTML.slice(0, 80)).join(' | '));
+
+    const posters = [...doc.querySelectorAll('.poster')], places = posters.map((p) => p.querySelector('.picture').getBoundingClientRect());
+    check(places.every((r) => near(r.width, places[0].width) && near(r.height, r.width * 130 / 92)) && places[0].width >= 80, `${name}: every picture's place is as large as the others, with one, with words or with neither`, `${posters.length} of ${Math.round(places[0].width)} by ${Math.round(places[0].height)}`);
+    const cut = [...doc.querySelectorAll('.poster .name a')].filter((a) => {
+        const node = a.firstChild, range = doc.createRange();
+        return [...node.data.matchAll(/\S+/g)].some((word) => { range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length); return range.getClientRects().length > 1; });
+    });
+    check(!cut.length, `${name}: no word of a name is cut`, cut.map((a) => a.textContent).join(' | '));
+    const wide = posters.filter((p) => [...p.children].some((e) => lines(e).some((r) => r.right > p.getBoundingClientRect().right + 1)));
+    check(!wide.length, `${name}: no words of a poster run into the next`, wide.map((p) => p.textContent).join(' | '));
+    const ago = [...doc.querySelectorAll('.what > a')].filter((a) => a.getClientRects().length !== 1);
+    check(!ago.length, `${name}: when it was is on one line`, ago.map((a) => a.textContent).join(' '));
+
+    // A page's class has its mark in the middle of the picture's place, and the picture is over it.
+    const of = (page) => posters.find((p) => p.querySelector('.name').textContent === page).querySelector('.picture');
+    const markOf = (p) => win.getComputedStyle(p, '::before').content;
+    const [poster, gone, logo, none] = ['어느 영화', 'Picture Gone', 'Some System', '하루에 나온 소설'].map(of);
+    check(!gone.querySelector('img') && markOf(gone) === '"📰"', `${name}: a picture that does not come leaves the class's mark`, markOf(gone));
+    check(!none.querySelector('img') && markOf(none).length > 2, `${name}: a page with no picture has its class's mark`, markOf(none));
+    const over = (p) => { const r = p.getBoundingClientRect(); return doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === p.querySelector('img') && style(p.querySelector('img')).backgroundColor !== 'rgba(0, 0, 0, 0)'; };
+    check(over(poster) && over(logo), `${name}: a picture covers the mark, on a ground of its own`);
+    check(style(poster.querySelector('img')).objectFit === 'cover' && style(logo.querySelector('img')).objectFit === 'contain', `${name}: a poster fills its place and a logo is whole`);
+
+    // A day page: its words where the picture goes, or its picture and the words under it.
+    const written = of('2022'), words = written.querySelector('.words'), place = written.getBoundingClientRect(), box = words.getBoundingClientRect();
+    const height = parseFloat(style(words).lineHeight), shown = box.height / height;
+    check(box.top >= place.top + 4 && box.bottom <= place.bottom - 3 && box.left >= place.left + 4 && box.right <= place.right - 4, `${name}: a day page's words are inside the picture's place`, `${Math.round(box.top - place.top)} from its top and ${Math.round(place.bottom - box.bottom)} from its bottom`);
+    check(words.scrollHeight > box.height + 1 && Math.abs(shown - Math.round(shown)) < 0.1 && shown >= 6.9, `${name}: as many whole lines of them as there is room for`, shown.toFixed(2));
+    const pictured = of('2021').closest('.poster'), under = pictured.querySelector(':scope > .words');
+    check(over(pictured.querySelector('.picture')) && under.getBoundingClientRect().top >= pictured.querySelector('.name').getBoundingClientRect().bottom && under.getBoundingClientRect().height > height * 2, `${name}: a day page with a picture has its words under it`);
+
+    // The same page before its pictures have come: nothing is anywhere else.
+    const before = await framed(width, body.replace(/ src="[^"]*"/g, '').replace(/ onerror="[^"]*"/g, ''), theme);
+    const drawnAt = (d) => rects(d, '.Macro.OnThisDay, .Macro.OnThisDay *:not(img), .wikiContent p').map((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(' ')).join('\n');
+    check(drawnAt(before.doc) === drawnAt(doc), `${name}: nothing moves when the pictures come`);
+    before.frame.remove();
 }
 
 async function front(width, theme, html) {
     const name = `front page, ${width}px, ${theme}`;
-    const { frame, doc, win } = await framed(width, box + local(html), theme);
-    checkDrawn(name, doc, win);
+    const body = box + local(html);
+    const { frame, doc, win } = await framed(width, body, theme);
+    await checkDrawn(name, width, theme, body, doc, win);
     const style = (e) => win.getComputedStyle(e);
     const macro = doc.querySelector('.Macro.OnThisDay').getBoundingClientRect(), card = doc.querySelector('.days').getBoundingClientRect();
     const words = [...doc.querySelectorAll('.wikiContent p')].find((p) => p.textContent.startsWith('이 절의 글'));
@@ -81,69 +118,28 @@ async function front(width, theme, html) {
     const floating = doc.getElementById('box').getBoundingClientRect();
     check(card.right <= floating.left + 1 || card.top >= floating.bottom - 1, `${name}: the card is not under the box that floats beside it`);
 
-    // The three days: beside each other where there is room for them, each told from the next by its line.
+    // The three days: one under another at any width, each told from the next by its line.
     const days = [...doc.querySelectorAll('.day')], boxes = days.map((d) => d.getBoundingClientRect());
-    const apart = boxes.every((r, i) => !i || r.top >= boxes[i - 1].bottom || r.left >= boxes[i - 1].right);
-    check(days.length === 3 && apart && boxes.every((r) => r.left >= card.left && r.right <= card.right), `${name}: the three days are in the card, none on another`);
+    const stacked = boxes.every((r, i) => near(r.left, boxes[0].left) && near(r.width, boxes[0].width) && (!i || r.top >= boxes[i - 1].bottom + 10));
+    check(days.length === 3 && stacked && boxes.every((r) => r.left >= card.left && r.right <= card.right), `${name}: the three days are in the card, one under another`);
     const [yesterday, today, tomorrow] = days.map((d) => style(d).borderLeftColor);
     check(yesterday === tomorrow && today !== yesterday, `${name}: today's line is of another colour`, `${yesterday}, ${today}`);
     const said = [...doc.querySelectorAll('.poster')].filter((p) => p.querySelector('.what').textContent.trim() && p.querySelector('.name').textContent.trim());
-    check(said.length === 10 && days.every((d) => d.querySelector('.poster')), `${name}: every page of the three days says what the day is to it`, String(said.length));
+    check(said.length === 13 && days.every((d) => d.querySelector('.poster')), `${name}: every page of the three days says what the day is to it, and every day page how long ago it was`, String(said.length));
 
-    const posters = [...doc.querySelectorAll('.today .poster')], pictures = posters.map((p) => p.querySelector('.picture'));
-    const sizes = [...doc.querySelectorAll('.picture')].map((p) => p.getBoundingClientRect());
-    check(posters.length === 7 && sizes.length === 10 && sizes.every((r) => near(r.width, sizes[0].width) && near(r.height, r.width * 130 / 92)) && sizes[0].width >= 80, `${name}: every page's picture is as large as the others, with one or without`, `${Math.round(sizes[0].width)} by ${Math.round(sizes[0].height)}`);
-    const tops = pictures.map((p) => p.getBoundingClientRect().top), perRow = tops.filter((top) => near(top, tops[0])).length;
-    check(perRow === { 1100: 7, 360: 3, 320: 2 }[width], `${name}: as many beside each other as there is room for`, String(perRow));
-    const cut = [...doc.querySelectorAll('.poster .name a')].filter((a) => {
-        const node = a.firstChild, range = doc.createRange();
-        return [...node.data.matchAll(/\S+/g)].some((word) => { range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length); return range.getClientRects().length > 1; });
-    });
-    check(!cut.length, `${name}: no word of a name is cut`, cut.map((a) => a.textContent).join(' | '));
-    const wide = [...doc.querySelectorAll('.poster')].filter((p) => [...p.children].some((e) => lines(e).some((r) => r.right > p.getBoundingClientRect().right + 1)));
-    check(!wide.length, `${name}: no words of a poster run into the next`, wide.map((p) => p.textContent).join(' | '));
-    const ago = [...doc.querySelectorAll('.what > a')].filter((a) => a.getClientRects().length !== 1);
-    check(!ago.length, `${name}: how long ago is on one line`, ago.map((a) => a.textContent).join(' '));
-
-    // A page's class has its mark in the middle of the picture's place, and the picture is over it.
-    const markOf = (p) => win.getComputedStyle(p, '::before').content;
-    const [poster, gone, logo, none] = [0, 3, 4, 5].map((i) => pictures[i]);
-    check(!gone.querySelector('img') && markOf(gone) === '"📰"', `${name}: a picture that does not come leaves the class's mark`, markOf(gone));
-    check(!none.querySelector('img') && markOf(none).length > 2, `${name}: a page with no picture has its class's mark`, markOf(none));
-    const over = (p) => { const r = p.getBoundingClientRect(); return doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === p.querySelector('img') && style(p.querySelector('img')).backgroundColor !== 'rgba(0, 0, 0, 0)'; };
-    check(over(poster) && over(logo), `${name}: a picture covers the mark, on a ground of its own`);
-    check(style(poster.querySelector('img')).objectFit === 'cover' && style(logo.querySelector('img')).objectFit === 'contain', `${name}: a poster fills its place and a logo is whole`);
-
-    // The same page before its pictures have come: nothing is anywhere else.
-    const before = await framed(width, box + local(html).replace(/ src="[^"]*"/g, '').replace(/ onerror="[^"]*"/g, ''), theme);
-    const places = (d) => rects(d, '.Macro.OnThisDay, .Macro.OnThisDay *:not(img), .wikiContent p').map((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(' ')).join('\n');
-    check(places(before.doc) === places(doc), `${name}: nothing moves when the pictures come`);
-    before.frame.remove();
-
-    // Days of a page or two, as half of a year's are: the three are beside each other where there is room.
-    if (width === 1100) {
-        const few = await framed(width, box + local(html), theme);
-        [...few.doc.querySelectorAll('.today .poster')].slice(1).forEach((p) => p.remove());
-        const row = rects(few.doc, '.day').map((r) => Math.round(r.top));
-        check(row.length === 3 && new Set(row).size === 1, `${name}: three days of a page or two are beside each other`, row.join(' '));
-        few.frame.remove();
-    }
+    const tops = rects(doc, '.today .poster').map((r) => r.top), perRow = tops.filter((top) => near(top, tops[0])).length;
+    check(tops.length === 10 && perRow === { 1100: 7, 360: 3, 320: 2 }[width], `${name}: as many beside each other as there is room for`, `${perRow} of ${tops.length}`);
+    const none = win.getComputedStyle([...doc.querySelectorAll('.dayPage .picture')].pop(), '::before');
+    check(none.content === '"📅"' && parseFloat(none.fontSize) > 30, `${name}: a day page with nothing written has a mark`, none.content);
     if (!new URLSearchParams(location.search).has('keep')) frame.remove();
 }
 
-async function list(width, theme, html) {
+async function dayPage(width, theme, html) {
     const name = `day page, ${width}px, ${theme}`;
-    const { frame, doc, win } = await framed(width, '<h2>이어진 문서</h2><h3>다른 해의 03-24</h3>' + html, theme);
-    checkDrawn(name, doc, win);
-    const parted = [...doc.querySelectorAll('a.schema')].filter((mark) => {
-        const drawn = mark.getClientRects()[0], word = lines(mark.nextElementSibling)[0];
-        return !drawn || drawn.width < 8 || drawn.bottom <= word.top || drawn.top >= word.bottom || word.left < drawn.right;
-    });
-    check(!parted.length && doc.querySelector('a.schema'), `${name}: each mark is beside the first word of its page's name`, parted.map((e) => e.title).join(' '));
-    const begin = rects(doc, 'li .title').map((r) => Math.round(r.left)), years = rects(doc, 'li .year').map((r) => Math.round(r.right));
-    check(begin.length === 6 && new Set(begin).size === 1 && new Set(years).size === 1, `${name}: the names are in one column, and the years, the page of no year too`, begin.join(' '));
-    const dash = win.getComputedStyle([...doc.querySelectorAll('li .year')].pop(), '::before').content;
-    check(dash === '"—"', `${name}: a page of no year has a dash`, dash);
+    const body = '<h2>이어진 문서</h2><h3>다른 해의 03-24</h3>' + local(html);
+    const { frame, doc, win } = await framed(width, body, theme);
+    await checkDrawn(name, width, theme, body, doc, win);
+    check(doc.querySelectorAll('.poster').length === 10 && !doc.querySelector('.days'), `${name}: its posters, in no card`);
     if (!new URLSearchParams(location.search).has('keep')) frame.remove();
 }
 
@@ -151,7 +147,7 @@ async function list(width, theme, html) {
     const [frontHtml, dayHtml] = await Promise.all(['front.html', 'day.html'].map(text));
     for (const [width, theme] of [[1100, 'light'], [1100, 'dark'], [360, 'light'], [360, 'dark'], [320, 'light']]) {
         await front(width, theme, frontHtml);
-        await list(width, theme, dayHtml);
+        await dayPage(width, theme, dayHtml);
     }
     document.getElementById('result').textContent = withLastLine(out).join('\n');
 })().catch((e) => { document.getElementById('result').textContent = withLastLine([...out, 'FAIL ' + (e.stack || e)]).join('\n'); });

@@ -9,12 +9,15 @@ import logics.wikis.PageNameUrl
 import logics.wikis.interpreters.InterpreterSchema
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
+import models.tables.CalculatedLink
 import models.tables.CalculatedSchemaOrg
-import models.tables.PageMeta
 import models.tables.Site
 
 import java.sql.Connection
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+import scala.util.Try
 
 /**
  * What the wiki has on one month and day, whatever the year: the pages whose date properties fall on
@@ -29,9 +32,9 @@ import java.time.LocalDate
  * question, «which pages have a date on this day» not being «what was written on it» -- and a wiki
  * with a diary, where every day of the year has six of them, said nothing of it.
  *
- * It is drawn in two ways, since the same day. About today, it is a card of three days, the day before
- * and the day after as today is, with a picture for each page (toCard). About one day, it is a list
- * (toList); a day page gets one under its See Also without asking (monthDayOfOtherYears).
+ * Both are posters, since the same day: a page's picture, or what a day page says, and its name under
+ * it. About today it is a card of three days, one under another (toCard); about one day, that day's
+ * posters alone. A day page gets those under its See Also without asking (monthDayOfOtherYears).
  */
 object MacroOnThisDay extends TraitMacro {
   override def isBlock: Boolean = true
@@ -41,6 +44,9 @@ object MacroOnThisDay extends TraitMacro {
    * there, and the class it declares them in.
    */
   case class Entry(date: Option[String], props: Seq[String], page: String, cls: String)
+
+  /** A day page: its name, which is its date, what it says, and the address of its picture. */
+  case class DayPage(date: String, words: String, picture: Option[String])
 
   /**
    * A day a call lists: its month and day, as two-digit strings, and -- when the call is about
@@ -56,14 +62,13 @@ object MacroOnThisDay extends TraitMacro {
       case Some(days) =>
         val language = Language.current
         wikiContext.withConnection { implicit connection =>
-          implicit val site: Site = wikiContext.site
           val entries = entriesOn(days)
+          val names = days.map(d => d -> dayPagesDrawnOn(d)).toMap
+          val (dayPageOf, pictureOf) = read(names.values.flatten.toSeq, entries.values.flatten.map(_.page).toSeq)
+          val posters = days.map(d => toPosters(entries(d), names(d).map(dayPageOf), pictureOf, countedFrom(d), language))
           days match {
-            case Seq(day) => toList(entries(day), dayPages(day), language)
-            case _ =>
-              val pictures = PageMeta.selectImageMap(days.flatMap(entries).map(_.page).distinct)
-                .view.mapValues(PageImageUrl.forReader(_)).filter(_._2.nonEmpty).toMap
-              toCard(days.map(d => toDay(d, entries(d), pictures, if (d.relative.contains(Today)) dayPages(d) else Seq(), language)))
+            case Seq(_) => posters.head
+            case _ => toCard(days.zip(posters).map { case (d, of) => toDay(d, of, language) })
           }
         }
     }
@@ -140,6 +145,65 @@ object MacroOnThisDay extends TraitMacro {
       .toSeq.sorted(Ordering.String.reverse)
 
   /**
+   * Of the days around today, today alone has its day pages, those of the years before its own. A day by
+   * itself has all of them, where the years after the page's own are among them.
+   */
+  private def dayPagesDrawnOn(d: Day)(implicit wikiContext: ContextWikiPage): Seq[String] = d.relative match {
+    case None => dayPages(d)
+    case Some(Today) => dayPages(d).filter(yearOf(_).toInt < dateOf(Today).getYear)
+    case _ => Seq()
+  }
+
+  /**
+   * The year to say how long ago from: that of the day a call about today draws, which is not today's for
+   * the day after December 31st. None for a day by itself, where a reader could not tell whether it was
+   * counted from the page's year or from this one, so the year is said instead.
+   */
+  private def countedFrom(d: Day)(implicit wikiContext: ContextWikiPage): Option[Int] = d.relative.map(dateOf(_).getYear)
+
+  /**
+   * What the day pages are drawn with, and the address of any page's picture. The pages' pictures and
+   * descriptions are in the list of pages the reader may see, which the request already has, so the
+   * database is asked one thing: what the day pages link to.
+   */
+  private def read(dayPages: Seq[String], pages: Seq[String])(implicit wikiContext: ContextWikiPage, connection: Connection): (String => DayPage, String => Option[String]) = {
+    implicit val site: Site = wikiContext.site
+    val links = CalculatedLink.selectWhereSrcIn(dayPages).groupBy(_.src).withDefaultValue(Seq())
+    val wanted = (dayPages ++ pages ++ links.values.flatten.map(_.dst)).toSet
+    val summaries = wikiContext.seqPageByPermission.iterator.filter(p => wanted(p.name)).map(p => p.name -> p).toMap
+    val pictureOf = (page: String) => summaries.get(page).flatMap(_.image).map(PageImageUrl.forReader(_)).filter(_.nonEmpty)
+    (date => toDayPage(date, summaries.get(date).flatMap(_.description).getOrElse(""), links(date), pictureOf), pictureOf)
+  }
+
+  /**
+   * A day page and its picture: its own, when something is attached to it, and otherwise that of the
+   * first page it speaks of that has one -- the film seen that day. The links are stored in no order, so
+   * the words say which is first.
+   */
+  def toDayPage(date: String, description: String, links: Seq[CalculatedLink], pictureOf: String => Option[String]): DayPage = {
+    val words = wordsOf(date, description)
+    val linked = links.sortBy { link =>
+      val at = words.indexOf(link.alias.toOption.getOrElse(link.dst))
+      (at < 0, at, link.dst)
+    }.iterator.flatMap(link => pictureOf(link.dst)).nextOption()
+    DayPage(date, words, pictureOf(date).orElse(linked))
+  }
+
+  /**
+   * A day page's description without what every one of them begins with, its own date and weekday
+   * (MacroDayHeader): the year is under the picture, and the day is over it. The weekday is in the
+   * language of whoever had the description made.
+   */
+  private def wordsOf(date: String, description: String): String =
+    if (!description.startsWith(date)) description
+    else {
+      val said = description.drop(date.length).trim
+      val weekdays = Try(LocalDate.parse(date)).toOption.toSeq
+        .flatMap(d => Seq(Locale.KOREAN, Locale.ENGLISH).map(d.getDayOfWeek.getDisplayName(TextStyle.SHORT, _)))
+      weekdays.find(w => said == w || said.startsWith(s"$w ")).map(w => said.drop(w.length).trim).getOrElse(said)
+    }
+
+  /**
    * Dated entries newest first, then the undated ones; within one date, by page name.
    *
    * Newest first since 2026-11-21, at the owner's word -- it was oldest first, so the list began
@@ -196,43 +260,25 @@ object MacroOnThisDay extends TraitMacro {
   private val propText: Map[String, Text] = propWords.toMap
   private val propOrder: Map[String, Int] = propWords.map(_._1).zipWithIndex.toMap
 
-  // The day pages of the years before this one, under today; and on a list, where the years after the
-  // page's own are among them.
-  private val pastRecords = Text("지난 기록", "Past days")
-  private val dayPagesLabel = Text("날짜 문서", "Day pages")
-
   /** The days around today that have something on them, or nothing when none has. */
   def toCard(days: Seq[String]): String =
     if (days.forall(_.isEmpty)) "" else days.mkString("""<div class="days">""", "", "</div>")
 
   /**
-   * One of the days around today: a picture for each page on it, and under them the day pages of the
-   * years past. A day that has only day pages is only their line, and one with neither is not drawn.
+   * One of the days around today, or nothing when nothing is on it.
    *
-   * On the morning of 2026-12-27 the day before and the day after were a line each, of names and years.
-   * The owner had chosen that from a drawing, and then missed the rest: what the day is to a page, and
-   * how long ago, were to be had only by going to it.
+   * For some hours of 2026-12-27 the day before and the day after were a line each, of names and years,
+   * and for some more today's day pages were a line of years. The owner had chosen both from a drawing,
+   * and then missed what they left out: it was to be had only by going to each.
    */
-  def toDay(d: Day, entries: Seq[Entry], pictures: Map[String, String], dayPages: Seq[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
-    // The year of that day, which is not today's for the day before January 1st.
-    val year = d.relative.map(dateOf(_)).getOrElse(wikiContext.localDateNow).getYear
-    val past = dayPages.filter(yearOf(_).toInt < year)
-    if (entries.isEmpty && past.isEmpty) ""
-    else {
-      val posters = if (entries.isEmpty) "" else entries.map(e => toPoster(e, pictures.get(e.page), year, language)).mkString("""<div class="posters">""", "", "</div>")
-      val cls = if (d.relative.contains(Today)) "day today" else "day"
-      s"""<div class="$cls">${toCaption(d, language)}$posters${toYears(past, pastRecords, language)}</div>"""
-    }
-  }
+  def toDay(d: Day, posters: String, language: Language)(implicit wikiContext: ContextWikiPage): String =
+    if (posters.isEmpty) ""
+    else s"""<div class="${if (d.relative.contains(Today)) "day today" else "day"}">${toCaption(d, language)}$posters</div>"""
 
-  /** One day by itself: its day pages, and a row for each page on it. Nothing when it has neither. */
-  def toList(entries: Seq[Entry], dayPages: Seq[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
-    val rows =
-      if (entries.isEmpty) ""
-      else entries
-        .map(e => s"""<li><span class="year">${e.date.map(toYear).getOrElse("")}</span> <span class="title">${toTitle(e)} <span class="what">${toWords(e, language)}</span></span></li>""")
-        .mkString("<ul>", "", "</ul>")
-    toYears(dayPages, dayPagesLabel, language) + rows
+  /** What is on a day: the pages that have it as a date, and then its day pages. */
+  def toPosters(entries: Seq[Entry], dayPages: Seq[DayPage], pictureOf: String => Option[String], countedFrom: Option[Int], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val posters = entries.map(e => toPoster(e, pictureOf(e.page), countedFrom, language)) ++ dayPages.map(toPoster(_, countedFrom, language))
+    if (posters.isEmpty) "" else posters.mkString("""<div class="posters">""", "", "</div>")
   }
 
   /**
@@ -244,30 +290,50 @@ object MacroOnThisDay extends TraitMacro {
     s"""<span class="when">$said${AhaMarkLink(s"--${d.monthDay}", d.monthDay, noFollow = true).toHtmlString()}</span>"""
   }
 
-  private def toYears(dayPages: Seq[String], label: Text, language: Language)(implicit wikiContext: ContextWikiPage): String =
-    if (dayPages.isEmpty) ""
-    else dayPages.map(toYear).mkString(s"""<div class="dayPages"><span class="label">${label(language)}</span> """, " ", "</div>")
+  /** When a date was, going to its day page: how long before the year it is counted from, or its year when there is none. */
+  private def toWhen(date: String, countedFrom: Option[Int], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val year = yearOf(date)
+    toDatePage(date, countedFrom.map(saidAgo(year.toInt, _, language)).getOrElse(year))
+  }
 
-  // A year that goes to its day page. Day pages are as many as there are days, so this link, like
-  // every one here, asks a crawler not to follow it.
-  private def toYear(date: String)(implicit wikiContext: ContextWikiPage): String =
-    AhaMarkLink(date, yearOf(date), noFollow = true).toHtmlString()
+  // Day pages are as many as there are days, so a link to one, like every link here, asks a crawler not to follow it.
+  private def toDatePage(date: String, text: String)(implicit wikiContext: ContextWikiPage): String =
+    AhaMarkLink(date, text, noFollow = true).toHtmlString()
 
   /**
-   * A page's picture (PageMeta.image), its name, and what the day is to it and how long ago, counted
-   * from the day it is drawn under. The
-   * picture is another way to the page the name links to, so it is kept out of the way of a keyboard
-   * and a screen reader.
+   * A page's picture, its name, and what the day is to it and when that was.
    *
    * The stylesheet draws the mark of the page's class where the picture goes -- the mark is a link's
    * `::before`, by its class, as on every link to a class -- so it is there for a page that names no
    * picture, and for one whose picture does not come: that one takes itself out.
    */
-  def toPoster(e: Entry, picture: Option[String], thisYear: Int, language: Language)(implicit wikiContext: ContextWikiPage): String = {
+  def toPoster(e: Entry, picture: Option[String], countedFrom: Option[Int], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val when = e.date.map(date => s"&nbsp;· ${toWhen(date, countedFrom, language)}").getOrElse("")
+    s"""<div class="poster">${toPicture(e.page, s"picture ${AhaMarkLink.classMark(e.cls)}", picture)}""" +
+      s"""<div class="name">${AhaMarkLink(e.page, noFollow = true).toHtmlString()}</div><div class="what">${toWords(e, language)}$when</div></div>"""
+  }
+
+  /**
+   * A day page's: its year, how long ago that was, and what it says -- where the picture goes, when it
+   * has none, and under the rest when it has. Few have one: 15 of 59 of the owner's wiki, counted on
+   * 2026-12-27, the rest speaking only of pages that have no picture.
+   */
+  def toPoster(page: DayPage, countedFrom: Option[Int], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val words = page.words.escapeHtml()
+    val when = countedFrom.map(_ => s"""<div class="what">${toWhen(page.date, countedFrom, language)}</div>""").getOrElse("")
+    val name = s"""<div class="name">${toDatePage(page.date, yearOf(page.date))}</div>$when"""
+    if (page.picture.isEmpty && words.nonEmpty)
+      s"""<div class="poster dayPage"><a class="picture" href="/w/${PageNameUrl.encode(page.date)}" rel="nofollow" tabindex="-1"><span class="words">$words</span></a>$name</div>"""
+    else {
+      val under = if (words.isEmpty) "" else s"""<div class="words">$words</div>"""
+      s"""<div class="poster dayPage">${toPicture(page.date, "picture", page.picture)}$name$under</div>"""
+    }
+  }
+
+  // Another way to the page its name links to, so it is kept out of the way of a keyboard and a screen reader.
+  private def toPicture(page: String, cls: String, picture: Option[String]): String = {
     val img = picture.map(src => s"""<img src="${src.escapeHtmlAttribute()}" alt="" loading="lazy" onerror="this.remove()"/>""").getOrElse("")
-    val ago = e.date.map(date => s"""&nbsp;· ${AhaMarkLink(date, saidAgo(yearOf(date).toInt, thisYear, language), noFollow = true).toHtmlString()}""").getOrElse("")
-    s"""<div class="poster"><a class="picture ${AhaMarkLink.classMark(e.cls)}" href="/w/${PageNameUrl.encode(e.page)}" rel="nofollow" tabindex="-1" aria-hidden="true">$img</a>""" +
-      s"""<div class="name">${toName(e)}</div><div class="what">${toWords(e, language)}$ago</div></div>"""
+    s"""<a class="$cls" href="/w/${PageNameUrl.encode(page)}" rel="nofollow" tabindex="-1" aria-hidden="true">$img</a>"""
   }
 
   /** `9년 전`; a date in this year is `올해`, and one still to come `2년 뒤`. */
@@ -280,18 +346,6 @@ object MacroOnThisDay extends TraitMacro {
       else Text(s"${years}년 뒤", s"in $inEnglish")
     text(language)
   }
-
-  // The mark goes to the class's page, as it does wherever a class is linked, and says its name when
-  // pointed at. The space after it does not break, so no line ends between a mark and its name.
-  private def toTitle(e: Entry)(implicit wikiContext: ContextWikiPage): String = {
-    val mark =
-      if (logics.CalculatedSchemaOrg.mapClass.contains(e.cls))
-        s"""<a class="schema ${AhaMarkLink.classMark(e.cls)}" href="/w/${PageNameUrl.encode(logics.CalculatedSchemaOrg.withNameSpace(e.cls))}" title="${e.cls}" aria-label="${e.cls}" rel="nofollow"></a>&nbsp;"""
-      else ""
-    mark + toName(e)
-  }
-
-  private def toName(e: Entry)(implicit wikiContext: ContextWikiPage): String = AhaMarkLink(e.page, noFollow = true).toHtmlString()
 
   /**
    * What the day is to the page, `시작·공개`, with a place for a line to end after each dot, since a

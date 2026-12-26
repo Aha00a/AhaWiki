@@ -912,8 +912,9 @@
 
 			// The words around a page's name are grey, the links among them too: the page is what the
 			// line is about. Underlined as a link is, more faintly.
-			.when, .what, .year, .label {
+			.when, .what {
 				color: var(--color-muted);
+				font-variant-numeric: tabular-nums;
 				a {
 					color: var(--color-muted-strong);
 					text-decoration-color: var(--color-border);
@@ -933,65 +934,31 @@
 					white-space: nowrap;
 				}
 			}
-			.when, .year, .dayPages {
-				font-variant-numeric: tabular-nums;
-			}
-			// A class's mark, in the line rather than a box of its own: a browser may end a line at the
-			// edge of an inline-block whatever stands beside it, and the space after the mark is one
-			// that does not break. In the line, it would be underlined as a word is.
-			a.schema {
-				text-decoration: none;
-				&::before {
-					display: inline;
-					margin: 0;
-				}
-			}
 
-			// The day pages of the day, a year each.
-			.dayPages {
-				font-size: 0.9em;
-				line-height: 1.7;
-				.label {
-					margin-right: 0.4em;
-				}
-				a {
-					margin-right: 0.35em;
-				}
-			}
-
-			// The days around today, a card. They are beside each other where there is room and under each
-			// other where there is not: half the days of a year have two pages or fewer, and three such days
-			// one under another would be a tall card with nothing at its right.
+			// The days around today, a card. One under another however wide the page is, at the owner's word:
+			// for some hours of 2026-12-27 they were beside each other where there was room.
 			// No `clear`: the front page has a Schema box floated right, and clearing it pushed this below
 			// the box and left a gap under the heading. The card is overflow:hidden, so it forms its own
 			// block context and sits beside a float, narrower, instead.
 			.days {
 				display: flex;
-				flex-wrap: wrap;
-				gap: 16px 22px;
+				flex-direction: column;
+				gap: 16px;
 				padding: 11px 9px;
 				border: 1px solid var(--color-border-subtle);
 				border-radius: 8px;
 				background: var(--color-surface-panel-frosted);
 				overflow: hidden;
 			}
-			// The line at a day's left says where it begins, whichever way the days lie, and which is today.
+			// The line at a day's left says where it begins, and which is today.
 			.day {
-				box-sizing: border-box;
-				max-width: 100%;
 				padding-left: 9px;
 				border-left: 3px solid var(--color-border-subtle);
 				&.today {
 					border-left-color: var(--color-link);
 				}
-
-				.dayPages {
-					margin-top: 3px;
-				}
-				.posters + .dayPages {
-					margin-top: 8px;
-					padding-top: 7px;
-					border-top: 1px solid var(--color-border-subtle);
+				.posters {
+					margin-top: 7px;
 				}
 			}
 			// All of one width, so that a day is as wide as its pages are many; on a phone narrower, for
@@ -1001,7 +968,6 @@
 				display: flex;
 				flex-wrap: wrap;
 				gap: 12px 10px;
-				margin-top: 7px;
 			}
 			.poster {
 				width: 92px;
@@ -1028,10 +994,10 @@
 				border: 1px solid var(--color-border-subtle);
 				border-radius: 6px;
 				overflow: hidden;
-				font-size: 34px;
 				text-decoration: none;
 				&::before {
 					margin: 0;
+					font-size: 34px;
 				}
 				img {
 					position: absolute;
@@ -1046,35 +1012,30 @@
 				}
 			}
 
-			// One day by itself: a row for each page on it, its year first. A date written without a year
-			// has an empty .year, which gets a dash so the column still reads as one. The rows share the
-			// column: the list is the grid and each row a subgrid of it, so it is as wide as a year in
-			// whatever typeface there is. A browser without subgrid keeps a fixed one.
-			ul {
-				list-style: none;
-				margin: 0;
-				padding: 0;
-				display: grid;
-				grid-template-columns: max-content 1fr;
-				column-gap: 12px;
-				li {
-					grid-column: 1 / -1;
-					display: grid;
-					grid-template-columns: 2.8em 1fr;
-					grid-template-columns: subgrid;
-					column-gap: 12px;
-					align-items: baseline;
-					padding: 3px 0;
-				}
-				.year {
-					.tabularFigures();
-					&:empty::before {
-						content: '\2014';
-					}
-				}
+			// What a day page says: where the picture goes when it has none, in as many whole lines as there is
+			// room for, and under the rest when it has one. A link's preview has all of it.
+			.words {
+				display: -webkit-box;
+				-webkit-box-orient: vertical;
+				-webkit-line-clamp: 4;
+				overflow: hidden;
+				color: var(--color-muted);
+				font-size: 0.77em;
+				line-height: 1.3;
 			}
-			.dayPages + ul {
-				margin-top: 4px;
+			a.picture .words {
+				-webkit-line-clamp: 8;
+				@media (max-width: 768px) {
+					-webkit-line-clamp: 7;
+				}
+				align-self: flex-start;
+				width: 100%;
+				margin: 5px 6px;
+				color: var(--color-text);
+			}
+			// Nothing written and no picture, or one that did not come.
+			.dayPage a.picture:empty::before {
+				content: '📅';
 			}
 		}
 

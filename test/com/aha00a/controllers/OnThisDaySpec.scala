@@ -11,6 +11,7 @@ import logics.wikis.interpreters.Interpreters
 import models.ContextWikiPage
 import models.RequestWrapper
 import models.WikiActors
+import models.tables.CalculatedLink
 import models.tables.CalculatedSchemaOrg
 import models.tables.Site
 import org.jsoup.Jsoup
@@ -66,7 +67,18 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     ("A Film Whose Name Is Longer Than a Phone Is Wide", "Movie", Seq("datePublished" -> "2016-03-23"), None),
     ("Tomorrow's Temperature", "Book", Seq("dateCreated" -> "2019-03-25"), None),
   )
-  private val dayPages = Seq("2027-03-24", "2026-03-24", "2022-03-24", "2021-03-24", "2020-03-24", "2019-03-24", "2019-03-23", "2018-09-09", "2019-07-07")
+  // Day page, its description as PageMeta has it, what it links to.
+  private val dayPages: Seq[(String, Option[String], Seq[(String, String)])] = Seq(
+    ("2027-03-24", Some("2027-03-24 수 아직 오지 않은 날."), Seq()),
+    ("2026-03-24", Some("2026-03-24 Tue Rain."), Seq()),
+    ("2022-03-24", Some("2022-03-24 목 비가 오다. 우산을 두고 나와서 길 건너 가게에서 하나 샀다. 저녁에는 국수를 먹고, 어느 책을 다 읽었다. 다음 권은 아직 도서관에 없다. 내일은 일찍 일어나서 강가를 걸어 볼까 한다. 오래 걸은 지가 언제인지 모르겠다."), Seq()),
+    ("2021-03-24", Some("2021-03-24 수 집에서 쉬다. 어느 영화 보다. 저녁에는 비가 그쳐서 강가까지 걸어갔다 왔다. 오는 길에 빵을 샀다."), Seq("Some System" -> "", "Hidden Film" -> "집", "어느 영화" -> "", "Somebody" -> "강가")),
+    ("2020-03-24", Some("2020-03-24 화 숨긴 글."), Seq()),
+    ("2019-03-24", None, Seq()),
+    ("2019-03-23", Some("2019-03-23 토 어제의 글."), Seq()),
+    ("2018-09-09", Some("2018-09-09 일 걷다."), Seq()),
+    ("2019-07-07", Some("2019-07-07 일 걷다."), Seq()),
+  )
 
   override def beforeAll(): Unit = {
     super.beforeAll()
@@ -82,12 +94,13 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       ).foreach(sql => SQL(sql).execute())
       // Calculated just now, as far as a view can tell, so that no view calculates them again and
       // replaces the rows below with what their text gives.
-      (pages.map { case (name, _, _, image) => name -> image } ++ dayPages.map(_ -> None)).foreach { case (name, image) =>
+      (pages.map { case (name, _, _, image) => (name, image, None) } ++ dayPages.map { case (name, description, _) => (name, None, description) }).foreach { case (name, image, description) =>
         SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (98, {name}, 1, NOW(), 98, '127.0.0.1', '', 'words')")
           .on("name" -> name).execute()
-        SQL("INSERT INTO PageMeta (site, name, revision, dateUpdated, image) VALUES (98, {name}, 1, NOW(), {image})")
-          .on("name" -> name, "image" -> image).execute()
+        SQL("INSERT INTO PageMeta (site, name, revision, dateUpdated, image, description) VALUES (98, {name}, 1, NOW(), {image}, {description})")
+          .on("name" -> name, "image" -> image, "description" -> description).execute()
       }
+      CalculatedLink.insert(for ((page, _, links) <- dayPages; (to, alias) <- links) yield CalculatedLink(page, to, alias))
       for ((page, cls, dates, _) <- pages; (prop, value) <- dates)
         SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (98, {page}, {cls}, {prop}, {value})")
           .on("page" -> page, "cls" -> cls, "prop" -> prop, "value" -> value).execute()
@@ -136,19 +149,34 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     "have a picture, a name and what the day is to it for each page on today, the latest first" in {
       val today = onThisDay(front(day)).select(".today").first()
       texts(today, ".when") mustBe Seq("오늘 03-24")
-      texts(today, ".poster .name") mustBe Seq("The Long Serial of Many Words: Season Two", "Same Day Film", "어느 영화", "Picture Gone", "Some System", "하루에 나온 소설", "Somebody")
-      texts(today, ".poster .what").map(_.replace('\u00a0', ' ')) mustBe
+      texts(today, ".poster:not(.dayPage) .name") mustBe Seq("The Long Serial of Many Words: Season Two", "Same Day Film", "어느 영화", "Picture Gone", "Some System", "하루에 나온 소설", "Somebody")
+      texts(today, ".poster:not(.dayPage) .what").map(_.replace('\u00a0', ' ')) mustBe
         Seq("시작 · 올해", "공개 · 7년 전", "공개 · 9년 전", "공개 · 15년 전", "공개 · 25년 전", "시작·공개·끝 · 29년 전", "출생")
-      today.select(".poster .picture img").eachAttr("src").asScala.toSeq mustBe
+      today.select(".poster:not(.dayPage) .picture img").eachAttr("src").asScala.toSeq mustBe
         Seq("poster.png", "poster.png", "poster.png", "gone.png", "logo.svg").map("https://pictures.test/" + _)
-      today.select(".poster .picture").last().className mustBe "picture schema-link schema-person"
+      today.select(".poster:not(.dayPage) .picture").last().className mustBe "picture schema-link schema-person"
     }
 
-    "have the day pages of the years before this one" in {
-      texts(onThisDay(front(day)), ".today .dayPages") mustBe Seq("지난 기록 2022 2021 2019")
+    "have after them a poster for each day page of the years before this one: what it says, without its own date" in {
+      val drawn = onThisDay(front(day))
+      val posters = drawn.select(".poster.dayPage")
+      drawn.select(".today .posters > .dayPage").size mustBe 3
+      drawn.select(".today .posters > :nth-child(-n+7).dayPage").size mustBe 0
+      posters.asScala.map(p => texts(p, ".name, .what")).toSeq mustBe Seq(Seq("2022", "4년 전"), Seq("2021", "5년 전"), Seq("2019", "7년 전"))
+      posters.first().select("a.picture > .words").text must startWith("비가 오다. 우산을")
+      // Nothing written: the stylesheet draws a mark in an empty place.
+      posters.last().select(".words").size mustBe 0
+      posters.last().select(".picture").first().childNodeSize mustBe 0
     }
 
-    "have the day before and the day after beside it, with all that today has of a page" in {
+    "give a day page the picture of the first page it speaks of that has one and the reader may read, and its words under it" in {
+      val poster = onThisDay(front(day)).select(".poster.dayPage").get(1)
+      poster.select(".picture img").eachAttr("src").asScala.toSeq mustBe Seq("https://pictures.test/poster.png")
+      poster.select(".picture .words").size mustBe 0
+      texts(poster, ".words") mustBe Seq("집에서 쉬다. 어느 영화 보다. 저녁에는 비가 그쳐서 강가까지 걸어갔다 왔다. 오는 길에 빵을 샀다.")
+    }
+
+    "have the day before over it and the day after under it, with all that today has of a page" in {
       val days = onThisDay(front(day)).select(".days > .day")
       days.eachAttr("class").asScala.toSeq mustBe Seq("day", "day today", "day")
       Seq(days.first(), days.last()).map(_.text.replace('\u00a0', ' ')) mustBe Seq(
@@ -162,19 +190,19 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       val drawn = onThisDay(front(day, "en"))
       texts(drawn, ".when") mustBe Seq("yesterday 03-23", "today 03-24", "tomorrow 03-25")
       texts(drawn, ".today .poster .what").map(_.replace('\u00a0', ' ')).take(2) mustBe Seq("began · this year", "published · 7 years ago")
-      texts(drawn, ".today .dayPages .label") mustBe Seq("Past days")
+      texts(drawn, ".dayPage .what") mustBe Seq("4 years ago", "5 years ago", "7 years ago")
     }
 
     "say nothing of a page the reader may not read" in {
       val html = front(day)
       html must not include "Hidden Film"
       html must not include "2020-03-24"
+      html must not include "숨긴 글"
     }
 
     "be the day pages alone on a day that has nothing else, and nothing on one that has neither" in {
       val drawn = onThisDay(front(LocalDate.of(2026, 9, 9)))
-      drawn.text mustBe "오늘 09-09 지난 기록 2018"
-      drawn.select(".posters").size mustBe 0
+      drawn.text mustBe "오늘 09-09 걷다. 2018 8년 전"
       onThisDay(front(LocalDate.of(2026, 1, 5))).text mustBe ""
     }
   }
@@ -191,9 +219,12 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     "leave out its own year: the page itself, and what the Schema list beside it has" in {
       val page = view("2019-03-24")
       val drawn = page.select(".Macro.OnThisDay").first()
-      texts(drawn, ".dayPages") mustBe Seq("날짜 문서 2027 2026 2022 2021")
-      texts(drawn, "li .year") mustBe Seq("2026", "2017", "2011", "2001", "1997", "")
-      texts(drawn, "li .title").map(_.replace('\u00a0', ' ').trim).last mustBe "Somebody 출생"
+      drawn.select(".days, .when").size mustBe 0
+      texts(drawn, ".poster .name") mustBe
+        Seq("The Long Serial of Many Words: Season Two", "어느 영화", "Picture Gone", "Some System", "하루에 나온 소설", "Somebody", "2027", "2026", "2022", "2021")
+      texts(drawn, ".poster .what").map(_.replace('\u00a0', ' ')) mustBe
+        Seq("시작 · 2026", "공개 · 2017", "공개 · 2011", "공개 · 2001", "시작·공개·끝 · 1997", "출생")
+      drawn.select(".dayPage").get(1).select(".words").text mustBe "Rain."
       drawn.text must not include "Same Day Film"
       page.text must include("datePublished of Same Day Film")
       page.html must not include "Hidden Film"
@@ -206,12 +237,12 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
 
     "have it when only other pages have the day, and no graph of pages it is not joined to" in {
       val page = view("2019-03-23")
-      texts(page, ".Macro.OnThisDay li .year") mustBe Seq("2018", "2016")
+      texts(page, ".Macro.OnThisDay .what a:last-child") mustBe Seq("2018", "2016")
       page.select("#Adjacent-Pages-Generated").size mustBe 0
     }
 
     "have it before anyone has written the page" in {
-      texts(view("2023-03-24"), ".Macro.OnThisDay .dayPages") mustBe Seq("날짜 문서 2027 2026 2022 2021 2019")
+      texts(view("2023-03-24"), ".Macro.OnThisDay .dayPage .name") mustBe Seq("2027", "2026", "2022", "2021", "2019")
     }
 
     "have none when no other year has anything on it" in {
@@ -231,11 +262,11 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     }
   }
 
-  "the list of one day" should {
+  "one day's posters" should {
     "have every year, on the page of the day" in {
       val drawn = view("--03-24").select(".Macro.OnThisDay").first()
-      texts(drawn, ".dayPages") mustBe Seq("날짜 문서 2027 2026 2022 2021 2019")
-      texts(drawn, "li .year") mustBe Seq("2026", "2019", "2017", "2011", "2001", "1997", "")
+      texts(drawn, ".dayPage .name") mustBe Seq("2027", "2026", "2022", "2021", "2019")
+      texts(drawn, ".what a:last-child") mustBe Seq("2026", "2019", "2017", "2011", "2001", "1997", "출생")
     }
   }
 
