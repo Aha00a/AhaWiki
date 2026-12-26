@@ -19,6 +19,7 @@ case class UserNicknameChangeRequest(
   dateReviewed: Option[LocalDateTime],
 ) {
   def isPending: Boolean = status == UserNicknameChangeRequest.Status.Pending.toString
+  def isApproved: Boolean = status == UserNicknameChangeRequest.Status.Approved.toString
 }
 
 object UserNicknameChangeRequest {

@@ -2,12 +2,14 @@ package com.aha00a.controllers
 
 import anorm.SQL
 import anorm.SqlParser.scalar
+import com.aha00a.tests.TelegramRecorder
 import com.aha00a.tests.TestApplication
 import com.aha00a.tests.TestSchema
 import logics.AdminLogic
 import logics.OAuthHandoff
 import logics.SessionLogic
 import logics.SiteRequestLogic
+import logics.TelegramLogic
 import models.tables.SiteRequest
 import org.scalatest.BeforeAndAfterAll
 import org.scalatestplus.play.PlaySpec
@@ -36,10 +38,13 @@ class ApiSiteRequestSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
   private val aliceSeq = 10L
   private val bobSeq = 20L
 
+  private val telegram = new TelegramRecorder
+
   override def fakeApplication(): Application = {
     GuiceApplicationBuilder()
       .configure(TestApplication.baseConfiguration(dbName) ++ Map("AhaWiki.siteRequest.parentDomain" -> parent))
       .overrides(bind[SyncCacheApi].toInstance(new TestApplication.TestSyncCacheApi))
+      .overrides(bind[TelegramLogic].toInstance(telegram))
       .build()
   }
 
@@ -104,6 +109,10 @@ class ApiSiteRequestSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
       status(ask(aliceSeq, "alicewiki", "alices")) mustBe SEE_OTHER
       requestOf("alices").isPending mustBe true
       count("SELECT COUNT(*) FROM Site WHERE abbr = 'alices'") mustBe 0
+      telegram.take() mustBe Seq(telegram.Notice(
+        s"🏠 <b>My wiki</b> (alices.$parent) requested by alicewiki\nnotes\nhttps://$parent/Admin/SiteRequests",
+        None,
+      ))
     }
 
     "be one at a time, and hold its address against others" in {
@@ -111,6 +120,7 @@ class ApiSiteRequestSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
       await(ask(bobSeq, "bobwiki", "alices"))
       count("SELECT COUNT(*) FROM SiteRequest WHERE subdomain = 'another'") mustBe 0
       count(s"SELECT COUNT(*) FROM SiteRequest WHERE `user` = $bobSeq") mustBe 0
+      telegram.take() mustBe empty
     }
   }
 
@@ -132,6 +142,8 @@ class ApiSiteRequestSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
       count(s"SELECT COUNT(*) FROM SiteAdmin WHERE site = $site AND `user` = $aliceSeq") mustBe 1
       count(s"SELECT action FROM Permission WHERE site = $site AND actor = 'alice@example.com'") mustBe 255
       count(s"SELECT action FROM Permission WHERE site = $site AND actorType = 'All'") mustBe 1
+
+      telegram.take() mustBe Seq(telegram.Notice(s"✅🏠 <b>My wiki</b> (alices.$parent) approved", None))
 
       // Reachable at once, through the domain cache the approval dropped.
       status(route(app, FakeRequest(GET, "/w/FrontPage").withHeaders(HOST -> s"alices.$parent")).get) mustBe OK
@@ -180,6 +192,7 @@ class ApiSiteRequestSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
       val seq = requestOf("alices").seq
       status(route(app, admin(POST, s"/api/Admin/SiteRequests/$seq/approve").withCSRFToken).get) mustBe BAD_REQUEST
       count("SELECT COUNT(*) FROM Site WHERE abbr = 'alices'") mustBe 1
+      telegram.take() mustBe empty
     }
 
     "open nothing to the public on a private site" in {
@@ -195,7 +208,9 @@ class ApiSiteRequestSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
 
       await(ask(bobSeq, "bobwiki", "bobs"))
       val seq = requestOf("bobs").seq
+      telegram.take()
       status(route(app, admin(POST, s"/api/Admin/SiteRequests/$seq/reject").withFormUrlEncodedBody("rejectReason" -> "no").withCSRFToken).get) mustBe OK
+      telegram.take() mustBe Seq(telegram.Notice(s"❌🏠 <b>My wiki</b> (bobs.$parent) rejected\nno", None))
       requestOf("bobs").rejectReason mustBe Some("no")
       requestOf("bobs").site mustBe None
     }

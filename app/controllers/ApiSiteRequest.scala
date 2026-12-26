@@ -126,7 +126,9 @@ class ApiSiteRequest @Inject()(
     result match {
       case Left(SiteRequestLogic.SiteRequestError.NotFound) => JsonError(NotFound, "Request not found.")
       case Left(error) => JsonError(BadRequest, error.message)
-      case Right(row) => database.withConnection(implicit connection => Ok(requestJson(row, User.selectBySeq(row.user))))
+      case Right(row) =>
+        telegramLogic.notifySiteReviewed(row.name, SiteRequestLogic.domainOf(row.subdomain, parentDomain), row.isApproved, row.rejectReason)
+        database.withConnection(implicit connection => Ok(requestJson(row, User.selectBySeq(row.user))))
     }
   }
 }

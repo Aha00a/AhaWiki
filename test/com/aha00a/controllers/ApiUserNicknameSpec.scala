@@ -1,10 +1,13 @@
 package com.aha00a.controllers
 
 import anorm.SQL
+import anorm.SqlParser.scalar
+import com.aha00a.tests.TelegramRecorder
 import com.aha00a.tests.TestApplication
 import com.aha00a.tests.TestSchema
 import logics.AdminLogic
 import logics.SessionLogic
+import logics.TelegramLogic
 import models.tables.User
 import models.tables.UserNicknameHistory
 import org.scalatest.BeforeAndAfterAll
@@ -32,10 +35,13 @@ class ApiUserNicknameSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeA
   private val aliceSeq = 10L
   private val bobSeq = 20L
 
+  private val telegram = new TelegramRecorder
+
   override def fakeApplication(): Application = {
     GuiceApplicationBuilder()
       .configure(TestApplication.baseConfiguration(dbName))
       .overrides(bind[SyncCacheApi].toInstance(new TestApplication.TestSyncCacheApi))
+      .overrides(bind[TelegramLogic].toInstance(telegram))
       .build()
   }
 
@@ -77,6 +83,7 @@ class ApiUserNicknameSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeA
     SQL("DELETE FROM UserNicknameHistory").executeUpdate()
     SQL(s"UPDATE `User` SET nickname = 'alicewiki' WHERE seq = $aliceSeq").executeUpdate()
     SQL(s"UPDATE `User` SET nickname = 'bobwiki' WHERE seq = $bobSeq").executeUpdate()
+    telegram.take()
   }
 
   private def newPendingRequest(): Long = {
@@ -256,6 +263,65 @@ class ApiUserNicknameSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeA
     "answer 404 for a request that does not exist" in {
       resetState()
       status(route(app, as(AdminLogic.SuperAdminUserSeq, "superadmin")(POST, "/api/Admin/NicknameRequests/99999/approve")).get) mustBe NOT_FOUND
+    }
+  }
+
+  // Until 2026-12-27 nothing told the administrator that somebody had asked: the first request in
+  // production waited six weeks.
+  "the administrator's Telegram" should {
+    def answer(seq: Long, verb: String, fields: (String, String)*): Int =
+      status(route(app, as(AdminLogic.SuperAdminUserSeq, "superadmin")(POST, s"/api/Admin/NicknameRequests/$seq/$verb").withFormUrlEncodedBody(fields: _*)).get)
+
+    "say who asks for which name, and where to answer" in {
+      resetState()
+      // By the name the table has, whatever the cookie remembers.
+      status(requestNickname(aliceSeq, "a-name-from-last-week", "새이름한글")) mustBe OK
+
+      telegram.take() mustBe Seq(telegram.Notice(
+        "👤 <b>alicewiki</b> → <b>새이름한글</b> nickname requested\nhttps://localhost/Admin/NicknameRequests",
+        None,
+      ))
+    }
+
+    "say that it was approved, by the name they had until then, and once" in {
+      resetState()
+      val seq = newPendingRequest()
+      telegram.take()
+
+      answer(seq, "approve") mustBe OK
+      answer(seq, "approve") mustBe BAD_REQUEST
+      telegram.take() mustBe Seq(telegram.Notice("✅👤 <b>alicewiki</b> → <b>새이름한글</b> nickname approved", None))
+    }
+
+    "say that it was rejected, and why" in {
+      resetState()
+      val seq = newPendingRequest()
+      telegram.take()
+
+      answer(seq, "reject", "rejectReason" -> "too close to <admin> & co") mustBe OK
+      telegram.take() mustBe Seq(telegram.Notice(
+        "❌👤 <b>alicewiki</b> → <b>새이름한글</b> nickname rejected\ntoo close to &lt;admin&gt; &amp; co",
+        None,
+      ))
+    }
+
+    "say nothing of a request that was not taken" in {
+      resetState()
+      status(requestNickname(aliceSeq, "alicewiki", "abc")) mustBe BAD_REQUEST
+      status(requestNickname(aliceSeq, "alicewiki", "bobwiki")) mustBe BAD_REQUEST
+      telegram.take() mustBe empty
+    }
+
+    // The pool here holds one connection, so inside the transaction this would wait for itself and fail.
+    "hear of each once it is committed, and not before" in {
+      resetState()
+      var seen = Seq.empty[String]
+      telegram.onSend = () => seen :+= db.withConnection(implicit c => SQL("SELECT status FROM UserNicknameChangeRequest").as(scalar[String].single))
+      try {
+        val seq = newPendingRequest()
+        answer(seq, "approve") mustBe OK
+        seen mustBe Seq("Pending", "Approved")
+      } finally telegram.onSend = () => ()
     }
   }
 }

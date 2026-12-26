@@ -1,16 +1,21 @@
 package controllers
 
 import io.circe.Json
+import logics.AfterCommit
+import logics.TelegramLogic
 import logics.UserNicknameChangeLogic
 import models.tables.User
 import models.tables.UserNicknameChangeRequest
+import models.tables.UserNicknameHistory
 import play.api.db.Database
 import play.api.mvc._
 
 import javax.inject._
 
 /**
- * Nickname change requests, from both ends: a user asking, and an admin answering.
+ * Nickname change requests, from both ends: a user asking, and an admin answering. The request and
+ * the answer both go to the administrator's Telegram: until 2026-12-27 nothing said that somebody
+ * had asked, and the first request waited six weeks to be seen.
  *
  * Nothing here reads the nickname out of the session. The session's copy is a display
  * snapshot signed into a cookie on some other device a week ago, and this is the one place
@@ -21,6 +26,7 @@ class ApiUserNickname @Inject()(
   implicit val
   controllerComponents: ControllerComponents,
   database: Database,
+  telegramLogic: TelegramLogic,
 ) extends BaseController with JsonResults with AdminAuth {
 
   private def requestJson(row: UserNicknameChangeRequest, user: Option[User] = None): Json = Json.obj(
@@ -51,10 +57,13 @@ class ApiUserNickname @Inject()(
 
   def accountRequestNickname: Action[AnyContent] = Action { implicit request =>
     withLoginUser { sessionUser =>
-      database.withTransaction { implicit connection =>
+      AfterCommit.withTransaction(database) { after => implicit connection =>
         UserNicknameChangeLogic.request(sessionUser.seq, bodyField("nickname").getOrElse("")) match {
           case Left(error) => JsonError(BadRequest, error.message)
-          case Right(row) => Ok(requestJson(row))
+          case Right(row) =>
+            val nickname = User.selectBySeq(row.user).fold("")(_.nickname)
+            after(telegramLogic.notifyNicknameRequested(request.host, nickname, row.requestedNickname))
+            Ok(requestJson(row))
         }
       }
     }
@@ -102,11 +111,16 @@ class ApiUserNickname @Inject()(
   private def answered(
     answer: (Long, Option[String]) => java.sql.Connection => Either[UserNicknameChangeLogic.ReviewError, UserNicknameChangeRequest]
   )(implicit request: Request[AnyContent]): Result = withAdminReview { (adminSeq, reason) =>
-    database.withTransaction { implicit connection =>
+    AfterCommit.withTransaction(database) { after => implicit connection =>
       answer(adminSeq, reason)(connection) match {
         case Left(UserNicknameChangeLogic.ReviewError.NotFound) => JsonError(NotFound, "Request not found.")
         case Left(error) => JsonError(BadRequest, error.message)
-        case Right(row) => Ok(requestJson(row, User.selectBySeq(row.user)))
+        case Right(row) =>
+          val user = User.selectBySeq(row.user)
+          // An approval has renamed them by now. What they were called is in the history it wrote.
+          val nickname = if (row.isApproved) UserNicknameHistory.selectByUser(row.user).headOption.map(_.old) else user.map(_.nickname)
+          after(telegramLogic.notifyNicknameReviewed(nickname.getOrElse(""), row.requestedNickname, row.isApproved, row.rejectReason))
+          Ok(requestJson(row, user))
       }
     }
   }

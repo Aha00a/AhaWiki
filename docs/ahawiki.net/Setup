@@ -3,7 +3,7 @@
 AhaWiki는 같은 앱과 DB가 여러 도메인을 함께 서비스하므로, 앱·DB·conf 파일은 그대로 두고 아래 항목만 추가한다.
 
 == `*.ahawiki.net` 은 승인이면 끝난다
-`something.ahawiki.net` 은 사람이 [https://ahawiki.net/site/request 개설 신청] 하고 관리자가 `/Admin/SiteRequests` 에서 승인하면 열린다. `SiteRequestLogic.approve` 가 `Site`, `SiteDomain`, `SiteAdmin` 과 `Permission` 을 한 번에 만들고 도메인 캐시를 버린다. 신청이 들어오면 텔레그램으로 알린다. 이 아래 체크리스트는 필요 없다.
+`something.ahawiki.net` 은 사람이 [https://ahawiki.net/site/request 개설 신청] 하고 관리자가 `/Admin/SiteRequests` 에서 승인하면 열린다. `SiteRequestLogic.approve` 가 `Site`, `SiteDomain`, `SiteAdmin` 과 `Permission` 을 한 번에 만들고 도메인 캐시를 버린다. 신청이 들어온 것과 승인하거나 거절한 것을 관리자의 텔레그램으로 알린다([Dev Telegram] «신청과 답»). 이 아래 체크리스트는 필요 없다.
 
 '''신청은 위키 안의 신청 버튼 하나로 받는다.''' 이메일이나 이슈로 받으면 다른 곳으로 가는 동안 사람이 빠지고, 신청이 `SiteRequest` 표에 남아야 셀 수 있다. 양식(`Account/siteRequest.scala.html`)은 사이트 이름, 하위 도메인, 공개/비공개, 쓰려는 곳을 묻는다. 이메일은 묻지 않는다 — 로그인한 Google 계정이 새 위키의 관리자가 된다.
 

@@ -1,9 +1,11 @@
 = [Dev] Telegram
 
 == 개요
-페이지 수정·삭제·rename·파일 첨부 등 콘텐츠를 변경하는 액션이 발생하면 지정한 Telegram 채팅방으로 알림을 보내는 기능.
+지정한 Telegram 채팅방으로 두 가지를 알리는 기능.
+ * 페이지 수정·삭제·rename·파일 첨부처럼 콘텐츠를 바꾼 일
+ * 관리자가 답해야 하는 신청(위키 개설, 닉네임 변경)이 들어온 것과, 그 신청이 승인되거나 거절된 것
 
-예외가 셋 있다. minor edit 저장, 본문이 안 바뀐 저장(권한만 바꾼 경우), 그리고 API 키로 하는 `ApiV1` 의 저장·rename·삭제는 알리지 않는다(`Wiki.shouldNotifyTelegramForPageSave`, `WikiNotificationPolicySpec`).
+콘텐츠 알림에는 예외가 셋 있다. minor edit 저장, 본문이 안 바뀐 저장(권한만 바꾼 경우), 그리고 API 키로 하는 `ApiV1` 의 저장·rename·삭제는 알리지 않는다(`Wiki.shouldNotifyTelegramForPageSave`, `WikiNotificationPolicySpec`).
 
 == 설정
 
@@ -46,12 +48,30 @@ DB의 `Config` 테이블에 키 `Telegram.chatId`로 해당 사이트의 Chat ID
 파일 첨부 삭제	🗑️📎	🗑️📎 **PageName** filename.pdf attachment deleted by 닉네임\nURL
 클립보드 이미지 붙여넣기	🖼️	🖼️ **PageName** image pasted by 닉네임\nURL
 Google Spreadsheet 동기화	🔄	🔄 **PageName** spreadsheet synced by 닉네임\nURL
+위키 개설 신청	🏠	🏠 **사이트 이름** (주소) requested by 닉네임\n쓰려는 곳\n관리 화면 URL
+위키 개설 승인	✅🏠	✅🏠 **사이트 이름** (주소) approved
+위키 개설 거절	❌🏠	❌🏠 **사이트 이름** (주소) rejected\n거절 사유
+닉네임 변경 신청	👤	👤 **지금 닉네임** → **신청한 닉네임** nickname requested\n관리 화면 URL
+닉네임 변경 승인	✅👤	✅👤 **옛 닉네임** → **새 닉네임** nickname approved
+닉네임 변경 거절	❌👤	❌👤 **지금 닉네임** → **신청한 닉네임** nickname rejected\n거절 사유
 ]]]
 
  * 페이지명은 HTML bold (`<b>`)로 강조, `parse_mode=HTML` 사용
  * 페이지명·닉네임·파일명 등 동적 값은 HTML 특수문자(`&`, `<`, `>`) 이스케이프 처리
  * 모든 알림은 `disable_notification: true` 로 전송 (무음)
- * 페이지 수정 이벤트의 URL은 해당 리비전의 diff 링크 (`?action=diff&after=리비전번호`, 예 `after=5`), 나머지는 페이지 직접 링크
+ * 페이지 수정 이벤트의 URL은 해당 리비전의 diff 링크 (`?action=diff&after=리비전번호`, 예 `after=5`), 나머지 콘텐츠 알림은 페이지 직접 링크
+
+=== 신청과 답
+위키 개설은 2026-11-01 부터 신청만 알렸고, 닉네임 변경은 아무것도 알리지 않았다. 그래서 2026-11-15 의 닉네임 신청을 소유자가 12월 27일에야 알았다. 그날 소유자가 닉네임의 신청과 승인을 알려 달라고 했다. 거절도, 위키 개설의 승인·거절도 함께 넣었다 — 같은 모양의 화면에서 같은 버튼으로 답하는 두 신청이 하나는 알리고 하나는 알리지 않으면, 알림이 오지 않은 까닭을 매번 따져야 한다.
+
+ * '''전역 채팅방에만 보낸다.''' 답할 수 있는 사람이 전체 관리자뿐이라, 사이트의 채팅방(`Telegram.chatId`)에는 가지 않는다.
+ * '''신청 알림의 주소는 신청이 들어온 사이트의 관리 화면이다'''(`/Admin/NicknameRequests`·`/Admin/SiteRequests`). 그 사이트에 로그인하지 않은 브라우저에서 열면 `Access denied.` 만 보인다.
+ * '''누가 답했는지는 적지 않는다.''' 답할 수 있는 계정이 하나다(`AdminLogic.SuperAdminUserSeq`).
+ * '''철회는 알리지 않는다.''' 답할 것이 없어진 것이라 할 일이 생기지 않는다.
+ * '''신청한 사람에게는 보내지 않는다.''' 신청자는 자기 화면(`/account`, `/site/request`)에서 답을 본다.
+ * 받아들이지 않은 신청(규칙에 맞지 않는 이름 따위)은 알리지 않는다. 신청이 만들어지지 않는다.
+ * 커밋한 뒤에 보낸다. 닉네임 쪽은 `AfterCommit` 에 맡기고, 위키 쪽은 트랜잭션이 끝난 뒤에 부른다.
+ * 승인 알림의 옛 닉네임은 승인이 적은 `UserNicknameHistory` 에서 읽는다. 그때 `User` 에는 이미 새 이름이 있다.
 
 == 구현
  * `app/logics/ApplicationConf.scala` — `AhaWiki.telegram.botToken()` / `chatId()` 설정 읽기
@@ -72,6 +92,8 @@ Google Spreadsheet 동기화	🔄	🔄 **PageName** spreadsheet synced by 닉네
  * `app/controllers/Diary.scala`
   * `TelegramLogic` 주입
   * `write` 핸들러: 신규 페이지면 `notifyPageCreated`, 기존 페이지 append면 `notifyPageEdited` 호출
+ * `app/controllers/ApiSiteRequest.scala` — `notifySiteRequested`·`notifySiteReviewed`
+ * `app/controllers/ApiUserNickname.scala` — `notifyNicknameRequested`·`notifyNicknameReviewed`
  * `app/controllers/ApiAdminSite.scala` (사이트 관리자만, `withSiteAdmin`)
   * `GET /api/Admin/Site/:seq/Telegram` — chatId 조회
   * `PUT /api/Admin/Site/:seq/Telegram` — chatId 저장 (form 필드 `chatId`, `Config.Query.Telegram.saveChatId`)
@@ -89,3 +111,6 @@ Telegram 은 봇이 한 그룹에 1분에 20통쯤만 받고 나머지는 `429 T
  * 큐는 프로세스 메모리에 있다. 재시작하면 아직 못 보낸 알림은 사라진다. 배포 동안 두 인스턴스가 각자 큐를 가지는 것도 그대로 둔다 — 겹치는 시간이 짧다.
  * 알림을 이벤트 종류별로 «파일 N개 첨부» 처럼 요약하는 안은 하지 않았다. 이어 붙이기만으로 한도 안에 들고, 어떤 파일인지가 그대로 남는다.
  * 검사는 `TelegramLogicSpec` — 가짜 전송·가짜 시계로 이어 붙이기, 429 뒤 다시 보내기, 다섯 번 뒤 포기를 본다.
+
+=== 무엇을 보냈는지 보는 시험
+`TelegramRecorder`(`test/com/aha00a/tests/`)를 `TelegramLogic` 자리에 넣으면, 보낼 글을 보내지 않고 모아 둔다. `ApiUserNicknameSpec` 과 `ApiSiteRequestSpec` 이 신청·승인·거절마다 나가는 글을 글자 그대로 견주고, 두 번 누른 승인과 받아들이지 않은 신청에는 아무것도 나가지 않는 것, 커밋한 뒤에 나가는 것을 본다. 콘텐츠 알림의 글은 아직 이렇게 보지 않는다.

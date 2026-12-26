@@ -170,7 +170,8 @@ class TelegramLogic @Inject()(
     )).enqueue(message)
   }
 
-  private def send(message: String, siteChatId: Option[String]): Unit = {
+  // Protected and not private for TelegramRecorder, with which a spec reads what would have been sent.
+  protected def send(message: String, siteChatId: Option[String]): Unit = {
     val globalChatId = applicationConf.AhaWiki.telegram.chatId()
     val chatIds = (Seq(globalChatId) ++ siteChatId).map(_.trim).filter(_.nonEmpty).distinct
     chatIds.foreach(sendTo(_, message))
@@ -178,8 +179,24 @@ class TelegramLogic @Inject()(
 
   // ── 이벤트별 알림 ──────────────────────────────────────────
 
+  // What people ask of the server's administrator -- a wiki of their own, another nickname -- and
+  // what was answered. To the global chat alone: a site's chat is its own administrators', who can
+  // answer neither.
+
+  private def reviewed(icon: String, what: String, approved: Boolean, rejectReason: Option[String]): String =
+    if (approved) s"✅$icon $what approved" else s"❌$icon $what rejected${commentLine(rejectReason.getOrElse(""))}"
+
   def notifySiteRequested(host: String, siteName: String, domain: String, nickname: String, purpose: String): Unit =
     send(s"🏠 ${b(siteName)} ($domain) requested by ${h(nickname)}\n${h(purpose)}\nhttps://$host/Admin/SiteRequests", None)
+
+  def notifySiteReviewed(siteName: String, domain: String, approved: Boolean, rejectReason: Option[String]): Unit =
+    send(reviewed("🏠", s"${b(siteName)} ($domain)", approved, rejectReason), None)
+
+  def notifyNicknameRequested(host: String, nickname: String, requestedNickname: String): Unit =
+    send(s"👤 ${b(nickname)} → ${b(requestedNickname)} nickname requested\nhttps://$host/Admin/NicknameRequests", None)
+
+  def notifyNicknameReviewed(nickname: String, requestedNickname: String, approved: Boolean, rejectReason: Option[String]): Unit =
+    send(reviewed("👤", s"${b(nickname)} → ${b(requestedNickname)} nickname", approved, rejectReason), None)
 
   def notifyPageCreated(host: String, pageName: String, nickname: String, comment: String, siteChatId: Option[String] = None): Unit =
     send(s"🆕 ${b(pageName)} created by ${h(nickname)}${commentLine(comment)}\n${pageUrl(host, pageName)}", siteChatId)

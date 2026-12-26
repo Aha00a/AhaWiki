@@ -22,6 +22,7 @@ case class SiteRequest(
   dateReviewed: Option[LocalDateTime],
 ) {
   def isPending: Boolean = status == SiteRequest.Status.Pending.toString
+  def isApproved: Boolean = status == SiteRequest.Status.Approved.toString
 }
 
 object SiteRequest {
