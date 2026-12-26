@@ -5,30 +5,25 @@ import {useAdminContext} from "../context/AdminContext.jsx";
 import {useDashboardData} from "../hooks/useDashboardData.js";
 import {SiteListCard} from "../../site/siteWidgets.jsx";
 import {DailyStatTable, MultiTrendChart, StatTrendCard} from "../mainWidgets.jsx";
-import {makeFlagCell, makeFlagHeader, makeFlagLegend, makeTable} from "../../component/commonWidgets.jsx";
-import {resolveLandingUrl, resolvePageUrl, resolveRevisionUrl, resolveSiteUrl, resolveSourceUrl} from "../utils.js";
-
-const recentChangeFlagLegend = [
-    {label: "Minor edit", symbol: "✏️"},
-    {label: "Via API", symbol: "🔌"},
-];
+import RecentChangesTable from "../components/RecentChangesTable.jsx";
+import {linkOrText, makeTable} from "../../component/commonWidgets.jsx";
+import {resolveLandingUrl, resolvePageUrl, resolveSiteUrl, resolveSourceUrl, toSiteDomainBySeq} from "../utils.js";
 
 export default function DashboardPage() {
     const {me} = useAdminContext();
     const navigate = useNavigate();
-    const {loading, error, sites, allUsers, dailyStats, recentChanges, topViewedPages, siteActivity, referrals, memoryCacheStats, load, loadSitesOnly, loadMemoryCacheStats} = useDashboardData();
+    const {loading, error, sites, allUsers, dailyStats, recentChanges, topViewedPages, siteActivity, referrals, load, loadSitesOnly} = useDashboardData();
 
     useEffect(() => {
         if (me === null) return;
         if (me?.isAdmin) {
             load();
-            loadMemoryCacheStats();
         } else {
             loadSitesOnly();
         }
-    }, [me, load, loadMemoryCacheStats, loadSitesOnly]);
+    }, [me, load, loadSitesOnly]);
 
-    const siteDomainBySeq = useMemo(() => new Map(sites.map((s) => [s.seq, (s.domains ?? []).find((d) => !!d) ?? ""])), [sites]);
+    const siteDomainBySeq = useMemo(() => toSiteDomainBySeq(sites), [sites]);
 
     if (loading) return null;
 
@@ -95,7 +90,7 @@ export default function DashboardPage() {
                 <Text size="sm" c="dimmed" mb="md">Counts are the last 30 days. First and last edited are over the site's whole history: first edited next to created says whether a new site was written to soon after it was opened.</Text>
                 {makeTable(["Site", "Created", "First Edited", "New Pages", "Page Edits", "Editors", "Last Edited"], siteActivity.sites.map((row) => {
                     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
-                    return [siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.siteSeq})</Anchor> : `${row.siteName} (#${row.siteSeq})`, row.created, row.firstEditedAt ?? "-", row.pagesCreated30d, row.pagesEdited30d, row.editors30d, row.lastEditedAt ?? "-"];
+                    return [linkOrText(siteUrl, `${row.siteName} (#${row.siteSeq})`), row.created, row.firstEditedAt ?? "-", row.pagesCreated30d, row.pagesEdited30d, row.editors30d, row.lastEditedAt ?? "-"];
                 }))}
             </Card>
             <Card withBorder radius="md" padding="lg">
@@ -104,7 +99,7 @@ export default function DashboardPage() {
                 {makeTable(["Site", "From", "To", "Count"], referrals.rows.map((row) => {
                     const siteUrl = resolveSiteUrl({siteSeq: row.site}, siteDomainBySeq);
                     const landingUrl = resolveLandingUrl(siteUrl, row.landing);
-                    return [siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.site})</Anchor> : `${row.siteName} (#${row.site})`, <Anchor href={resolveSourceUrl(row.source)} target="_blank" rel="noopener noreferrer">{row.source}</Anchor>, landingUrl ? <Anchor href={landingUrl} target="_blank">{row.landing}</Anchor> : row.landing, row.count];
+                    return [linkOrText(siteUrl, `${row.siteName} (#${row.site})`), <Anchor href={resolveSourceUrl(row.source)} target="_blank" rel="noopener noreferrer">{row.source}</Anchor>, linkOrText(landingUrl, row.landing), row.count];
                 }))}
             </Card>
             <Card withBorder radius="md" padding="lg">
@@ -112,18 +107,12 @@ export default function DashboardPage() {
                 {makeTable(["Rank", "Site", "Page", "Views", "Last Viewed"], topViewedPages.slice(0, 30).map((row, index) => {
                     const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
                     const pageUrl = resolvePageUrl(siteUrl, row.pageName);
-                    return [index + 1, siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.siteSeq})</Anchor> : `${row.siteName} (#${row.siteSeq})`, pageUrl ? <Anchor href={pageUrl} target="_blank">{row.pageName}</Anchor> : row.pageName, row.viewCount, row.lastViewedAt];
+                    return [index + 1, linkOrText(siteUrl, `${row.siteName} (#${row.siteSeq})`), linkOrText(pageUrl, row.pageName), row.viewCount, row.lastViewedAt];
                 }))}
             </Card>
             <Card withBorder radius="md" padding="lg">
                 <Group justify="space-between" mb="md"><Title order={3}>Recent Changes (All Sites)</Title><Badge color="violet" variant="light">{recentChanges.length}</Badge></Group>
-                {makeFlagLegend(recentChangeFlagLegend)}
-                {makeTable(["When", "Site", "Page", "Revision", "Editor", makeFlagHeader("Minor edit", "✏️"), makeFlagHeader("Via API", "🔌"), "Comment"], recentChanges.map((row) => {
-                    const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
-                    const pageUrl = resolvePageUrl(siteUrl, row.name);
-                    const revisionUrl = resolveRevisionUrl(pageUrl, row.revision);
-                    return [row.dateTime, siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.siteSeq})</Anchor> : `${row.siteName} (#${row.siteSeq})`, pageUrl ? <Anchor href={pageUrl} target="_blank">{row.name}</Anchor> : row.name, revisionUrl ? <Anchor href={revisionUrl} target="_blank">{row.revision}</Anchor> : row.revision, row.nickname ?? "-", makeFlagCell(row.isMinorEdit, "Minor edit", "✏️"), makeFlagCell(row.viaApi, "Via API", "🔌", row.userApiKeyName), row.comment || "-"];
-                }))}
+                <RecentChangesTable changes={recentChanges} siteDomainBySeq={siteDomainBySeq}/>
             </Card>
         </Stack>
     );

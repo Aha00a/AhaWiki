@@ -1,7 +1,7 @@
 import React from "react";
-import {Table, Tooltip} from "@mantine/core";
+import {Anchor, Table, Tooltip} from "@mantine/core";
 
-export function IconChevronUp({size = 14}) {
+function IconChevronUp({size = 14}) {
     return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M18 15l-6-6-6 6"/>
@@ -9,7 +9,7 @@ export function IconChevronUp({size = 14}) {
     );
 }
 
-export function IconSelector({size = 14}) {
+function IconSelector({size = 14}) {
     return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M8 9l4-4 4 4"/>
@@ -17,6 +17,9 @@ export function IconSelector({size = 14}) {
         </svg>
     );
 }
+
+/** The marks of a DataTable's headings: the column its rows are ordered by, and one they could be. */
+export const sortIcons = {sorted: <IconChevronUp size={14}/>, unsorted: <IconSelector size={14}/>};
 
 const flagIconStyle = {
     display: "flex",
@@ -60,6 +63,11 @@ export function makeFlagLegend(items) {
             ))}
         </div>
     );
+}
+
+/** Something of a wiki in a table here: a link that opens beside this screen, or the text alone when there is no address to go to. */
+export function linkOrText(url, text) {
+    return url ? <Anchor href={url} target="_blank">{text}</Anchor> : text;
 }
 
 export function makeTable(headers, rows) {

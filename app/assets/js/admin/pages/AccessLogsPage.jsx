@@ -1,41 +1,27 @@
-import React, {useEffect, useMemo, useState} from "react";
+import React from "react";
 import {useParams} from "react-router-dom";
 import {Anchor, Badge, Button, Group, Pagination, Text, TextInput} from "@mantine/core";
 import {DataTable} from "mantine-datatable";
-import {useAccessLogData} from "../hooks/useAccessLogData.js";
-import {IconChevronUp, IconSelector} from "../../component/commonWidgets.jsx";
-import {ACCESS_LOG_PAGE_SIZE} from "../constants.js";
+import {usePagedList} from "../hooks/usePagedList.js";
 
+/** Every site's requests, or one site's (/Admin/:siteSeq/AccessLog). */
 export default function AccessLogsPage() {
-    const params = useParams();
-    const siteSeq = params.siteSeq ?? "";
-    const {loading, accessLogs, accessLogCount, sites, loadAccessLogs, loadSites} = useAccessLogData();
-    const [page, setPage] = useState(1);
-    const [searchInput, setSearchInput] = useState("");
-    const [sortBy, setSortBy] = useState("seq");
-    const [sortOrder, setSortOrder] = useState("desc");
-    const totalPages = Math.max(1, Math.ceil(accessLogCount / ACCESS_LOG_PAGE_SIZE));
-    const selectedSite = useMemo(() => sites.find((s) => String(s.seq) === siteSeq) ?? null, [sites, siteSeq]);
-
-    useEffect(() => {
-        loadSites();
-        loadAccessLogs({page: 1, pageSize: ACCESS_LOG_PAGE_SIZE, search: "", sortBy: "seq", sortOrder: "desc", siteSeq});
-    }, [siteSeq]);
+    const {siteSeq} = useParams();
+    const list = usePagedList(`/api/Admin/AccessLogs${siteSeq ? `?siteSeq=${encodeURIComponent(siteSeq)}` : ""}`, "seq");
 
     return (
         <>
             <Group justify="flex-end" mb="md">
-                <Badge color="cyan" variant="light">{accessLogs.length} / {accessLogCount} rows</Badge>
+                <Badge color="cyan" variant="light">{list.rows.length} / {list.count} rows</Badge>
             </Group>
             <Text size="sm" c="dimmed" mb="md">검색과 헤더 정렬, 페이지 이동으로 요청 로그를 조회할 수 있습니다.</Text>
             <Group align="flex-end" mb="md">
-                <TextInput label="search" value={searchInput} onChange={(e) => setSearchInput(e.currentTarget.value)} placeholder="site/method/uri/ip/user-agent"/>
-                <Button variant="filled" onClick={() => { setPage(1); loadAccessLogs({page: 1, pageSize: ACCESS_LOG_PAGE_SIZE, search: searchInput, sortBy, sortOrder, siteSeq}); }}>조회</Button>
+                <TextInput label="search" value={list.searchInput} onChange={(e) => list.setSearchInput(e.currentTarget.value)} placeholder="site/method/uri/ip/user-agent"/>
+                <Button variant="filled" onClick={list.lookFor}>조회</Button>
             </Group>
             <DataTable
-                sortIcons={{sorted: <IconChevronUp size={14}/>, unsorted: <IconSelector size={14}/>}}
+                {...list.table}
                 withTableBorder borderRadius="sm" striped highlightOnHover minHeight={420}
-                records={Array.isArray(accessLogs) ? accessLogs : []}
                 idAccessor="seq"
                 columns={[
                     {accessor: "seq", title: "seq", sortable: true},
@@ -50,16 +36,10 @@ export default function AccessLogsPage() {
                     {accessor: "durationMilli", title: "Duration(ms)", sortable: true},
                     {accessor: "userAgent", title: "User-Agent"},
                 ]}
-                sortStatus={{columnAccessor: sortBy, direction: sortOrder}}
-                onSortStatusChange={(next) => {
-                    const dir = next.direction ?? "desc";
-                    setPage(1); setSortBy(next.columnAccessor); setSortOrder(dir);
-                    loadAccessLogs({page: 1, pageSize: ACCESS_LOG_PAGE_SIZE, search: searchInput, sortBy: next.columnAccessor, sortOrder: dir, siteSeq});
-                }}
             />
             <Group mt="md" justify="space-between">
-                <Text size="sm" c="dimmed">Page {page} / {totalPages}</Text>
-                <Pagination value={page} onChange={(nextPage) => { setPage(nextPage); loadAccessLogs({page: nextPage, pageSize: ACCESS_LOG_PAGE_SIZE, search: searchInput, sortBy, sortOrder, siteSeq}); }} total={totalPages} siblings={1} boundaries={1} size="sm"/>
+                <Text size="sm" c="dimmed">Page {list.page} / {list.totalPages}</Text>
+                <Pagination value={list.page} onChange={list.turnTo} total={list.totalPages} siblings={1} boundaries={1} size="sm"/>
             </Group>
         </>
     );

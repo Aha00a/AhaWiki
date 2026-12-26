@@ -6,7 +6,7 @@ import {useSiteData} from "../hooks/useSiteData.js";
 export default function SiteLayout() {
     const {siteSeq} = useParams();
     const {me} = useAdminContext();
-    const {site, sitePageNames, saveSiteMeta, savingSiteMeta, refreshPageNames, error} = useSiteData(siteSeq);
+    const {site, sitePageNames, saveSiteMeta, savingSiteMeta, error} = useSiteData(siteSeq);
 
-    return <Outlet context={{site, siteSeq, sitePageNames, me, refreshPageNames, saveSiteMeta, savingSiteMeta, error}}/>;
+    return <Outlet context={{site, siteSeq, sitePageNames, me, saveSiteMeta, savingSiteMeta, error}}/>;
 }

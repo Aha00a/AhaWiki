@@ -1,27 +1,16 @@
-import React, {useEffect, useState} from "react";
+import React, {useState} from "react";
 import {useOutletContext} from "react-router-dom";
-import {Badge, Button, Group, Text} from "@mantine/core";
+import {Anchor, Badge, Button, Group, Image, Text} from "@mantine/core";
 import {DataTable} from "mantine-datatable";
-import {useAdminPageMetaData} from "../hooks/useAdminPageMetaData.js";
-import {IconChevronUp, IconSelector} from "../../component/commonWidgets.jsx";
-import {ADMIN_PAGE_META_PAGE_SIZE} from "../constants.js";
+import {usePagedList} from "../hooks/usePagedList.js";
 import {formatDateTimeInClientTimezone} from "../utils.js";
-import {fetchJson, logError, sendForm} from "../api.js";
-import {Anchor, Image} from "@mantine/core";
+import {logError, sendForm} from "../api.js";
 
 export default function SiteDetailPage() {
-    const {site, siteSeq, sitePageNames, refreshPageNames} = useOutletContext();
-    const {rows, count, load} = useAdminPageMetaData(siteSeq);
-    const [metaPage, setMetaPage] = useState(1);
-    const [searchInput, setSearchInput] = useState("");
-    const [search, setSearch] = useState("");
-    const [sortBy, setSortBy] = useState("dateUpdated");
-    const [sortOrder, setSortOrder] = useState("desc");
+    const {siteSeq} = useOutletContext();
+    const list = usePagedList(`/api/Admin/Site/${encodeURIComponent(siteSeq)}/PageMetaList`, "dateUpdated");
     const [calculating, setCalculating] = useState(false);
     const [calculateMessage, setCalculateMessage] = useState("");
-    const totalPages = Math.max(1, Math.ceil(count / ADMIN_PAGE_META_PAGE_SIZE));
-
-    useEffect(() => { if (siteSeq) load({siteSeq, page: 1, pageSize: ADMIN_PAGE_META_PAGE_SIZE, search: "", sortBy: "dateUpdated", sortOrder: "desc"}); }, [siteSeq]);
 
     const runCalculate = async (pageName) => {
         if (!siteSeq) return;
@@ -36,14 +25,15 @@ export default function SiteDetailPage() {
     return (
         <>
             <Group mb="md" align="flex-end">
-                <input type="text" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="page name, image" style={{border: "1px solid var(--mantine-color-default-border)", borderRadius: 6, padding: "6px 10px"}}/>
-                <Button variant="filled" onClick={() => { setMetaPage(1); setSearch(searchInput); load({siteSeq, page: 1, pageSize: ADMIN_PAGE_META_PAGE_SIZE, search: searchInput, sortBy, sortOrder}); }}>검색</Button>
-                <Badge color="indigo" variant="light">{count} rows</Badge>
+                <input type="text" value={list.searchInput} onChange={(e) => list.setSearchInput(e.target.value)} placeholder="page name, image" style={{border: "1px solid var(--mantine-color-default-border)", borderRadius: 6, padding: "6px 10px"}}/>
+                <Button variant="filled" onClick={list.lookFor}>검색</Button>
+                <Badge color="indigo" variant="light">{list.count} rows</Badge>
             </Group>
             <DataTable
+                {...list.table}
+                {...list.paging}
                 withTableBorder borderRadius="md" striped highlightOnHover
-                sortIcons={{sorted: <IconChevronUp size={14}/>, unsorted: <IconSelector size={14}/>}}
-                records={rows}
+                idAccessor="name"
                 columns={[
                     {accessor: "name", title: "Page", sortable: true},
                     {accessor: "revision", title: "Revision", sortable: true},
@@ -57,21 +47,10 @@ export default function SiteDetailPage() {
                         }}>재계산</Button>
                     )},
                 ]}
-                sortStatus={{columnAccessor: sortBy, direction: sortOrder}}
-                onSortStatusChange={(next) => {
-                    const dir = next.direction ?? "desc";
-                    setMetaPage(1); setSortBy(next.columnAccessor); setSortOrder(dir);
-                    load({siteSeq, page: 1, pageSize: ADMIN_PAGE_META_PAGE_SIZE, search, sortBy: next.columnAccessor, sortOrder: dir});
-                }}
-                totalRecords={count}
-                recordsPerPage={ADMIN_PAGE_META_PAGE_SIZE}
-                page={metaPage}
-                onPageChange={(nextPage) => { setMetaPage(nextPage); load({siteSeq, page: nextPage, pageSize: ADMIN_PAGE_META_PAGE_SIZE, search, sortBy, sortOrder}); }}
-                paginationText={({from, to, totalRecords}) => `${from}-${to} / ${totalRecords}`}
                 minHeight={320}
             />
             {calculateMessage ? <Text size="sm" c="teal" mt="xs">{calculateMessage}</Text> : null}
-            <Text size="xs" c="dimmed" mt="xs">Page {metaPage} / {totalPages}</Text>
+            <Text size="xs" c="dimmed" mt="xs">Page {list.page} / {list.totalPages}</Text>
         </>
     );
 }

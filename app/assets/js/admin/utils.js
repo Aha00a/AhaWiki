@@ -55,6 +55,11 @@ export function formatCrawlerStatus(value) {
     return String(value);
 }
 
+/** The address of each site by its number, the first of those it has: what resolveSiteUrl looks in. */
+export function toSiteDomainBySeq(sites) {
+    return new Map(sites.map((site) => [site.seq, (site.domains ?? []).find((domain) => !!domain) ?? ""]));
+}
+
 export function resolveSiteUrl(row, siteDomainBySeq) {
     const domainFromRow = typeof row.siteDomain === "string" ? row.siteDomain.trim() : "";
     const domainFromSites = (siteDomainBySeq?.get(row.siteSeq) ?? "").trim();

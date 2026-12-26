@@ -41,13 +41,5 @@ export function useSiteData(siteSeq) {
         }
     }, [siteSeq]);
 
-    const refreshPageNames = useCallback(async () => {
-        if (!siteSeq) return [];
-        const data = await fetchJson(`/api/Admin/Site/${encodeURIComponent(siteSeq)}/PageNames`);
-        const names = Array.isArray(data) ? data : [];
-        setSitePageNames(names);
-        return names;
-    }, [siteSeq]);
-
-    return {site, sites, sitePageNames, saveSiteMeta, savingSiteMeta, refreshPageNames, error};
+    return {site, sites, sitePageNames, saveSiteMeta, savingSiteMeta, error};
 }

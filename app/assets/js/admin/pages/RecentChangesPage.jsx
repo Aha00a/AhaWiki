@@ -1,13 +1,8 @@
 import React, {useEffect, useMemo, useState} from "react";
-import {Anchor, Badge, Button, Card, Group, Switch, Text, TextInput, Title} from "@mantine/core";
+import {Badge, Button, Card, Group, Switch, Text, TextInput, Title} from "@mantine/core";
+import RecentChangesTable from "../components/RecentChangesTable.jsx";
 import {useRecentChangesData} from "../hooks/useRecentChangesData.js";
-import {makeFlagCell, makeFlagHeader, makeFlagLegend, makeTable} from "../../component/commonWidgets.jsx";
-import {resolvePageUrl, resolveRevisionUrl, resolveSiteUrl} from "../utils.js";
-
-const recentChangeFlagLegend = [
-    {label: "Minor edit", symbol: "✏️"},
-    {label: "Via API", symbol: "🔌"},
-];
+import {toSiteDomainBySeq} from "../utils.js";
 
 export default function RecentChangesPage() {
     const {loading, recentChanges, sites, loadRecentChanges, loadSites} = useRecentChangesData();
@@ -17,7 +12,7 @@ export default function RecentChangesPage() {
 
     useEffect(() => { loadSites(); loadRecentChanges(50, false, false); }, []);
 
-    const siteDomainBySeq = useMemo(() => new Map(sites.map((s) => [s.seq, (s.domains ?? []).find((d) => !!d) ?? ""])), [sites]);
+    const siteDomainBySeq = useMemo(() => toSiteDomainBySeq(sites), [sites]);
 
     const normalizeLimit = () => {
         const parsed = Number.parseInt(limitInput, 10);
@@ -53,14 +48,7 @@ export default function RecentChangesPage() {
                     reloadRecentChanges();
                 }}>조회</Button>
             </Group>
-            {makeFlagLegend(recentChangeFlagLegend)}
-            {makeTable(["When", "Site", "Page", "Revision", "Editor", makeFlagHeader("Minor edit", "✏️"), makeFlagHeader("Via API", "🔌"), "Comment", "IP"], recentChanges.map((row) => {
-                const siteUrl = resolveSiteUrl(row, siteDomainBySeq);
-                const pageUrl = resolvePageUrl(siteUrl, row.name);
-                const revisionUrl = resolveRevisionUrl(pageUrl, row.revision);
-                const editorUrl = row.nickname ? `/Admin/User?query=${encodeURIComponent(row.nickname)}` : "";
-                return [row.dateTime, siteUrl ? <Anchor href={siteUrl} target="_blank">{row.siteName} (#{row.siteSeq})</Anchor> : `${row.siteName} (#${row.siteSeq})`, pageUrl ? <Anchor href={pageUrl} target="_blank">{row.name}</Anchor> : row.name, revisionUrl ? <Anchor href={revisionUrl} target="_blank">{row.revision}</Anchor> : row.revision, editorUrl ? <Anchor href={editorUrl}>{row.nickname}</Anchor> : (row.nickname ?? "-"), makeFlagCell(row.isMinorEdit, "Minor edit", "✏️"), makeFlagCell(row.viaApi, "Via API", "🔌", row.userApiKeyName), row.comment || "-", row.remoteAddress];
-            }))}
+            <RecentChangesTable changes={recentChanges} siteDomainBySeq={siteDomainBySeq} withRemoteAddress/>
         </Card>
     );
 }

@@ -7,7 +7,8 @@
         // ?theme=dark or ?theme=light stores that theme first, as a toggle would; ?theme=system
         // takes the stored one away, so that the page follows the system's light or dark. The
         // setting outlives the page.
-        const requestedTheme = new URLSearchParams(location.search).get("theme");
+        const opened = new URLSearchParams(location.search);
+        const requestedTheme = opened.get("theme");
         if (requestedTheme === "system") localStorage.removeItem("ahawiki-theme");
         else if (requestedTheme) localStorage.setItem("ahawiki-theme", `ahawiki-${requestedTheme}`);
     </script>
@@ -54,8 +55,9 @@
     </style>
     <script>
         // 1. Be /Admin, so the app's router has a route to match. The static server never sees
-        //    this address; the page is already loaded.
-        history.replaceState(null, "", "/Admin");
+        //    this address; the page is already loaded. ?at=/Admin/User opens another screen, to be
+        //    looked at: the lists are gone through from the dashboard only.
+        history.replaceState(null, "", opened.get("at") ?? "/Admin");
 
         // 2. Answer the API from here. There is no server, and what the dashboard draws is
         //    whatever these say — the site activity fixture mirrors ApiAdminSiteActivitySpec.
@@ -64,12 +66,22 @@
             const d = new Date(Date.UTC(2026, 9 - i, 1));
             months.push({ym: d.toISOString().slice(0, 7), sitesCreated: i === 7 || i === 0 ? 1 : 0, sitesActive: i === 7 || i === 0 ? 1 : 0, pagesCreated: i === 0 ? 1 : 0, pagesEdited: i === 0 ? 3 : (i === 7 ? 1 : 0)});
         }
+        const user = (seq, nickname) => ({seq, created: "2026-01-02 03:04:05", updated: "2026-01-02 03:04:05", email: `${nickname}@example.com`, nickname, profileImageUrl: null, visitCount: 3, lastViewed: null});
+        // An answer, or what makes one of the address asked for.
         const canned = {
             "/api/me": {loggedIn: true, seq: 1, nickname: "harness", loginEmail: "", profileImageUrl: null, isAdmin: true, siteAdminSeqs: [], currentSiteSeq: 1},
             "/api/Admin/Sites": [{seq: 1, name: "Busy", abbr: "busy", mainDomain: "busy.example.com", domains: ["busy.example.com"]}, {seq: 2, name: "Idle", abbr: "idle", mainDomain: "", domains: []}],
-            "/api/Admin/Users": {array: [], page: 1, pageSize: 20, count: 0},
+            // Fifty of each of the long lists, a page of which is one row here. There are two users,
+            // the second on the pages after the first, and looking for «nobody» finds none.
+            "/api/Admin/Users": (query) => query.get("search") === "nobody"
+                ? {array: [], page: 1, pageSize: 20, count: 0}
+                : {array: [query.get("page") === "1" ? user(50, "erin") : user(30, "frank")], page: Number(query.get("page")), pageSize: 20, count: 50},
+            "/api/Admin/AccessLogs": {array: [{seq: 50, siteSeq: 1, siteName: "Busy", ipDenySeq: null, userSeq: null, method: "GET", scheme: "https", host: "busy.example.com", uri: "/w/FrontPage", status: 200, remoteAddress: "192.0.2.1", durationMilli: 12, userAgent: "harness", dateInserted: "2026-10-30 09:00:00"}], page: 1, pageSize: 20, count: 50},
             "/api/Admin/DailyStats": {userCreated: [], pageCreated: [{ymd: "2026-10-02", count: 1}], pageEdited: [{ymd: "2026-10-02", count: 1}, {ymd: "2026-10-10", count: 1}, {ymd: "2026-10-30", count: 1}]},
-            "/api/Admin/RecentChanges": [],
+            "/api/Admin/CrawlerCache": {array: [{id: 50, url: "https://example.com/a", status: "Done", title: "A crawled page", image: null, description: null, dateUpdated: "2026-10-30T09:00:00"}], page: 1, pageSize: 20, count: 50},
+            "/api/Admin/Site/1/PageMetaList": {array: [{name: "예시 회의록", revision: 7, image: null, dateUpdated: "2026-10-30T09:00:00", size: 1234}], page: 1, pageSize: 20, count: 50},
+            "/api/Admin/Site/1/PageNames": ["예시 회의록"],
+            "/api/Admin/RecentChanges": [{siteSeq: 1, siteName: "Busy", name: "예시 회의록", revision: 7, dateTime: "2026-10-30 09:00:00", nickname: "erin", isMinorEdit: false, viaApi: false, userApiKeyName: null, comment: "a comment", remoteAddress: "192.0.2.1"}],
             "/api/Admin/TopViewedPages": [],
             "/api/Admin/MemoryCacheStats": [],
             // One of each kind the Site Requests page treats differently. The status filter is
@@ -80,6 +92,11 @@
                 {seq: 2, user: 11, userNickname: "bobwiki", email: "bob@example.com", name: "Bob", domain: "bobs.wiki.test", isPublic: false, purpose: "team", status: "Rejected", rejectReason: "taken", dateInserted: "2026-11-12T09:00:00", dateReviewed: "2026-11-12T10:00:00"},
                 {seq: 1, user: 12, userNickname: "carol", email: null, name: "Carol", domain: "carols.wiki.test", isPublic: true, purpose: "blog", status: "Approved", rejectReason: null, dateInserted: "2026-11-11T09:00:00", dateReviewed: "2026-11-11T10:00:00"},
             ],
+            "/api/Admin/NicknameRequests": [
+                {seq: 2, user: 13, userNickname: "dana", requestedNickname: "Dana", status: "Pending", rejectReason: null, dateInserted: "2026-11-14T09:00:00", dateReviewed: null},
+                {seq: 1, user: 11, userNickname: null, requestedNickname: "admin", status: "Rejected", rejectReason: "reserved", dateInserted: "2026-11-12T09:00:00", dateReviewed: "2026-11-12T10:00:00"},
+            ],
+            "/api/csrf": {name: "csrfToken", value: "harness"},
             // Two referrals to the busy site, one to the idle one: the dashboard draws them most
             // counted first (ReferralSpec holds what the server sends).
             "/api/Admin/Referrals": {days: 30, rows: [
@@ -95,12 +112,27 @@
                 ],
             },
         };
+        // What it was asked, in order: «GET /api/Admin/Users?page=1…», «POST /api/… {"rejectReason":…}».
+        // While `refusal` says why, what is sent is refused; what has `slow` in its address is answered
+        // half a second late.
+        const asked = [];
+        let refusal = "", slow = "";
         const realFetch = window.fetch.bind(window);
         window.fetch = (input, init) => {
             const url = typeof input === "string" ? input : input.url;
-            const pathname = new URL(url, location.origin).pathname;
+            const {pathname, search} = new URL(url, location.origin);
+            const method = init?.method ?? "GET";
+            if (pathname.startsWith("/api/")) asked.push(`${method} ${pathname}${search}${init?.body ? " " + init.body : ""}`);
+            if (method === "POST" && refusal) {
+                return Promise.resolve(new Response(JSON.stringify({error: refusal}), {status: 409, headers: {"Content-Type": "application/json"}}));
+            }
+            if (method === "POST" && /^\/api\/Admin\/((Nickname|Site)Requests\/\d+\/(approve|reject)|CrawlerCache\/Refresh)$/.test(pathname)) {
+                return Promise.resolve(new Response("", {status: 200}));
+            }
             if (pathname in canned) {
-                return Promise.resolve(new Response(JSON.stringify(canned[pathname]), {status: 200, headers: {"Content-Type": "application/json"}}));
+                const answer = typeof canned[pathname] === "function" ? canned[pathname](new URLSearchParams(search)) : canned[pathname];
+                const response = new Response(JSON.stringify(answer), {status: 200, headers: {"Content-Type": "application/json"}});
+                return new Promise((resolve) => setTimeout(resolve, slow && url.includes(slow) ? 500 : 0, response));
             }
             if (pathname.startsWith("/api/")) {
                 return Promise.resolve(new Response(JSON.stringify({error: "not canned"}), {status: 404, headers: {"Content-Type": "application/json"}}));
@@ -148,16 +180,157 @@
                 ["dashboard shows Site Activity (30 days)", !onDashboard || (text.includes("Site Activity (30 days)") && text.includes("Idle (#2)")), onDashboard ? "" : "(not on the dashboard)"],
                 ["site requests offer a letter for each answered request with an address", !onSiteRequests || (letters.length === 2 && letters[0].startsWith("mailto:alice@example.com?") && letters[1].startsWith("mailto:bob@example.com?") && text.includes("dana@example.com")), onSiteRequests ? `${letters.length} letter(s)` : "(not on Site Requests)"],
             ];
+            const drawn = checks.every((c) => c[1]);
+            if (drawn && onDashboard) walk ??= goThrough().catch((error) => walked.push(["the walk through the lists came to its end", false, error.message])).then(() => { walkedAll = true; });
+            checks.push(...walked);
+            const allPass = checks.every((c) => c[1]);
             const box = document.getElementById("harness");
-            box.innerHTML = checks.map(([name, ok, detail]) => `<span class="${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span> ${name}${detail ? "\n     " + detail : ""}`).join("\n")
-                + `\n<span class="${checks.every((c) => c[1]) ? "pass" : "fail"}">${checks.every((c) => c[1]) ? "ALL PASS" : "SOME FAIL"}</span>`;
-            document.title = (checks.every((c) => c[1]) ? "PASS" : "FAIL") + " - Admin vendor bundle harness";
+            box.innerHTML = checks.map(([name, ok, detail]) => `<span class="${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span> ${escaped(name)}${detail ? "\n     " + escaped(detail) : ""}`).join("\n")
+                + (drawn && !walkedAll ? "\ngoing through the lists…" : `\n<span class="${allPass ? "pass" : "fail"}">${allPass ? "ALL PASS" : "SOME FAIL"}</span>`);
+            document.title = (allPass ? "PASS" : "FAIL") + " - Admin vendor bundle harness";
         }
+        const escaped = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
         // The app fetches, then renders; a few seconds is plenty on a local static server, and
         // it keeps re-checking so a slow first load does not read as a failure.
         window.addEventListener("load", () => { report(); setInterval(report, 1000); });
+
+        // 4. Once the dashboard is drawn, go through the screens that are lists, by the navigation as a
+        //    person does, and press what is there to be pressed: what each draws, and what it asks of the
+        //    server and sends to it. The four long lists are of one hook since 2026-12-27, and the two lists
+        //    of requests of one component.
+        const walked = [];
+        let walk = null, walkedAll = false;
+        async function goThrough() {
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            const until = async (that) => { for (let i = 0; i < 60 && !that(); i++) await sleep(50); return !!that(); };
+            const check = (name, ok, detail) => walked.push([name, !!ok, ok ? "" : String(detail)]);
+            const main = () => document.querySelector("#main");
+            const go = async (label, path) => {
+                [...document.querySelectorAll("#main a.mantine-NavLink-root")].find((link) => link.getAttribute("href") === path).click();
+                if (!await until(() => location.pathname === path)) throw new Error(`${label} did not open ${path}`);
+            };
+            const button = (label, at = 0) => [...document.querySelectorAll("#main button")].filter((b) => b.innerText.trim() === label)[at];
+            const heading = (label) => [...document.querySelectorAll("#main th")].find((th) => th.innerText.trim() === label);
+            // The heading that says the list is ordered by it, by its mark (sortIcons).
+            const orderedBy = () => [...document.querySelectorAll("#main th")].filter((th) => th.querySelector('path[d="M18 15l-6-6-6 6"]')).map((th) => th.innerText.trim()).join();
+            const cells = () => [...main().querySelectorAll("table td")].map((td) => td.innerText.trim());
+            const field = () => document.querySelector("#main input[type=text], #main input:not([type])");
+            const write = (text) => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field(), text);
+                field().dispatchEvent(new Event("input", {bubbles: true}));
+                return sleep(50);
+            };
+            // The requests from here on that begin so.
+            let since = 0;
+            const sent = (start) => asked.slice(since).filter((request) => request.startsWith(start)).map((request) => request.slice(start.length));
+            const asks = async (what, start, act, expected) => {
+                since = asked.length;
+                await act();
+                if (expected.length) await until(() => sent(start).length);
+                await sleep(100);
+                check(what, JSON.stringify(sent(start)) === JSON.stringify([].concat(expected)), `${start}: ${JSON.stringify(sent(start))}, ${JSON.stringify([].concat(expected))} expected`);
+            };
+
+            // The four long lists: a page of them, words to look for, an order.
+            // What is asked of such a list; `same` in whatever order the parts of an address are.
+            const query = (page, search, sortBy, of) => ({page, pageSize: "20", search, sortBy, sortOrder: "desc", ...(of ? {siteSeq: of} : {})});
+            const same = (address, expected) => {
+                const given = Object.fromEntries(new URLSearchParams(address));
+                return Object.keys({...given, ...expected}).every((name) => String(given[name]) === String(expected[name]));
+            };
+            const asksList = async (what, start, act, expected) => {
+                since = asked.length;
+                await act();
+                await until(() => sent(start).length);
+                await sleep(100);
+                check(what, sent(start).length === 1 && same(sent(start)[0], expected), `asked ${JSON.stringify(sent(start))}, ${new URLSearchParams(expected)} expected`);
+            };
+            for (const {label, path, list, first, order, orderedAs, column, by, of} of [
+                {label: "User", path: "/Admin/User", list: "Users", first: "erin@example.com", order: "seq", orderedAs: "Seq", column: "Nickname", by: "nickname"},
+                {label: "AccessLog", path: "/Admin/AccessLog", list: "AccessLogs", first: "https://busy.example.com/w/FrontPage", order: "seq", orderedAs: "seq", column: "Status", by: "status"},
+                {label: "A site's AccessLog", path: "/Admin/1/AccessLog", list: "AccessLogs", first: "https://busy.example.com/w/FrontPage", order: "seq", orderedAs: "seq", column: "Status", by: "status", of: "1"},
+                {label: "Crawler Cache", path: "/Admin/CrawlerCache", list: "CrawlerCache", first: "https://example.com/a", order: "id", orderedAs: "ID", column: "Title", by: "title"},
+                {label: "A site's Page", path: "/Admin/Site/1/Page", list: "Site/1/PageMetaList", first: "예시 회의록", order: "dateUpdated", orderedAs: "Date Updated", column: "Size", by: "size"},
+            ]) {
+                const start = `GET /api/Admin/${list}?`;
+                const asksFor = (what, act, expected) => asksList(`${label}: ${what}`, start, act, expected);
+                await asksFor("the newest are asked for first", () => go(label, path), query(1, "", order, of));
+                check(`${label}: and drawn`, await until(() => cells().includes(first)), "not there");
+                check(`${label}: under a field and headings that say so`, field().value === "" && orderedBy() === orderedAs, `«${field().value}» in the field, ordered by ${orderedBy()}`);
+                await asksFor("words are looked for from the first page", async () => { await write("a word"); (button("검색") ?? button("조회")).click(); }, query(1, "a word", order, of));
+                await asksFor("another page is of the words looked for, not of those typed since", async () => { await write("typed since"); button("2").click(); }, query(2, "a word", order, of));
+                check(`${label}: and the page is marked`, await until(() => document.querySelector("#main [data-active][aria-current=page]")?.innerText.trim() === "2"), "page 2 is not");
+                if (button("갱신")) {
+                    since = asked.length;
+                    button("갱신").click();
+                    await until(() => sent(start).length);
+                    check(`${label}: an address crawled again has the same page asked for again`, sent("POST ")[0]?.startsWith("/api/Admin/CrawlerCache/Refresh url=https%3A%2F%2Fexample.com%2Fa") && sent(start).length === 1 && same(sent(start)[0], query(2, "a word", order, of)), JSON.stringify(asked.slice(since)));
+                }
+                await asksFor("another order begins at the first page", () => heading(column).click(), query(1, "a word", by, of));
+                check(`${label}: and is marked`, orderedBy() === column, orderedBy());
+            }
+
+            await go("RecentChanges", "/Admin/RecentChange");
+            await until(() => main().querySelector('a[href="https://busy.example.com"]'));
+            const links = [...main().querySelectorAll("table a")].map((a) => a.getAttribute("href"));
+            const page = `https://busy.example.com/w/${AhaWiki.PageNameUrl.encode("예시 회의록")}`;
+            check("RecentChanges: a change links to its site, page, revision and editor", links.join(" ") === `https://busy.example.com ${page} ${page}?revision=7 /Admin/User?query=erin`, links.join(" "));
+            // (For a person the last is another page; here the router is told of it.)
+            await asksList("User: the name of an editor who made a change is looked for", "GET /api/Admin/Users?", () => { history.pushState(null, "", links.at(-1)); dispatchEvent(new PopStateEvent("popstate")); }, query(1, "erin", "seq"));
+            check("User: and is in the field", field().value === "erin", field().value);
+            await until(() => cells().includes("erin"));
+            slow = "page=2&";
+            button("2").click();
+            button("검색").click();
+            slow = "";
+            await sleep(700);
+            check("User: an answer that comes after a later question's is not shown", cells().includes("erin") && !cells().includes("frank"), cells().join(" "));
+            await write("nobody");
+            button("검색").click();
+            await until(() => !cells().includes("erin"));
+            await sleep(300);
+            const [table, overlay] = [".mantine-datatable", ".mantine-datatable-empty-state"].map((part) => main().querySelector(part)?.getBoundingClientRect());
+            check("User: a list with nothing in it says so inside its table", main().innerText.includes("No records") && overlay?.height > 100 && ["left", "top"].every((side) => overlay[side] >= table[side]) && ["right", "bottom"].every((side) => overlay[side] <= table[side]), `the words in ${JSON.stringify(overlay)}, the table in ${JSON.stringify(table)}`);
+
+            // The requests a person answers: a name's and a site's.
+            const real = {confirm: window.confirm, prompt: window.prompt};
+            const questions = [];
+            let answer = null;
+            window.confirm = (question) => { questions.push(question); return answer !== null; };
+            window.prompt = (question) => { questions.push(question); return answer; };
+            for (const {label, path, list, seq, approval, rejection} of [
+                {label: "Nickname Requests", path: "/Admin/NicknameRequests", list: "NicknameRequests", seq: 2, approval: 'Rename dana to "Dana"?', rejection: 'Why is "Dana" rejected?'},
+                {label: "Site Requests", path: "/Admin/SiteRequests", list: "SiteRequests", seq: 4, approval: "Create dana.wiki.test for dana?", rejection: "Why is dana.wiki.test rejected?"},
+            ]) {
+                const url = `/api/Admin/${list}`;
+                await asks(`${label}: those not answered yet are asked for`, `GET ${url}`, () => go(label, path), "?status=Pending");
+                await until(() => button("Approve"));
+                check(`${label}: only a request not answered yet can be`, button("Approve") && !button("Approve", 1) && button("Reject") && !button("Reject", 1), "Approve and Reject");
+                await asks(`${label}: another state is asked for`, `GET ${url}`, () => [...main().querySelectorAll('input[type="radio"]')].find((radio) => radio.value === "All").click(), "?status=All");
+                await until(() => button("Approve"));
+                answer = null;
+                await asks(`${label}: an approval not confirmed is not sent`, "POST ", () => button("Approve").click(), []);
+                answer = "";
+                await asks(`${label}: nor a rejection without a reason`, "POST ", () => button("Reject").click(), []);
+                answer = " taken ";
+                await asks(`${label}: a rejection is sent with its reason`, "POST ", () => button("Reject").click(), `${url}/${seq}/reject {"rejectReason":"taken"}`);
+                check(`${label}: and the list is asked for again`, sent(`GET ${url}`).join() === "?status=All", sent(`GET ${url}`).join());
+                await asks(`${label}: an approval is sent`, "POST ", () => button("Approve").click(), `${url}/${seq}/approve`);
+                check(`${label}: each is asked about in its own words`, questions.splice(0).join("|") === [approval, rejection, rejection, approval].join("|"), "said otherwise");
+                refusal = "Somebody was faster.";
+                button("Approve").click();
+                check(`${label}: a refusal is shown`, await until(() => main().innerText.includes(refusal)), "not shown");
+                refusal = "";
+                questions.length = 0;
+            }
+            Object.assign(window, real);
+            await go("Dashboard", "/Admin");
+        }
     </script>
-    <script type="module" src="/public/js/babel/admin.js"></script>
+    <!-- ?bundle=/public/js/babel/another.js runs that one, to see the checks fail on one of before.
+         (Written, for the app starts when the document has been read, and a script that comes later
+         than that would never start it.) -->
+    <script>document.write(`<script type="module" src="${opened.get("bundle") ?? "/public/js/babel/admin.js"}"></` + "script>");</script>
 </head>
 <body>
     <div id="main" data-admin-page="dashboard" style="padding: 20px; min-height: 220px; width: 100%; box-sizing: border-box;">

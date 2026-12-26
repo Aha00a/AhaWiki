@@ -10,7 +10,6 @@ export function useDashboardData() {
     const [dailyStats, setDailyStats] = useState({userCreated: [], pageCreated: [], pageEdited: []});
     const [recentChanges, setRecentChanges] = useState([]);
     const [topViewedPages, setTopViewedPages] = useState([]);
-    const [memoryCacheStats, setMemoryCacheStats] = useState([]);
     const [siteActivity, setSiteActivity] = useState({months: [], sites: []});
     const [referrals, setReferrals] = useState({days: 30, rows: []});
 
@@ -73,14 +72,5 @@ export function useDashboardData() {
         }
     }, []);
 
-    const loadMemoryCacheStats = useCallback(async () => {
-        try {
-            const data = await fetchJson("/api/Admin/MemoryCacheStats");
-            setMemoryCacheStats(Array.isArray(data) ? data : []);
-        } catch (err) {
-            logError("memory-cache:load:error", err);
-        }
-    }, []);
-
-    return {loading, error, sites, allUsers, dailyStats, recentChanges, topViewedPages, siteActivity, referrals, memoryCacheStats, load, loadSitesOnly, loadMemoryCacheStats};
+    return {loading, error, sites, allUsers, dailyStats, recentChanges, topViewedPages, siteActivity, referrals, load, loadSitesOnly};
 }

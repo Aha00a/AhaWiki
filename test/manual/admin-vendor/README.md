@@ -29,9 +29,9 @@ What it checks, and prints as `PASS`/`FAIL` every second:
  * **Site Requests offers a letter** for each answered request whose requester has an address:
    four canned rows, one of each kind the page treats differently (pending, approved, rejected,
    approved with no address), and exactly two `mailto:` buttons. The checks switch themselves off
-   on the other pages; go there with the navigation. Do not press the buttons -- they open the
-   mail program -- but hover one to read the link. The letter itself is checked by
-   `test/admin.site-request-mail.test.mjs`.
+   on the other pages; go there with the navigation, or open the page with
+   `?at=/Admin/SiteRequests`. Do not press the buttons -- they open the mail program -- but hover one
+   to read the link. The letter itself is checked by `test/admin.site-request-mail.test.mjs`.
  * **The colour scheme follows `ahawiki-theme`, or the system's when nothing is stored**:
    Mantine's attribute, the class on `<html>`, and the page background actually being that dark
    or light. The theme is put there by the real script of `_themeClass.scala.html`, read from the
@@ -42,12 +42,38 @@ What it checks, and prints as `PASS`/`FAIL` every second:
    page. The toggle beside the page title switches it, and the checks follow. The harness runner
    cannot make the system dark; wiki page Dev Theme Support says how that was checked.
 
+Then, from the dashboard, it goes through the screens that are lists, by the navigation as a person
+does, and reads what each draws, asks of the server and sends to it:
+
+ * **The long lists** -- User, AccessLog, a site's AccessLog, Crawler Cache, a site's Page. Each
+   begins at its first page, the newest first, under an empty field and headings that say so. Words
+   are looked for from the first page; another page is of the words looked for, not of those typed
+   since; another order begins at the first page again. An address crawled again has the same page
+   asked for again. A list with nothing in it says so inside its table (that overlay went across the
+   page the last time a stylesheet silently failed to arrive), and an answer that comes after a later
+   question's is not shown.
+ * **RecentChanges**: a change links to its site, page, revision and editor, and the last opens User
+   with the editor's name looked for.
+ * **Nickname Requests and Site Requests**: which are asked for, that only one not answered yet can be
+   answered, that nothing is sent for a «cancel» or a rejection without a reason, what is sent
+   otherwise, that each is asked about in its own words, and that a refusal is shown.
+
+These came on 2026-12-27, before the four lists were put on one hook (`hooks/usePagedList.js`) and
+the two request screens on one component (`components/RequestList.jsx`), and on the bundle of before
+some fail: on User and AccessLog the words typed went along with a page turned; a site's AccessLog,
+opened from the one of all sites, kept that one's words in its field and that one's mark on its
+headings, over a list asked for without them; and an editor's name opened User with nothing looked
+for. Another bundle can be run with `?bundle=`:
+
+```bash
+git show ae25d55d:public/js/babel/admin.js > public/js/babel/_before.js
+node scripts/harnesses.mjs "admin-vendor?bundle=/public/js/babel/_before.js"
+rm public/js/babel/_before.js
+```
+
 What you have to look at: that Mantine is styled (cards with borders, a sidebar with the section
-labels), that the chart draws and its axis labels and grid can be read in both schemes, and that
-the DataTable on **User** shows its "No records" overlay
-inside the table rather than across the page — that overlay is what went wrong the last time a
-stylesheet silently failed to arrive. The navigation works; the dashboard checks switch themselves
-off on the other pages.
+labels), and that the chart draws and its axis labels and grid can be read in both schemes. The
+navigation works; the dashboard checks switch themselves off on the other pages.
 
 ## Running it
 

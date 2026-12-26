@@ -3,7 +3,7 @@ import {useOutletContext} from "react-router-dom";
 import {Autocomplete, Badge, Button, Group, Paper, Select, SimpleGrid, Text, TextInput} from "@mantine/core";
 import {DataTable} from "mantine-datatable";
 import {usePermissionData} from "../hooks/usePermissionData.js";
-import {IconChevronUp, IconSelector} from "../../component/commonWidgets.jsx";
+import {sortIcons} from "../../component/commonWidgets.jsx";
 import {formatPermissionAction, toPermissionActionOptions, compareValuesForSort} from "../utils.js";
 
 export default function SitePermissionPage() {
@@ -58,7 +58,7 @@ export default function SitePermissionPage() {
             ) : null}
             <DataTable
                 withTableBorder borderRadius="md" striped highlightOnHover
-                sortIcons={{sorted: <IconChevronUp size={14}/>, unsorted: <IconSelector size={14}/>}}
+                sortIcons={sortIcons}
                 records={sortedRows}
                 columns={[
                     {accessor: "targetType", title: "Target Type", sortable: true},
