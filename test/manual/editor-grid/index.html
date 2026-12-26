@@ -22,7 +22,7 @@ window.AhaWikiEditConfig = {
 <!-- What edit.page.js looks up, from app/views/Wiki/edit.scala.html. -->
 <div class="flash"></div>
 <div class="left"><div class="toolbar"><a href="#" class="toggleTableEditor">Table</a></div>
-    <form id="form">
+    <form id="form" class="form">
         <div class="editorBody">
             <div id="tableInlineEditor" class="tableInlineEditor">
                 <input type="text" id="tableInlineOption" value="tsv"/>
@@ -62,7 +62,8 @@ const GANTT = [
     '\tit\'s "done"\t2026-11-24\t2',
     ']]]'
 ].join('\n');
-document.getElementById('text').value = TABLE;
+// As the server sends it: what the page was opened with is the box's default, which edit.draft.js reads.
+document.getElementById('text').defaultValue = TABLE;
 </script>
 <script src="../lib/edit-page.js"></script>
 

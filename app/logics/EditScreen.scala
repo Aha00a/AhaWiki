@@ -4,8 +4,8 @@ import logics.ScreenLanguage.{Language, Text, TextTable}
 
 /**
  * The words of the edit screen, in both languages (ScreenLanguage): what edit.scala.html prints
- * and what edit.page.js says in its buttons and alerts. The formatting help's own words are in
- * EditHelp.
+ * and what edit.page.js and edit.draft.js say in their buttons and alerts. The formatting help's
+ * own words are in EditHelp.
  *
  * One table for the template and the script. The script gets the chosen language's half as
  * `AhaWikiEditConfig.text` and reads it with `editText(key)`; a key the script asks for and this table
@@ -99,9 +99,18 @@ object EditScreen extends TextTable("EditScreen", Map(
     "save.notSaved" -> Text("저장하지 못했습니다", "Not saved"),
     "save.retryToken" -> Text("다시 저장하면 새 토큰을 받습니다.", "Saving again asks for a new token."),
     "save.permissionDenied" -> Text("권한이 없습니다", "Permission denied"),
-    "save.conflict" -> Text("충돌", "Conflict"),
+    "save.conflict" -> Text(
+      "편집 화면을 연 뒤로 이 페이지가 바뀌어 저장하지 않았습니다. 새로고침하면 치던 글을 되살려 이어서 고칠 수 있습니다.",
+      "The page has changed since you opened it, so nothing was saved. Reload, and the text you typed is offered back."),
     "save.sameContent" -> Text("바뀐 내용이 없습니다.", "You are trying to save the same content"),
     "infoBox.notFound" -> Text("정보 상자를 찾지 못했습니다.", "No infobox found"),
+
+    // edit.draft.js
+    "draft.found" -> Text("{time}까지 치고 저장하지 않은 글이 있습니다.", "Text you typed until {time} was not saved."),
+    "draft.changed" -> Text("그 뒤로 여기 글이 바뀌었습니다. 되살려서 저장하면 지금 글을 덮어씁니다.", "The text here has changed since. Saving what you put back would overwrite it."),
+    "draft.changes" -> Text("바뀐 곳 보기", "See what changed"),
+    "draft.restore" -> Text("되살리기", "Put it back"),
+    "draft.discard" -> Text("버리기", "Discard it"),
   )) {
 
   /** A permission summary label in the reader's language, or as it is when it has no entry. */

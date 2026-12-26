@@ -17,6 +17,7 @@
     '/public/js/AhaWiki.CodeMirror.AhaMark.js',
     '/public/js/AhaWiki.WikipediaToSchema.js',
     '/public/js/Wiki/edit.tableOptions.js',
+    '/public/js/Wiki/edit.draft.js',
     '/public/js/AhaWiki.DomUtil.js',
     '/public/js/AhaWiki.SenderId.js',
     '/public/js/Wiki/edit.page.js'

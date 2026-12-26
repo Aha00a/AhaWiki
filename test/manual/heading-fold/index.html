@@ -51,7 +51,7 @@ window.AhaWikiFrameText = { 'js.fold': 'FOLD', 'js.unfold': 'UNFOLD', 'js.edit':
         <!-- What edit.page.js measures on load. Empty is fine; missing throws. -->
         <div class="flash"></div>
         <div class="left"><div class="toolbar"></div>
-            <form id="form">
+            <form id="form" class="form">
                 <textarea name="text" id="text"></textarea>
                 <input type="text" name="comment"/>
             </form>
@@ -74,7 +74,7 @@ function read(path) {
 const SOURCE = read('source.txt');
 const PREVIEW = read('preview.html');
 document.getElementById('page').innerHTML = PREVIEW.replace('wikiContent preview', 'wikiContent');
-document.getElementById('text').value = SOURCE;
+document.getElementById('text').defaultValue = SOURCE;
 // What a page does about its folds before its text is there: the lines of _base.scala.html's first
 // script with this class in them, run here as they are run there.
 const FOLDS_TO_COME = (read('/app/views/_base.scala.html').match(/^.*'foldsToCome'.*$/gm) || []).join('\n');

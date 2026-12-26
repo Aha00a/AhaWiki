@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Editor draft harness</title>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    iframe { width: 1100px; height: 620px; border: 1px solid #999; }
+</style>
+</head>
+<body>
+<h1>Editor draft harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+<iframe id="screen" title="the edit screen"></iframe>
+
+<script>
+const out = [];
+let bad = 0;
+function say(line) { out.push(line); document.getElementById('result').textContent = out.join('\n'); }
+function check(name, ok, detail) {
+    if (!ok) bad++;
+    say(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === undefined ? '' : `\n     ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
+}
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+async function until(isSo, ms = 5000) {
+    for (const end = performance.now() + ms; performance.now() < end; await sleep(20)) if (isSo()) return true;
+    return false;
+}
+
+const screen = document.getElementById('screen');
+const win = () => screen.contentWindow;
+const isUp = () => win().isReady && win().document.readyState === 'complete';
+async function open(page) {
+    const was = win().document;
+    screen.src = 'frame.html?' + new URLSearchParams(page);
+    await until(() => win().document !== was && isUp());
+}
+// With nothing kept from before. The storage is emptied from an empty page: the one that is left
+// writes into it once more as it goes.
+async function start(page) {
+    screen.src = 'about:blank';
+    await until(() => win().location.href === 'about:blank' && !win().jQuery);
+    sessionStorage.clear();
+    await open(page);
+}
+async function reload() {
+    const was = win().document;
+    win().location.reload();
+    await until(() => win().document !== was && isUp());
+}
+
+const editor = () => win().AhaWikiCodeMirrorEditor;
+const text = () => editor().getValue();
+const field = (name) => win().document.querySelector(`[name=${name}]`);
+const note = () => win().document.querySelector('.editDraft');
+const noteText = () => note() ? note().textContent : '(no note)';
+const press = (words) => [...note().querySelectorAll('button')].find((button) => button.textContent === words).click();
+// Would the browser ask before leaving? It shows the question to whoever cancels this event.
+const asks = () => !win().dispatchEvent(new Event('beforeunload', { cancelable: true }));
+const type = (words) => editor().replaceRange(words, { line: editor().lastLine() });
+const kept = () => JSON.parse(sessionStorage.getItem('ahawiki-edit-draft:Harness Page')) || [];
+const rested = () => sleep(420);
+
+(async () => {
+    const page = { text: 'The page itself.', revision: 5 };
+
+    await start(page);
+    await rested();
+    check('a screen that is only opened asks nothing and offers nothing', !asks() && !note() && kept().length === 0, [asks(), noteText(), kept()]);
+
+    type(' Typed.');
+    check('text that is typed is asked about at once', asks());
+    await rested();
+    check('and kept', kept().length === 1 && kept()[0].text === 'The page itself. Typed.', kept());
+    editor().setValue('The page itself.');
+    await rested();
+    check('text typed back to what the page holds is neither', !asks() && kept().length === 0, [asks(), kept()]);
+
+    type(' Typed.');
+    field('comment').value = 'why';
+    field('minorEdit').checked = true;
+    field('pagePermissionMode').value = 'privateRead';
+    win().$(field('pagePermissionMode')).trigger('change');
+    await rested();
+    await reload();
+    check('after a reload the editor holds the page, and offers what was typed', text() === 'The page itself.' && noteText().startsWith('Text you typed until '), [text(), noteText()]);
+    check('with nothing said of a change, since there was none', !noteText().includes('changed'), noteText());
+    await rested();
+    check('an offer alone is not asked about, and is kept until it is answered', !asks() && kept().length === 1, [asks(), kept()]);
+
+    press('Put it back');
+    check('put back: the text', text() === 'The page itself. Typed.', text());
+    check('put back: the comment, the minor edit and who may read it',
+        field('comment').value === 'why' && field('minorEdit').checked && field('pagePermissionMode').value === 'privateRead',
+        [field('comment').value, field('minorEdit').checked, field('pagePermissionMode').value]);
+    check('the offer is gone, and leaving is asked about again', !note() && asks(), noteText());
+    editor().undo();
+    check('undo takes it out again', text() === 'The page itself.', text());
+    editor().redo();
+    await rested();
+
+    await reload();
+    press('Discard it');
+    await rested();
+    check('discarded: nothing in the editor, nothing kept, nothing asked', text() === 'The page itself.' && !note() && kept().length === 0 && !asks(), [text(), noteText(), kept()]);
+    await reload();
+    check('and not offered again', !note(), noteText());
+
+    // Someone else saved in between.
+    type(' Mine.');
+    await rested();
+    await open({ text: 'The page itself, by someone else.', revision: 7 });
+    check('a page saved by someone else in between: the offer says so', noteText().includes('The text here has changed since.'), noteText());
+    check('and leads to what changed', note() && note().querySelector('a').getAttribute('href') === '?action=diff&before=5&after=7', note() && note().innerHTML);
+    await open({ text: 'The page itself.', revision: 7 });
+    check('a newer revision with the same text is no change', note() && !noteText().includes('changed'), noteText());
+
+    // A save the server refuses, and one it takes.
+    press('Put it back');
+    field('comment').value = 'mine';
+    win().saveAnswers.push(409);
+    win().$('.form').trigger('submit');
+    await until(() => win().alerts.length);
+    check('a refused save says why', win().alerts[0] === 'The page has changed since you opened it.', win().alerts);
+    check('and keeps what was typed', asks() && kept().length === 1 && kept()[0].text === 'The page itself. Mine.', [asks(), kept()]);
+    const { edit, saves } = { edit: win(), saves: win().saves };
+    let askedOnLeaving = null;
+    edit.addEventListener('pagehide', () => { askedOnLeaving = !edit.dispatchEvent(new Event('beforeunload', { cancelable: true })); });
+    edit.$('.form').trigger('submit');
+    await until(() => win().location.search === '' && isUp());
+    check('a save the server took sends what was put back, and is left without a question',
+        saves.length === 2 && saves[1].text === 'The page itself. Mine.' && win().location.search === '' && askedOnLeaving === false,
+        [saves, win().location.href, askedOnLeaving]);
+    await rested();
+    check('and nothing of it is kept', kept().length === 0, kept());
+
+    // Sections. The page's lines move when something is saved above one.
+    const section = { text: '== A\nfirst', revision: 5, lines: '3-4' };
+    await start(section);
+    type(' and more');
+    await rested();
+    await open({ text: '== B\nsecond', revision: 5, lines: '5-6' });
+    check('what was typed in one section is not offered in another', !note(), noteText());
+    type(' too');
+    await rested();
+    await open(page);
+    check('nor on the whole page', !note(), noteText());
+    await open({ ...section, revision: 6, lines: '13-14' });
+    check('a section whose lines have moved is known by its text', note() && !noteText().includes('changed'), noteText());
+    press('Put it back');
+    check('and has it back', text() === '== A\nfirst and more', text());
+    field('comment').value = 'a';
+    win().$('.form').trigger('submit');
+    await until(() => win().location.search === '' && isUp());
+    await rested();
+    check('saving one section leaves the other its own', kept().length === 1 && kept()[0].text === '== B\nsecond too', kept());
+
+    // A block that opens in a grid.
+    const table = { text: '[[[#!Table tsv 1\nName\tYear\nOne\t1999\n]]]', revision: 5, lines: '3-6' };
+    const cells = () => [...win().document.querySelectorAll('#tableInlineEditorGrid input')];
+    const typeInCell = (i, words) => { cells()[i].value = words; cells()[i].dispatchEvent(new Event('input', { bubbles: true })); };
+    await start(table);
+    await rested();
+    check('a table opened in the grid asks nothing', cells().length === 4 && !asks(), [cells().length, text()]);
+    typeInCell(3, '2001');
+    await rested();
+    check('a cell is text like any other', asks() && kept().length === 1 && kept()[0].text.includes('One\t2001'), kept());
+    await reload();
+    press('Put it back');
+    check('put back, the grid shows it', cells().map((cell) => cell.value).join() === 'Name,Year,One,2001', cells().map((cell) => cell.value));
+    typeInCell(2, 'Two');
+    await rested();
+    check('and what is typed next goes on from it', text().includes('Two\t2001'), text());
+    win().document.querySelector('.toggleTableEditor').click();
+    editor().setValue('No table any more.');
+    await rested();
+    await reload();
+    press('Put it back');
+    const isGridOpen = () => win().document.querySelector('#tableInlineEditor').classList.contains('visible');
+    check('text that is no table any more comes back as text', text() === 'No table any more.' && !isGridOpen(), [text(), isGridOpen()]);
+
+    // An offer that was not answered.
+    await start(page);
+    type(' Older.');
+    await rested();
+    await reload();
+    type(' Newer.');
+    await rested();
+    await reload();
+    check('typing past an offer loses neither: the newer one first', kept().map((draft) => draft.text).join('|') === 'The page itself. Older.|The page itself. Newer.', kept());
+    press('Discard it');
+    press('Put it back');
+    check('and then the older one', text() === 'The page itself. Older.' && !note(), [text(), noteText()]);
+    await rested();
+    check('only what is in the editor is kept then', kept().length === 1, kept());
+
+    // A browser that puts typed text back by itself.
+    await open({ ...page, put: 'The page itself. Older.' });
+    check('text the browser itself put back is taken out, and offered like any other', text() === 'The page itself.' && !!note(), [text(), noteText()]);
+    await start({ ...page, put: 'The page itself. Put.' });
+    check('with nothing kept of it, it stays and is asked about', text() === 'The page itself. Put.' && asks() && !note(), [text(), noteText()]);
+
+    await start({ ...page, storage: 'none' });
+    type(' Typed.');
+    await rested();
+    check('without a sessionStorage leaving is still asked about, and nothing breaks', asks() && !win().errors.length, win().errors);
+
+    screen.src = 'about:blank';
+    await until(() => win().location.href === 'about:blank' && !win().jQuery);
+    sessionStorage.clear();
+    say(bad ? `FAIL — ${bad} of ${out.length}` : `PASS — ${out.length} checks`);
+})().catch((e) => { bad++; say(`FAIL it stopped: ${e.stack || e}`); say(`FAIL — ${bad} of ${out.length}`); });
+</script>
+</body>
+</html>

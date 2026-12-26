@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>An edit screen</title>
+<link rel="stylesheet" href="/public/vendor/codemirror/codemirror.css"/>
+<link rel="stylesheet" href="/app/assets/less.css"/>
+<link rel="stylesheet" href="/app/assets/wiki.css"/>
+<link rel="stylesheet" href="/app/assets/edit.css"/>
+<script>
+// The page index.html asks for: what the server would have written into the form.
+//   text      the text it opens with
+//   revision  the page's revision
+//   lines     3-10 for a section opened by its Edit link
+//   put       text the browser itself puts back into the box, as Firefox does on a reload
+//   storage   `none` for a browser that has no sessionStorage to give
+const asked = new URLSearchParams(location.search);
+window.AhaWikiEditConfig = {
+    pageName: 'Harness Page',
+    api: Object.fromEntries(['macroNames', 'interpreterNames', 'schemaClassNames', 'schemaPropertyNames', 'schemaPropertyValues', 'pageNames']
+        .map((name) => [name, '../editor-keys/empty.json'])),
+    text: {
+        'draft.found': 'Text you typed until {time} was not saved.',
+        'draft.changed': 'The text here has changed since. Saving what you put back would overwrite it.',
+        'draft.changes': 'See what changed',
+        'draft.restore': 'Put it back',
+        'draft.discard': 'Discard it',
+        'save.conflict': 'The page has changed since you opened it.'
+    }
+};
+if (asked.get('storage') === 'none')
+    Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('No storage here', 'SecurityError'); } });
+window.alerts = [];
+window.alert = (words) => { window.alerts.push(words); };
+window.errors = [];
+window.addEventListener('error', (e) => { window.errors.push(e.message); });
+</script>
+</head>
+<body class="AhaWiki">
+<!-- What edit.page.js looks up, from app/views/Wiki/edit.scala.html. -->
+<div class="wikiContent"><div class="limitWidth"><div class="edit"><div class="ui">
+    <form class="form" action="/save" method="post">
+        <input type="hidden" name="revision"/>
+        <input type="hidden" name="saveSenderId"/>
+        <div class="left">
+            <div class="toolbar"><div class="toolbarLeft"><a href="#" class="toggleTableEditor">Table</a></div></div>
+            <select name="pagePermissionMode"><option value="keep" selected>Keep</option><option value="privateRead">Only me</option></select>
+            <div class="editorBody">
+                <div id="tableInlineEditor" class="tableInlineEditor">
+                    <input type="text" id="tableInlineOption" value="tsv"/>
+                    <table class="tableBlockEditorGrid"><tbody id="tableInlineEditorGrid"></tbody></table>
+                </div>
+                <div id="ganttEditorBar"><button id="openGanttEditor" type="button">Gantt</button></div>
+                <div id="ganttInlineEditor" class="ganttInlineEditor">
+                    <button id="ganttUndo" type="button" disabled>u</button><button id="ganttRedo" type="button" disabled>r</button>
+                    <table class="ganttEditorGrid"><tbody id="ganttInlineEditorGrid"></tbody></table>
+                </div>
+                <textarea name="text"></textarea>
+            </div>
+            <div class="editorAdditional"><div class="toolbarLeft">
+                <label>Comment <input type="text" name="comment"/></label>
+                <label><input type="checkbox" name="minorEdit" value="true"/> Minor</label>
+            </div><div class="toolbarRight"><input type="submit" value="Save"/></div></div>
+        </div>
+        <div class="right"><div class="toolbar"></div><div class="preview"><div class="previewPane"></div></div></div>
+    </form>
+</div></div></div></div>
+<script>
+const form = document.querySelector('form');
+form.elements.revision.value = asked.get('revision') || '1';
+(asked.get('lines') || '').split('-').filter(Boolean).forEach((line, i) => {
+    form.insertAdjacentHTML('afterbegin', `<input type="hidden" name="${['lineStart', 'lineEnd'][i]}" value="${line}"/>`);
+});
+form.elements.text.defaultValue = asked.get('text') || 'The page itself.';
+if (asked.has('put')) form.elements.text.value = asked.get('put');
+</script>
+<script src="../lib/edit-page.js"></script>
+<script>
+// The server: a save answers what index.html has put in `saveAnswers`, a page has no attachments,
+// and the preview does not come.
+window.saveAnswers = [];
+window.saves = [];
+$.ajax = function (options) {
+    if (!options.url.endsWith('/save')) return $.Deferred().promise();
+    window.saves.push(Object.fromEntries(new FormData(form)));
+    const status = window.saveAnswers.shift();
+    setTimeout(() => status ? options.error({ status, responseText: '', statusText: String(status) }) : options.success(''), 20);
+    return $.Deferred().promise();
+};
+
+$(function () { window.isReady = true; });
+</script>
+</body>
+</html>

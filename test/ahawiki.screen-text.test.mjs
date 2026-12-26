@@ -23,6 +23,7 @@ const tables = [
         path: '../app/logics/EditScreen.scala',
         askers: [
             ['../public/js/Wiki/edit.page.js', /editText\('([^']+)'\)/g, ''],
+            ['../public/js/Wiki/edit.draft.js', /'(draft\.[a-z]+)'/g, ''],
             ['../app/views/Wiki/edit.scala.html', /@t\("([^"]+)"\)/g, ''],
             ['../app/views/Wiki/edit.scala.html', /@kbdHotKeyAlt\("([A-Z])"\)/g, 'hotkey.'],
         ],

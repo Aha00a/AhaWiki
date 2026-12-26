@@ -5,6 +5,7 @@
 == Entry Points
  * `app/views/Wiki/edit.scala.html` - 편집 화면 마크업, 툴바, `AhaWikiEditConfig` (CodeMirror 스타일은 `app/assets/edit.less`)
  * `public/js/Wiki/edit.page.js` - 편집 화면의 대부분의 클라이언트 동작
+ * `public/js/Wiki/edit.draft.js` - 치고 저장하지 않은 글: 떠날 때 묻기, 되살리기
  * `public/js/AhaWiki.Editor.js` - 입력 보조 규칙과 CodeMirror/textarea 공통 keydown 처리
  * `public/js/AhaWiki.CodeMirror.AhaMark.js` - AhaMark용 CodeMirror mode
  * `public/js/Wiki/edit.hotkeyAlt.js` - 편집 화면 `Alt` 단축키 dispatcher
@@ -240,8 +241,24 @@ aha00a.com 의 공개 페이지가 적은 property 로 견줬다. 그 class 의 
  * `403` - permission denied
  * `403 reCAPTCHA token is required` - reCAPTCHA 가 켜져 있는데 token 이 없다. 2026-09-13 전에는 빈 token 이면 검사를 건너뛰었다 — 어느 클라이언트든 token 을 빼면 검사 없이 저장할 수 있었고, Kanban 이 그렇게 저장하고 있었다.
  * `403 reCAPTCHA failed` - Google 이 token 을 받아들이지 않았다. 만료되었거나 이미 쓴 token 도 여기로 온다.
- * `409` - revision conflict
+ * `409` - 편집 화면을 연 뒤로 페이지가 바뀌었다. 새로고침해서 치던 글을 되살리라고 알린다(아래).
  * `400 body == latestText` - 변경 없는 저장
+
+=== 저장하지 않은 글 (2026-12-27)
+글을 치고 저장하지 않은 채 떠나려 하면 브라우저가 한 번 묻고, 같은 탭에서 그 글을 다시 열면 되살릴지 묻는다(소유자 승인). 코드는 `edit.draft.js` 하나다.
+
+그 전에는 새로고침이나 링크 한 번에 치던 글이 아무 말 없이 사라졌다. 그날 접속 기록 14일치를 세니 편집 화면에서 글을 치고 저장하지 않은 것이 13번이었다 — 그 가운데 몇이 잃은 글인지는 기록으로 알 수 없다.
+
+ * '''묻는 때''' - 편집기의 글이 열 때와 다를 때만. 되돌려서 같아지면 묻지 않는다. 묻는 말은 브라우저의 것이라 바꿀 수 없다.
+ * '''두는 곳''' - `sessionStorage`. 새로고침에는 남고 탭과 함께 사라진다(닫은 탭을 브라우저가 다시 열면 함께 돌아온다). `localStorage` 에 두면 나만 읽는 페이지의 글이 컴퓨터에 남는다. 치다가 0.3초 쉴 때마다 적고, 떠날 때 한 번 더 적는다.
+ * '''되살리기는 늘 묻는다.''' 저절로 넣지 않는다 — 일부러 버리고 떠난 글이 다음 편집에 섞여 저장된다.
+ * 편집 요약·사소한 편집·페이지 권한도 함께 되살린다. 권한이 빠지면 «나만 읽기» 로 쓰던 새 페이지가 모두에게 열린 채 저장된다.
+ * 그사이 페이지가 바뀌었으면 그렇다고 말하고 바뀐 곳으로 가는 링크를 준다. 되살린 글은 지금 리비전으로 저장되므로 서버가 `409` 로 막지 못한다 — 그래서 말해야 한다.
+  * 덕분에 `409` 를 만났을 때 갈 길이 생겼다: 새로고침하고, 되살리고, 바뀐 곳을 보며 고쳐 저장한다. 그 전에는 알림이 `revision != latestRevision` 뿐이었고, 치던 글은 손으로 옮겨야 했다.
+ * 부분 편집은 부분마다 따로다. 위쪽이 저장되면 줄 번호가 밀리므로, 줄 번호와 글 가운데 하나만 같아도 같은 부분으로 본다.
+ * 답하지 않고 새로 치면 둘 다 둔다. 나중 것부터 묻는다.
+ * Chrome 은 새로고침에 아무것도 되살리지 않는다(재 봄). Firefox 는 스스로 되살린다. 적어 둔 글이 있으면 어느 쪽에서도 페이지의 글로 열고 묻는다. Firefox 로 열어 보지는 않았고, 하네스가 그 경우를 흉내 낸다.
+ * 검사: `test/manual/editor-draft/`.
 
 == Hotkeys
 편집 화면에서는 `Alt`와 다음 key 조합으로 toolbar action을 실행한다. `edit.hotkeyAlt.js` 가 `.edit` 안에서 `kbd[data-hotkey-alt=키]` 를 찾아 클릭한다.

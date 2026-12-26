@@ -15,7 +15,8 @@ function editText(key) {
             // subtraction below read as 0. Without a flash message the heights became NaN and were
             // never set, so the preview grew to its whole length (2026-11-01 to 11-12).
             var flashInnerHeight = $('.flash').innerHeight() || 0;
-            var baseColumnHeight = Math.max(280, windowInnerHeight - flashInnerHeight - 300);
+            var draftNoteHeight = $('.editDraft').outerHeight(true) || 0;
+            var baseColumnHeight = Math.max(280, windowInnerHeight - flashInnerHeight - draftNoteHeight - 300);
 
             var leftFixedHeight = ($('.left > .toolbar').outerHeight(true) || 0) +
                 ($('.left > .editHelp').outerHeight(true) || 0) +
@@ -338,8 +339,40 @@ function editText(key) {
                 scheduleInlineAutoApply();
             }
 
+            // What is in the editor, and putting a whole new text there: CodeMirror, or the textarea
+            // where it did not load. The preview and the unsaved text (edit.draft.js) listen for the
+            // events. Written out at each of the grids' five uses until 2026-12-27.
+            function readSource() {
+                const cm = getEditor();
+                return cm ? cm.getValue() : $textarea.val();
+            }
+            function writeSource(text) {
+                const cm = getEditor();
+                if (cm) {
+                    cm.setValue(text);
+                    cm.save();
+                } else {
+                    $textarea.val(text);
+                }
+                $textarea.trigger('input').trigger('change');
+            }
+
+            // A block is edited in the grid of its kind. Text that is neither stays as it is.
+            function openGrid() {
+                return openInlineGanttEditor() || openInlineTableEditor();
+            }
+            function closeGrid() {
+                if ($tableInlineEditor.hasClass('visible'))
+                    closeInlineTableEditor();
+                else if ($ganttInlineEditor.hasClass('visible'))
+                    closeInlineGanttEditor();
+                else
+                    return false;
+                return true;
+            }
+
             function openInlineTableEditor() {
-                const src = window.AhaWikiCodeMirrorEditor ? window.AhaWikiCodeMirrorEditor.getValue() : $textarea.val();
+                const src = readSource();
                 const table = detectTableBlock(src);
                 if (!table)
                     return false;
@@ -896,21 +929,14 @@ function editText(key) {
             }
 
             function applyGanttBlockEditor() {
-                const src = window.AhaWikiCodeMirrorEditor ? window.AhaWikiCodeMirrorEditor.getValue() : $textarea.val();
+                const src = readSource();
                 const block = detectGanttBlock(src);
                 if (!block) return;
                 const lines = src.split('\n');
                 const dataLines = ganttGridAsRows().map(serializeGanttRow);
                 const before = lines.slice(0, block.dataStartLineIndex);
                 const after = lines.slice(block.dataEndExclusiveLineIndex);
-                const next = before.concat(dataLines, after).join('\n');
-                if (window.AhaWikiCodeMirrorEditor) {
-                    window.AhaWikiCodeMirrorEditor.setValue(next);
-                    window.AhaWikiCodeMirrorEditor.save();
-                } else {
-                    $textarea.val(next);
-                }
-                $textarea.trigger('input').trigger('change');
+                writeSource(before.concat(dataLines, after).join('\n'));
             }
 
             function scheduleGanttAutoApply() {
@@ -919,7 +945,7 @@ function editText(key) {
             }
 
             function openInlineGanttEditor() {
-                const src = window.AhaWikiCodeMirrorEditor ? window.AhaWikiCodeMirrorEditor.getValue() : $textarea.val();
+                const src = readSource();
                 if (!detectGanttBlock(src)) return false;
                 resetGanttHistory();
                 ganttCursor = { row: 0, col: 0 };
@@ -951,7 +977,7 @@ function editText(key) {
             }
 
             function applyTableBlockEditor() {
-                const src = window.AhaWikiCodeMirrorEditor ? window.AhaWikiCodeMirrorEditor.getValue() : $textarea.val();
+                const src = readSource();
                 const table = detectTableBlock(src);
                 if (!table) {
                     alert(editText('partialNotTable'));
@@ -971,14 +997,7 @@ function editText(key) {
                     before[table.dataStartLineIndex - 1] = before[table.dataStartLineIndex - 1].replace(/(#!table)\b.*/i, '$1 ' + option);
                 }
                 const after = lines.slice(table.dataEndExclusiveLineIndex);
-                const next = before.concat(rows, after).join('\n');
-                if (window.AhaWikiCodeMirrorEditor) {
-                    window.AhaWikiCodeMirrorEditor.setValue(next);
-                    window.AhaWikiCodeMirrorEditor.save();
-                } else {
-                    $textarea.val(next);
-                }
-                $textarea.trigger('input').trigger('change');
+                writeSource(before.concat(rows, after).join('\n'));
             }
             function scheduleInlineAutoApply() {
                 if (tableInlineAutoApplyTimer) {
@@ -988,20 +1007,8 @@ function editText(key) {
                 tableInlineAutoApplyTimer = setTimeout(function () { applyTableBlockEditor(); }, 120);
             }
             $('.toggleTableEditor').on('click', function () {
-                if ($tableInlineEditor.hasClass('visible')) {
-                    closeInlineTableEditor();
-                    return false;
-                }
-                if ($ganttInlineEditor.hasClass('visible')) {
-                    closeInlineGanttEditor();
-                    return false;
-                }
-                const src = window.AhaWikiCodeMirrorEditor ? window.AhaWikiCodeMirrorEditor.getValue() : $textarea.val();
-                if (detectGanttBlock(src)) {
-                    openInlineGanttEditor();
-                } else {
-                    openInlineTableEditor();
-                }
+                if (!closeGrid())
+                    openGrid();
                 return false;
             });
             function tryApplyRefSubstitution($input) {
@@ -2229,6 +2236,7 @@ function editText(key) {
                     return false;
                 },
                 success: function(result) {
+                    editDraft.saved();
                     location.href = location.pathname;
                 },
                 error: function (jqXHR) {
@@ -2241,7 +2249,7 @@ function editText(key) {
                         return;
                     }
                     if(jqXHR.status === 409) {
-                        alert(`${editText('save.conflict')} - ${jqXHR.responseText}`);
+                        alert(editText('save.conflict'));
                         return;
                     }
                     if(jqXHR.status === 400 && jqXHR.responseText === "body == latestText") {
@@ -2483,11 +2491,21 @@ function editText(key) {
                 syncEditorToTextarea();
             });
             preview();
-            const initialSrc = window.AhaWikiCodeMirrorEditor ? window.AhaWikiCodeMirrorEditor.getValue() : $textarea.val();
-            if (detectGanttBlock(initialSrc))
-                openInlineGanttEditor();
-            else if ($('input[name=lineStart]').length || detectTableBlock(initialSrc))
-                openInlineTableEditor();
+            openGrid();
+            const editDraft = window.AhaWiki.EditDraft.watch({
+                form: $form.get(0),
+                pageName: AhaWikiEditConfig.pageName,
+                getText: readSource,
+                // An open grid shows the text it was opened with, and would write that back.
+                setText: function (text) {
+                    closeGrid();
+                    writeSource(text);
+                    if (!openGrid() && getEditor())
+                        getEditor().focus();
+                },
+                say: editText,
+                onNote: adjustEditorLayoutHeight
+            });
         });
 
         $(function () {
