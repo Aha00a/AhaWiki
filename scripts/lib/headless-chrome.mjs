@@ -3,7 +3,7 @@
 // fresh profile, talking to its first page, and the list of a site's pages. It was the first half
 // of browser-sweep.mjs until 2026-11-26, when a second script needed the same forty lines.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -68,16 +68,48 @@ export async function startTwice(start, say = console.error) {
   }
 }
 
+// Where every profile is made and nothing else is, so that what is left in it can be removed.
+const profilesFolder = join(tmpdir(), 'ahawiki-headless-chrome');
+
+/** Removes a profile. One that a Chrome still holds stays, for a later start to remove. */
+function removeProfile(profile) {
+  try { rmSync(profile, { recursive: true, force: true }); } catch { /* still held */ }
+}
+
+/** Whether a process is running. One that is not ours to signal is. */
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+}
+
+/**
+ * Removes the profiles in `folder` whose script has ended: a profile's name begins with the number of
+ * its script's process. A script that was cut off has not removed its own, and one may end before its
+ * Chrome does. Until 2026-12-27 both kinds stayed, and in a day and a half came to 12.5GB.
+ */
+export function removeLeftProfiles(folder) {
+  for (const name of readdirSync(folder)) {
+    const script = parseInt(name, 10);
+    if (script && !isRunning(script)) removeProfile(join(folder, name));
+  }
+}
+
 /** One go at starting Chrome: its connection to the first page, and stop(). */
 async function startChrome(chromePath, profilePrefix, args) {
-  const profile = mkdtempSync(join(tmpdir(), profilePrefix));
+  const profile = mkdtempSync(join(profilesFolder, `${process.pid}-${profilePrefix}`));
   const chrome = spawn(chromePath, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, ...args,
   ], { stdio: 'ignore' });
+  // Its profile can be removed once it has ended and not before. On a busy computer, at the lowest
+  // priority, that is 7 to 33 seconds after it is told to: longer than a script should wait for it.
+  const ended = new Promise((resolve) => chrome.once('exit', () => { removeProfile(profile); resolve(); }));
   const stop = async (signal) => {
     chrome.kill(signal);
-    await sleep(500);
-    try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold a file; the OS cleans temp */ }
+    await Promise.race([ended, sleep(500)]);
   };
   try {
     const port = await devtoolsPort(profile);
@@ -97,11 +129,11 @@ async function startChrome(chromePath, profilePrefix, args) {
 }
 
 /**
- * Starts Chrome with a fresh profile in the temp directory, removed by close(), and a DevTools
- * port of its own choosing, and connects to its first page. One that does not come up is killed and
- * started once more, with another profile: a CI runner's Chrome hung so twice in December 2026, and
- * the job failed without opening a harness. Throws when there is no Chrome or the second does not
- * come up either; nothing is left running then.
+ * Starts Chrome with a fresh profile and a DevTools port of its own choosing, and connects to its
+ * first page. The profile is removed when that Chrome has ended, or by a later start. One that does
+ * not come up is killed and started once more, with another profile: a CI runner's Chrome hung so
+ * twice in December 2026, and the job failed without opening a harness. Throws when there is no
+ * Chrome or the second does not come up either; nothing is left running then.
  *
  * `width` and `height` are the window's. Chrome does not make a window narrower than about 500px;
  * a script that wants a phone's width asks for it with Emulation.setDeviceMetricsOverride.
@@ -112,6 +144,8 @@ async function startChrome(chromePath, profilePrefix, args) {
 export async function openHeadlessChrome({ profilePrefix, width, height, domains, flags = [] }) {
   const chromePath = findChrome();
   if (!chromePath) throw new Error('Chrome not found; set CHROME to its path.');
+  mkdirSync(profilesFolder, { recursive: true });
+  removeLeftProfiles(profilesFolder);
 
   const { ws, stop } = await startTwice(() => startChrome(chromePath, profilePrefix, [
     '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${width},${height}`,

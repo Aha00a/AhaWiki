@@ -31,6 +31,15 @@ printed: were it to come on every run, the fault is something else and a second 
 Waiting longer was not chosen -- a Chrome normally takes a second or so, and one that has hung stays
 hung. Only the start is tried again; a harness that fails is not.
 
+The profile, a folder of some 24MB, is made in `ahawiki-headless-chrome` of the temp folder, and is
+removed when its Chrome has ended. A script may end sooner, or be cut off: then the next one that
+starts removes it, knowing by the process number its name begins with that the script is gone, or the
+one after that when the Chrome is still ending. Until 2026-12-27 a profile was given one try, half a
+second after its Chrome was told to end. On a busy computer, at the lowest priority, a Chrome took 7
+to 33 seconds to end; every such try failed and said nothing, and in a day and a half 554 profiles
+came to 12.5GB. Waiting for it was not chosen: it is half a minute at the end of a script, and does
+nothing for one cut off.
+
 `lib/stylesheet-comparison.mjs` is what `compare-stylesheets.mjs` measures in a page and how it
 reads two measurements of one. It is apart from the script so that the reading — which page is
 worse, what the exit status is — runs in `npm test` without a browser.
