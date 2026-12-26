@@ -19,6 +19,39 @@
         document.fonts.addEventListener('loadingdone', function() { tellGraphs('fonts'); });
     }
 
+    // The faces of a web font once more, under a name for canvases. The page's text takes a slice only
+    // if it is there when the page is first drawn (font-display: optional), so that the text does not
+    // move when it comes. A graph is drawn later, of names that stand nowhere in the text, and by the
+    // same rule had the syllables whose slice was late in the device's own font, in the middle of a
+    // name: 15 of the 57 Korean names of a [[PageMap]] one time, none another. Nothing moves in a
+    // canvas, so these are used whenever they come. They are the same files, asked for once.
+    var canvasFamilies = {};
+    function canvasFamily(family) {
+        if(family in canvasFamilies) return canvasFamilies[family];
+        canvasFamilies[family] = null;
+        Array.from(document.styleSheets).some(function(sheet) {
+            var rules;
+            try { rules = Array.from(sheet.cssRules); }
+            catch(e) { return false; } // of another origin
+            var faces = rules.filter(function(rule) {
+                return rule.type === CSSRule.FONT_FACE_RULE && unquoted(rule.style.getPropertyValue('font-family')) === family;
+            });
+            faces.forEach(function(face) {
+                function its(name) { return face.style.getPropertyValue(name); }
+                var files = its('src').replace(/url\(\s*["']?([^"')]+)["']?\s*\)/g, function(all, url) { return 'url("' + new URL(url, sheet.href || document.baseURI) + '")'; });
+                var descriptors = { display: 'swap' };
+                if(its('font-style')) descriptors.style = its('font-style');
+                if(its('font-weight')) descriptors.weight = its('font-weight');
+                if(its('unicode-range')) descriptors.unicodeRange = its('unicode-range');
+                document.fonts.add(new FontFace(family + ' in a canvas', files, descriptors));
+            });
+            if(faces.length) canvasFamilies[family] = '"' + family + ' in a canvas"';
+            return faces.length > 0;
+        });
+        return canvasFamilies[family];
+    }
+    function unquoted(name) { return name.trim().replace(/^(["'])(.*)\1$/, '$2'); }
+
     window.AhaWikiD3CanvasControls = {
         bindRangeControl: function(selector, onChange) {
             $(selector).off('input change').on('input change', function() {
@@ -40,6 +73,14 @@
         // A colour of the wiki's theme, as it is now.
         cssVar: function(name, fallback) {
             return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+        },
+        // The typeface of the text around a graph, for the names in it. A graph is to be drawn again
+        // when a font has come (whileInPage). Until 2026-12-27 a #!Graph and the graph of adjacent pages
+        // wrote in the device's sans-serif, on a page that is in Pretendard since the 20th.
+        fontOf: function(canvas) {
+            var families = getComputedStyle(canvas).fontFamily;
+            var own = canvasFamily(unquoted(families.split(',')[0]));
+            return own ? own + ', ' + families : families;
         },
         // The pages a graph holds and the links between them, each there once.
         //   pages.nodes, pages.links        -- {id} and {src, dst, source, target}, as d3 takes them

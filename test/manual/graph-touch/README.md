@@ -33,6 +33,13 @@ What is checked:
    that is given its size again is made anew.
  * **A graph that changes its size**, as on a phone turned on its side, is drawn again by itself, with
    its middle in the middle.
+ * **The names are in the typeface of the text around the graph**, though that is a web font that
+   comes after the page has been drawn. A canvas is out of a stylesheet's reach, and until 2026-12-27
+   the names here and in a `#!Graph` were in the device's `sans-serif`, on a page in Pretendard. A
+   `[[PageMap]]` had asked for the text's typeface, and had it but for the syllables whose slice was
+   late: 15 of its 57 Korean names changed typeface in the middle. `writesInLateFont` of
+   `test/manual/lib/graph-pages.js` gives the text a font for the time of the check, and
+   `graph-block` and `page-map` ask it too. How the font is given: wiki page Dev Less, «글꼴».
  * **The mouse**, on the second graph. The ground dragged moves the whole graph. A click on a page asks
    for nothing and goes nowhere, since the graphs here do not link to pages. A page dragged is drawn
    where it is let go, and asked for its links, which widens the graph from there. A page dragged off
@@ -87,4 +94,5 @@ With the ones of `ca583e14`, which has the fingers and draws one dot to the px, 
 `FAIL — 10 of 34`. With the ones of `e9578d71`, from before the two graphs shared their mouse, it
 says `FAIL — 1 of 34`: that same page let go. The mouse of then looked for a page where it was let
 go, before the layout had drawn it there, and a page let go within a frame of its last move was not
-found. Delete the files afterwards.
+found. Delete the files afterwards. The counts are of the harness as it was on the day of each; it has
+grown since, and every one of these fails the check of the typeface as well.

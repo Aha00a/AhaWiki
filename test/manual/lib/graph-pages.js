@@ -20,6 +20,28 @@ window.graphPages = (function () {
     // The pages of a canvas as last drawn, in its px: name → { x, y, r }.
     const picture = (canvas) => ({ ...drawn.get(canvas) });
 
+    // Whether a graph writes its names in the typeface of the text around it, when that is a web font
+    // that comes after the page has been drawn -- as a slice of the wiki's does, asked for by a name that
+    // stands nowhere in the text. The text is put in one for it: Ubuntu Mono, in which an i is as wide as
+    // an m, and before it is there Georgia, in which it is not. Answers the font the names are in, and
+    // whether that is it; the text is as it was then.
+    async function writesInLateFont(canvas) {
+        const text = canvas.parentElement, own = text.style.fontFamily, ctx = canvas.getContext('2d');
+        const rule = document.head.appendChild(document.createElement('style'));
+        rule.textContent = '@font-face { font-family: Late; font-display: optional; src: url("' + new URL('/public/vendor/fonts/files/ubuntu-mono-latin-400-normal.woff2', location.href) + '") format("woff2"); }';
+        text.style.fontFamily = 'Late, Georgia';
+        // The graph is drawn again when a font has come: said here for the first time, and then by the
+        // browser, of the one the names asked for.
+        document.fonts.dispatchEvent(new Event('loadingdone'));
+        const isIt = () => ctx.measureText('iiiiiiiiii').width === ctx.measureText('mmmmmmmmmm').width;
+        for (let i = 0; i < 40 && !isIt(); i++) await sleep(50);
+        const answer = { font: ctx.font, isIt: isIt() };
+        text.style.fontFamily = own;
+        document.fonts.dispatchEvent(new Event('loadingdone'));
+        rule.remove();
+        return answer;
+    }
+
     // How every page moved between two pictures: by how much the first did, and how far the one that
     // moved least like it is from that.
     function shift(from, to) {
@@ -119,5 +141,5 @@ window.graphPages = (function () {
         return went;
     }
 
-    return { picture, shift, near, reaches, pageToPress, ground, mouse, glide, drag, click, letGoUnheard, keepFromLeaving, sleep };
+    return { picture, writesInLateFont, shift, near, reaches, pageToPress, ground, mouse, glide, drag, click, letGoUnheard, keepFromLeaving, sleep };
 })();

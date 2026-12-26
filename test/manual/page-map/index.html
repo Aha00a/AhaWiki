@@ -226,6 +226,9 @@ const small = measured([['Macro', 'MacroA', 'MacroB', 'MacroC'], ['Dev', 'Dev Pa
     $(document).trigger('ahawiki:themeChanged');
     await painted();
     check([...picture().fills].sort().join() !== lightFills, 'a change of theme draws the map in the theme\'s colours');
+
+    const late = await graphPages.writesInLateFont(canvas);
+    check(late.isIt, 'the names are in the typeface of the text around the map, though that comes late', late.font);
     document.documentElement.className = 'theme-ahawiki-light';
     $(document).trigger('ahawiki:themeChanged');
 

@@ -221,6 +221,9 @@ Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...widthOf, set(va
         check(near(done.scale, 1, 0.001) && shows(done, { x: 0, y: 0 }, { x: 0, y: 0 }) && colourAt(x * want, y * want) !== colourAt(x * want, (y + 40) * want), 'and everything is where it was, as large as it was', told(done));
     }
 
+    const late = await graphPages.writesInLateFont(canvas);
+    check(late.isIt, 'the names are in the typeface of the text around the graph, though that comes late', late.font);
+
     // A graph is seldom a whole number of px wide. The canvas is, and until 2026-12-18 the two were
     // compared, found unlike, and the canvas made anew for every picture.
     canvas.style.width = box.style.width = '340.4px';

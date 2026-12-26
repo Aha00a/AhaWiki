@@ -19,6 +19,8 @@ It checks:
 - pressed on a page and moved, the mouse moves the map, and that is no click; a click on a name goes
   to the page;
 - the button for the whole map brings it back, and a change of theme draws it in the theme's colours;
+- the names are in the typeface of the text around the map, though that is a web font that comes after
+  the page has been drawn (`graph-touch` tells why);
 - a map put in after the page has loaded, as the editor's preview does, is drawn when asked, and
   asking twice draws it once; one that another has replaced is laid out no further, and neither a
   font that comes nor a change of theme draws it;

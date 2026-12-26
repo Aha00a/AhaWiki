@@ -109,7 +109,8 @@ window.AhaWikiAdjacentPagesGraph = {
                     imageBg: cssVar('--color-picture-bg', cssVar('--color-surface', '#fff')),
                     rootRing: cssVar('--color-flash-info-border', '#ffb300'),
                     labelRoot: cssVar('--color-adjacent-hud-title', '#1e2f80'),
-                    label: cssVar('--color-adjacent-hud-text', '#23314a')
+                    label: cssVar('--color-adjacent-hud-text', '#23314a'),
+                    font: controls.fontOf(canvas)
                 };
             }
 
@@ -417,7 +418,7 @@ window.AhaWikiAdjacentPagesGraph = {
                     if(!isRoot && !isHover && !isNeighbor) labelAlpha *= nodeAlpha;
                     ctx.globalAlpha = labelAlpha;
                     ctx.fillStyle = isRoot ? palette.labelRoot : palette.label;
-                    ctx.font = ((isRoot || isHover || isNeighbor) ? 'bold ' : '') + labelSize.toFixed(1) + 'px sans-serif';
+                    ctx.font = ((isRoot || isHover || isNeighbor) ? 'bold ' : '') + labelSize.toFixed(1) + 'px ' + palette.font;
                     ctx.fillText(n.id, p.x + rScreen + 4, p.y + 4);
                 });
 
@@ -674,7 +675,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 updateFullscreenButton();
             });
 
-            controls.whileInPage(canvas, { theme: function() { draw(); } });
+            controls.whileInPage(canvas, { theme: draw, fonts: draw });
 
             window['adjacentPagesD3CanvasEngine' + id] = {
                 render: render,

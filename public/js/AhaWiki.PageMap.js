@@ -256,7 +256,7 @@
         // Each name where it lies on no other: beside its dot, or a region's over, beside or under it. A
         // name with no such place is left out, and has one when the map is zoomed in.
         function writeNames(style, palette, isLit) {
-            const font = style.fontFamily, text = style.color, ground = style.getPropertyValue('--color-bg') || '#fff';
+            const font = controls.fontOf(canvas), text = style.color, ground = style.getPropertyValue('--color-bg') || '#fff';
             ctx.textBaseline = 'middle';
             ctx.lineJoin = 'round';
             const headingSize = (group) => Math.min(19, nameSize + Math.sqrt(map.sizes[group]) * 0.55);

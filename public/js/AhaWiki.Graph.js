@@ -74,7 +74,8 @@
                 neighbor: cssVar('--color-adjacent-dot-hop1', '#3f7bcf'),
                 other: cssVar('--color-adjacent-dot-hop2', '#7ea2df'),
                 labelRoot: cssVar('--color-adjacent-hud-title', '#213a9a'),
-                label: cssVar('--color-adjacent-hud-text', '#333')
+                label: cssVar('--color-adjacent-hud-text', '#333'),
+                font: controls.fontOf(canvas)
             };
         }
 
@@ -131,7 +132,7 @@
                 }
 
                 ctx.fillStyle = isRoot ? palette.labelRoot : palette.label;
-                ctx.font = (12 * state.config.labelScale) + 'px sans-serif';
+                ctx.font = (12 * state.config.labelScale) + 'px ' + palette.font;
                 ctx.fillText(n.id, p.x + 12, p.y + 4);
             });
         }
@@ -295,7 +296,7 @@
         // printed before anyone scrolled to the graph has it laid out. From 2026-12-17 to 18 it
         // waited out of sight, and printed as the heap a layout starts from.
         controls.withD3(render);
-        controls.whileInPage(canvas, { theme: draw });
+        controls.whileInPage(canvas, { theme: draw, fonts: draw });
     }
 
     function initAll(root) {
