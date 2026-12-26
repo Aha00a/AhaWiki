@@ -468,7 +468,7 @@ object DefaultPageLogic {
    * everything else there.
    */
   def schemaClassPagesSection(cls: String, rows: Seq[models.tables.CalculatedSchemaOrg]): String =
-    s"""== Pages (${pagesOf(rows)})
+    s"""== Pages (${pagesOf(rows)}) == #Pages
        |${ratedList(cls).getOrElse(ownThenBelow(cls, rows.map(row => row.page -> row.cls), "===", c => s"schema:$c")((_, pages) => WikiSnippet.pageColumns(pages)))}""".stripMargin
 
   /**
@@ -480,7 +480,7 @@ object DefaultPageLogic {
     val pagesByClass = pages.groupMap(_._2)(_._1).map { case (c, of) => c -> of.distinct.sorted }
     val own = pagesByClass.get(cls).map(listOf(cls, _))
     val below = (pagesByClass - cls).toSeq.sortBy { case (c, of) => (-of.size, c) }.map { case (c, of) =>
-      s"$heading ${WikiSnippet.pageLink(nameOf(c), EnglishCaseConverter.pascalCase2TitleCase(c))} (${of.size})\n${listOf(c, of)}"
+      WikiSnippet.classHeading(heading, nameOf(c), c, of.size) + "\n" + listOf(c, of)
     }
     (own.toSeq ++ below).mkString("\n")
   }

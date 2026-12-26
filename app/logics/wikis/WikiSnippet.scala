@@ -1,6 +1,7 @@
 package logics.wikis
 
 import com.aha00a.commons.Implicits._
+import com.aha00a.commons.utils.EnglishCaseConverter
 import com.aha00a.commons.utils.UriUtil
 import logics.FrameText
 import logics.ScreenLanguage.Language
@@ -86,6 +87,14 @@ object WikiSnippet {
    * `_`, `:` and `-`, and has a hyphen for any run of the rest.
    */
   def headingId(name: String): String = name.replaceAll("""[^\p{L}\p{N}_:-]+""", "-")
+
+  /**
+   * The heading of a class among others: a link to `page`, how many pages the class has, and the
+   * class's own name for the id. Left to itself the id is the title, number and all, and a link to
+   * `#Restaurant-(27)` leads nowhere once there is a 28th.
+   */
+  def classHeading(mark: String, page: String, cls: String, count: Int): String =
+    s"$mark ${pageLink(page, EnglishCaseConverter.pascalCase2TitleCase(cls))} ($count) $mark #${headingId(cls)}"
 
   /**
    * A link as an Html macro, for a name that may hold anything: the address comes escaped -- a

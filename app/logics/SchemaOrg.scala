@@ -136,7 +136,7 @@ object CalculatedSchemaOrg {
          |
          |= Custom
          |${mapCustom.toSeq.sortBy(_._1).map(k =>
-      s"""== ${WikiSnippet.pageLink(s"schema:${k._1}", EnglishCaseConverter.pascalCase2TitleCase(k._1))} (${k._2.distinct.size}) == #${WikiSnippet.headingId(k._1)}
+      s"""${WikiSnippet.classHeading("==", s"schema:${k._1}", k._1, k._2.distinct.size)}
          |${renderPageListColumns(k._2)}
          |""".stripMargin).mkString(System.lineSeparator)}
          |""".stripMargin
@@ -163,7 +163,7 @@ object CalculatedSchemaOrg {
     } else {
       val children = childrenOf(node)
       val listedElsewhere = children.isEmpty && parentsInTree(id)
-      s"""${"=" * depth} ${WikiSnippet.pageLink(s"schema:$id", EnglishCaseConverter.pascalCase2TitleCase(id))} (${pages.size}) ${"=" * depth} #${WikiSnippet.headingId(id)}
+      s"""${WikiSnippet.classHeading("=" * depth, s"schema:$id", id, pages.size)}
          |${if (listedElsewhere) "" else renderPageListColumns(map.getOrElse(id, Seq()))}
          |${children.map(renderSchemaClassTreeWithExistingPages(map, _, depth + 1)).filter(_.nonEmpty).mkString(System.lineSeparator)}
          |""".stripMargin

@@ -294,9 +294,9 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       val page = shown("schema:CreativeWork:genre:무협:countryOfOrigin:KR")
 
       assert(page.linesIterator.filter(_.startsWith("== ")).toSeq === Seq(
-        """== ["schema:Article:countryOfOrigin:KR:genre:무협" Article] (1)""",
-        """== ["schema:BookSeries:countryOfOrigin:KR:genre:무협" Book Series] (1)""",
-        """== ["schema:ComicSeries:countryOfOrigin:KR:genre:무협" Comic Series] (1)"""))
+        """== ["schema:Article:countryOfOrigin:KR:genre:무협" Article] (1) == #Article""",
+        """== ["schema:BookSeries:countryOfOrigin:KR:genre:무협" Book Series] (1) == #BookSeries""",
+        """== ["schema:ComicSeries:countryOfOrigin:KR:genre:무협" Comic Series] (1) == #ComicSeries"""))
       assert(page.contains("[[[#!Query BookSeries\nwhere\tgenre\t=\t무협\nwhere\tcountryOfOrigin\t=\tKR\n"))
 
       // Each condition's own page is that class's too: it lists what is under the class as well.
@@ -416,34 +416,34 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
         is("Seoul", "City"), is("Rice", "Restaurant"), is("Noodles", "Restaurant"), is("Moon", "Place"), is("Busan", "City"), is("Bread", "Restaurant"), is("Green", "Park")))
 
       assert(section.linesIterator.filter(line => line.startsWith("==") || line.startsWith(" 1. ")).toSeq === Seq(
-        "== Pages (7)",
+        "== Pages (7) == #Pages",
         """ 1. ["Moon"]""",
-        """=== ["schema:Restaurant" Restaurant] (3)""", """ 1. ["Bread"]""", """ 1. ["Noodles"]""", """ 1. ["Rice"]""",
-        """=== ["schema:City" City] (2)""", """ 1. ["Busan"]""", """ 1. ["Seoul"]""",
-        """=== ["schema:Park" Park] (1)""", """ 1. ["Green"]"""))
+        """=== ["schema:Restaurant" Restaurant] (3) === #Restaurant""", """ 1. ["Bread"]""", """ 1. ["Noodles"]""", """ 1. ["Rice"]""",
+        """=== ["schema:City" City] (2) === #City""", """ 1. ["Busan"]""", """ 1. ["Seoul"]""",
+        """=== ["schema:Park" Park] (1) === #Park""", """ 1. ["Green"]"""))
     }
 
     // SoftwareApplication and SoftwareSourceCode, as 27 pages of aha00a.com are.
     "and a page that is two of them is under both, and counted once" in {
       val section = DefaultPageLogic.schemaClassPagesSection("CreativeWork", Seq(is("Git", "SoftwareApplication"), is("Git", "SoftwareSourceCode")))
 
-      assert(section.contains("== Pages (1)"))
-      assert(section.contains("""=== ["schema:SoftwareApplication" Software Application] (1)"""))
-      assert(section.contains("""=== ["schema:SoftwareSourceCode" Software Source Code] (1)"""))
+      assert(section.contains("== Pages (1) == #Pages"))
+      assert(section.contains("""=== ["schema:SoftwareApplication" Software Application] (1) === #SoftwareApplication"""))
+      assert(section.contains("""=== ["schema:SoftwareSourceCode" Software Source Code] (1) === #SoftwareSourceCode"""))
     }
 
     "with names alone under it, of a rated class too, and a rated class's own page the table it was" in {
       val films = DefaultPageLogic.schemaClassPagesSection("CreativeWork", Seq(is("Film", "Movie")))
-      assert(films.contains("""=== ["schema:Movie" Movie] (1)"""))
+      assert(films.contains("""=== ["schema:Movie" Movie] (1) === #Movie"""))
       assert(films.contains(""" 1. ["Film"]"""))
       assert(!films.contains("#!Query"))
 
       assert(DefaultPageLogic.schemaClassPagesSection("Movie", Seq(is("Film", "Movie"), is("Other", "Movie"))) ===
-        "== Pages (2)\n[[[#!Query Movie\nshow\tratingValue\tdatePublished\tdirector\nsort\tratingValue\tdesc\nlimit\t500\n]]]")
+        "== Pages (2) == #Pages\n[[[#!Query Movie\nshow\tratingValue\tdatePublished\tdirector\nsort\tratingValue\tdesc\nlimit\t500\n]]]")
     }
 
     "with none, of any of them, says 0" in {
-      assert(DefaultPageLogic.schemaClassPagesSection("Volcano", Seq()).trim === "== Pages (0)")
+      assert(DefaultPageLogic.schemaClassPagesSection("Volcano", Seq()).trim === "== Pages (0) == #Pages")
     }
 
     // Each row's page is another, so that a count is told from a count of rows.
@@ -476,19 +476,19 @@ class SchemaFacetPageSpec extends AnyFreeSpec {
       val page = places(Some("Daegu"))
 
       assert(page.linesIterator.filter(line => line.startsWith("== ") || line.startsWith(" 1. ")).toSeq === Seq(
-        """== ["schema:Hospital:address:Daegu" Hospital] (1)""", """ 1. ["Clinic"]""",
-        """== ["schema:Restaurant:address:Daegu" Restaurant] (1)""", """ 1. ["Soup"]"""))
+        """== ["schema:Hospital:address:Daegu" Hospital] (1) == #Hospital""", """ 1. ["Clinic"]""",
+        """== ["schema:Restaurant:address:Daegu" Restaurant] (1) == #Restaurant""", """ 1. ["Soup"]"""))
       assert(page.contains("""["schema:Place:address" All values]"""))
 
       assert(places(Some("Sky")).linesIterator.filter(line => line.startsWith("== ") || line.startsWith(" 1. ")).toSeq === Seq(
         """ 1. ["Moon"]""",
-        """== ["schema:Restaurant:address:Sky" Restaurant] (1)""", """ 1. ["Star"]"""))
+        """== ["schema:Restaurant:address:Sky" Restaurant] (1) == #Restaurant""", """ 1. ["Star"]"""))
     }
 
     "on the page of a value, where a rated class under it has its table" in {
       val page = DefaultPageLogic.schemaFacetPageContent(SchemaFacet(Some("CreativeWork"), "inLanguage", Some("ko")), Seq(CalculatedSchemaOrg("Film", "Movie", "inLanguage", "ko")))
 
-      assert(page.contains("== [\"schema:Movie:inLanguage:ko\" Movie] (1)\n[[[#!Query Movie\nwhere\tinLanguage\t=\tko\n"))
+      assert(page.contains("== [\"schema:Movie:inLanguage:ko\" Movie] (1) == #Movie\n[[[#!Query Movie\nwhere\tinLanguage\t=\tko\n"))
     }
 
     "and a value no page of the class has offers those its pages have" in {
