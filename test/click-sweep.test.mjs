@@ -99,7 +99,7 @@ test('a clean run says so in numbers, and a page is named as a person reads it',
     '2 pages, 0 with something that cannot be pressed',
     '  links in blocks: 20 asked, 0 cannot be pressed',
     '  links in boxes that float: 10 asked, 0 cannot be pressed',
-    '  Edit and Copy buttons: 6 asked, 0 cannot be pressed',
+    '  buttons: 6 asked, 0 cannot be pressed',
   ]);
   const named = reportLines(summarise([asked('/w/%ED%95%9C%EA%B8%80', [dead]), { path: '/w/Gone', error: 'HTTP 404' }]), (p) => decodeURIComponent(p));
   assert.equal(named[0], '2 pages, 1 with something that cannot be pressed, 1 not asked');

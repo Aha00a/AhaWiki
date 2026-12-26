@@ -37,8 +37,9 @@
 // None asks what a click would land on.
 //
 // What it asks: links inside the blocks the engine wraps, links in the boxes that float in the
-// article (the contents, a #!Schema box, a date box, who wrote the page), and the blocks' Edit and
-// Copy buttons. The question itself is test/manual/lib/floating-box.js, which the harnesses
+// article (the contents, a #!Schema box, a date box, who wrote the page), and the buttons: a
+// block's Edit and Copy, and since 2026-12-26 every <button> in the article, Google's over a map
+// too -- one over a map had lain wholly under a link on every phone. The question itself is test/manual/lib/floating-box.js, which the harnesses
 // contents-float and table-sticky ask by the same file: a thing passes if some part of it can be
 // pressed, so a link whose end lies under a button is not called dead.
 //
@@ -179,6 +180,10 @@ async function ask(path) {
   // And its fonts, which are blocking (lib/wiki-fonts.mjs): text whose font is still coming is laid
   // out in another, and moves when it comes.
   await browser.evaluate('document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 5000))]).then(() => 1) : 1');
+  // And Google's map, which comes from Google: its buttons lie beside the wiki's own over it.
+  await browser.evaluate(`new Promise((done) => { const started = Date.now(); (function look() {
+    if (!document.querySelector('.interpreterMap .map') || document.querySelector('.interpreterMap .gm-style button') || Date.now() - started > 8000) done(1); else setTimeout(look, 200);
+  })(); })`);
   // Counted before anything is asked: asking scrolls the page, and a picture further down that is
   // loaded only when it comes into view would be counted as part of the first visit.
   const bytes = measure ? bytesReceived(browser.events, origin) : null;

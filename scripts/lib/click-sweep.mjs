@@ -16,7 +16,9 @@
  *   blockLink   a link inside a block the engine wraps (a table, a query, Markdown ...)
  *   floatLink   a link of a box that floats in the article: the contents, a #!Schema box, a date
  *               box, the line of who wrote the page
- *   button      a block's Edit or Copy button
+ *   button      a block's Edit or Copy button, and since 2026-12-26 every other button in the
+ *               article: those over a graph and a map, Google's own among them. On a phone one of
+ *               the map's had lain wholly under the link beside it, and nothing had asked
  *
  * `follow` is the paths the article links to that begin with `followPrefix`, for a run that
  * follows them; empty without one.
@@ -59,7 +61,7 @@ export function unpressable(followPrefix) {
     if (a.closest('.InterpreterRenderEditLink') || floating.some((box) => box.contains(a))) continue;
     ask('blockLink', 'blockLinks', a, block(a));
   }
-  for (const b of article.querySelectorAll('a.InterpreterRenderEditLink, .InterpreterRenderCopyButton')) ask('button', 'buttons', b, block(b));
+  for (const b of article.querySelectorAll('a.InterpreterRenderEditLink, .InterpreterRenderCopyButton, button')) ask('button', 'buttons', b, block(b));
 
   const follow = followPrefix
     ? [...new Set([...article.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => h.startsWith(followPrefix)).map((h) => h.split('#')[0]))]
@@ -175,7 +177,7 @@ export function phoneFaults() {
 const kinds = [
   ['blockLink', 'blockLinks', 'links in blocks'],
   ['floatLink', 'floatLinks', 'links in boxes that float'],
-  ['button', 'buttons', 'Edit and Copy buttons'],
+  ['button', 'buttons', 'buttons'],
 ];
 
 const phoneLine = {
