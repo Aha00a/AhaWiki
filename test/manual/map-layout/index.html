@@ -77,6 +77,8 @@ async function open(width, height, query = '') {
             }
             throw new Error(`the page did not come up in a window of ${this.name}`);
         },
+        /** The page loaded again, as by F5. */
+        async again() { w.win.location.reload(); await wait(100); return w.up(); },
         $: (selector) => frame.contentDocument.querySelector(selector),
         $$: (selector) => [...frame.contentDocument.querySelectorAll(selector)],
         box: (selector) => frame.contentDocument.querySelector(selector).getBoundingClientRect(),
@@ -380,10 +382,29 @@ const roundIt = (...sizes) => async function theHome() {
     await plain.press(plain.button('.mapKinds', '모두'));
     await plain.press(plain.button('.mapAreas', '종로'));
     const left = plain.view();
-    plain.win.location.reload();
-    await wait(100);
-    await plain.up();
+    await plain.again();
     check(!sameView(left, first) && sameView(plain.view(), left), 'loaded again, a map with a home too is as it was left', JSON.stringify([left, plain.view()]));
+    // Nobody has moved this one, and its rule has another view for it by then.
+    const upright = await open(768, 1024, 'home=yes'), sideways = await open(1024, 768, 'home=yes'), before = upright.view();
+    Object.assign(upright.win.frameElement, { width: 1024, height: 768 });
+    await wait(120);
+    await upright.again();
+    check(!sameView(before, sideways.view()) && sameView(upright.view(), sideways.view()), 'loaded again in a window turned on its side, a map nobody has moved opens as a new one does', JSON.stringify([before, upright.view(), sideways.view()]));
+    // This one has moved by itself.
+    const gone = await open(1280, 860, 'home=yes');
+    await gone.write('해운대');
+    const far = gone.view();
+    await gone.again();
+    const still = gone.view();
+    await gone.write('');
+    check(far.lat < 36 && sameView(still, far) && sameView(gone.view(), first), 'loaded again where it had gone for what is asked for, it is there; and with that taken out, round its home', JSON.stringify([far, still, gone.view(), first]));
+    await gone.write('해운대');
+    gone.win.StandInMaps[0].panBy(60, 0);
+    await wait(60);
+    const moved = gone.view();
+    await gone.again();
+    await gone.write('');
+    check(moved.lat < 36 && !sameView(moved, far) && sameView(gone.view(), moved), 'and moved by the reader once it was there, it stays, loaded again too', JSON.stringify([far, moved, gone.view()]));
 };
 
 /** The list, the map, the table and the page's address say the same of what is asked for. */
@@ -505,9 +526,7 @@ async function theMapIsMoved() {
     listFollows(w, 'there, ');
 
     const there = w.view();
-    w.win.location.reload();
-    await wait(100);
-    await w.up();
+    await w.again();
     check(sameView(w.view(), there), 'loaded again, the page shows the map as it was left', JSON.stringify([there, w.view()]));
 }
 

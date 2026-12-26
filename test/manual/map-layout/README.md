@@ -48,7 +48,9 @@ It checks:
   as the streets have names, or as three of them have room; the home a house, with its name, over all
   the other dots and the last in the list, whatever is rated; what is asked for looked for there first,
   and elsewhere when it is not there, and from there back;
-- the map dragged, taken to a part of the city, loaded again; the dots small with all forty in sight,
+- a page loaded again: a map that was moved as it was left, and with its way back when it had gone for
+  what is asked for; one that nobody has moved opened by its rule, in a window turned on its side;
+- the map dragged, taken to a part of the city; the dots small with all forty in sight,
   and large with four; a place pointed at, reached with the keyboard, opened, closed with Escape, and
   rated; the table in the map's stead; the reader's own place, with something asked for before it; Google not coming, or
   refusing the site's key; the dark theme, of the map and of Google's buttons, and the theme changed.
@@ -90,7 +92,7 @@ It ends in `PASS — N checks` or `FAIL — n of N`. To look at the page itself,
 ## Trusting it
 
 It has been seen to fail. On 2026-12-26 one rule or line was taken out at a time, the files on disk as
-they were, and each of the fifty-seven was found:
+they were, and each of the sixty was found:
 
 | taken out | what failed |
 |---|---|
@@ -133,6 +135,9 @@ they were, and each of the fifty-seven was found:
 | the home, for where a map opens; its zoom, farther out or nearer; the nearest first; one or six for the three at least; the room for the buttons | the home and the two nearest in sight, as near as the streets have names |
 | the look elsewhere for what is asked for | with the map asked for after the table |
 | the home's turn on the map; its place in the list; its sign, when places are rated | a house over all the other dots, and the last in the list |
+| the way back, kept with the view | with that taken off after a reload, back round its home |
+| the look at whether the view to keep is the one the map opened with | loaded again in a window turned on its side, it opens as a new one does |
+| the reader's hand, before the view is kept | moved where it had gone, and loaded again, it stays |
 | the look at whether a map that has come to rest was moved | with what was asked for taken off, back round its home |
 
 Ten of them got away at first -- the crowd, the names on dots, Google's buttons giving way, the day

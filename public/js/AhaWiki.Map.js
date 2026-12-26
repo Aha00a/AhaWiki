@@ -939,12 +939,14 @@
             return;
         }
 
-        // Come back to with the browser's Back, or loaded again: as it was left.
-        const kept = ((window.history.state || {}).maps || {})[index];
+        // Come back to with the browser's Back, or loaded again: as it was left, and with the way back it had. A map nobody has moved
+        // is not kept: it opens by its rule again, which may have another view by then, for a home its block names or for a window of another size.
+        const kept = ((window.history.state || {}).movedMaps || {})[index];
+        let first = null;                           // the view it opened with by that rule
         function keep() {
-            const state = window.history.state || {};
+            const state = window.history.state || {}, moved = first && sameView(first, view) ? undefined : { view, away };
             // Safari takes a hundred of these in half a minute, and no more.
-            try { window.history.replaceState({ ...state, maps: { ...state.maps, [index]: view } }, ''); } catch (e) { /* the next one */ }
+            try { window.history.replaceState({ ...state, movedMaps: { ...state.movedMaps, [index]: moved } }, ''); } catch (e) { /* the next one */ }
         }
 
         // A finger or a wheel on a map that fills its part of the window moves the map: the list beside it
@@ -981,17 +983,15 @@
             map.addListener('idle', () => {
                 // Google may refuse the key with the map drawn.
                 if (!map) return;
-                const was = view;
+                const was = view, by = mover;
                 view = { lat: map.getCenter().lat(), lng: map.getCenter().lng(), zoom: map.getZoom() };
+                mover = '';
+                // Moved by the reader, it is where the reader wants it. It can come to rest twice and be moved once: when its size is another, for one.
+                if (!by && !sameView(was, view)) away = null;
                 keep();
                 // While the map moves, the names go with it as they are; at rest each is whole again.
                 pins.again();
-                const by = mover;
-                mover = '';
-                if (by === 'pick') return;
-                // Moved by the reader, it is where the reader wants it. It can come to rest twice and be moved once: when its size is another, for one.
-                if (!by && !sameView(was, view)) away = null;
-                if (showList()) toStart();
+                if (by !== 'pick' && showList()) toStart();
             });
             window.AhaWikiD3CanvasControls.whileInPage(canvas, {
                 theme: () => { if (map) map.setOptions({ styles: stylesNow(shops) }); },
@@ -1009,11 +1009,16 @@
             if (!size().width) return;
             measure();
             if (!view) {
-                if (kept) goTo(kept);
-                else if (home) {
+                if (kept) {
+                    away = kept.away;
+                    goTo(kept.view);
+                    return;
+                }
+                if (home) {
                     goTo(viewRound(home, places, size(), room()));
                     follow();
                 } else fit(passing.length && passing.length < places.length ? passing : crowd(places));
+                first = view;
                 return;
             }
             follow();
