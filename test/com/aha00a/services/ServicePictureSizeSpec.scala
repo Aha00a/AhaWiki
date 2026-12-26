@@ -29,6 +29,7 @@ import java.nio.file.Files
 import java.nio.file.Paths
 import java.time.LocalDateTime
 import scala.collection.mutable.ArrayBuffer
+import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters._
 
 /** How a page comes to say how large its `#!Schema` pictures are: calculating it has them asked
@@ -105,9 +106,9 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
   // The service with the web and the clock stood in for. What the web says is by the address.
   private class Watched(answers: PartialFunction[String, Array[Byte]], clock: LocalDateTime = LocalDateTime.now()) extends ServicePictureSize(database) {
     val asked = ArrayBuffer[String]()
-    var pauses = 0
+    val pauses = ArrayBuffer[FiniteDuration]()
     override protected def head(url: String): Array[Byte] = { asked += url; answers.applyOrElse(url, (_: String) => throw new HttpStatusException("gone", 404, url)) }
-    override protected def pause(): Unit = pauses += 1
+    override protected def pause(duration: FiniteDuration): Unit = pauses += duration
     override protected def now(): LocalDateTime = clock
   }
 
@@ -131,7 +132,7 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       val service = new Watched({ case `poster` => svg(Size(220, 326)); case `still` => svg(Size(640, 360)); case `logo` => "<svg viewBox='0 0 1 1'/>".getBytes })
       service.askForMissing()
       service.asked.toSeq mustBe Seq(logo, gone, poster, still)
-      service.pauses mustBe 3
+      service.pauses.toSeq mustBe Seq.fill(3)(ServicePictureSize.Pause)
       drawn("Film") mustBe Seq((poster, "220", "326"), (still, "640", "360"))
       // A file that names no size, and one that is not there.
       drawn("Program") mustBe Seq((logo, "", ""))
@@ -142,7 +143,7 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       val again = new Watched(PartialFunction.empty)
       again.askForMissing()
       again.asked.toSeq mustBe Nil
-      again.pauses mustBe 0
+      again.pauses.toSeq mustBe Nil
     }
 
     "ask again a day later for a picture that gave no size, if a page still has it" in {
@@ -165,13 +166,27 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       toAsk mustBe Nil
     }
 
-    "stop for that time when a server says it is asked too often, and go on with the others the next" in {
-      val some = (1 to 4).map(n => s"https://busy.test/$n.jpg")
+    // Wikimedia tells the server so now and then at any pace, and answers a moment later.
+    "ask a picture again after a longer pause when its server says it is asked too often" in {
+      val some = (1 to 3).map(n => s"https://busy.test/$n.jpg")
+      some.foreach(want(_, LocalDateTime.now()))
+      var refusals = ServicePictureSize.TimesWhenRefused - 1
+      val service = new Watched({
+        case url if url.endsWith("/2.jpg") && refusals > 0 => refusals -= 1; throw new HttpStatusException("too many", 429, url)
+        case _ => svg(Size(10, 20))
+      })
+      service.askForMissing()
+      service.asked.toSeq mustBe Seq(some(0), some(1), some(1), some(1), some(2))
+      service.pauses.toSeq mustBe Seq(ServicePictureSize.Pause, ServicePictureSize.PauseWhenRefused, ServicePictureSize.PauseWhenRefused, ServicePictureSize.Pause)
+      some.map(known) mustBe Seq.fill(3)(Some(Size(10, 20)))
+    }
+
+    "stop for that time when it goes on saying so, and go on with the others the next" in {
+      val some = (1 to 4).map(n => s"https://closed.test/$n.jpg")
       some.foreach(want(_, LocalDateTime.now()))
       val told = new Watched({ case url if url.endsWith("/2.jpg") => throw new HttpStatusException("too many", 429, url); case _ => svg(Size(10, 20)) })
       told.askForMissing()
-      told.asked.toSeq mustBe some.take(2)
-      told.pauses mustBe 1
+      told.asked.toSeq mustBe some.take(1) ++ Seq.fill(ServicePictureSize.TimesWhenRefused)(some(1))
       val next = new Watched({ case _ => svg(Size(10, 20)) })
       next.askForMissing()
       next.asked.toSeq mustBe some.drop(2)
