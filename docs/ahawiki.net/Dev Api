@@ -218,7 +218,7 @@ Admin 권한과 CSRF token이 필요하다.
 
  * `Api.change`, `ApiAdminReport.adminRecentChanges`, `ApiV1.changes`, 페이지 목록/메타(`ApiV1.listPages` / `pageMetadata` / `getPage`) 응답에 `userApiKeyName` 포함
  * Wiki history 화면의 Via API 컬럼에 key 이름을 함께 표시(있을 때)
- * `RecentChanges` 매크로는 각 revision comment에 `[viaApi:<name>]` prefix로 표시
+ * `RecentChanges` 매크로는 자리가 넓으면 각 revision comment에 `[viaApi:<name>]` prefix로, 언제나 🔌 의 툴팁으로 표시([MacroRecentChanges])
  * Admin Recent Changes / Dashboard의 Via API 셀에 key 이름을 함께 표시(`makeFlagCell`의 `detail` 인자)
 
 == Security

@@ -138,7 +138,7 @@ aha00a.com FrontPage	0.005	0.16	0.04	0.01
  * 코드는 그대로다. `code` 와 `pre` 는 `break-all` 을 유지하고 `overflow-wrap: normal` 을 따로 받는다. 코드에는 지킬 낱말이 없다. `overflow-wrap` 을 끄는 까닭: 물려받은 `anywhere` 가 켜져 있으면, 눌린 표 안에서 코드 칸이 `break-all` 이 주던 폭보다 더 줄어든다. 첫 판에서는 휴대폰의 `#!WikiSyntaxPreview` Raw 칸이 한 줄에 한 글자가 됐고(전에는 여섯 글자) 그 문서는 두 배로 길어졌다. 운영 문서를 재다가 찾았다.
  * 링크(`a`)는 `word-break: break-word` 대신 `overflow-wrap: anywhere` 를 갖는다. 앞의 것은 «`word-break: normal` + `overflow-wrap: anywhere`» 의 옛 표기라, 링크 자신에게 걸려 있으면 링크 글자의 한글만 음절마다 끊긴다. 지금은 `word-break` 를 서 있는 자리에서 물려받는다. 본문 밖의 링크는 전과 같다.
  * History 의 표(`.wikiHistory table`)는 `break-all` 그대로 뒀다. 칸이 문장보다 시각·주소·키 이름이고, 휴대폰에서는 어느 규칙으로도 조각난 채 눌린다. 낱말 단위로 바꾸니 그 표가 든 쪽이 휴대폰에서 38% 길어졌고 읽기는 나아지지 않았다. 이 표에 필요한 것은 휴대폰용 배치이고, 아직 없다.
- * 자기 `word-break` 를 가진 곳은 바뀌지 않는다 — 칸반 카드(`kanban.less`), Blame 과 검색 결과의 표, `[[RecentChanges]]` 의 표, 편집 화면. `.oldRevisionNotice` 는 `break-all` 을 피하려고 갖고 있던 `word-break` 를 뺐다.
+ * 자기 `word-break` 를 가진 곳은 바뀌지 않는다 — 칸반 카드(`kanban.less`), Blame 과 검색 결과의 표, 편집 화면. `[[RecentChanges]]` 의 표도 2026-12-27 까지 그랬는데, 그 규칙이 문서 이름을 낱말 중간에서 끊고 있어서 뺐다([MacroRecentChanges]). `.oldRevisionNotice` 는 `break-all` 을 피하려고 갖고 있던 `word-break` 를 뺐다.
  * 값을 치르는 곳:
   * 줄 끝이 들쭉날쭉해진다. 다음 낱말이 들어가지 않으면 그 줄은 남기고 넘어간다. 그만큼 문단이 길어질 수 있다(아래 측정).
   * 띄어쓰기가 없는 글(일본어·중국어)은 문장부호 뒤에서만 줄이 바뀌고, 줄보다 긴 문장은 줄 끝에서 끊긴다. 문장마다 줄 끝이 비게 된다. 재 본 두 위키에서 일본어 문장의 끝말 셋으로 검색했을 때 나온 문서는 없었다.

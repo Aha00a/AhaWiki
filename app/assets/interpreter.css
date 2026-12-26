@@ -1161,26 +1161,108 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .popupBox {
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table-wrap {
   width: 100%;
   overflow-x: auto;
+  padding-bottom: 1px;
+  container: recentChanges / inline-size;
 }
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table {
+  --table-cell-padding: 7px 10px;
   margin-left: 0;
   width: 100%;
-}
-@media (max-width: 767px) {
-  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table {
-    min-width: 760px;
-  }
 }
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table th,
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table td {
   text-align: left;
-  word-break: break-word;
 }
-.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table th {
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedPage a,
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedBy a {
+  display: inline-block;
+  width: max-content;
+  max-width: 16em;
+  white-space: normal;
+}
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedRevision,
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedAt,
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedBy,
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedFrom {
   white-space: nowrap;
 }
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedWhat {
+  width: 100%;
+}
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedWhat ol {
+  padding-left: calc(var(--digits) * 1ch + 1.2em);
+}
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedHow {
+  color: var(--color-muted);
+}
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .revisionFlagColumn {
-  text-align: center;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+@container recentChanges (max-width: 1399.98px) {
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedFrom,
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedHow,
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedSecond {
+    display: none;
+  }
+}
+@container recentChanges (max-width: 999.98px) {
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table,
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table tbody {
+    display: block;
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table thead,
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .revisionFlagColumn:empty {
+    display: none;
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 9px 10px;
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table tr:nth-child(even) {
+    background: var(--color-table-row-alt-bg);
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table tr:hover {
+    background: var(--color-table-row-hover-bg);
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table tr + tr {
+    border-top: 1px solid var(--color-table-border);
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedPage {
+    font-weight: 600;
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedPage a,
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedBy a {
+    width: auto;
+    max-width: none;
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedWhen,
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedBy {
+    font-size: 13px;
+    color: var(--color-muted-strong);
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedWhat {
+    flex: 1 0 100%;
+    order: 1;
+  }
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .revisionFlagColumn {
+    width: auto;
+    padding: 0;
+  }
+}
+@container recentChanges (max-width: 559.98px) {
+  .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedPage {
+    flex: 1 1 calc(100% - 7em);
+  }
 }
 .AhaWiki .Macro.WikiStatistics .statsGrid {
   display: grid;

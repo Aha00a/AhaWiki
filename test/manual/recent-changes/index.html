@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Recent changes harness</title>
+<link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css">
+<link rel="stylesheet" href="../../../public/vendor/font-awesome/css/all.min.css">
+<link rel="stylesheet" href="../../../app/assets/less.css">
+<link rel="stylesheet" href="../../../app/assets/wiki.css">
+<link rel="stylesheet" href="../../../app/assets/interpreter.css">
+<script src="../../../public/js/AhaWiki.DomUtil.js"></script>
+<script src="../../../public/js/AhaWiki.PageNameUrl.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    #lists > section { margin: 0 0 40px 8px; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<h1>Recent changes harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+<div role="main" class="wikiContent"><div class="limitWidth" id="lists" style="max-width: none;"></div></div>
+<script>
+if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.className = 'theme-ahawiki-dark';
+
+const out = [];
+let bad = 0;
+function check(ok, name, detail) {
+    if (!ok) bad++;
+    out.push(`${ok ? 'PASS' : 'FAIL'} ${name}` + (ok || detail === undefined ? '' : `\n     ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`));
+    document.getElementById('result').textContent = out.join('\n');
+}
+async function until(isSo, ms = 5000) {
+    for (const end = performance.now() + ms; performance.now() < end; await new Promise((done) => setTimeout(done, 20))) if (isSo()) return true;
+    return false;
+}
+
+// What GET /api/change answers: a made-up wiki, newest first.
+const picture = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#58a"/></svg>');
+const edit = (name, revision, dateTime, comment, more = {}) => ({
+    name, revision, dateTime, comment, commentInlineHtml: more.html || comment.replace(/&/g, '&amp;').replace(/</g, '&lt;'),
+    nickname: 'Harness', profileImageUrl: picture, remoteAddressMasked: '♡.♡.113.7', isMinorEdit: false, viaApi: true, userApiKeyName: 'ForHarness', ...more,
+});
+const long = '금융에 새 절을 두고 이유 열네 줄과 회사 목록을 넣음. 다른 절에 있던 두 줄과 목록을 그리로 옮기고, 그 절에는 공시 의무를 어긴 과징금 한 줄을 보탬';
+const edits = [
+    edit('Places', 350, '2026-12-27 00:22:39', '주소를 새것으로(시트와 같게)'),
+    edit('Boycott List', 68, '2026-12-26 23:48:02', long),
+    edit('Boycott List', 67, '2026-12-26 23:35:16', '회사 두 곳을 보탬'),
+    edit('Boycott List', 66, '2026-12-26 22:10:00', '오타', { isMinorEdit: true }),
+    edit('돌싱글즈와 연애기숙학교 사이에서 고른 것들', 3, '2026-12-26 20:01:44', 'E05 를 봤다는 줄'),
+    edit("Ocean's Eleven", 2, '2026-12-26 19:00:00', 'cast', { viaApi: false, userApiKeyName: null }),
+    edit("Ocean's Eleven", 1, '2026-12-25 23:59:59', 'new page', { viaApi: false, userApiKeyName: null }),
+    edit('2026-12-25', 4, '2026-12-25 21:20:37', '영화를 봤다는 줄', { nickname: 'Another Name', profileImageUrl: null }),
+    edit('AVeryLongWikiWordThatNobodyWouldWriteButSomebodyHas', 12, '2026-12-25 12:00:01', 'a'),
+    edit('Interpreter Examples', 1234, '2026-12-24 08:30:00', 'https://example.com/a/very/long/address/that/goes/on/and/on/without/a/single/space/in/it/until/its/end.html',
+        { html: '<a href="https://example.com/">https://example.com/a/very/long/address/that/goes/on/and/on/without/a/single/space/in/it/until/its/end.html</a>' }),
+    edit('Interpreter Examples', 1233, '2026-12-24 08:29:00', 'a table', { userApiKeyName: 'Another' }),
+    edit('<img src=x onerror=ran()>', 1, '2026-12-24 08:00:00', '<script>ran()</' + 'script>', { nickname: '<b>x</b>', userApiKeyName: '"><b onclick=ran()>' }),
+    edit('Visitor', 9, '2026-12-23 08:00:00', 'by nobody known', { nickname: null, profileImageUrl: null, viaApi: false, userApiKeyName: null }),
+];
+let didRun = false;
+window.ran = () => { didRun = true; };
+const asked = [];
+let answer = { status: 200, body: edits };
+window.fetch = ((fetch) => async (url, options) => {
+    if (!String(url).startsWith('/api/change')) return fetch(url, options);
+    asked.push(new URLSearchParams(String(url).split('?')[1]));
+    const { status, body, after } = answer;
+    if (after) await new Promise((done) => setTimeout(done, after));
+    return new Response(JSON.stringify(body), { status });
+})(window.fetch);
+
+const box = (el) => el.getBoundingClientRect();
+const textBox = (el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
+// Every word of an element, with how wide it is and on how many lines it is drawn.
+function wordsOf(el) {
+    const words = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) for (const match of walker.currentNode.nodeValue.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(walker.currentNode, match.index);
+        range.setEnd(walker.currentNode, match.index + match[0].length);
+        const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+        words.push({ text: match[0], width: rects.reduce((sum, r) => sum + r.width, 0), lines: new Set(rects.map((r) => Math.round(r.top))).size });
+    }
+    return words;
+}
+
+(async () => {
+    // The macro's markup, read from its template.
+    const template = await (await fetch('../../../app/views/macros/RecentChanges.scala.html')).text();
+    const markup = /\} else \{\r?\n([\s\S]*?)\r?\n\}\r?\n<\/div>/.exec(template)[1]
+        .replace(/@\*[\s\S]*?\*@/g, '').replace(/<script\b[\s\S]*?<\/script>/g, '').replace(/@limit\.getOrElse\((\d+)\)/g, '$1');
+    check(!/@/.test(markup), 'this page can write all of the template', (markup.match(/.{0,30}@.{0,30}/) || [''])[0]);
+
+    // How wide the list itself is: in a window of 1,920px and of 1,280px, on either side of the
+    // widths at which it changes, on a tablet, and on phones of 390, 360 and 320px.
+    const widths = [1828, 1400, 1398, 1188, 1000, 998, 740, 560, 558, 360, 330, 290];
+    const lists = widths.map((width) => {
+        const section = document.getElementById('lists').appendChild(document.createElement('section'));
+        section.innerHTML = `<div class="Macro BlockMacro RecentChanges"><div class="macroRecentChanges Macro" data-page-name="Harness">${markup}</div></div>`;
+        // What stands around a macro on a page takes some of the width.
+        section.style.width = '1000px';
+        section.style.width = width + 1000 - section.querySelector('.macro-recent-changes-table-wrap').getBoundingClientRect().width + 'px';
+        return { width, section, rows: () => [...section.querySelectorAll('tbody > tr')], cells: (name) => [...section.querySelectorAll('.' + name)].filter((cell) => cell.tagName === 'TD') };
+    });
+    const load = () => new Promise((done) => {
+        const script = document.body.appendChild(document.createElement('script'));
+        script.src = '../../../public/js/AhaWiki.RecentChanges.js';
+        script.onload = done;
+    });
+    await load();
+    await load();
+    await until(() => lists.every((list) => list.rows().length));
+    await document.fonts.ready;
+    check(asked.length === widths.length, 'loaded twice, as by a page with two lists, it asks for each list once', asked.length);
+    check(asked[0].toString() === 'name=Harness&includeMinorEdit=0&includeViaApi=1&limit=100', 'and asks for what the form says', asked[0].toString());
+
+    const [first] = lists;
+    const texts = (name) => first.cells(name).map((cell) => cell.textContent.trim());
+    check(first.rows().length === 9, 'the edits of one page that follow each other are one row', texts('changedPage'));
+    const hrefs = first.cells('changedRevision').map((cell) => cell.querySelector('a').getAttribute('href'));
+    check(texts('changedRevision')[1] === '66~68' && hrefs[1] === '/w/Boycott%20List?action=diff&before=65&after=68', 'its link leads to all that the row says, the first of them too', hrefs[1]);
+    check(hrefs[0] === '/w/Places?action=diff&after=350', 'one edit alone to what it changed', hrefs[0]);
+    check(texts('changedWhen')[1] === '2026-12-26 22:10:00 ~ 23:48:02' && texts('changedWhen')[3] === '2026-12-25 23:59:59 ~ 2026-12-26 19:00:00', 'the day is written once for a row of one day, twice for one of two', texts('changedWhen'));
+    check(first.cells('changedPage')[3].querySelector('a').getAttribute('href') === "/w/Ocean's%20Eleven", 'an apostrophe does not cut an address', first.cells('changedPage')[3].innerHTML);
+    check(!didRun && first.section.querySelectorAll('td img:not(.userInlineProfileImage), td i, td script').length === 0 && texts('changedPage')[7] === '<img src=x onerror=ran()>', 'a name that reads like markup is text', texts('changedPage')[7]);
+    const marks = first.rows()[1].querySelectorAll('.revisionFlagIcon');
+    check(marks.length === 2 && marks[0].classList.contains('is-partial') && !marks[1].classList.contains('is-partial'), 'what is true of some of the row\'s edits is marked so', first.rows()[1].innerHTML);
+    check(first.rows()[6].querySelector('.revisionFlagIcon').title === 'Via API: ForHarness: Another', 'and says which keys they were made with', first.rows()[6].querySelector('.revisionFlagIcon').title);
+    check(texts('changedBy')[8] === '♡.♡.113.7', 'who has no name is an address', texts('changedBy')[8]);
+
+    for (const { width, section, rows, cells } of lists) {
+        const isTable = width >= 1000;
+        const wrap = section.querySelector('.macro-recent-changes-table-wrap');
+        check(Math.abs(box(wrap).width - width) < 1 && wrap.scrollWidth <= wrap.clientWidth, `${width}px: nothing is to be scrolled sideways`, [box(wrap).width, wrap.scrollWidth, wrap.clientWidth]);
+
+        const cut = cells('changedPage').flatMap((cell) => wordsOf(cell).filter((word) => word.lines > 1 && word.width < (isTable ? 200 : box(cell).width - 4)));
+        check(cut.length === 0, `${width}px: no name is cut inside a word`, cut);
+        const broken = [...section.querySelectorAll('.changedAt, .changedRevision a')].filter((el) => textBox(el).height > 26);
+        check(broken.length === 0, `${width}px: no date and no revision is on two lines`, broken.map((el) => el.textContent));
+
+        // What is drawn of a row's cells, and that none of it lies on another's.
+        const drawn = (row) => [...row.cells].filter((cell) => cell.textContent.trim() && box(cell).width > 0);
+        const met = rows().flatMap((row) => drawn(row).flatMap((a, i) => drawn(row).slice(i + 1).filter((b) => {
+            const [p, q] = [textBox(a), textBox(b)];
+            return p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1;
+        }).map((b) => `${a.textContent} / ${b.textContent}`)));
+        check(met.length === 0, `${width}px: no cell's text lies on another's`, met);
+
+        // The numbers of a list's edits stand in the room at its left.
+        const lists = [...section.querySelectorAll('td ol')];
+        const out = lists.filter((list) => {
+            const ruler = list.appendChild(document.createElement('span'));
+            ruler.style.cssText = 'position: absolute; visibility: hidden; white-space: pre;';
+            ruler.textContent = Math.max(...[...list.children].map((item) => item.value || 0)) + '. ';
+            const isOut = box(ruler).width > parseFloat(getComputedStyle(list).paddingLeft);
+            ruler.remove();
+            return isOut;
+        });
+        check(lists.length === 3 && out.length === 0, `${width}px: no revision's number runs out of its cell`, out.map((list) => list.innerHTML));
+
+        const shown = (selector) => [...section.querySelectorAll(selector)].some((el) => box(el).height > 0);
+        check(shown('thead') === isTable, `${width}px: ${isTable ? 'a table, under its headings' : 'a few lines to an edit, and no headings'}`);
+        check(['.changedFrom', '.changedHow', '.changedSecond'].every((one) => shown(one) === width >= 1400) && shown('.revisionFlagIcon'),
+            `${width}px: ${width >= 1400 ? 'the addresses, the seconds and how an edit was made are written out' : 'an edit made through the API has its mark alone'}`);
+        // The first: a short name, one edit, a comment of 17 letters.
+        const height = Math.round(box(rows()[0]).height);
+        const most = isTable ? 40 : width >= 560 ? 68 : 90;
+        check(height <= most, `${width}px: a short edit is ${most}px high at the most`, height);
+        if (isTable) {
+            const room = Math.round(box(cells('changedWhat')[0]).width);
+            check(room >= 240, `${width}px: the comments have 240px or more, beside the longest names there are`, room);
+        } else {
+            const [name, revision, when, who, what] = ['changedPage', 'changedRevision', 'changedWhen', 'changedBy', 'changedWhat'].map((cell) => textBox(cells(cell)[0]));
+            const isUnder = (a, b) => a.top >= b.bottom - 4;
+            check(Math.abs(name.top - revision.top) < 8 && isUnder(what, when) && what.left - name.left < 2 && (width >= 560 ? Math.abs(name.top - when.top) < 8 : isUnder(when, name) && isUnder(who, name) && when.left - name.left < 2),
+                `${width}px: the page with its revision, ${width >= 560 ? 'and beside them' : 'then'} when and by whom, then what was written, from the left edge`, [name, revision, when, who, what]);
+        }
+    }
+
+    // The form.
+    const form = first.section.querySelector('form');
+    asked.length = 0;
+    answer = { status: 200, body: edits.slice(0, 1), after: 300 };
+    form.includeViaApi.click();
+    answer = { status: 200, body: edits.slice(-1) };
+    form.includeMinorEdit.click();
+    check(asked.length === 2 && asked[0].get('includeViaApi') === '0' && asked[1].get('includeMinorEdit') === '1', 'a box ticked or not asks again at once', asked.map(String));
+    await new Promise((done) => setTimeout(done, 500));
+    check(texts('changedPage').join() === 'Visitor', 'what was asked for last is shown, though the answer before it came later', texts('changedPage'));
+    const status = first.section.querySelector('.macro-recent-changes-status');
+    answer = { status: 200, body: edits, after: 300 };
+    form.includeMinorEdit.click();
+    answer = { status: 500, body: [] };
+    form.querySelector('button').click();
+    await new Promise((done) => setTimeout(done, 500));
+    check(status.textContent.includes('HTTP 500') && box(status).height > 0 && !status.classList.contains('is-loading') && !texts('changedPage').includes('Places'), 'a refusal says so', status.textContent);
+    answer = { status: 200, body: edits };
+    form.querySelector('button').click();
+    check(await until(() => first.rows().length === 9 && box(status).height === 0), 'and the next answer is drawn again', status.textContent);
+
+    out.push(bad ? `FAIL — ${bad} of ${out.length}` : `PASS — ${out.length} checks`);
+    document.getElementById('result').textContent = out.join('\n');
+})().catch((e) => { check(false, 'it stopped', String(e.stack || e)); out.push(`FAIL — ${bad} of ${out.length}`); document.getElementById('result').textContent = out.join('\n'); });
+</script>
+</body>
+</html>

@@ -151,27 +151,132 @@
 					.macro-recent-changes-table-wrap {
 						width: 100%;
 						overflow-x: auto;
+						padding-bottom: 1px;	// for the table's last line, half of which is drawn below it
+						container: recentChanges / inline-size;
 					}
 
+					// The other columns are as wide as what is in them and the comments have the rest. A
+					// name is on one line up to 16em, and on more after that, broken between its words.
+					// Until 2026-12-27 any cell could be broken after any letter: beside long comments
+					// the column of names was as wide as its heading, and at 1,280px 38 names of 94 were
+					// cut inside a word.
 					.macro-recent-changes-table {
+						--table-cell-padding: 7px 10px;
 						margin-left: 0;
 						width: 100%;
 
-						@media (max-width: 767px) {
-							min-width: 760px;
-						}
-
 						th, td {
 							text-align: left;
-							word-break: break-word;
 						}
 
-						th {
+						.changedPage a, .changedBy a {
+							display: inline-block;
+							width: max-content;
+							max-width: 16em;
+							white-space: normal;
+						}
+
+						.changedRevision, .changedAt, .changedBy, .changedFrom {
 							white-space: nowrap;
 						}
 
+						.changedWhat {
+							width: 100%;
+							ol {
+								// Room for the digits of its revisions and the point after them.
+								padding-left: calc(var(--digits) * 1ch + 1.2em);
+							}
+						}
+
+						.changedHow {
+							color: var(--color-muted);
+						}
+
 						.revisionFlagColumn {
-							text-align: center;
+							padding-left: 5px;
+							padding-right: 5px;
+						}
+					}
+
+					// The comments need the room more than the seconds, and than what most rows repeat:
+					// the address, which is the title of the name beside it, and how an edit was made,
+					// which the last two columns say too.
+					@container recentChanges (max-width: 1399.98px) {
+						.macro-recent-changes-table {
+							.changedFrom, .changedHow, .changedSecond {
+								display: none;
+							}
+						}
+					}
+
+					// Here the columns would leave the comments a third of the width. An edit is a few
+					// lines instead: which page, when and by whom, then what was written. Until
+					// 2026-12-27 a phone had the table 760px wide, to be scrolled sideways, with one
+					// edit to a screen.
+					@container recentChanges (max-width: 999.98px) {
+						.macro-recent-changes-table {
+							&, tbody {
+								display: block;
+							}
+
+							thead, .revisionFlagColumn:empty {
+								display: none;
+							}
+
+							tr {
+								display: flex;
+								flex-wrap: wrap;
+								align-items: baseline;
+								gap: 2px 10px;
+								padding: 9px 10px;
+								&:nth-child(even) {
+									background: var(--color-table-row-alt-bg);
+								}
+								&:hover {
+									background: var(--color-table-row-hover-bg);
+								}
+								& + tr {
+									border-top: 1px solid var(--color-table-border);
+								}
+							}
+
+							td {
+								min-width: 0;
+								padding: 0;
+								border: 0;
+								background: none;
+							}
+
+							.changedPage {
+								font-weight: 600;
+							}
+
+							.changedPage a, .changedBy a {
+								width: auto;
+								max-width: none;
+							}
+
+							.changedWhen, .changedBy {
+								font-size: 13px;
+								color: var(--color-muted-strong);
+							}
+
+							.changedWhat {
+								flex: 1 0 100%;
+								order: 1;
+							}
+
+							.revisionFlagColumn {
+								width: auto;
+								padding: 0;
+							}
+						}
+					}
+
+					// On a phone the name has a line, with its revision at the end of it.
+					@container recentChanges (max-width: 559.98px) {
+						.macro-recent-changes-table .changedPage {
+							flex: 1 1 ~"calc(100% - 7em)";
 						}
 					}
 				}
