@@ -32,8 +32,11 @@ object PictureSize {
     * drawn as wide as the page says until the wiki has asked again. */
   val AskAgainAfterDays: Int = 30
 
-  /** And how long having none is: the picture is gone, its server was down, the file does not say. */
-  val AskAgainForNoneAfterDays: Int = 1
+  /** And how long having none is: the picture is gone, its server was down, the file does not say.
+    * A page that is only read is calculated once a day at the most, so an hour matters to one that is
+    * saved and to one an administrator has calculated. It was a day until 2026-12-27: the engine had
+    * learned that morning to ask better, and could not ask again before the next day. */
+  val AskAgainForNoneAfterHours: Int = 1
 
   /** The sizes that are known, by address. */
   def select(urls: Seq[String])(implicit connection: Connection): Map[String, PictureFile.Size] = {
@@ -54,7 +57,7 @@ object PictureSize {
       SQL"""
         INSERT INTO PictureSize (url) VALUES ($url)
         ON DUPLICATE KEY UPDATE dateAsked =
-          CASE WHEN dateAsked < ${now.minusDays(AskAgainAfterDays)} OR (width IS NULL AND dateAsked < ${now.minusDays(AskAgainForNoneAfterDays)})
+          CASE WHEN dateAsked < ${now.minusDays(AskAgainAfterDays)} OR (width IS NULL AND dateAsked < ${now.minusHours(AskAgainForNoneAfterHours)})
                THEN NULL
                ELSE dateAsked
           END

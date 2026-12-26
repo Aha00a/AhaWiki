@@ -189,7 +189,7 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       drawn("Program") mustBe Seq((logo, "", ""))
       drawn("Lost") mustBe Seq((gone, "", ""))
 
-      // Each has answered, whatever it was. A page read again that day asks nobody.
+      // Each has answered, whatever it was. A page calculated again right after asks nobody.
       pages.foreach { case (name, _) => calculate(name) }
       val again = new Watched(PartialFunction.empty)
       again.askForMissing()
@@ -197,12 +197,13 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       again.pauses.toSeq mustBe Nil
     }
 
-    "ask again a day later for a picture that gave no size, if a page still has it" in {
-      val tomorrow = LocalDateTime.now().plusHours(25)
-      toAsk mustBe Nil                                // the day itself has nobody asked again
-      Seq(poster, gone).foreach(want(_, tomorrow))
+    "ask again an hour later for a picture that gave no size, if a page still has it" in {
+      val later = LocalDateTime.now().plusMinutes(61)
+      Seq(poster, gone).foreach(want(_, later.minusMinutes(5)))
+      toAsk mustBe Nil                                // the hour itself has nobody asked again
+      Seq(poster, gone).foreach(want(_, later))
       toAsk mustBe Seq(gone)                          // not the logo, which no page has asked for since
-      new Watched({ case `gone` => svg(Size(300, 450)) }, tomorrow).askForMissing()
+      new Watched({ case `gone` => svg(Size(300, 450)) }, later).askForMissing()
       drawn("Lost") mustBe Seq((gone, "300", "450"))
     }
 
