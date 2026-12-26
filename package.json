@@ -9,6 +9,7 @@
     "harnesses": "node scripts/harnesses.mjs",
     "less": "node scripts/less.mjs",
     "schemaDump": "sh ./schemaDump.sh",
+    "screenshots": "node scripts/screenshots.mjs",
     "sync:ahawiki.net": "node scripts/sync.ahawiki.net.mjs",
     "test": "node --test test/*.test.mjs",
     "admin:vendor": "node scripts/admin.mjs --vendor",

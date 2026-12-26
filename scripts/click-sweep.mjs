@@ -48,15 +48,14 @@
 // It opens the pages one after another from wherever it runs, as browser-sweep.mjs does, and the
 // same warning holds: from an address the wiki does not whitelist, that is what IpRateLimiter bans
 // (wiki page Dev BotDetection) -- run it from one it does.
-import { existsSync, readFileSync } from 'node:fs';
-import http from 'node:http';
-import { dirname, extname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { answerMs, cannotRun, isOrigin, openHeadlessChrome, sitePaths, sleep } from './lib/headless-chrome.mjs';
 import { inPage } from './lib/in-page.mjs';
-import { bytesReceived, checkoutFileFor, exitStatus, linesOf, phoneFaults, reportLines, summarise, toFollow, unpressable } from './lib/click-sweep.mjs';
+import { answerInPlaceOfSite } from './lib/in-place-of-site.mjs';
+import { bytesReceived, exitStatus, linesOf, phoneFaults, reportLines, summarise, toFollow, unpressable } from './lib/click-sweep.mjs';
 import { readable } from './lib/stylesheet-comparison.mjs';
-import { blockingFonts, holdFontsBlocking, isFontsCss } from './lib/wiki-fonts.mjs';
 
 const usage = 'usage: node scripts/click-sweep.mjs <origin, e.g. https://ahawiki.net> [paths-file] [--follow=<path prefix>] [--limit=<n>] [--through=<port>] [--checkout] [--phone[=<px>] [--measure]]';
 const args = process.argv.slice(2);
@@ -105,65 +104,7 @@ try {
 const asking = [phone ? `in a window ${phone}px wide` : 'in a window 1280px wide', measure ? 'measuring what a phone gets wrong, the cache off' : '', checkout ? "with this checkout's scripts and stylesheets" : '', through ? `through 127.0.0.1:${through}` : ''];
 console.log(`asking ${paths.length} pages of ${origin}${followPrefix ? ` and those under ${followPrefix}` : ''}, ${asking.filter(Boolean).join(', ')}\n`);
 
-// --through and --checkout: every request for the site is held, and answered here. A file of this
-// checkout's, for --checkout; for --through, what the local port says under the site's name; for
-// anything else, the site's own answer. The page is the site's in every respect but those -- and
-// the wiki's fonts.css, whose faces are blocking here, as without either flag (lib/wiki-fonts.mjs).
-if (through || checkout) {
-  const types = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
-  const local = (request) => {
-    if (!checkout) return null;
-    const file = checkoutFileFor(new URL(request.url).pathname, (f) => existsSync(join(repository, f)));
-    return file && { status: 200, headers: [{ name: 'content-type', value: types[extname(file)] || 'application/octet-stream' }], body: readFileSync(join(repository, file)) };
-  };
-  const fetched = (request) => new Promise((resolve, reject) => {
-    const url = new URL(request.url);
-    const asking = http.request({
-      host: '127.0.0.1', port: through, path: url.pathname + url.search, method: request.method,
-      headers: { ...request.headers, host: url.host, 'accept-encoding': 'identity', 'x-forwarded-proto': url.protocol.replace(':', '') },
-    }, (res) => {
-      const parts = [];
-      res.on('data', (d) => parts.push(d));
-      res.on('end', () => resolve({
-        status: res.statusCode,
-        headers: Object.entries(res.headers).filter(([name]) => !/^(transfer-encoding|connection)$/.test(name)).flatMap(([name, v]) => [].concat(v).map((value) => ({ name, value }))),
-        body: Buffer.concat(parts),
-      }));
-    });
-    asking.on('error', reject);
-    if (request.postData) asking.write(request.postData);
-    asking.end();
-  });
-  await browser.send('Fetch.enable', { patterns: [{ urlPattern: `${origin}/*` }] });
-  const answered = new Set();
-  setInterval(() => {
-    for (const event of browser.events) {
-      if (event.method !== 'Fetch.requestPaused' || answered.has(event.params.requestId)) continue;
-      const { requestId, request } = event.params;
-      answered.add(requestId);
-      const mine = local(request);
-      if (!mine && !through) {
-        browser.send('Fetch.continueRequest', { requestId });
-        continue;
-      }
-      (mine ? Promise.resolve(mine) : fetched(request)).then(
-        (a) => {
-          // The fonts rewritten, and without the length of the text they were.
-          const fonts = a.status === 200 && isFontsCss(request.url);
-          return browser.send('Fetch.fulfillRequest', {
-            requestId, responseCode: a.status,
-            responseHeaders: fonts ? a.headers.filter((h) => h.name.toLowerCase() !== 'content-length') : a.headers,
-            body: (fonts ? Buffer.from(blockingFonts(a.body.toString('utf8'))) : a.body).toString('base64'),
-          });
-        },
-        () => browser.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionRefused' }),
-      );
-    }
-  }, 10).unref();
-} else {
-  // The wiki's fonts blocking, so that each page is asked in them: lib/wiki-fonts.mjs.
-  await holdFontsBlocking(browser, origin);
-}
+await answerInPlaceOfSite(browser, origin, { checkout, through });
 
 // Google's map comes from Google, once it is near the window (AhaWiki.Map.js), and its buttons with it.
 // This waits for the maps a visit begins with, or brings each of the page's into sight and waits for it.

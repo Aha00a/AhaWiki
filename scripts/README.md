@@ -45,6 +45,11 @@ Apart from the script for the same reason again.
 `lib/in-page.mjs` is how a script hands a page a function to run: its source, with its
 arguments. It was part of `lib/stylesheet-comparison.mjs` until `click-sweep.mjs` needed it too.
 
+`lib/in-place-of-site.mjs` has a site's pages drawn with something else in place of part of it: this
+checkout's scripts and stylesheets, or an instance that is up and has not been handed the site. It was
+`click-sweep.mjs`'s own until `screenshots.mjs` needed it too, which takes the pictures in
+`public/img/screenshots/`; the README there says when and how.
+
 ## Front-end admin build
 
 `app/assets/js/admin.jsx` is bundled to `public/js/babel/admin.js`. The packages it imports —

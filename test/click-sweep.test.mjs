@@ -11,7 +11,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { inPage } from '../scripts/lib/in-page.mjs';
-import { bytesReceived, checkoutFileFor, exitStatus, kindOf, linesOf, phoneFaults, reportLines, summarise, toFollow, unpressable } from '../scripts/lib/click-sweep.mjs';
+import { checkoutFileFor } from '../scripts/lib/in-place-of-site.mjs';
+import { bytesReceived, exitStatus, kindOf, linesOf, phoneFaults, reportLines, summarise, toFollow, unpressable } from '../scripts/lib/click-sweep.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

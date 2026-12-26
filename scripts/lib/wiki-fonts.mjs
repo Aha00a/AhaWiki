@@ -33,9 +33,9 @@ export function isFontsCss(url) {
 
 /**
  * Has the pages `browser` opens on `origin` get its fonts.css with blocking faces: the response is
- * held, and answered with its own text rewritten. Only that file is held. A tool that already
- * answers the site's requests itself -- click-sweep's --through and --checkout -- rewrites the file
- * in its own answer instead, since Chrome holds requests by one list of patterns at a time.
+ * held, and answered with its own text rewritten. Only that file is held. in-place-of-site.mjs, which
+ * answers the site's requests itself, rewrites the file in its own answer instead, since Chrome holds
+ * requests by one list of patterns at a time.
  */
 export async function holdFontsBlocking(browser, origin) {
   await browser.send('Fetch.enable', { patterns: [{ urlPattern: `${origin}${fontsCssPath}*`, requestStage: 'Response' }] });
