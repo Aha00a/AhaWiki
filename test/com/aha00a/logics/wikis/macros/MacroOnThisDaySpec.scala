@@ -212,8 +212,14 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(MacroOnThisDay.toCard(Seq("", "", "")) === "")
     }
 
-    "the pages that have the day come before its day pages" in {
-      assert(""">([^<]+)</a></div>""".r.findAllMatchIn(posters(Seq(film), Seq(DayPage("2021-12-20", "", None)))).map(_.group(1)).toSeq === Seq("Some Film", "9년 전", "2021", "5년 전"))
+    "the newest is first, day page or not; on one date the day page is last, and what has no year is at the end" in {
+      val undated = Entry(None, Seq("birthDate"), "Somebody", "Person")
+      val names = """<div class="name"><a [^>]*>([^<]+)</a>""".r.findAllMatchIn(posters(Seq(film, undated), Seq("2021-12-20", "2017-12-20", "2009-12-20").map(DayPage(_, "", None)))).map(_.group(1)).toSeq
+      assert(names === Seq("2021", "Some Film", "2017", "2009", "Somebody"))
+    }
+
+    "each says how long ago it was" in {
+      assert(""">([^<]+)</a></div>""".r.findAllMatchIn(posters(Seq(film), Seq(DayPage("2021-12-20", "", None)))).map(_.group(1)).toSeq === Seq("2021", "5년 전", "Some Film", "9년 전"))
     }
 
     "a page's name is text, whatever it is" in {

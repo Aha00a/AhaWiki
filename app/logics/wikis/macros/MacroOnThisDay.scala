@@ -277,9 +277,15 @@ object MacroOnThisDay extends TraitMacro {
     if (posters.isEmpty) ""
     else s"""<div class="${if (d.isMain) "day main" else "day"}">${toCaption(d, language)}$posters</div>"""
 
-  /** What is on a day: the pages that have it as a date, and then its day pages. */
+  /**
+   * What is on a day, newest first: the pages that have it as a date and its day pages in one order, on one
+   * date the day page last, and what has no year at the end. For some hours of 2026-12-27 all the day pages
+   * came after all the others, and a film of nine years ago stood before a day of two years ago.
+   */
   def toPosters(entries: Seq[Entry], dayPages: Seq[DayPage], pictureOf: String => Option[String], countedFrom: Option[Int], language: Language)(implicit wikiContext: ContextWikiPage): String = {
-    val posters = entries.map(e => toPoster(e, pictureOf(e.page), countedFrom, language)) ++ dayPages.map(toPoster(_, countedFrom, language))
+    // The sort is stable, so on one date the entries keep their order and stay before the day page.
+    val posters = (entries.map(e => e.date.getOrElse("") -> toPoster(e, pictureOf(e.page), countedFrom, language)) ++
+      dayPages.map(p => p.date -> toPoster(p, countedFrom, language))).sortBy(_._1)(Ordering.String.reverse).map(_._2)
     if (posters.isEmpty) "" else posters.mkString("""<div class="posters">""", "", "</div>")
   }
 
