@@ -40,11 +40,6 @@ object WikiMacrosUnit {
     // The value is written into a style attribute: anything but numbers and separators is refused.
     Seq("rgb(1 2 3); background: url(x)", "rgb(var(--x))", "rgb(1 2 3", "rgb(\"1\" 2 3)", "color(srgb 1 0 0)", "rgb()", "red")
       .foreach(bad => assertEquals(MacroColorCode.toHtmlString(bad).startsWith("""<div class="error">"""), true))
-    // Attachment's width: the unit was appended twice until 2026-09-12 (`200pxpx`).
-    assertEquals(MacroAttachment.parseArgument("a.png, 200px"), ("a.png", Some("200px")))
-    assertEquals(MacroAttachment.parseArgument("a.png, 50%"), ("a.png", Some("50%")))
-    assertEquals(MacroAttachment.parseArgument("a.png, 200"), ("a.png", Some("200px")))
-    assertEquals(MacroAttachment.parseArgument("a.png"), ("a.png", None))
     // A full key names its site, and a page signs only its own site's. Until 2026-09-15 any key in
     // the bucket was signed, so a page could show its readers another wiki's attachment.
     assertEquals(MacroAttachment.toHtmlString("Attachment/987654/Page/a.png").contains("not an attachment of this site"), true)

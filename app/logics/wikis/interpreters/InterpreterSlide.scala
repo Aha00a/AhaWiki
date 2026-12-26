@@ -2,6 +2,7 @@ package logics.wikis.interpreters
 
 import logics.wikis.RenderLimit
 import logics.wikis.RenderLimit.LimitedPattern
+import logics.wikis.macros.PictureTag
 import models.{ContextWikiPage, PageContent}
 import org.jsoup.nodes.{Comment, Document, Element, Node, TextNode}
 import org.jsoup.parser.{ParseSettings, Parser}
@@ -112,7 +113,9 @@ object InterpreterSlide extends TraitInterpreter {
    *  - `slidePicture` on a paragraph that holds one picture and nothing else, `slideFill` on each
    *    block between it and the slide, and `slideHasPicture` for the section: the blocks become a
    *    column the picture fills, so it shrinks to the height left under the title. A width given
-   *    to the picture becomes its max-width.
+   *    to the picture becomes its max-width. That height is there before the picture is, so what
+   *    would keep a picture its place on a page (PictureTag) is taken off it, and off the one behind
+   *    a `backdrop`: a frame as wide as the slide would stand there until it came.
    *  - `slideLead` on each paragraph of words between such a picture and the heading over it: the
    *    one line that says what the picture shows.
    *  - On a `cards` slide, the first list that is not inside another becomes the cards: `slideCards`
@@ -184,7 +187,7 @@ object InterpreterSlide extends TraitInterpreter {
   private def takeBackdrop(root: Element): Option[String] =
     root.select("p").asScala.find(isPicture).flatMap { paragraph =>
       pictureIn(paragraph).map { img =>
-        img.removeAttr("style")
+        PictureTag.withoutPlace(img).removeAttr("style")
         val html = img.outerHtml()
         paragraph.remove()
         html
@@ -212,7 +215,7 @@ object InterpreterSlide extends TraitInterpreter {
     pictures.foreach { p =>
       p.addClass("slidePicture")
       blocksBetween(p, root).foreach(_.addClass("slideFill"))
-      pictureIn(p).foreach(widthAsLimit)
+      pictureIn(p).map(PictureTag.withoutPlace).foreach(widthAsLimit)
       markLead(p)
     }
     pictures.nonEmpty

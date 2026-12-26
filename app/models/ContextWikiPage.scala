@@ -2,6 +2,7 @@ package models
 
 import logics.AhaWikiCache
 import logics.ApplicationConf
+import logics.wikis.PagePictures
 import logics.wikis.RawHtml
 import logics.wikis.RenderingMode
 import logics.wikis.RenderingMode.RenderingMode
@@ -63,6 +64,8 @@ class ContextWikiPage(
    * drawings of one page share this. An included page has its own, which goes when it is drawn.
    */
   val saidBySpan: mutable.Map[String, String] = mutable.HashMap(),
+  /** The pictures in the page's text and their sizes, shared for the same reason. */
+  val pictures: PagePictures = new PagePictures(),
 )(
   implicit
   database: Database,
@@ -107,7 +110,7 @@ class ContextWikiPage(
 
   /** The same page as of another date. Specs use it to pin "today". */
   def at(localDateNow: LocalDate): ContextWikiPage = {
-    val copy = new ContextWikiPage(seqName, renderingMode, parent, rawHtml, saidBySpan)(
+    val copy = new ContextWikiPage(seqName, renderingMode, parent, rawHtml, saidBySpan, pictures)(
       database, wikiActors, applicationConf, ahaWikiCache, requestWrapper, site, localDateNow,
     )
     heldConnection.foreach(copy.holding)
@@ -119,7 +122,7 @@ class ContextWikiPage(
    * worked out about the site and the reader is worked out once.
    */
   def withRawHtml(rawHtml: RawHtml): ContextWikiPage =
-    new ContextWikiPage(seqName, renderingMode, Some(this), rawHtml, saidBySpan)(
+    new ContextWikiPage(seqName, renderingMode, Some(this), rawHtml, saidBySpan, pictures)(
       database, wikiActors, applicationConf, ahaWikiCache, requestWrapper, site, localDateNow,
     )
 }

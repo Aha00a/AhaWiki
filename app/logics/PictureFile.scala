@@ -9,7 +9,7 @@ import scala.util.Try
  *
  * In the pixels a browser draws it at when the page names no size, because that is what it is for:
  * the `width` and `height` of an `<img>`, by which the browser keeps the picture's place until it
- * comes (InterpreterSchema). Only the headers are read. The file is somebody else's, and nothing
+ * comes (InterpreterSchema, PictureTag). Only the headers are read. The file is somebody else's, and nothing
  * here decodes it.
  */
 object PictureFile {

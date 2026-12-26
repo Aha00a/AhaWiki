@@ -159,6 +159,14 @@ object SlideUnit {
       assertEquals(sized.contains("style=\"max-width: min(100%, 93%)\""), true)
       assertEquals(sized.contains("style=\"width: 93%\""), false)
       assertEquals(Interpreters.toHtmlString("#!Slide\n== 상황판\n[[Image(/a.webp, 93%)]] 설명").contains("style=\"width: 93%\""), true)
+      // The place it fills is there before the picture is, so one whose size is known -- the wiki's own
+      // files' always is -- is drawn as one whose size is not. Beside words it keeps its own place.
+      for (width <- Seq("", ", 93%"))
+        assertEquals(
+          Interpreters.toHtmlString(s"#!Slide\n== 상황판\n[[Image(/public/img/attachmentFallback.svg$width)]]"),
+          Interpreters.toHtmlString(s"#!Slide\n== 상황판\n[[Image(/a.webp$width)]]").replace("/a.webp", "/public/img/attachmentFallback.svg"),
+        )
+      assertEquals(Interpreters.toHtmlString("#!Slide\n== 상황판\n[[Image(/public/img/attachmentFallback.svg, 93%)]] 설명").contains("style=\"width: 93%; aspect-ratio: auto 297 / 210; contain: size;"), true)
     }
 
     // The words between a picture and its title are the line that says what it shows -- not the
@@ -219,6 +227,8 @@ object SlideUnit {
       assertEquals(content.contains("/bg.webp"), false)
       assertEquals(content.contains("<p>부제</p>"), true)
       assertEquals(html.contains("slidePicture"), false)
+      // Nor with what would keep it a place, which it has.
+      assertEquals(Interpreters.toHtmlString("#!Slide\n#!class backdrop\n= 제목\n[[Image(/public/img/attachmentFallback.svg)]]").contains("<div class=\"slideBackdrop\"><img src=\"/public/img/attachmentFallback.svg\" alt=\"/public/img/attachmentFallback.svg\" onerror=\"this.onerror=null;this.src='/assets/img/attachmentFallback.svg';\"></div>"), true)
 
       val two = Interpreters.toHtmlString("#!Slide\n#!class backdrop\n[[Image(/bg.webp)]]\n== 상황판\n[[Image(/a.webp)]]")
       assertEquals(sections(two), Seq("slide backdrop slideHasPicture"))

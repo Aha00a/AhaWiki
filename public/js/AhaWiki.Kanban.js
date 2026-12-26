@@ -859,7 +859,7 @@
     };
 
     // A macro's argument can end in a width, `[[Attachment(a.png/a.….png, 300px)]]`, and the width
-    // is not part of the file's key: the same pattern as MacroAttachment.parseArgument. Until
+    // is not part of the file's key: the same pattern as PictureTag.parseArgument. Until
     // 2026-12-01 the board sent it along when it deleted the file, and the server found no such file.
     var attachmentWidthSuffixRegex = /,\s*\d+(px|%)?$/;
     var extractAttachmentObjectKeyFromMacro = function (macro) {

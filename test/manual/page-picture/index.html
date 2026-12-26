@@ -170,41 +170,62 @@ $(async () => {
     check(dark.poster === light.poster && dark.posterAround === 0, 'a poster is as large as in the light theme, with nothing around it', `${dark.poster}, ${light.poster}`);
     check(contrast(dark.alt, dark.altOn) >= 4.5, 'and the words in place of a picture that did not load can be read', contrast(dark.alt, dark.altOn).toFixed(1) + ' to 1');
 
-    // A film's page in a window of its own, its pictures not there yet and then there. It is what the
-    // server draws for one whose pictures have said how large they are, or, those numbers taken out, one
-    // nobody has asked. The browser is told to leave the pictures for when they come in sight, and
+    // A page in a window of its own, its pictures not there yet and then there. It is what the server
+    // draws for one whose pictures have said how large they are, or, those numbers taken out (`sizes`),
+    // one nobody has asked. The browser is told to leave the pictures for when they come in sight, and
     // they are far below: a picture it has not begun to fetch has the place one that is on its way has.
-    const film = await (await fetch('film.html')).text();
-    async function arrival(width, theme, sized) {
-        const blocks = (sized ? film : film.replace(/ width="\d+" height="\d+"/g, '')).replaceAll('https://pictures.test/film/', '').replaceAll('<img ', '<img loading="lazy" ');
-        const { doc, win } = framedPage(width, '<div role="main" class="wikiContent"><div class="limitWidth"><div style="height: 4000px"></div>' + blocks + '</div></div>',
+    // The first `kept` pictures have their place kept, and what comes after those is not looked at.
+    const drawnFor = async (path) => (await (await fetch(path)).text())
+        .replaceAll('https://pictures.test/film/', '').replaceAll('="/public/', '="../../../public/').replaceAll("'/assets/", "'../../../public/")
+        .replaceAll('<img ', '<img loading="lazy" ');
+    async function arrival({ html, sizes, pictures, kept }, width, theme, sized) {
+        const { doc, win } = framedPage(width, '<div role="main" class="wikiContent"><div class="limitWidth"><div style="height: 4000px"></div>' + (sized ? html : html.replace(sizes, '')) + '</div></div>',
             scriptTag('js/AhaWiki.Fold.js') + scriptTag('js/js.js', {}, file), { theme, file });
         for (let waited = 0; !(doc.readyState === 'complete' && doc.querySelector('.InterpreterRenderFoldToggle')) && waited < 10000; waited += 50) await sleep(50);
         await doc.fonts.ready;
         await sleep(300);
-        const images = [...doc.querySelectorAll('.schemaFieldImage img')], boxes = [...doc.querySelectorAll('.InterpreterSchema')];
+        const images = [...doc.querySelectorAll('.wikiContent img')], boxes = [...doc.querySelectorAll('.InterpreterSchema')];
+        const isLookedAt = (e) => !images[kept] || images[kept].compareDocumentPosition(e) === Node.DOCUMENT_POSITION_PRECEDING;
         // Everything of the page's that is somewhere, and where: what is written in it, the boxes, the buttons.
-        const places = () => [...doc.querySelectorAll('.wikiContent :is(h1, h2, h5, p, dt, dd, .InterpreterSchema, .InterpreterRenderEditLink)')].map((e) => { const at = e.getBoundingClientRect(); return [at.left, at.top, at.width, at.height].map(Math.round); });
+        const places = () => [...doc.querySelectorAll('.wikiContent :is(h1, h2, h5, p, li, th, td, dt, dd, .InterpreterSchema, .InterpreterRenderEditLink)')].filter(isLookedAt).map((e) => { const at = e.getBoundingClientRect(); return [at.left, at.top, at.width, at.height].map(Math.round); });
         // How far the Edit button of each box is from the box's top right corner.
         const buttons = () => boxes.map((box) => { const on = box.getBoundingClientRect(), at = box.closest('.InterpreterRenderMetaWrapper').querySelector('a.InterpreterRenderEditLink').getBoundingClientRect(); return [Math.round(on.right - at.right), Math.round(at.top - on.top)]; });
-        const waiting = images.length === 2 && images.every((img) => !img.complete && !img.naturalWidth);
+        const waiting = images.length === pictures && images.every((img) => !img.complete && !img.naturalWidth);
         const [before, buttonsBefore] = [places(), buttons()];
-        await Promise.all(images.map((img) => new Promise((come) => { img.onload = img.onerror = come; img.loading = 'eager'; })));
+        // Listened for: a picture in a text has handlers of its own, and one that is gone loads another.
+        await Promise.all(images.map((img) => new Promise((come) => { img.addEventListener('load', come, { once: true }); setTimeout(come, 5000); img.loading = 'eager'; })));
         await sleep(200);
         const after = places();
         const down = after.map((at, i) => Math.max(...at.map((n, k) => Math.abs(n - before[i][k]))));
         // As it is drawn, without what is around it: a logo's 8px in the dark theme.
-        const shapes = images.map((img) => { const at = win.getComputedStyle(img); return { drawn: parseFloat(at.width) / parseFloat(at.height), own: img.naturalWidth / img.naturalHeight, size: size(img) }; });
+        const shapes = images.map((img) => { const at = win.getComputedStyle(img); return { drawn: parseFloat(at.width) / parseFloat(at.height), own: img.naturalWidth / img.naturalHeight, size: size(img), contain: at.contain }; });
         return { at: `${width}px, ${theme}`, waiting, moved: down.filter(Boolean).length, of: down.length, furthest: Math.max(...down), shapes, buttonsBefore, buttons: buttons() };
     }
+    const inTheirShape = (...arrivals) => arrivals.every(({ shapes }) => shapes.every(({ drawn, own }) => Math.abs(drawn / own - 1) < 0.02));
+    const asLarge = (one, other) => one.shapes.every(({ size }, i) => size === other.shapes[i].size);
+    const sizesOf = (...arrivals) => arrivals.map(({ shapes }) => shapes.map(({ size }) => size).join(', ')).join('; ');
+
+    const film = { html: await drawnFor('film.html'), sizes: / width="\d+" height="\d+"/g, pictures: 2, kept: 2 };
+    // Ten: as wide as they are and as wide as the author said, in a line of words, in a table and in a
+    // list, one of the wiki's own; then one that has been put in another's place since, and one that is gone.
+    const text = {
+        html: (await drawnFor('text.html')).replace('src="replaced.png"', 'src="wide-letters.svg.png"'),
+        sizes: / onload="[^"]*"| style="aspect-ratio: [^"]*"|; aspect-ratio: [^"]*(?=")/g, pictures: 10, kept: 8,
+    };
     for (const [width, theme] of [[1100, 'light'], [360, 'dark']]) {
-        const known = await arrival(width, theme, true), unknown = await arrival(width, theme, false);
+        const known = await arrival(film, width, theme, true), unknown = await arrival(film, width, theme, false);
         check(known.waiting && unknown.waiting, `${known.at}: the film's page is drawn before its pictures have come`);
         check(known.moved === 0, `${known.at}: a picture whose size the page says has its place before it comes, and nothing moves when it does`, `${known.moved} of ${known.of} things moved, up to ${known.furthest}px`);
-        check([...known.shapes, ...unknown.shapes].every(({ drawn, own }) => Math.abs(drawn / own - 1) < 0.01) && known.shapes.every(({ size }, i) => size === unknown.shapes[i].size),
-            `${known.at}: and is drawn in its own shape, as large as one whose size nobody knew`, known.shapes.map(({ size }) => size).join(', ') + '; ' + unknown.shapes.map(({ size }) => size).join(', '));
+        check(inTheirShape(known, unknown) && asLarge(known, unknown), `${known.at}: and is drawn in its own shape, as large as one whose size nobody knew`, sizesOf(known, unknown));
         check(unknown.furthest > 200 && String(unknown.buttons) === String(unknown.buttonsBefore),
             `${known.at}: what is under one of no known size goes down when it comes, and the Edit button of each box goes with its box`, `down ${unknown.furthest}px; from the corners of the boxes ${unknown.buttonsBefore.join(' and ')} before, ${unknown.buttons.join(' and ')} after`);
+
+        const kept = await arrival(text, width, theme, true), notKept = await arrival(text, width, theme, false);
+        check(kept.waiting && notKept.waiting, `${kept.at}: a text is drawn before its ten pictures have come`);
+        check(kept.moved === 0, `${kept.at}: they have their places in it, as wide as they are or as the author said, and nothing moves when they come`, `${kept.moved} of ${kept.of} things moved, up to ${kept.furthest}px`);
+        check(inTheirShape(kept, notKept) && asLarge(kept, notKept), `${kept.at}: each is drawn in its own shape and as large as if nobody had known, also the one put in another's place since and what stands for the one that is gone`, sizesOf(kept, notKept));
+        check(kept.shapes.every(({ contain }) => contain === 'none'), `${kept.at}: and is no longer held to the size that kept its place`);
+        check(notKept.furthest > 500, `${kept.at}: a text whose pictures nobody has asked goes down when they come`, `${notKept.furthest}px`);
     }
 
     const theme = new URLSearchParams(location.search).get('theme');

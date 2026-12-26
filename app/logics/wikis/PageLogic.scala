@@ -13,6 +13,7 @@ import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.interpreters.InterpreterSchema
 import logics.wikis.interpreters.Interpreters
 import logics.wikis.macros.MacroAttachment
+import logics.wikis.macros.MacroImage
 import models.HighScoredTerm
 import models._
 import models.tables.CalculatedCosineSimilarity
@@ -71,7 +72,7 @@ object PageLogic {
     Interpreters.limited(bodyText(content).toOption.getOrElse(textOf(content)))(_ => "")
 
 
-  private val regexMacroImage = """(?is)\[\[Image\((.*?)\)]]""".limited
+  private val regexMacroImage = MacroImage.regexInText
   private val regexMacroAttachment = MacroAttachment.regexInText
   private val regexSchemaBlock = """(?is)\[\[\[#!\s*Schema[^\n]*\n(.*?)]]]""".limited
 
@@ -346,8 +347,10 @@ object PageLogic {
         CalculatedSchemaOrg.delete(name)
         CalculatedSchemaOrg.insert(seqSchemaOrg)
 
-        // To be asked how large they are, so that the page keeps their places (ServicePictureSize).
-        PictureSize.want(Interpreters.limited(InterpreterSchema.pictureUrls(extractSchemaImages(page.content)))(_ => Seq.empty), LocalDateTime.now())
+        // To be asked how large they are, so that the page keeps their places (ServicePictureSize): the
+        // pictures its #!Schema blocks name, and those it drew into its text when that was read above.
+        val seqSchemaPicture = Interpreters.limited(InterpreterSchema.pictureUrls(extractSchemaImages(page.content)))(_ => Seq.empty)
+        PictureSize.want(seqSchemaPicture ++ contextWikiPage.pictures.drawn, LocalDateTime.now())
       }
     }
   }

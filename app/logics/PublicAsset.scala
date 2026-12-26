@@ -3,6 +3,8 @@ package logics
 import com.aha00a.commons.utils.Using
 import play.api.libs.Codecs
 
+import java.io.InputStream
+
 /**
  * The address a page gives for one of the wiki's own files under /public/: the fixed path, with a
  * digest of the file's content in the query string.
@@ -24,6 +26,9 @@ import play.api.libs.Codecs
  * got anyway, rather than every page answering 500.
  */
 object PublicAsset {
+  /** Where the files are served. /assets/ serves the same ones. */
+  val Root: String = "/public/"
+
   private val versions = new AhaWikiCacheMemoryTrieMap[String, Option[String]]()
 
   /** What goes in `v`. Its own function so a test can check an address against what is served there. */
@@ -31,14 +36,23 @@ object PublicAsset {
 
   /** The digest of the file this instance serves at /public/`file`, or None when it has none. */
   def versionOf(file: String): Option[String] =
-    versions.getOrElseUpdate(file) {
-      Option(getClass.getClassLoader.getResourceAsStream(s"public/$file"))
-        .map(stream => Using(stream)(stream => version(stream.readAllBytes())))
-    }
+    versions.getOrElseUpdate(file)(read(file)(stream => version(stream.readAllBytes())))
+
+  private def read[A](file: String)(f: InputStream => A): Option[A] =
+    Option(getClass.getClassLoader.getResourceAsStream(s"public/$file")).map(stream => Using(stream)(f))
+
+  // Bounded, as the versions need not be: those are of the files the templates name, and a page's
+  // text may name anything.
+  private val pictureSizes = new AhaWikiCacheMemoryTrieMap[String, Option[PictureFile.Size]](maxSize = 1000)
+
+  /** How large the picture this instance serves at /public/`file` is, or None when there is none
+    * (PagePictures). Nobody has to be asked, and a release that brings another one knows it at once. */
+  def pictureSizeOf(file: String): Option[PictureFile.Size] =
+    pictureSizes.getOrElseUpdate(file)(read(file)(stream => PictureFile.sizeOf(stream.readNBytes(PictureFile.HeadBytes))).flatten)
 
   /** `file` is the path under /public/, as in `js/js.js`; `app/assets/wiki.css` is served as `wiki.css`. */
   def url(file: String): String = {
-    val bare = s"/public/$file"
+    val bare = Root + file
     versionOf(file).fold(bare)(v => s"$bare?v=$v")
   }
 }

@@ -61,6 +61,9 @@ object AttachmentLogic extends Logging {
 
   def sitePrefix(siteSeq: Long): String = s"$Root/$siteSeq/"
 
+  /** Whether `name` is an object key rather than an address, where a picture goes by either (PagePictures). */
+  def isObjectKey(name: String): Boolean = name.startsWith(s"$Root/")
+
   /**
    * How a page names one of its site's attachments as its image (`PageMeta.image`): `attachment:`
    * and the object key without the site prefix. The address is signed when it is handed out, so

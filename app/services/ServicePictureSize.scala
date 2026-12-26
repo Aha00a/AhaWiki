@@ -1,22 +1,27 @@
 package services
 
+import logics.ApplicationConf
+import logics.AttachmentLogic
 import logics.Crawler
 import logics.PictureFile
+import logics.wikis.macros.S3AttachmentUrlLogic
 import models.tables.PictureSize
 import play.api.Logging
 import play.api.db.Database
 
+import java.io.IOException
 import java.time.LocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.duration._
 import scala.util.Failure
+import scala.util.Success
 import scala.util.Try
 
 /**
- * Asks the pictures of `#!Schema` blocks how large they are and keeps the answers (PictureSize), so
- * that a page can keep a picture's place before it comes (InterpreterSchema).
+ * Asks the pictures of the pages how large they are and keeps the answers (PictureSize), so that a
+ * page can keep a picture's place before it comes (InterpreterSchema, PictureTag).
  *
  * Apart from any page: a page is drawn without the size until it is known, and never waits for it.
  * ApplicationLifecycleHook runs this every few minutes.
@@ -31,7 +36,7 @@ import scala.util.Try
  * «PictureSize»).
  */
 @Singleton
-class ServicePictureSize @Inject()(database: Database) extends Logging {
+class ServicePictureSize @Inject()(database: Database, applicationConf: ApplicationConf) extends Logging {
   import ServicePictureSize._
 
   // What reaches outside the process or waits, as members so that a spec can stand in for them.
@@ -52,10 +57,17 @@ class ServicePictureSize @Inject()(database: Database) extends Logging {
     }
   }
 
+  // An attachment is here by its object key, and is asked as a reader's browser asks for it: at an
+  // address signed for the while.
+  private def addressOf(url: String): Try[String] =
+    if (!AttachmentLogic.isObjectKey(url)) Success(url)
+    else S3AttachmentUrlLogic.generatePresignedUrl(applicationConf, url).fold(reason => Failure(new IOException(reason)), Success(_))
+
   private def isLeftAlone(url: String): Boolean = refusals.get(serverOf(url)).exists(_.until.isAfter(now()))
 
   private def askOne(url: String): Unit = {
-    val answer = Try(PictureFile.sizeOf(head(url)))
+    val address = addressOf(url)
+    val answer = address.flatMap(address => Try(PictureFile.sizeOf(head(address))))
     val timesRefused = answer match {
       case Failure(refusal: Crawler.TooManyRequests) =>
         val inARow = refusals.get(serverOf(url)).fold(1)(_.inARow + 1)
@@ -70,7 +82,8 @@ class ServicePictureSize @Inject()(database: Database) extends Logging {
     if (timesRefused % TimesUntilTaken == 0) {
       database.withConnection { implicit connection => PictureSize.answered(url, answer.toOption.flatten, now()) }
     }
-    val said = answer.fold(_.toString, _.fold("does not say")(found => s"${found.width}x${found.height}"))
+    // An exception names the address, and what signs an attachment's is not for a log.
+    val said = answer.fold(_.toString.replace(address.getOrElse(url), url), _.fold("does not say")(found => s"${found.width}x${found.height}"))
     logger.info(s"PictureSize\t$url\t$said")
   }
 }

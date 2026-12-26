@@ -4,8 +4,8 @@ Draws the picture a page's `#!Schema` block names (`image`, `logo`) in the three
 it, with the real stylesheets and scripts: the block itself, the card of a link to the page
 (`AhaWiki.PageView.js`) and the page's dot in the Adjacent Pages graph
 (`AhaWiki.AdjacentPagesGraph.js`). It draws each in the light theme and in the dark one, and reads
-what is behind the picture -- the graph's off its canvas. And it draws a film's whole page twice over,
-before its pictures have come and after, and measures what moved.
+what is behind the picture -- the graph's off its canvas. And it draws a film's whole page, and a text
+with pictures in it, before their pictures have come and after, and measures what moved.
 
 What is checked:
 
@@ -35,6 +35,17 @@ What is checked:
  * **It is as large as one whose size nobody knew**, and in its own shape.
  * **What is under one of no known size goes down when it comes, and takes its Edit button along.** The
    same page with the sizes taken out, which is what a page is until its pictures have been asked.
+ * **The pictures in a text have their places too.** `text.html` is what the server draws for a page
+   with ten `[[Image]]` in it, kept so by the same spec. Eight are looked at before they come: at
+   their own width and at one the author gave, in pixels and in percent, in a line of words, in the
+   cells of a table, in a list, and one of the wiki's own files, which is wider than a phone. No
+   title, paragraph, cell or item moves when they come. The one in percent in a cell is there because
+   its column is as wide as the picture is by itself: a first version said only the proportions of such
+   a picture, and the column was as wide as its words until it came.
+ * **Each is then drawn as if nobody had known its size**, as large as on the page with the sizes taken
+   out, and is no longer held to the size that kept its place. Also the last two, whose places are not
+   looked at because they cannot be right: one whose file has been replaced by another since it was
+   asked, and one that is gone, where the fallback stands.
 
 It exists because until 2026-12-26 the letters of macOS's, GitHub's, Node.js's and some thirty more
 pages' logos could not be seen in the dark theme, on the pages themselves, in the cards or in the
@@ -51,8 +62,9 @@ rest, «점의 그림».
 
 The film's page came on 2026-12-27. Until then no picture said how large it is, and on some 630 pages
 everything under a poster went down 340 to 370px when it came, while the Edit button of the box under
-it stayed up there until the page was scrolled. The wiki page Dev Page has how, and what was not
-chosen, «글은 스크립트를 기다리지 않는다».
+it stayed up there until the page was scrolled. The text came the same day: the pictures in the texts of
+42 pages did the same, and the end of one went down 7,808px. The wiki page Dev Page has how, and what
+was not chosen, «글은 스크립트를 기다리지 않는다».
 
 ## Running it
 
@@ -73,15 +85,18 @@ done
 node scripts/harnesses.mjs "page-picture?from=_old/"
 ```
 
-it says `FAIL — 11 of 21`: every check of the dark theme but the poster's and the missing picture's,
+it says `FAIL — 11 of 31`: every check of the dark theme but the poster's and the missing picture's,
 the logo without a size, a whole logo in the graph and in the card, and three of the film's page: at
 either width the poster comes out squeezed to the height the page says, and at 1100px the Rating
 box's Edit button is left 321px above its box. With the files of `231fc653` it is 6, without the dark
 theme's; with those of `69013841` 5, the logo without a size drawn right as well; and with those of
 `ae25d55d` only the film's 3. Delete the directory afterwards.
 
-That nothing moves is not among them, because the sizes are in `film.html` and no old file takes them
-out: the last check, of the same page without them, is what says that the measuring sees a page move.
+That nothing moves is not among them, because the sizes are in `film.html` and `text.html` and no old
+file takes them out: the last check of either, of the same page without them, is what says that the
+measuring sees a page move. With every `contain: size; contain-intrinsic-size: …` taken out of
+`text.html`, which leaves its pictures their proportions, it is `FAIL — 2 of 31`: 40 of the text's 44
+things move at either width.
 
 The frame is `test/manual/lib/framed-page.js`.
 

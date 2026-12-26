@@ -9,7 +9,8 @@ import java.sql.Connection
 import java.time.LocalDateTime
 
 /**
- * How large the pictures of `#!Schema` blocks are, by their addresses (evolution 76).
+ * How large the pictures of `#!Schema` blocks and of the pages' texts (PagePictures) are, by their
+ * addresses (evolution 76). An attachment's is its object key.
  *
  * A row is a picture some page names. `width` and `height` are there once ServicePictureSize has
  * asked, and stay NULL for one whose file does not say. `dateAsked` is when that was, and NULL for
@@ -21,13 +22,14 @@ object PictureSize {
 
   /** How many pictures are looked at at a time, of a page and of a block. A text names as many as its
     * writer likes, a preview draws what anyone sends, and each picture kept here is a request to
-    * somebody else's server. No page had more than four when this was written. */
-  val MaxAtATime: Int = 20
+    * somebody else's server. The most a page had when this was written was fifty-one; it was twenty
+    * for the few hours that only a block's pictures were kept, of which no page had more than four. */
+  val MaxAtATime: Int = 60
 
   private def lookedAt(urls: Seq[String]): Seq[String] = urls.distinct.filter(_.length <= MaxUrlLength).take(MaxAtATime)
 
-  /** How long a size is believed. A smaller scan may be put in a poster's place, and it is drawn as
-    * wide as the page says until the wiki has asked again. */
+  /** How long a size is believed. A smaller scan may be put in a poster's place, and in a block it is
+    * drawn as wide as the page says until the wiki has asked again. */
   val AskAgainAfterDays: Int = 30
 
   /** And how long having none is: the picture is gone, its server was down, the file does not say. */

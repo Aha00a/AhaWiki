@@ -87,11 +87,11 @@ object Interpreters extends TraitInterpreterOfPageContent with Logging {
   /** What stands where a text that is too much to draw would have been. */
   def notDrawn(reason: String)(implicit wikiContext: ContextWikiPage): String = MacroError.toHtmlString(s"Not drawn - $reason.")
 
-  override def toHtmlString(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = limited(
+  override def toHtmlString(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = limited(wikiContext.pictures.whileDrawing(pageContent.raw)(
     getInterpreter(pageContent)
       .map(render(_, pageContent))
       .getOrElse(MacroError.html(s"Interpreter not found.<br/><pre>${s"[[[${pageContent.raw}]]]".escapeHtml()}</pre>"))
-  )(notDrawn)
+  ))(notDrawn)
 
   /**
    * A page's text, all of it: the words that say which pages are like it (PageLogic.calculate).
