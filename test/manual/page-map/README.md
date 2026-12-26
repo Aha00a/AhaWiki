@@ -20,7 +20,8 @@ It checks:
   to the page;
 - the button for the whole map brings it back, and a change of theme draws it in the theme's colours;
 - a map put in after the page has loaded, as the editor's preview does, is drawn when asked, and
-  asking twice draws it once;
+  asking twice draws it once; one that another has replaced is laid out no further, and neither a
+  font that comes nor a change of theme draws it;
 - a small wiki has every page named, and nothing throws. One name holds a quote, a backslash and
   `</script>`.
 
@@ -28,12 +29,13 @@ Why it exists. PageMap was `#!Graph`'s drawing until 2026-12-26, and became a ma
 day. On its first runs this found two faults that a picture of the map did not show: the canvas
 telling its size was taken for a reader changing the view, so the map was not whole at first; and a
 name pointed at was written again on the other side of its dot, from under the mouse, so the click
-after it went nowhere.
+after it went nowhere. The checks of the maps replaced came with a review the same day: every pause
+in the typing left one more map to be laid out, and each font that came drew them all.
 
 What it does not check: which pages are on the map and how they are grouped, which is the server's
 (`MacroPageMapSpec`, `PageGroupsSpec`); fingers, which every graph has from the same function
-(`graph-touch`); and whether the map looks well, which wants a person. `?map=` loads another copy of
-the script, to see the checks fail.
+(`graph-touch`); and whether the map looks well, which wants a person. `?map=` and `?controls=` load
+another copy of either script, to see the checks fail.
 
 Run it with `npm run harnesses page-map`, or serve the repository and open
 `/test/manual/page-map/`.

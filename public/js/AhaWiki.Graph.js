@@ -202,7 +202,11 @@
                 .force('link', d3.forceLink(state.links).id(function(d) { return d.id; }).distance(state.config.linkDistance))
                 .force('charge', d3.forceManyBody().strength(state.config.chargeStrength))
                 .force('center', d3.forceCenter(0, 0));
-            state.simulation.on('tick', draw);
+            // The editor's preview puts another graph in this one's place while it is being laid out.
+            state.simulation.on('tick', function() {
+                if(canvas.isConnected) draw();
+                else state.simulation.stop();
+            });
         }
 
         function restart() {
@@ -373,9 +377,7 @@
         // printed before anyone scrolled to the graph has it laid out. From 2026-12-17 to 18 it
         // waited out of sight, and printed as the heap a layout starts from.
         controls.withD3(render);
-        $(document).on('ahawiki:themeChanged.d3canvas' + id, function() {
-            draw();
-        });
+        controls.whileInPage(canvas, { theme: draw });
     }
 
     function initAll(root) {

@@ -750,9 +750,7 @@ window.AhaWikiAdjacentPagesGraph = {
                 updateFullscreenButton();
             });
 
-            $(document).on('ahawiki:themeChanged.d3canvas' + id, function() {
-                draw();
-            });
+            controls.whileInPage(canvas, { theme: function() { draw(); } });
 
             window['adjacentPagesD3CanvasEngine' + id] = {
                 render: render,

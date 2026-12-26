@@ -4,6 +4,21 @@
     // Only the template can give a file its digest, so the address comes on this script's tag.
     var d3Url = document.currentScript && document.currentScript.getAttribute('data-library');
 
+    // The graphs in the page, and what each is to be told (whileInPage).
+    var graphs = [];
+    function forgetRemoved() {
+        graphs = graphs.filter(function(graph) { return graph.canvas.isConnected; });
+    }
+    function tellGraphs(what) {
+        forgetRemoved();
+        graphs.forEach(function(graph) { if(graph.told[what]) graph.told[what](); });
+    }
+    $(document).on('ahawiki:themeChanged', function() { tellGraphs('theme'); });
+    // A web font comes in slices, asked for by the letters that need them.
+    if(document.fonts && document.fonts.addEventListener) {
+        document.fonts.addEventListener('loadingdone', function() { tellGraphs('fonts'); });
+    }
+
     window.AhaWikiD3CanvasControls = {
         bindRangeControl: function(selector, onChange) {
             $(selector).off('input change').on('input change', function() {
@@ -27,6 +42,16 @@
         withD3: function(then) {
             if(window.d3) then();
             else window.AhaWiki.loadScript(d3Url).then(then).catch(function(error) { console.error(error); });
+        },
+        // Tells a graph that the wiki's theme has changed, or that a web font has come, for as long as
+        // its canvas is in the page.
+        //   told.theme(), told.fonts() -- either may be left out
+        // The editor's preview draws a page's graphs anew after each pause in the typing. Until
+        // 2026-12-26 each graph listened to the document for itself, and one that had been replaced
+        // was kept by that, and drawn at every change of theme; a [[PageMap]], at every font as well.
+        whileInPage: function(canvas, told) {
+            forgetRemoved();
+            graphs.push({ canvas: canvas, told: told });
         },
         // Draws a graph when it is first in sight, stops its layout while nobody can see it, and takes
         // the layout up again from where it was. In sight is within 300px of it, so that it moves by

@@ -349,17 +349,17 @@
             linkToPages: true,
             onLeave: () => {}
         });
-        $(document).on('ahawiki:themeChanged.pageMap' + id, () => { if (begun) paint(); });
-        // A web font comes in slices, asked for by the letters that need them: the names are measured
-        // and written again when one has come.
-        if (document.fonts && document.fonts.addEventListener) {
-            document.fonts.addEventListener('loadingdone', () => {
+        controls.whileInPage(canvas, {
+            theme: () => { if (begun) paint(); },
+            // The names are measured and written again.
+            fonts: () => {
                 widths.clear();
                 if (laidOut) paint();
-            });
-        }
+            }
+        });
 
         controls.withD3(() => {
+            if (!canvas.isConnected) return;
             view.fit();
             const layout = placePages(map, placeRegions(map, view.width / view.height));
             begun = true;
@@ -367,6 +367,9 @@
             const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             let left = pageTicks, drawnAt = 0;
             (function slice() {
+                // The editor's preview puts another map in this one's place while it is being laid out.
+                // Until 2026-12-26 each went on to its end, and the last waited for them all.
+                if (!canvas.isConnected) return;
                 const until = performance.now() + sliceMs;
                 do {
                     layout.tick();
