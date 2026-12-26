@@ -6,11 +6,11 @@ import { MantineProvider } from "@mantine/core";
 
 // app/assets/js/admin/layout/AdminLayout.jsx
 import React3, { useEffect as useEffect2, useState as useState2 } from "react";
-import { Outlet, useNavigate as useNavigate2 } from "react-router-dom";
+import { Outlet, useLocation as useLocation2 } from "react-router-dom";
 import { ActionIcon, AppShell, Badge as Badge2, Group as Group2, Stack as Stack2, Text as Text2, Title, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
 
 // app/assets/js/admin/navigation.jsx
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge, Divider, Group, NavLink, Paper, Skeleton, Stack, Text } from "@mantine/core";
 
@@ -84,29 +84,52 @@ function pagedParams({ page, pageSize, search = "", sortBy, sortOrder }) {
   });
 }
 
-// app/assets/js/admin/navigation.jsx
-function parseSiteSeqFromPathname(pathname) {
-  const matched = pathname.match(/^\/Admin\/(?:Site\/)?(\d+)(?:\/(?:Page|Detail|Config|Cache|Permission|AccessLog|Admins|DeletedPages))?$/);
-  if (!matched) return "";
-  const siteSeq = Number.parseInt(matched[1], 10);
-  return Number.isFinite(siteSeq) && siteSeq > 0 ? String(siteSeq) : "";
+// app/assets/js/admin/screens.js
+var serverScreens = [
+  { href: "/Admin", label: "Dashboard", iconClassName: "fas fa-chart-line" },
+  { href: "/Admin/User", also: "/Admin/AllUsers", label: "User", iconClassName: "fas fa-users" },
+  { href: "/Admin/RecentChange", label: "RecentChanges", iconClassName: "fas fa-history" },
+  { href: "/Admin/AccessLog", label: "AccessLog", iconClassName: "fas fa-network-wired" },
+  { href: "/Admin/CrawlerCache", label: "Crawler Cache", iconClassName: "fas fa-spider" },
+  { href: "/Admin/S3", label: "S3 Browser", iconClassName: "fas fa-folder-open" },
+  { href: "/Admin/ApiKeys", label: "API Keys", iconClassName: "fas fa-key" },
+  { href: "/Admin/NicknameRequests", label: "Nickname Requests", iconClassName: "fas fa-id-card" },
+  { href: "/Admin/SiteRequests", label: "Site Requests", iconClassName: "fas fa-plus-square" }
+];
+var siteScreens = (siteSeq) => [
+  { href: `/Admin/Site/${siteSeq}/Config`, label: "Config", iconClassName: "fas fa-sliders-h" },
+  { href: `/Admin/Site/${siteSeq}/Page`, also: `/Admin/Site/${siteSeq}/Detail`, label: "Page", iconClassName: "fas fa-list" },
+  { href: `/Admin/Site/${siteSeq}/Cache`, label: "Cache", iconClassName: "fas fa-database" },
+  { href: `/Admin/Site/${siteSeq}/Permission`, label: "Permission", iconClassName: "fas fa-key" },
+  { href: `/Admin/Site/${siteSeq}/DeletedPages`, label: "Deleted Pages", iconClassName: "fas fa-trash-restore" },
+  { href: `/Admin/${siteSeq}/AccessLog`, label: "AccessLog", iconClassName: "fas fa-network-wired", forServerAdmin: true },
+  { href: `/Admin/Site/${siteSeq}/Admins`, label: "SiteAdmins", iconClassName: "fas fa-user-shield", forServerAdmin: true }
+];
+var siteSeqAt = (pathname) => /^\/Admin\/(?:Site\/)?([1-9]\d*)(?:\/|$)/.exec(pathname)?.[1] ?? "";
+function screenAt(pathname) {
+  const siteSeq = siteSeqAt(pathname);
+  const screens = siteSeq ? [{ href: `/Admin/Site/${siteSeq}`, label: "Dashboard" }, ...siteScreens(siteSeq)] : [...serverScreens, { href: "/Admin/Site", label: "Sites" }];
+  const shared = ({ href, also = "" }) => Math.max(...[href, also].map((address) => pathname.startsWith(address) ? address.length : 0));
+  return screens.reduce((nearest, screen) => shared(screen) > shared(nearest) ? screen : nearest);
 }
-function SiteNavItem({ site, currentPathname, currentSiteSeq, isAdmin }) {
+
+// app/assets/js/admin/navigation.jsx
+function ScreenLink({ screen, isShown, quiet, ...rest }) {
   const navigate = useNavigate();
+  return /* @__PURE__ */ React.createElement(NavLink, { href: screen.href, label: screen.label, leftSection: /* @__PURE__ */ React.createElement("i", { className: screen.iconClassName, "aria-hidden": "true" }), active: isShown, variant: isShown ? "filled" : quiet, onClick: (event) => {
+    event.preventDefault();
+    navigate(screen.href);
+  }, ...rest });
+}
+function SiteNavItem({ site, pathname, currentSiteSeq, isAdmin }) {
   const siteSeq = String(site.seq);
   const isCurrentSite = siteSeq === String(currentSiteSeq);
-  const isActiveSite = parseSiteSeqFromPathname(currentPathname) === siteSeq;
-  const navTo = (href) => (event) => {
-    event.preventDefault();
-    navigate(href);
-  };
-  return /* @__PURE__ */ React.createElement(NavLink, { href: `/Admin/Site/${site.seq}`, label: `${site.name} (#${site.seq})`, leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-globe-asia", "aria-hidden": "true" }), active: isActiveSite, opened: isCurrentSite || isActiveSite, variant: isActiveSite ? "filled" : "light", onClick: navTo(`/Admin/Site/${site.seq}`) }, /* @__PURE__ */ React.createElement(NavLink, { href: `/Admin/Site/${site.seq}/Config`, label: "Config", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-sliders-h", "aria-hidden": "true" }), active: currentPathname === `/Admin/Site/${site.seq}/Config`, variant: currentPathname === `/Admin/Site/${site.seq}/Config` ? "filled" : "subtle", onClick: navTo(`/Admin/Site/${site.seq}/Config`) }), /* @__PURE__ */ React.createElement(NavLink, { href: `/Admin/Site/${site.seq}/Page`, label: "Page", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-list", "aria-hidden": "true" }), active: currentPathname === `/Admin/Site/${site.seq}/Page` || currentPathname === `/Admin/Site/${site.seq}/Detail`, variant: currentPathname === `/Admin/Site/${site.seq}/Page` || currentPathname === `/Admin/Site/${site.seq}/Detail` ? "filled" : "subtle", onClick: navTo(`/Admin/Site/${site.seq}/Page`) }), /* @__PURE__ */ React.createElement(NavLink, { href: `/Admin/Site/${site.seq}/Cache`, label: "Cache", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-database", "aria-hidden": "true" }), active: currentPathname === `/Admin/Site/${site.seq}/Cache`, variant: currentPathname === `/Admin/Site/${site.seq}/Cache` ? "filled" : "subtle", onClick: navTo(`/Admin/Site/${site.seq}/Cache`) }), /* @__PURE__ */ React.createElement(NavLink, { href: `/Admin/Site/${site.seq}/Permission`, label: "Permission", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-key", "aria-hidden": "true" }), active: currentPathname === `/Admin/Site/${site.seq}/Permission`, variant: currentPathname === `/Admin/Site/${site.seq}/Permission` ? "filled" : "subtle", onClick: navTo(`/Admin/Site/${site.seq}/Permission`) }), /* @__PURE__ */ React.createElement(NavLink, { href: `/Admin/Site/${site.seq}/DeletedPages`, label: "Deleted Pages", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-trash-restore", "aria-hidden": "true" }), active: currentPathname === `/Admin/Site/${site.seq}/DeletedPages`, variant: currentPathname === `/Admin/Site/${site.seq}/DeletedPages` ? "filled" : "subtle", onClick: navTo(`/Admin/Site/${site.seq}/DeletedPages`) }), isAdmin && /* @__PURE__ */ React.createElement(NavLink, { href: `/Admin/${site.seq}/AccessLog`, label: "AccessLog", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-network-wired", "aria-hidden": "true" }), active: currentPathname === `/Admin/${site.seq}/AccessLog`, variant: currentPathname === `/Admin/${site.seq}/AccessLog` ? "filled" : "subtle", onClick: navTo(`/Admin/${site.seq}/AccessLog`) }), isAdmin && /* @__PURE__ */ React.createElement(NavLink, { href: `/Admin/Site/${site.seq}/Admins`, label: "SiteAdmins", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-user-shield", "aria-hidden": "true" }), active: currentPathname === `/Admin/Site/${site.seq}/Admins`, variant: currentPathname === `/Admin/Site/${site.seq}/Admins` ? "filled" : "subtle", onClick: navTo(`/Admin/Site/${site.seq}/Admins`) }));
+  const isActiveSite = siteSeqAt(pathname) === siteSeq;
+  return /* @__PURE__ */ React.createElement(ScreenLink, { screen: { href: `/Admin/Site/${siteSeq}`, label: `${site.name} (#${siteSeq})`, iconClassName: "fas fa-globe-asia" }, isShown: isActiveSite, quiet: "light", opened: isCurrentSite || isActiveSite }, siteScreens(siteSeq).filter((screen) => isAdmin || !screen.forServerAdmin).map((screen) => /* @__PURE__ */ React.createElement(ScreenLink, { key: screen.href, screen, isShown: screenAt(pathname).href === screen.href, quiet: "subtle" })));
 }
-function Navigation({ me, onNavigate }) {
+function Navigation({ me }) {
   const [siteLinks, setSiteLinks] = useState([]);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const currentPathname = location.pathname;
+  const { pathname } = useLocation();
   useEffect(() => {
     if (!me?.loggedIn) return;
     let mounted = true;
@@ -117,29 +140,12 @@ function Navigation({ me, onNavigate }) {
       mounted = false;
     };
   }, [me]);
-  const globalLinks = useMemo(() => [
-    { href: "/Admin", label: "Dashboard", key: "dashboard", iconClassName: "fas fa-chart-line" },
-    { href: "/Admin/User", label: "User", key: "all-users", iconClassName: "fas fa-users" },
-    { href: "/Admin/RecentChange", label: "RecentChanges", key: "recent-changes", iconClassName: "fas fa-history" },
-    { href: "/Admin/AccessLog", label: "AccessLog", key: "access-logs", iconClassName: "fas fa-network-wired" },
-    { href: "/Admin/CrawlerCache", label: "Crawler Cache", key: "crawler-cache", iconClassName: "fas fa-spider" },
-    { href: "/Admin/S3", label: "S3 Browser", key: "s3-browser", iconClassName: "fas fa-folder-open" },
-    { href: "/Admin/ApiKeys", label: "API Keys", key: "api-keys", iconClassName: "fas fa-key" },
-    { href: "/Admin/NicknameRequests", label: "Nickname Requests", key: "nickname-requests", iconClassName: "fas fa-id-card" },
-    { href: "/Admin/SiteRequests", label: "Site Requests", key: "site-requests", iconClassName: "fas fa-plus-square" }
-  ], []);
   if (!me) {
     return /* @__PURE__ */ React.createElement(Stack, { gap: 8 }, /* @__PURE__ */ React.createElement(Paper, { withBorder: true, radius: "md", p: 8 }, /* @__PURE__ */ React.createElement(Skeleton, { height: 12, mb: 8, radius: "sm" }), [1, 2, 3].map((i) => /* @__PURE__ */ React.createElement(Skeleton, { key: i, height: 32, mb: 4, radius: "sm" }))));
   }
   const isAdmin = me?.isAdmin ?? false;
   const currentSiteSeq = me?.currentSiteSeq ?? "";
-  return /* @__PURE__ */ React.createElement(Stack, { gap: 8 }, isAdmin && /* @__PURE__ */ React.createElement(Paper, { withBorder: true, radius: "md", p: 8 }, /* @__PURE__ */ React.createElement(Text, { size: "xs", c: "dimmed", fw: 700, tt: "uppercase", mb: 6 }, "\uC804\uCCB4 \uAD00\uB9AC"), /* @__PURE__ */ React.createElement(Stack, { gap: 4 }, globalLinks.map((link) => {
-    const isActive = currentPathname === link.href || link.key === "all-users" && currentPathname.startsWith("/Admin/User");
-    return /* @__PURE__ */ React.createElement(NavLink, { key: link.key, href: link.href, label: link.label, leftSection: /* @__PURE__ */ React.createElement("i", { className: link.iconClassName, "aria-hidden": "true" }), active: isActive, variant: isActive ? "filled" : "light", onClick: (e) => {
-      e.preventDefault();
-      navigate(link.href);
-    } });
-  }))), /* @__PURE__ */ React.createElement(Paper, { withBorder: true, radius: "md", p: 8 }, /* @__PURE__ */ React.createElement(Group, { justify: "space-between", mb: 6 }, /* @__PURE__ */ React.createElement(Text, { size: "xs", c: "dimmed", fw: 700, tt: "uppercase" }, "Sites"), isAdmin && /* @__PURE__ */ React.createElement(Badge, { color: "indigo", variant: "light", size: "sm" }, siteLinks.length)), /* @__PURE__ */ React.createElement(Stack, { gap: 2 }, siteLinks.map((site) => /* @__PURE__ */ React.createElement(SiteNavItem, { key: `site-${site.seq}`, site, currentPathname, currentSiteSeq, isAdmin })), siteLinks.length === 0 && /* @__PURE__ */ React.createElement(Text, { size: "sm", c: "dimmed", px: "sm", py: 6 }, "\uB4F1\uB85D\uB41C Site \uAC00 \uC5C6\uC2B5\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement(Divider, { my: 6, label: "\uBC14\uB85C\uAC00\uAE30", labelPosition: "center" }), /* @__PURE__ */ React.createElement(Paper, { withBorder: true, radius: "md", p: 6 }, /* @__PURE__ */ React.createElement(NavLink, { href: "/", label: "\uC704\uD0A4\uB85C \uB3CC\uC544\uAC00\uAE30", description: "\uAD00\uB9AC\uC790 \uC601\uC5ED\uC744 \uB098\uAC00 \uBA54\uC778 \uC704\uD0A4\uB85C \uC774\uB3D9", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-arrow-left", "aria-hidden": "true" }), rightSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-external-link-alt", "aria-hidden": "true" }), color: "gray", variant: "subtle" })));
+  return /* @__PURE__ */ React.createElement(Stack, { gap: 8 }, isAdmin && /* @__PURE__ */ React.createElement(Paper, { withBorder: true, radius: "md", p: 8 }, /* @__PURE__ */ React.createElement(Text, { size: "xs", c: "dimmed", fw: 700, tt: "uppercase", mb: 6 }, "\uC804\uCCB4 \uAD00\uB9AC"), /* @__PURE__ */ React.createElement(Stack, { gap: 4 }, serverScreens.map((screen) => /* @__PURE__ */ React.createElement(ScreenLink, { key: screen.href, screen, isShown: screenAt(pathname).href === screen.href, quiet: "light" })))), /* @__PURE__ */ React.createElement(Paper, { withBorder: true, radius: "md", p: 8 }, /* @__PURE__ */ React.createElement(Group, { justify: "space-between", mb: 6 }, /* @__PURE__ */ React.createElement(Text, { size: "xs", c: "dimmed", fw: 700, tt: "uppercase" }, "Sites"), isAdmin && /* @__PURE__ */ React.createElement(Badge, { color: "indigo", variant: "light", size: "sm" }, siteLinks.length)), /* @__PURE__ */ React.createElement(Stack, { gap: 2 }, siteLinks.map((site) => /* @__PURE__ */ React.createElement(SiteNavItem, { key: `site-${site.seq}`, site, pathname, currentSiteSeq, isAdmin })), siteLinks.length === 0 && /* @__PURE__ */ React.createElement(Text, { size: "sm", c: "dimmed", px: "sm", py: 6 }, "\uB4F1\uB85D\uB41C Site \uAC00 \uC5C6\uC2B5\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement(Divider, { my: 6, label: "\uBC14\uB85C\uAC00\uAE30", labelPosition: "center" }), /* @__PURE__ */ React.createElement(Paper, { withBorder: true, radius: "md", p: 6 }, /* @__PURE__ */ React.createElement(NavLink, { href: "/", label: "\uC704\uD0A4\uB85C \uB3CC\uC544\uAC00\uAE30", description: "\uAD00\uB9AC\uC790 \uC601\uC5ED\uC744 \uB098\uAC00 \uBA54\uC778 \uC704\uD0A4\uB85C \uC774\uB3D9", leftSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-arrow-left", "aria-hidden": "true" }), rightSection: /* @__PURE__ */ React.createElement("i", { className: "fas fa-external-link-alt", "aria-hidden": "true" }), color: "gray", variant: "subtle" })));
 }
 
 // app/assets/js/admin/context/AdminContext.jsx
@@ -150,25 +156,6 @@ function useAdminContext() {
 }
 
 // app/assets/js/admin/layout/AdminLayout.jsx
-function pageTitleFromPath(pathname) {
-  if (/^\/Admin\/Site\/\d+\/Permission/.test(pathname)) return "Permission";
-  if (/^\/Admin\/Site\/\d+\/Config/.test(pathname)) return "Config";
-  if (/^\/Admin\/Site\/\d+\/Cache/.test(pathname)) return "Cache";
-  if (/^\/Admin\/Site\/\d+\/Admins/.test(pathname)) return "SiteAdmins";
-  if (/^\/Admin\/Site\/\d+\/DeletedPages/.test(pathname)) return "Deleted Pages";
-  if (/^\/Admin\/Site\/\d+\/Page/.test(pathname)) return "Page";
-  if (/^\/Admin\/Site\/\d+\/Detail/.test(pathname)) return "Page";
-  if (/^\/Admin\/Site\/\d+/.test(pathname)) return "Dashboard";
-  if (/^\/Admin\/Site/.test(pathname)) return "Sites";
-  if (/\/UserViewHistory/.test(pathname) || /\/UserViews/.test(pathname)) return "User";
-  if (/\/User/.test(pathname) || /\/AllUsers/.test(pathname)) return "User";
-  if (/\/AccessLog/.test(pathname)) return "AccessLog";
-  if (/\/RecentChange/.test(pathname)) return "RecentChanges";
-  if (/\/S3/.test(pathname)) return "S3 Browser";
-  if (/\/CrawlerCache/.test(pathname)) return "Crawler Cache";
-  if (/\/ApiKeys/.test(pathname)) return "API Keys";
-  return "Dashboard";
-}
 function ThemeToggle() {
   const { toggleColorScheme } = useMantineColorScheme();
   const isDark = useComputedColorScheme("light") === "dark";
@@ -176,16 +163,14 @@ function ThemeToggle() {
 }
 function AdminLayout() {
   const [me, setMe] = useState2(null);
-  const navigate = useNavigate2();
-  const pathname = window.location.pathname;
-  const pageTitle = pageTitleFromPath(pathname);
+  const { pathname } = useLocation2();
   useEffect2(() => {
     fetchJson("/api/me").then(setMe).catch((err) => {
       logError("app:me:error", err);
       setMe({ loggedIn: false });
     });
   }, []);
-  return /* @__PURE__ */ React3.createElement(AdminContext.Provider, { value: { me } }, /* @__PURE__ */ React3.createElement(AppShell, { padding: "md", navbar: { width: 240, breakpoint: "sm" } }, /* @__PURE__ */ React3.createElement(AppShell.Navbar, { p: "md", style: { overflowY: "auto" } }, /* @__PURE__ */ React3.createElement(Stack2, { mb: "md", gap: 4 }, /* @__PURE__ */ React3.createElement(Text2, { fw: 700, size: "lg" }, "AhaWiki Admin")), /* @__PURE__ */ React3.createElement(Navigation, { me, onNavigate: (href) => navigate(href) })), /* @__PURE__ */ React3.createElement(AppShell.Main, null, /* @__PURE__ */ React3.createElement(Stack2, { gap: "md" }, /* @__PURE__ */ React3.createElement(Group2, { justify: "space-between", align: "center" }, /* @__PURE__ */ React3.createElement(Title, { order: 2 }, pageTitle), /* @__PURE__ */ React3.createElement(Group2, { gap: "xs" }, /* @__PURE__ */ React3.createElement(ThemeToggle, null), /* @__PURE__ */ React3.createElement(Badge2, { variant: "light", color: "indigo", size: "lg" }, "Live"))), /* @__PURE__ */ React3.createElement(Outlet, null)))));
+  return /* @__PURE__ */ React3.createElement(AdminContext.Provider, { value: { me } }, /* @__PURE__ */ React3.createElement(AppShell, { padding: "md", navbar: { width: 240, breakpoint: "sm" } }, /* @__PURE__ */ React3.createElement(AppShell.Navbar, { p: "md", style: { overflowY: "auto" } }, /* @__PURE__ */ React3.createElement(Stack2, { mb: "md", gap: 4 }, /* @__PURE__ */ React3.createElement(Text2, { fw: 700, size: "lg" }, "AhaWiki Admin")), /* @__PURE__ */ React3.createElement(Navigation, { me })), /* @__PURE__ */ React3.createElement(AppShell.Main, null, /* @__PURE__ */ React3.createElement(Stack2, { gap: "md" }, /* @__PURE__ */ React3.createElement(Group2, { justify: "space-between", align: "center" }, /* @__PURE__ */ React3.createElement(Title, { order: 2 }, screenAt(pathname).label), /* @__PURE__ */ React3.createElement(Group2, { gap: "xs" }, /* @__PURE__ */ React3.createElement(ThemeToggle, null), /* @__PURE__ */ React3.createElement(Badge2, { variant: "light", color: "indigo", size: "lg" }, "Live"))), /* @__PURE__ */ React3.createElement(Outlet, null)))));
 }
 
 // app/assets/js/admin/layout/SiteLayout.jsx
@@ -239,8 +224,8 @@ function SiteLayout() {
 }
 
 // app/assets/js/admin/pages/DashboardPage.jsx
-import React9, { useEffect as useEffect4, useMemo as useMemo2 } from "react";
-import { useNavigate as useNavigate3 } from "react-router-dom";
+import React9, { useEffect as useEffect4, useMemo } from "react";
+import { useNavigate as useNavigate2 } from "react-router-dom";
 import { Anchor as Anchor3, Badge as Badge5, Button as Button2, Card as Card3, Group as Group5, SimpleGrid, Stack as Stack4, Text as Text5, ThemeIcon, Title as Title4 } from "@mantine/core";
 
 // app/assets/js/admin/hooks/useDashboardData.js
@@ -511,7 +496,7 @@ function RecentChangesTable({ changes, siteDomainBySeq, withRemoteAddress = fals
 // app/assets/js/admin/pages/DashboardPage.jsx
 function DashboardPage() {
   const { me } = useAdminContext();
-  const navigate = useNavigate3();
+  const navigate = useNavigate2();
   const { loading, error, sites, allUsers, dailyStats, recentChanges, topViewedPages, siteActivity, referrals, load, loadSitesOnly } = useDashboardData();
   useEffect4(() => {
     if (me === null) return;
@@ -521,7 +506,7 @@ function DashboardPage() {
       loadSitesOnly();
     }
   }, [me, load, loadSitesOnly]);
-  const siteDomainBySeq = useMemo2(() => toSiteDomainBySeq(sites), [sites]);
+  const siteDomainBySeq = useMemo(() => toSiteDomainBySeq(sites), [sites]);
   if (loading) return null;
   if (!me?.isAdmin) {
     return /* @__PURE__ */ React9.createElement(Stack4, { gap: "md" }, /* @__PURE__ */ React9.createElement(Card3, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React9.createElement(Title4, { order: 3, mb: "xs" }, "\uB0B4 \uB2F4\uB2F9 \uC0AC\uC774\uD2B8"), /* @__PURE__ */ React9.createElement(Text5, { size: "sm", c: "dimmed", mb: "md" }, "SiteAdmin\uC73C\uB85C \uB4F1\uB85D\uB41C \uC0AC\uC774\uD2B8 \uBAA9\uB85D\uC785\uB2C8\uB2E4."), /* @__PURE__ */ React9.createElement(SimpleGrid, { cols: { base: 1, sm: 2 }, spacing: "md" }, sites.map((site) => /* @__PURE__ */ React9.createElement(SiteListCard, { key: site.seq, sites: [site], onNavigate: (href) => navigate(href) }))), sites.length === 0 && /* @__PURE__ */ React9.createElement(Text5, { c: "dimmed", size: "sm" }, "\uB2F4\uB2F9 \uC0AC\uC774\uD2B8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4.")));
@@ -542,9 +527,9 @@ function DashboardPage() {
 
 // app/assets/js/admin/pages/SitesPage.jsx
 import React10, { useEffect as useEffect5, useState as useState5 } from "react";
-import { useNavigate as useNavigate4 } from "react-router-dom";
+import { useNavigate as useNavigate3 } from "react-router-dom";
 function SitesPage() {
-  const navigate = useNavigate4();
+  const navigate = useNavigate3();
   const [sites, setSites] = useState5([]);
   useEffect5(() => {
     fetchJson("/api/Admin/Sites").then(setSites).catch((err) => logError("sites:load:error", err));
@@ -554,7 +539,7 @@ function SitesPage() {
 
 // app/assets/js/admin/pages/AllUsersPage.jsx
 import React12 from "react";
-import { useNavigate as useNavigate5, useSearchParams } from "react-router-dom";
+import { useNavigate as useNavigate4, useSearchParams } from "react-router-dom";
 import { Badge as Badge6, Button as Button3, Card as Card4, Divider as Divider3, Group as Group7, Text as Text7, TextInput, Title as Title5 } from "@mantine/core";
 import { DataTable } from "mantine-datatable";
 
@@ -628,7 +613,7 @@ function UserProfileCell({ user }) {
 
 // app/assets/js/admin/pages/AllUsersPage.jsx
 function AllUsersPage() {
-  const navigate = useNavigate5();
+  const navigate = useNavigate4();
   const [searchParams] = useSearchParams();
   const list = usePagedList("/api/Admin/Users", "seq", searchParams.get("query") ?? "");
   return /* @__PURE__ */ React12.createElement(Card4, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React12.createElement(Group7, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React12.createElement(Title5, { order: 3 }, "All Users"), /* @__PURE__ */ React12.createElement(Badge6, { color: "blue", variant: "light" }, list.count, " users")), /* @__PURE__ */ React12.createElement(Text7, { size: "sm", c: "dimmed", mb: "md" }, "\uC804\uCCB4 \uC0AC\uC774\uD2B8 \uAE30\uC900 \uC0AC\uC6A9\uC790 \uBAA9\uB85D\uC774\uBA70, \uC0C8\uB85C \uAC00\uC785\uD55C \uC21C\uC11C\uB85C \uC2DC\uC791\uD569\uB2C8\uB2E4."), /* @__PURE__ */ React12.createElement(Divider3, { mb: "md" }), /* @__PURE__ */ React12.createElement(Group7, { mb: "sm", align: "end" }, /* @__PURE__ */ React12.createElement(TextInput, { label: "search", value: list.searchInput, onChange: (e) => list.setSearchInput(e.currentTarget.value), placeholder: "email, nickname, seq" }), /* @__PURE__ */ React12.createElement(Button3, { variant: "light", onClick: list.lookFor }, "\uAC80\uC0C9")), /* @__PURE__ */ React12.createElement(
@@ -657,8 +642,8 @@ function AllUsersPage() {
 }
 
 // app/assets/js/admin/pages/UserViewsPage.jsx
-import React13, { useEffect as useEffect7, useMemo as useMemo3 } from "react";
-import { useNavigate as useNavigate6, useSearchParams as useSearchParams2 } from "react-router-dom";
+import React13, { useEffect as useEffect7, useMemo as useMemo2 } from "react";
+import { useNavigate as useNavigate5, useSearchParams as useSearchParams2 } from "react-router-dom";
 import { Anchor as Anchor4, Badge as Badge7, Button as Button4, Card as Card5, Group as Group8, Loader, Text as Text8, Title as Title6 } from "@mantine/core";
 
 // app/assets/js/admin/hooks/useUserViewsData.js
@@ -684,17 +669,17 @@ function useUserViewsData() {
 // app/assets/js/admin/pages/UserViewsPage.jsx
 import { useState as useState8 } from "react";
 function UserViewsPage() {
-  const navigate = useNavigate6();
+  const navigate = useNavigate5();
   const [searchParams] = useSearchParams2();
   const { loading, userViewHistories, loadUserViewHistories } = useUserViewsData();
   const [allUsers, setAllUsers] = useState8([]);
-  const userSeq = useMemo3(() => {
+  const userSeq = useMemo2(() => {
     const bySeq = Number.parseInt(searchParams.get("seq") ?? "", 10);
     if (Number.isFinite(bySeq) && bySeq > 0) return bySeq;
     const byLegacy = Number.parseInt(searchParams.get("userSeq") ?? "", 10);
     return Number.isFinite(byLegacy) && byLegacy > 0 ? byLegacy : 0;
   }, [searchParams]);
-  const selectedUser = useMemo3(() => allUsers.find((u) => u.seq === userSeq) ?? null, [allUsers, userSeq]);
+  const selectedUser = useMemo2(() => allUsers.find((u) => u.seq === userSeq) ?? null, [allUsers, userSeq]);
   useEffect7(() => {
     fetchJson("/api/Admin/Users").then((data) => {
       setAllUsers(unwrapPaged(data).rows);
@@ -773,7 +758,7 @@ function SiteDetailPage() {
 
 // app/assets/js/admin/pages/SiteConfigPage.jsx
 import React16, { useEffect as useEffect8, useState as useState11 } from "react";
-import { useNavigate as useNavigate7, useOutletContext as useOutletContext3 } from "react-router-dom";
+import { useNavigate as useNavigate6, useOutletContext as useOutletContext3 } from "react-router-dom";
 import { Anchor as Anchor6, Badge as Badge10, Button as Button6, Card as Card7, Group as Group11, Paper as Paper2, SimpleGrid as SimpleGrid2, Stack as Stack7, Text as Text11, TextInput as TextInput2, Title as Title8 } from "@mantine/core";
 
 // app/assets/js/admin/hooks/useSiteConfigData.js
@@ -895,7 +880,7 @@ function useSiteConfigData(siteSeq) {
 // app/assets/js/admin/pages/SiteConfigPage.jsx
 function SiteConfigPage() {
   const { site, siteSeq, saveSiteMeta, savingSiteMeta, error: siteMetaError } = useOutletContext3();
-  const navigate = useNavigate7();
+  const navigate = useNavigate6();
   const [siteMetaForm, setSiteMetaForm] = useState11({ abbr: "", mainDomain: "", publicListedOrder: "" });
   useEffect8(() => {
     setSiteMetaForm({
@@ -1008,7 +993,7 @@ function SiteCachePage() {
 }
 
 // app/assets/js/admin/pages/SitePermissionPage.jsx
-import React18, { useEffect as useEffect10, useMemo as useMemo4, useState as useState14 } from "react";
+import React18, { useEffect as useEffect10, useMemo as useMemo3, useState as useState14 } from "react";
 import { useOutletContext as useOutletContext5 } from "react-router-dom";
 import { Autocomplete, Badge as Badge12, Button as Button8, Group as Group13, Paper as Paper3, Select, SimpleGrid as SimpleGrid3, Text as Text13, TextInput as TextInput3 } from "@mantine/core";
 import { DataTable as DataTable3 } from "mantine-datatable";
@@ -1087,7 +1072,7 @@ function usePermissionData(siteSeq) {
 function SitePermissionPage() {
   const { siteSeq, sitePageNames } = useOutletContext5();
   const { permissionRows, permissionVocabulary, permissionDiagnose, saving, deletingKey, error, loadPermissions, savePermission, deletePermission, diagnosePermission } = usePermissionData(siteSeq);
-  const actionOptions = useMemo4(() => toPermissionActionOptions(permissionVocabulary.actions), [permissionVocabulary.actions]);
+  const actionOptions = useMemo3(() => toPermissionActionOptions(permissionVocabulary.actions), [permissionVocabulary.actions]);
   const [form, setForm] = useState14({ targetType: "All", target: "", actorType: "All", actor: "", action: "Read" });
   const [diagnoseForm, setDiagnoseForm] = useState14({ pageName: "", actor: "", action: "Read" });
   const [sortBy, setSortBy] = useState14("specificity");
@@ -1095,7 +1080,7 @@ function SitePermissionPage() {
   useEffect10(() => {
     if (siteSeq) loadPermissions();
   }, [siteSeq]);
-  const sortedRows = useMemo4(() => [...permissionRows].sort((a, b) => {
+  const sortedRows = useMemo3(() => [...permissionRows].sort((a, b) => {
     const leftValue = sortBy === "actionLabel" ? formatPermissionAction(a.actionName, a.action) : a[sortBy];
     const rightValue = sortBy === "actionLabel" ? formatPermissionAction(b.actionName, b.action) : b[sortBy];
     return compareValuesForSort(leftValue, rightValue, sortOrder);
@@ -1136,7 +1121,7 @@ function SitePermissionPage() {
 
 // app/assets/js/admin/pages/SiteAdminsPage.jsx
 import React19, { useEffect as useEffect11, useState as useState16 } from "react";
-import { useOutletContext as useOutletContext6, useNavigate as useNavigate8 } from "react-router-dom";
+import { useOutletContext as useOutletContext6, useNavigate as useNavigate7 } from "react-router-dom";
 import { Badge as Badge13, Button as Button9, Group as Group14, Stack as Stack9, Text as Text14, TextInput as TextInput4 } from "@mantine/core";
 import { DataTable as DataTable4 } from "mantine-datatable";
 
@@ -1193,7 +1178,7 @@ function useSiteAdminsData(siteSeq) {
 // app/assets/js/admin/pages/SiteAdminsPage.jsx
 function SiteAdminsPage() {
   const { site, siteSeq } = useOutletContext6();
-  const navigate = useNavigate8();
+  const navigate = useNavigate7();
   const { siteAdmins, adding, deletingUserSeq, error, loadSiteAdmins, insertSiteAdmin, deleteSiteAdmin } = useSiteAdminsData(siteSeq);
   const [userSeqInput, setUserSeqInput] = useState16("");
   useEffect11(() => {
@@ -1305,7 +1290,7 @@ function SiteDeletedPagesPage() {
 }
 
 // app/assets/js/admin/pages/RecentChangesPage.jsx
-import React21, { useEffect as useEffect13, useMemo as useMemo5, useState as useState19 } from "react";
+import React21, { useEffect as useEffect13, useMemo as useMemo4, useState as useState19 } from "react";
 import { Badge as Badge15, Button as Button11, Card as Card9, Group as Group16, Switch, Text as Text16, TextInput as TextInput5, Title as Title10 } from "@mantine/core";
 
 // app/assets/js/admin/hooks/useRecentChangesData.js
@@ -1351,7 +1336,7 @@ function RecentChangesPage() {
     loadSites();
     loadRecentChanges(50, false, false);
   }, []);
-  const siteDomainBySeq = useMemo5(() => toSiteDomainBySeq(sites), [sites]);
+  const siteDomainBySeq = useMemo4(() => toSiteDomainBySeq(sites), [sites]);
   const normalizeLimit = () => {
     const parsed = Number.parseInt(limitInput, 10);
     const n = Number.isFinite(parsed) ? Math.min(500, Math.max(1, parsed)) : 50;

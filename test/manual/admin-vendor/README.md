@@ -42,8 +42,11 @@ What it checks, and prints as `PASS`/`FAIL` every second:
    page. The toggle beside the page title switches it, and the checks follow. The harness runner
    cannot make the system dark; wiki page Dev Theme Support says how that was checked.
 
-Then, from the dashboard, it goes through the screens that are lists, by the navigation as a person
-does, and reads what each draws, asks of the server and sends to it:
+Then, from the dashboard, it goes through every screen the navigation has and reads the name over it,
+which is the one it has in the navigation (`app/assets/js/admin/screens.js`). Until 2026-12-27 the two
+were written apart, and Nickname Requests had «Dashboard» over it and Site Requests «Sites». After
+that, through the screens that are lists, by the navigation as a person does, and reads what each
+draws, asks of the server and sends to it:
 
  * **The long lists** -- User, AccessLog, a site's AccessLog, Crawler Cache, a site's Page. Each
    begins at its first page, the newest first, under an empty field and headings that say so. Words

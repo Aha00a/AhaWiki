@@ -205,8 +205,9 @@
             const until = async (that) => { for (let i = 0; i < 60 && !that(); i++) await sleep(50); return !!that(); };
             const check = (name, ok, detail) => walked.push([name, !!ok, ok ? "" : String(detail)]);
             const main = () => document.querySelector("#main");
+            const lines = () => [...document.querySelectorAll("#main a.mantine-NavLink-root")];
             const go = async (label, path) => {
-                [...document.querySelectorAll("#main a.mantine-NavLink-root")].find((link) => link.getAttribute("href") === path).click();
+                lines().find((link) => link.getAttribute("href") === path).click();
                 if (!await until(() => location.pathname === path)) throw new Error(`${label} did not open ${path}`);
             };
             const button = (label, at = 0) => [...document.querySelectorAll("#main button")].filter((b) => b.innerText.trim() === label)[at];
@@ -230,6 +231,20 @@
                 await sleep(100);
                 check(what, JSON.stringify(sent(start)) === JSON.stringify([].concat(expected)), `${start}: ${JSON.stringify(sent(start))}, ${JSON.stringify([].concat(expected))} expected`);
             };
+
+            // Every screen the navigation has: the name it has there is over it, and its line is the one
+            // that is filled -- a wiki's screen's in a filled line of the wiki's own.
+            const misnamed = [];
+            for (const line of lines().filter((link) => link.getAttribute("href").startsWith("/Admin"))) {
+                const path = line.getAttribute("href"), label = line.querySelector(".mantine-NavLink-label").innerText.trim();
+                await go(label, path);
+                const [, siteSeq] = /^\/Admin\/(?:Site\/)?(\d+)/.exec(path) ?? [];
+                const wiki = `/Admin/Site/${siteSeq}`;
+                const expected = `«${path === wiki ? "Dashboard" : label}», filled ${[...new Set(siteSeq ? [wiki, path] : [path])]}`;
+                const drawn = () => `«${main().querySelector("main h2")?.innerText.trim()}», filled ${lines().filter((link) => link.dataset.active).map((link) => link.getAttribute("href"))}`;
+                if (!await until(() => drawn() === expected)) misnamed.push(`${path}: ${drawn()}, ${expected} expected`);
+            }
+            check("each screen has over it the name the navigation has for it, and its line is filled", !misnamed.length, misnamed.join(" | "));
 
             // The four long lists: a page of them, words to look for, an order.
             // What is asked of such a list; `same` in whatever order the parts of an address are.
