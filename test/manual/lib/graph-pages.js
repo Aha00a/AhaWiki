@@ -12,12 +12,13 @@ window.graphPages = (function () {
         circle = { x, y, r };
         return arc.apply(this, arguments);
     };
-    CanvasRenderingContext2D.prototype.fillText = function (name) {
+    CanvasRenderingContext2D.prototype.fillText = function (name, x) {
         if (!drawn.has(this.canvas)) drawn.set(this.canvas, {});
-        drawn.get(this.canvas)[name] = circle;
+        drawn.get(this.canvas)[name] = { ...circle, nameAt: x };
         return fillText.apply(this, arguments);
     };
-    // The pages of a canvas as last drawn, in its px: name → { x, y, r }.
+    // The pages of a canvas as last drawn, in its px: name → { x, y, r, nameAt }, the last being where its
+    // name begins.
     const picture = (canvas) => ({ ...drawn.get(canvas) });
 
     // Whether a graph writes its names in the typeface of the text around it, when that is a web font

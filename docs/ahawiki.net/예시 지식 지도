@@ -3,6 +3,7 @@
 
 == 손으로 그린 지도
 [[[#!Graph enableWikiLink
+예시 지식 지도->InterpreterGraph
 AhaWiki->GettingStarted->AhaMark
 AhaMark->AhaMark Basic
 AhaMark->Macro
@@ -15,7 +16,6 @@ GettingStarted->AccessControl
 AhaWiki->예시 개인 위키
 AhaWiki->예시 프로젝트 홈->예시 회의록
 예시 프로젝트 홈->예시 작업 보드->InterpreterKanban
-예시 지식 지도->InterpreterGraph
 ]]]
 
 한 줄에 선을 하나씩 적습니다. `a->b->c` 처럼 이어 쓰면 선 둘이 됩니다.

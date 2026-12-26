@@ -133,7 +133,7 @@
 
                 ctx.fillStyle = isRoot ? palette.labelRoot : palette.label;
                 ctx.font = (12 * state.config.labelScale) + 'px ' + palette.font;
-                ctx.fillText(n.id, p.x + 12, p.y + 4);
+                ctx.fillText(n.id, p.x + r + 5, p.y + 4);
             });
         }
 

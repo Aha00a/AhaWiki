@@ -108,6 +108,8 @@ const nodesOf = root => new Set([root, ...links.flat()]).size;
         let drawn = 0;
         for (let p = 3; p < pixels.length; p += 4 * 16) if (pixels[p] > 0) drawn++;
         check(drawn > 50, id.slice(0, 8) + ': the canvas is drawn on', `${drawn} of the sampled pixels`);
+        const covered = Object.entries(graphPages.picture(canvas)).filter(([, p]) => p.nameAt <= p.x + p.r).map(([name]) => name);
+        check(covered.length === 0, id.slice(0, 8) + ': every name begins beside its page\'s dot, the page\'s own as well', covered.join(', '));
         const late = await graphPages.writesInLateFont(canvas);
         check(late.isIt, id.slice(0, 8) + ': its names are in the typeface of the text around it, though that comes late', late.font);
         const before = $('.zoomScaleD3Canvas.' + id).text();

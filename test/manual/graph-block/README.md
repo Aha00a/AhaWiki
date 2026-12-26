@@ -25,6 +25,8 @@ It checks:
   Navigation API, which keeps the harness from going there;
 - the «Min degree» slider of Control, moved to 2, to 3 and back to 0: the pages left are the page
   itself and those with that many neighbours, with the links between them, and at 0 all of them again;
+- every name begins beside its page's dot. The page's own dot is twice as large as the others, and until
+  2026-12-27 its name began under it;
 - the names are in the typeface of the text around the graph, though that is a web font that comes
   after the page has been drawn (`graph-touch` tells why);
 - nothing throws. One of the names holds a quote, a backslash and `</script>`.
@@ -70,8 +72,8 @@ git show e9578d71:public/js/AhaWiki.Graph.js > test/manual/graph-block/_old.AhaW
 node scripts/harnesses.mjs "graph-block?graph=_old.AhaWiki.Graph.js"
 ```
 
-it says `FAIL — 7 of 24`: the page dragged off the graph and back, which stopped at the graph's
+it says `FAIL — 9 of 26`: the page dragged off the graph and back, which stopped at the graph's
 edge; the let go the page did not hear, after which the page went on being dragged; the three
-positions of «Min degree», with no link left in any; and the names of both graphs, in the device's
-`sans-serif`. `ae25d55d`'s, the last one before the pages were kept in one place, fails the last five.
-Delete the file afterwards.
+positions of «Min degree», with no link left in any; and in both graphs the names, in the device's
+`sans-serif`, and the page's own under its dot. `ae25d55d`'s, the last one before the pages were kept
+in one place, fails all of them but the first two. Delete the file afterwards.
