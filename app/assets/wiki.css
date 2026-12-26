@@ -975,7 +975,8 @@
   color: var(--color-flash-error-text);
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay {
-  margin: 12px 0;
+  margin-top: 12px;
+  margin-bottom: 12px;
 }
 .AhaWiki .wikiContent div.Macro.OnThisDay .OnThisDayDay + .OnThisDayDay {
   margin-top: 10px;
@@ -1996,7 +1997,8 @@
   color: var(--color-flash-error-text);
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay {
-  margin: 12px 0;
+  margin-top: 12px;
+  margin-bottom: 12px;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.OnThisDay .OnThisDayDay + .OnThisDayDay {
   margin-top: 10px;
