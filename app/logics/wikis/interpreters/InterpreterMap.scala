@@ -32,16 +32,34 @@ object InterpreterMap extends TraitInterpreter {
 
     val score: Double = scoreRaw.toDoubleOrZero
 
-    val fillOpacity: Double = score / 10
+    // A place with no score, or 0, has a small white dot with a grey rim. Until 2026-12-26 its dot's
+    // radius was its score, so it had none, and a name of the palest grey: it was nowhere to be seen.
+    private val scored: Boolean = score > 0
+    val fillOpacity: Double = if (scored) score / 10 else 1
     val color: Color = GradientPreset.ahaWikiMap.getColor(score / 10)
 
-    val strokeColor: String = (color / 1.2).toHashString
+    val strokeColor: String = if (scored) (color / 1.2).toHashString else "#757575"
     val fillColor: String = color.toHashString
-    val scale:Double = score
+    /** The dot's radius in px: the score, or for a low one what can still be seen and pressed. */
+    val scale: Double = math.max(score, 4)
+    /** How far under the dot's middle its name is, in radii: 10px from the rim whatever the size. */
+    val nameDrop: Double = 1 + 10 / scale
     val urlMap:String = address.toOption.map(u => s"https://www.google.com/maps/search/${URLEncoder.encode(u, "utf-8")}").getOrElse("")
   }
 
   case class LocationLatLngDstMaxMinCount(location: Location, latLng: LatLng, dstMaxMinCount: DstMaxMinCount)
+
+  /**
+   * Where each of the places comes in the order their names are written on the map, 0 for the first:
+   * by score, and of those with the same one by visits. A name is left out where one before it is in
+   * its way (public/js/AhaWiki.Map.js).
+   */
+  def nameOrder(places: Seq[LocationLatLngDstMaxMinCount]): Seq[Int] = {
+    val best = places.indices.sortBy { i =>
+      (-places(i).location.score, -Option(places(i).dstMaxMinCount).map(_.count).getOrElse(0L))
+    }
+    best.zipWithIndex.sorted.map(_._2)
+  }
 
   def parse(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): (Seq[String], Seq[Location]) = {
     val setPageName: Set[String] = wikiContext.setPageNameByPermission

@@ -1,6 +1,7 @@
 // Colour arithmetic in OKLCH, whose lightness follows what the eye sees where HSL's does not, and
 // the two things the wiki does with it (2026-11-16). Plain ES5 maths that hands the browser
 // ordinary #rrggbb or a number, so it asks nothing of the browser's own CSS colour support.
+// (A place's name on a map, AhaWiki.Map.js, is drawn by the second of them too, at a text's 4.5:1.)
 //
 // 1. The theme's hue. The slider and the site default hold an OKLCH hue, which less.less's tokens
 //    turn by as --hue. hueFromHsl converts a hue stored before 2026-11-16, when it was HSL's.
@@ -21,7 +22,7 @@
         window.AhaWiki = {};
     }
 
-    var targetRatio = 3;
+    var markRatio = 3;
 
     function toLinear(c) {
         c /= 255;
@@ -104,7 +105,7 @@
             }
             linear = oklchToLinear(L, lo, h);
         }
-        // Rounded here, so what is checked against 3:1 is the colour that will be drawn.
+        // Rounded here, so what is checked against the ratio is the colour that will be drawn.
         return toRgb(linear);
     }
 
@@ -139,25 +140,27 @@
         return toRgb(oklchToLinear(L, C, hueDegrees * Math.PI / 180));
     }
 
-    function standsOnAll(rgb, backgrounds) {
+    function standsOnAll(rgb, backgrounds, ratio) {
         return backgrounds.every(function (bg) {
-            return contrast(rgb, bg) >= targetRatio;
+            return contrast(rgb, bg) >= ratio;
         });
     }
 
     /**
-     * `#rrggbb`, as close to `hex` as stands at 3:1 on every one of `backgrounds` ([r, g, b] each).
-     * Unchanged when it already does. Darker on a light background, lighter on a dark one; when the
-     * backgrounds straddle the middle and nothing reaches 3:1 on all, the end of the range is taken.
+     * `#rrggbb`, as close to `hex` as stands at `ratio` on every one of `backgrounds` ([r, g, b]
+     * each): 3:1 when it is not given, for a mark; a text asks for 4.5 (WCAG 1.4.3). Unchanged when
+     * it already does. Darker on a light background, lighter on a dark one; when the backgrounds
+     * straddle the middle and nothing reaches the ratio on all, the end of the range is taken.
      * Empty for anything that is not `#rrggbb`.
      */
-    function forBackgrounds(hex, backgrounds) {
+    function forBackgrounds(hex, backgrounds, ratio) {
+        ratio = ratio || markRatio;
         var rgb = parseHex(hex);
         if (!rgb) {
             return '';
         }
         backgrounds = (backgrounds || []).filter(Boolean);
-        if (!backgrounds.length || standsOnAll(rgb, backgrounds)) {
+        if (!backgrounds.length || standsOnAll(rgb, backgrounds, ratio)) {
             return hex.toLowerCase();
         }
         var meanLuminance = backgrounds.reduce(function (sum, bg) {
@@ -168,13 +171,13 @@
         var lch = toOklch(rgb);
         var near = lch[0];
         var far = darken ? 0 : 1;
-        if (!standsOnAll(fromOklch(far, lch[1], lch[2]), backgrounds)) {
+        if (!standsOnAll(fromOklch(far, lch[1], lch[2]), backgrounds, ratio)) {
             return toHex(fromOklch(far, lch[1], lch[2]));
         }
         // `near` fails and `far` stands: find the lightness nearest the original that stands.
         for (var i = 0; i < 24; i++) {
             var mid = (near + far) / 2;
-            if (standsOnAll(fromOklch(mid, lch[1], lch[2]), backgrounds)) {
+            if (standsOnAll(fromOklch(mid, lch[1], lch[2]), backgrounds, ratio)) {
                 far = mid;
             } else {
                 near = mid;

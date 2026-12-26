@@ -15,6 +15,9 @@
 .AhaWiki .interpreterMap > .mapArea .googleMapsInfoWindow .score {
   font-size: 1.5em;
 }
+.AhaWiki .interpreterMap > .mapArea .mapPlaceName {
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
+}
 .AhaWiki .interpreterMap > .mapArea > .poi,
 .AhaWiki .interpreterMap > .mapArea > .sheetLink,
 .AhaWiki .interpreterMap > .mapArea > .refreshLink {

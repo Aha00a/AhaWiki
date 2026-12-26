@@ -139,9 +139,11 @@
                     @Html(logics.wikis.TablesorterMarkup.filterRowPlaceholder(seqHeader.size + 1 + (if (visited) 3 else 0)))
                 </thead>
                 <tbody>
-                    @for((locationLastVisited, i) <- seqLocationWithCalculatedField.filter(!_.latLng.lat.isNaN).zipWithIndex) {
+                    @defining(seqLocationWithCalculatedField.filter(!_.latLng.lat.isNaN)) { placed => @defining(InterpreterMap.nameOrder(placed)) { nameOrder =>
+                    @for((locationLastVisited, i) <- placed.zipWithIndex) {
                         <tr
                             data-i="@i"
+                            data-name-order="@nameOrder(i)"
                             data-position='{
                                 "lat": @locationLastVisited.latLng.nudged(locationLastVisited.location.name).lat,
                                 "lng": @locationLastVisited.latLng.nudged(locationLastVisited.location.name).lng
@@ -155,7 +157,7 @@
                                 "fillOpacity": @(locationLastVisited.location.fillOpacity),
                                 "labelOrigin": {
                                     "x": 0,
-                                    "y": 2
+                                    "y": @(locationLastVisited.location.nameDrop)
                                 }
                             }'
                             @* JSON from an encoder, then HTML-escaped as any attribute is: the browser decodes the
@@ -236,6 +238,7 @@
                             }
                         </tr>
                     }
+                    }}
                 </tbody>
             </table>
             }
@@ -361,11 +364,13 @@
             });
 
             var markers = [];
+            var writeNames = window.AhaWiki.Map.nameWriter(map);
             redrawMap = function () {
                 $.each(markers, function (i, v) {
                     v.setMap(null)
                 });
                 markers = [];
+                var places = [];
 
                 $('#' + mapTableId).find('tr[data-i]:not(.filtered)').each(function (i, v) {
                     var $v = $(v);
@@ -379,9 +384,9 @@
                         map: map,
                         position: position,
                         icon: icon,
-                        title: title,
-                        label: label
+                        title: title
                     });
+                    places.push({ marker: marker, icon: icon, label: label, rank: Number($v.attr('data-name-order')) });
                     marker.addListener('click', function() {
                         var infowindow = new google.maps.InfoWindow({
                             content: $('#@(id)_' + i).html()
@@ -391,6 +396,7 @@
                     });
                     markers.push(marker);
                 });
+                writeNames(places);
                 fitBounds()
             };
             // The rows as they are: the table may have been set up and filtered before Google answered.
@@ -453,7 +459,9 @@
         <script type="text/html" id="@(id)_@i">
             <div class="googleMapsInfoWindow">
                 <div class="title">@(locationLastVisited.location.name)</div>
-                <div class="score">@(locationLastVisited.location.score)</div>
+                @if(locationLastVisited.location.score > 0) {
+                    <div class="score">@(locationLastVisited.location.score)</div>
+                }
                 <div class="raw">
                     @for(v <- locationLastVisited.location.raw.filter(_.isNotNullOrEmpty)) {
                         <div class="rawItem">

@@ -90,7 +90,7 @@ show	ratingValue	class	datePublished
  * 경위: aha00a.com 의 KR History and Media 는 영화·드라마·만화·책을 한 표에 모읍니다. 2026-12-25 에 소설 한 편이 들어가자 영화들 사이에서 구별되지 않았습니다.
 
 == 지도 (`view map`)
-고른 페이지들을 [InterpreterMap] 과 같은 지도와 표로 그립니다(2026-12-22). 페이지는 `address` 의 자리에 점으로 찍히고, 점의 색과 크기는 `ratingValue` 로 정합니다. 표에는 `#!Map` 의 거르개·거리·방문(Visited) 칸이 그대로 있습니다.
+고른 페이지들을 [InterpreterMap] 과 같은 지도와 표로 그립니다(2026-12-22). 페이지는 `address` 의 자리에 점으로 찍히고, 점의 색과 크기는 `ratingValue` 로 정합니다. 어느 이름이 지도에 적히는지는 [InterpreterMap] «지도의 점과 이름» 에 있습니다. 표에는 `#!Map` 의 거르개·거리·방문(Visited) 칸이 그대로 있습니다.
 
 [[[#!Vim text
 [[[#!Query Restaurant
