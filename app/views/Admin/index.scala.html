@@ -1,4 +1,4 @@
-@()
+@()(implicit request: RequestHeader)
 @views.html.Admin._baseAdmin("Admin", "Admin") {
     <script type="module" src="@logics.PublicAsset.url("js/babel/admin.js")"></script>
 } {

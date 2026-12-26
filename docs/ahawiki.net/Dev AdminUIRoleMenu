@@ -30,7 +30,7 @@
 
 이 그림은 `app/assets/js/admin/screens.js` 를 옮긴 것이다. 항목을 더하거나 이름을 바꾸면 여기도 바꾼다 — 2026-05-24 이후 넉 달 동안 이 그림은 없어진 "Meta목록" 을 그리고 있었고, 나중에 붙은 API Keys·Nickname Requests 는 없었다. 2026-12-27 까지는 Site Requests 가 없었다.
 
-메뉴의 이름은 그 화면의 제목이기도 하다. `screens.js` 하나에서 둘 다 나온다. 2026-12-27 까지는 제목을 `AdminLayout.jsx` 가 따로 갖고 있어서, 나중에 붙은 Nickname Requests 에는 «Dashboard», Site Requests 에는 «Sites» 라고 적혀 있었다. 화면마다 이름이 맞는지는 `test/manual/admin-vendor/` 가 본다.
+메뉴의 이름은 그 화면의 제목이기도 하다. `screens.js` 하나에서 둘 다 나온다. 2026-12-27 까지는 제목을 `AdminLayout.jsx` 가 따로 갖고 있어서, 나중에 붙은 Nickname Requests 에는 «Dashboard», Site Requests 에는 «Sites» 라고 적혀 있었다. 화면마다 이름이 맞는지는 `test/manual/admin-vendor/` 가 본다. 브라우저 탭의 제목은 화면이 무엇이든 «Admin - 호스트» 다(`_baseAdmin.scala.html`). 2021-02-20 에 템플릿에서 `request` 를 걷어내면서(0cbf817b) 호스트 자리에 `request.host` 라는 글자만 남았고, 2026-12-27 까지 탭마다 그 글자가 나왔다.
 
  * 현재 사이트는 `request.host`로 판별 (`/api/me`의 `currentSiteSeq` 활용)
  * SiteAdmin에게는 담당 사이트만 표시, 전체Admin은 전체 표시

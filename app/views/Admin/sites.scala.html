@@ -1,4 +1,4 @@
-@(seqSite: Seq[models.tables.Site])
+@(seqSite: Seq[models.tables.Site])(implicit request: RequestHeader)
 @views.html.Admin._baseAdmin("All Sites", "Manage all sites") {
     <script type="module" src="@logics.PublicAsset.url("js/babel/admin.js")"></script>
 } {

@@ -140,5 +140,16 @@ class AdminRoutesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
     "be refused to a logged-in user who is no admin, with where to ask for a wiki of their own" in {
       refusedWith("/site/request", SessionLogic.sessionKeySeq -> "41", SessionLogic.sessionKeyNickname -> "plainuser")
     }
+
+    // From 2021-02-20 to 2026-12-27 it said «Admin - request.host», in those words.
+    "say in the administrator's tab which host it is of" in {
+      adminPages.foreach { path =>
+        val (code, page) = open(path, SessionLogic.sessionKeySeq -> "1", SessionLogic.sessionKeyNickname -> "superadmin")
+        withClue(path) {
+          code mustBe OK
+          page.title must endWith(s" - $host")
+        }
+      }
+    }
   }
 }
