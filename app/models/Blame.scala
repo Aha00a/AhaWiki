@@ -1,30 +1,28 @@
 package models
 
-import com.github.difflib.DiffUtils
-import com.github.difflib.patch.DeltaType
+import logics.wikis.LineDiff
 
+import scala.collection.immutable.ArraySeq
 import scala.jdk.CollectionConverters._
 
 class BlameItem[MetaData, Item](val metaData:MetaData, val item:Item)
 
-class Blame[MetaData, Item](val seqBlameLine: Seq[BlameItem[MetaData, Item]] = Seq()) {
+class Blame[MetaData, Item](val seqBlameLine: IndexedSeq[BlameItem[MetaData, Item]] = IndexedSeq()) {
   def size: Int = seqBlameLine.size
-  def next(metaData: MetaData, seq:Seq[Item]): Blame[MetaData, Item] = {
-    val deltas = DiffUtils.diff(seqBlameLine.map(_.item).asJava, seq.asJava).getDeltas.asScala
-    deltas.sortBy(-_.getSource.getPosition).foldLeft(this)((blame, delta) => {
+
+  /** The lines of the next revision: those that were there before with whose they were, the others `metaData`'s. */
+  def next(metaData: MetaData, seq: Seq[Item]): Blame[MetaData, Item] = {
+    // In one pass. Until 2026-12-26 each change copied all the lines, into a list, in which the next
+    // revision's comparison then went to each line it asked for from the first one on.
+    val lines = ArraySeq.untagged.newBuilder[BlameItem[MetaData, Item]]
+    var from = 0
+    for (delta <- LineDiff(seqBlameLine.map(_.item), seq).getDeltas.asScala) {
       val source = delta.getSource
-      val target = delta.getTarget
-      delta.getType match {
-        case DeltaType.EQUAL =>
-          blame
-        case _ =>
-          val sourcePosition = source.getPosition
-          val targetLines = target.getLines.asScala
-          val sourceSize = source.size()
-          val lines = blame.seqBlameLine.patch(sourcePosition, targetLines.map(l => new BlameItem[MetaData, Item](metaData, l)), sourceSize)
-          new Blame(lines)
-      }
-    })
+      lines ++= seqBlameLine.view.slice(from, source.getPosition)
+      lines ++= delta.getTarget.getLines.asScala.map(new BlameItem[MetaData, Item](metaData, _))
+      from = source.getPosition + source.size
+    }
+    lines ++= seqBlameLine.view.drop(from)
+    new Blame(lines.result())
   }
 }
-

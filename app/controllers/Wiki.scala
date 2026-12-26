@@ -9,13 +9,14 @@ import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.BooleanUtil
 
 import com.aha00a.play.Implicits._
-import com.github.difflib.DiffUtils
 import com.github.difflib.UnifiedDiffUtils
 import logics._
+import logics.wikis.LineDiff
 import logics.wikis.PageLogic
 import logics.wikis.PageRating
 import logics.wikis.PageTemplate
 import logics.wikis.RawHtml
+import logics.wikis.RenderLimit
 import logics.wikis.WikiPermission
 import logics.wikis.WikiPermissionDetail
 import logics.wikis.WikiSnippet
@@ -56,6 +57,11 @@ import scala.jdk.CollectionConverters._
 import scala.util.Try
 
 object Wiki {
+  // What blame spends (RenderLimit): on a line, which becomes a row of a table, some 770 characters of HTML
+  // and what the template makes of them on the way; and on reading a revision, one character for this many.
+  private val CostOfBlameLine = 1800L
+  private val ReadPerCharacter = 16
+
   private[controllers] def shouldNotifyTelegramForPageSave(isMinorEdit: Boolean, viaApi: Boolean): Boolean =
     !isMinorEdit && !viaApi
 
@@ -298,13 +304,8 @@ controllerComponents: ControllerComponents,
 
         case (Some(page), "raw", true, _) => Ok(page.content).withHeaderRobotNoIndexNoFollow
         case (Some(page), "history", true, _) => Ok(views.html.Wiki.history(name, Page.selectHistory(name))).withHeaderRobotNoIndexNoFollow
-        case (Some(page), "blame", true, _) =>
-          import com.aha00a.colors.GradientPreset
-          val blame = Page.selectHistoryStream(name, new Blame[PageMetaData, String](), (blame: Blame[PageMetaData, String], p) => blame.next(new PageMetaData(p), p.content.splitLinesSeq()))
-          val seqRevision: Seq[Long] = blame.seqBlameLine.map(_.metaData.revision).distinct.sorted
-          val mapRevisionColorLight = seqRevision.map(v => (v, GradientPreset.ahaWikiBlame.getColor(seqRevision.indexOf(v).toDouble / seqRevision.size).toHashString)).toMap
-          val mapRevisionColorDark = seqRevision.map(v => (v, GradientPreset.ahaWikiBlameDark.getColor(seqRevision.indexOf(v).toDouble / seqRevision.size).toHashString)).toMap
-          Ok(views.html.Wiki.blame(blame, mapRevisionColorLight, mapRevisionColorDark, isWritable, pageFirstRevision, pageLastRevision)).withHeaderRobotNoIndexNoFollow
+        case (Some(_), "blame", true, _) =>
+          renderBlamePage(name, isWritable, pageFirstRevision, pageLastRevision)
 
         case (Some(page), "edit", _, true) =>
           val (initialEditorText, partialRange) = buildEditFormState(page.content, request)
@@ -420,20 +421,49 @@ controllerComponents: ControllerComponents,
     }
   }
 
-  private def renderDiffPage(name: String, before: Int, after: Int)(implicit request: Request[AnyContent], contextWikiPage: ContextWikiPage, connection: Connection, site: Site): Result = {
-    val beforePage = Page.selectSpecificRevision(name, before)
-    val afterPage = Page.selectSpecificRevision(name, after)
+  private def renderDiffPage(name: String, before: Int, after: Int)(implicit request: Request[AnyContent], contextWikiPage: ContextWikiPage, connection: Connection, site: Site): Result =
+    ofRevisions(s"Diff of $name") {
+      val beforePage = Page.selectSpecificRevision(name, before)
+      val afterPage = Page.selectSpecificRevision(name, after)
 
-    val beforeContent = beforePage.map(_.content).getOrElse("").split("""(\r\n|\n)""").toSeq
-    val afterContent = afterPage.map(_.content).getOrElse("").split("""(\r\n|\n)""").toSeq
+      def lines(page: Option[Page]): Seq[String] = {
+        val content = page.map(_.content).getOrElse("")
+        RenderLimit.spendOnLines(content)
+        content.splitLinesSeq()
+      }
+      val beforeContent = lines(beforePage)
+      val diff = LineDiff(beforeContent, lines(afterPage))
 
-    val beforeComment = beforePage.map(_.comment).getOrElse("")
-    val afterComment = afterPage.map(_.comment).getOrElse("")
+      val beforeComment = beforePage.map(_.comment).getOrElse("")
+      val afterComment = afterPage.map(_.comment).getOrElse("")
 
-    val diff = DiffUtils.diff(beforeContent.asJava, afterContent.asJava)
-    val unifiedDiff = UnifiedDiffUtils.generateUnifiedDiff(name, name, beforeContent.asJava, diff, 10).asScala.mkString("\n")
-    Ok(views.html.Wiki.diff(name, before, beforeComment, after, afterComment, unifiedDiff)).withHeaderRobotNoIndexNoFollow
-  }
+      val unifiedDiff = UnifiedDiffUtils.generateUnifiedDiff(name, name, beforeContent.asJava, diff, 10).asScala.mkString("\n")
+      Ok(views.html.Wiki.diff(name, before, beforeComment, after, afterComment, unifiedDiff))
+    }
+
+  private def renderBlamePage(name: String, isWritable: Boolean, pageFirstRevision: Option[PageWithoutContent], pageLastRevision: Option[Page])(implicit request: Request[AnyContent], contextWikiPage: ContextWikiPage, connection: Connection, site: Site): Result =
+    ofRevisions(s"Blame of $name") {
+      import com.aha00a.colors.GradientPreset
+      var mostLines = 0
+      val blame = Page.selectHistoryStream(name, new Blame[PageMetaData, String](), (blame: Blame[PageMetaData, String], p) => {
+        RenderLimit.spend(p.content.length / Wiki.ReadPerCharacter)
+        // The lines are held, if not to the last revision then until the next. Counted before there are any.
+        val lines = 1 + p.content.count(_ == '\n')
+        if (lines > mostLines) {
+          RenderLimit.spend(Wiki.CostOfBlameLine * (lines - mostLines))
+          mostLines = lines
+        }
+        blame.next(new PageMetaData(p), p.content.splitLinesSeq())
+      })
+      val seqRevision: Seq[Long] = blame.seqBlameLine.map(_.metaData.revision).distinct.sorted
+      val mapRevisionColorLight = seqRevision.map(v => (v, GradientPreset.ahaWikiBlame.getColor(seqRevision.indexOf(v).toDouble / seqRevision.size).toHashString)).toMap
+      val mapRevisionColorDark = seqRevision.map(v => (v, GradientPreset.ahaWikiBlameDark.getColor(seqRevision.indexOf(v).toDouble / seqRevision.size).toHashString)).toMap
+      Ok(views.html.Wiki.blame(blame, mapRevisionColorLight, mapRevisionColorDark, isWritable, pageFirstRevision, pageLastRevision))
+    }
+
+  /** A page made of the revisions of one, which may be too much as a drawing may: then a page that says so. */
+  private def ofRevisions(title: String)(made: => Result)(implicit contextWikiPage: ContextWikiPage): Result =
+    Interpreters.limited(made)(reason => Ok(views.html.Wiki.notDrawn(title, reason))).withHeaderRobotNoIndexNoFollow
 
   private case class MarkupContext(schema: String, backlinks: Boolean, twinPages: Boolean, similarPages: Boolean, adjacentPages: Int)
 

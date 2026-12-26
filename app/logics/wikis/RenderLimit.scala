@@ -9,7 +9,8 @@ import scala.util.control.NoStackTrace
 import scala.util.matching.Regex
 
 /**
- * How much it may take to draw one text, or to read its links and its schema.org values off it.
+ * How much it may take to draw one text, or to read its links and its schema.org values off it, or to
+ * tell one revision of it from another (LineDiff).
  *
  * What a text costs is up to whoever wrote it, and a preview draws what anyone sends. Until
  * 2026-12-26 nothing but the text said when to stop, and there were three ways never to:
@@ -58,8 +59,8 @@ object RenderLimit {
 
   /**
    * `f` under the limit. The outermost on this thread opens the account, and when it is spent gives
-   * `instead` of the reason. One inside is a drawing deeper in the same account, and lets what stops
-   * it pass.
+   * `instead` of the reason, which has nothing left to spend and so is made when the account is closed.
+   * One inside is a drawing deeper in the same account, and lets what stops it pass.
    */
   def within[A](f: => A)(instead: String => A): A = under(Default)(f)(instead)
 
@@ -70,17 +71,19 @@ object RenderLimit {
     else {
       val mine = new Account(limits)
       account.set(mine)
-      try f
-      catch {
-        case e: Exceeded => instead(e.getMessage)
-        // The depth is limited, but a pattern has a depth of its own: java.util.regex calls itself for
-        // each turn of a group whose turns differ in length, as a letter and an emoji do.
-        case _: StackOverflowError => instead(OutOfStack)
-      }
-      finally {
-        account.remove()
-        mine.close()
-      }
+      val made =
+        try Right(f)
+        catch {
+          case e: Exceeded => Left(e.getMessage)
+          // The depth is limited, but a pattern has a depth of its own: java.util.regex calls itself for
+          // each turn of a group whose turns differ in length, as a letter and an emoji do.
+          case _: StackOverflowError => Left(OutOfStack)
+        }
+        finally {
+          account.remove()
+          mine.close()
+        }
+      made.fold(instead, identity)
     }
   }
 

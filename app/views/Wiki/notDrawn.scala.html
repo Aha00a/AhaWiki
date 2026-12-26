@@ -1,0 +1,11 @@
+@(title: String, reason: String)(implicit wikiContext: models.ContextWikiPage)
+@* A page made of another one's revisions, its diff or its blame, that is too much to draw (RenderLimit). *@
+@_base(title, title) {
+} {
+    <div class="wikiContent">
+        <div class="limitWidth">
+            <h1><a href="/w/@logics.wikis.PageNameUrl.encode(wikiContext.name)">@title</a></h1>
+            @Html(logics.wikis.interpreters.Interpreters.notDrawn(reason))
+        </div>
+    </div>
+}

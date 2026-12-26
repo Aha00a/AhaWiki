@@ -22,6 +22,7 @@ import models.tables.SearchResult
 import models.tables.Site
 import models.tables.UserApiKey
 import org.apache.pekko.actor.ActorSystem
+import org.jsoup.Jsoup
 import org.scalatest.BeforeAndAfterAll
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
@@ -333,6 +334,47 @@ class RenderLimitSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
           status(response) mustBe FORBIDDEN
           contentAsString(response) must include("too much to draw")
         }
+      }
+    }
+  }
+
+  // Crawlers ask for the diff of every revision and for the blame of every page.
+  "what changed from one revision of a page to another" should {
+    def revisions(name: String, texts: String*): Unit = {
+      put(name -> texts.head)
+      db.withConnection { implicit connection =>
+        texts.zipWithIndex.tail.foreach { case (text, i) =>
+          SQL"INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (95, $name, ${i + 1}, NOW(), 1, '127.0.0.1', '', $text)".execute()
+        }
+      }
+    }
+    def ask(name: String, action: String): (FiniteDuration, String) = {
+      val start = System.nanoTime
+      val response = route(app, FakeRequest(GET, s"/w/$name?action=$action").withHeaders(HOST -> host)).get
+      status(response) mustBe OK
+      (System.nanoTime - start).nanos -> contentAsString(response)
+    }
+    def lines(side: String, n: Int): String = (1 to n).map(i => s"$side$i\n").mkString("\n")
+
+    // The longest page on the wikis has some 1,800 lines. Of this one every line but the blank ones is
+    // another in the next revision.
+    "be shown for a page as long as any, written anew" in {
+      revisions("Rewritten", lines("a", 1500), lines("b", 1500), lines("b", 700) + "\n" + lines("c", 700))
+      ask("Rewritten", "diff&after=1")._2 must include("+a1500")
+      ask("Rewritten", "diff&after=2")._2 must (include("-a1500") and include("+b1500"))
+      val rows = Jsoup.parse(ask("Rewritten", "blame")._2).select(".tableBlame tbody tr").asScala.toSeq
+      rows.map(row => row.select(".lineContent").text -> row.select(".lineRevision").text).filter(_._1.nonEmpty) mustBe
+        (1 to 700).map(i => s"b$i" -> "2") ++ (1 to 700).map(i => s"c$i" -> "3")
+    }
+
+    // Each took minutes, or filled the heap, until 2026-12-26.
+    "be given up when there is no end to it, and the page say so" in {
+      revisions("TooFar", lines("a", 30000), lines("b", 30000))
+      revisions("TooMany", "x\n" * 1000000, "x\n" * 999999)
+      for (name <- Seq("TooFar", "TooMany"); action <- Seq("diff&after=2", "diff&after=1", "blame")) withClue(s"$name $action ") {
+        val (took, html) = ask(name, action)
+        took must be < 9.seconds
+        html must (include(s"Not drawn - $TooManyCharacters.") and include("</html>"))
       }
     }
   }
