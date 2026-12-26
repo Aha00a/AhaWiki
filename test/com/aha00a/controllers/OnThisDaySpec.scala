@@ -64,7 +64,7 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     ("Not a Date", "Movie", Seq("datePublished" -> "12ab-03-24"), None),
     ("Yesterday's Film", "Movie", Seq("datePublished" -> "2018-03-23"), Some("https://pictures.test/poster.png")),
     ("A Film Whose Name Is Longer Than a Phone Is Wide", "Movie", Seq("datePublished" -> "2016-03-23"), None),
-    ("Tomorrow's Book", "Book", Seq("dateCreated" -> "2019-03-25"), None),
+    ("Tomorrow's Temperature", "Book", Seq("dateCreated" -> "2019-03-25"), None),
   )
   private val dayPages = Seq("2027-03-24", "2026-03-24", "2022-03-24", "2021-03-24", "2020-03-24", "2019-03-24", "2019-03-23", "2018-09-09", "2019-07-07")
 
@@ -148,18 +148,20 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       texts(onThisDay(front(day)), ".today .dayPages") mustBe Seq("지난 기록 2022 2021 2019")
     }
 
-    "have the day before and the day after on a line each, under today" in {
-      val near = onThisDay(front(day)).select(".today ~ .near")
-      near.eachText().asScala.map(_.replace('\u00a0', ' ').replaceAll(" +", " ")).toSeq mustBe Seq(
-        "어제 03-23 Yesterday's Film 2018 A Film Whose Name Is Longer Than a Phone Is Wide 2016",
-        "내일 03-25 Tomorrow's Book 2019")
-      near.select("a.schema").eachAttr("title").asScala.toSeq mustBe Seq("Movie", "Movie", "Book")
+    "have the day before and the day after beside it, with all that today has of a page" in {
+      val days = onThisDay(front(day)).select(".days > .day")
+      days.eachAttr("class").asScala.toSeq mustBe Seq("day", "day today", "day")
+      Seq(days.first(), days.last()).map(_.text.replace('\u00a0', ' ')) mustBe Seq(
+        "어제 03-23 Yesterday's Film 공개 · 8년 전 A Film Whose Name Is Longer Than a Phone Is Wide 공개 · 10년 전",
+        "내일 03-25 Tomorrow's Temperature 만듦 · 7년 전")
+      days.first().select(".picture img").eachAttr("src").asScala.toSeq mustBe Seq("https://pictures.test/poster.png")
+      days.last().select(".picture").first().className mustBe "picture schema-link schema-book"
     }
 
     "speak the reader's language" in {
       val drawn = onThisDay(front(day, "en"))
-      texts(drawn, ".when") mustBe Seq("today 03-24", "yesterday 03-23", "tomorrow 03-25")
-      texts(drawn, ".poster .what").map(_.replace('\u00a0', ' ')).take(2) mustBe Seq("began · this year", "published · 7 years ago")
+      texts(drawn, ".when") mustBe Seq("yesterday 03-23", "today 03-24", "tomorrow 03-25")
+      texts(drawn, ".today .poster .what").map(_.replace('\u00a0', ' ')).take(2) mustBe Seq("began · this year", "published · 7 years ago")
       texts(drawn, ".today .dayPages .label") mustBe Seq("Past days")
     }
 
@@ -172,7 +174,7 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     "be the day pages alone on a day that has nothing else, and nothing on one that has neither" in {
       val drawn = onThisDay(front(LocalDate.of(2026, 9, 9)))
       drawn.text mustBe "오늘 09-09 지난 기록 2018"
-      drawn.select(".posters, .near").size mustBe 0
+      drawn.select(".posters").size mustBe 0
       onThisDay(front(LocalDate.of(2026, 1, 5))).text mustBe ""
     }
   }
@@ -241,7 +243,7 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     "be asked for at once, and none for no day" in {
       db.withConnection { implicit connection =>
         CalculatedSchemaOrg.selectWhereDateOn(Seq("03-23", "03-25")).map(_.page).toSet mustBe
-          Set("Yesterday's Film", "A Film Whose Name Is Longer Than a Phone Is Wide", "Tomorrow's Book")
+          Set("Yesterday's Film", "A Film Whose Name Is Longer Than a Phone Is Wide", "Tomorrow's Temperature")
         CalculatedSchemaOrg.selectWhereDateOn(Seq()) mustBe Seq()
       }
     }

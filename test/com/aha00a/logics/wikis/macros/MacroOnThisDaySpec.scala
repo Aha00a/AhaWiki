@@ -121,7 +121,7 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     val film = Entry(Some("2017-12-20"), Seq("datePublished"), "Some Film", "Movie")
     val today = LocalDate.of(2026, 12, 20)
 
-    def poster(e: Entry, picture: Option[String] = None, language: Language = Language.Korean) = MacroOnThisDay.toPoster(e, picture, language)(on("FrontPage", today))
+    def poster(e: Entry, picture: Option[String] = None, language: Language = Language.Korean) = MacroOnThisDay.toPoster(e, picture, today.getYear, language)(on("FrontPage", today))
     def list(entries: Seq[Entry], dayPages: Seq[String] = Seq(), language: Language = Language.Korean) = MacroOnThisDay.toList(entries, dayPages, language)(on("--12-20", today))
 
     "a page's name goes to it, its mark to its class, and what the day is to it to the pages that have the property" in {
@@ -162,24 +162,37 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
         """><img src="https://pictures.test/a.png?b=1&amp;c=&quot;" alt="" loading="lazy" onerror="this.remove()"/></a>""")))
     }
 
-    "today's month and day go to that day's own list; the word beside it, in the reader's language, goes nowhere" in {
-      val html = MacroOnThisDay.toLine(Day("12", "20", Some("yesterday")), Seq(film), Language.Korean)(on("FrontPage"))
+    def day(relative: String, entries: Seq[Entry], dayPages: Seq[String] = Seq(), language: Language = Language.Korean, today: LocalDate = today) =
+      MacroOnThisDay.toDay(Day("12", "20", Some(relative)), entries, Map(), dayPages, language)(on("FrontPage", today))
 
-      assert(html.startsWith("""<div class="near"><span class="when"><b>어제</b> <a href="/w/--12-20" rel="nofollow">12-20</a></span> """))
-      assert(MacroOnThisDay.toLine(Day("12", "20", Some("tomorrow")), Seq(film), Language.English)(on("FrontPage")).contains("<b>tomorrow</b>"))
+    "a day's month and day go to that day's own list; the word beside it, in the reader's language, goes nowhere" in {
+      assert(day("yesterday", Seq(film)).startsWith("""<div class="day"><span class="when"><b>어제</b> <a href="/w/--12-20" rel="nofollow">12-20</a></span><div class="posters">"""))
+      assert(day("tomorrow", Seq(film), language = Language.English).contains("<b>tomorrow</b>"))
     }
 
-    "today's card has the day pages of the years past, and a list has every one it is given" in {
-      val dayPages = Seq("2027-12-20", "2026-12-20", "2021-12-20", "2019-12-20")
-      val card = MacroOnThisDay.toCard(Day("12", "20", Some("today")), Seq(), Map(), dayPages, Language.Korean)(on("FrontPage", today))
+    "the day before and the day after have what today has, and today is told from them" in {
+      assert(day("yesterday", Seq(film)) === day("today", Seq(film)).replace("day today", "day").replace("오늘", "어제"))
+      assert(day("today", Seq(film)).startsWith("""<div class="day today">"""))
+    }
 
-      assert(card.endsWith("""<div class="dayPages"><span class="label">지난 기록</span> <a href="/w/2021-12-20" rel="nofollow">2021</a> <a href="/w/2019-12-20" rel="nofollow">2019</a></div></div>"""))
+    "how long ago is counted from the day, which across a new year is not in today's" in {
+      val lastDay = LocalDate.of(2026, 12, 31)
+
+      assert(day("today", Seq(film), today = lastDay).contains("9년 전"))
+      assert(day("tomorrow", Seq(film), today = lastDay).contains("10년 전"))
+    }
+
+    "today has the day pages of the years past, and a list has every one it is given" in {
+      val dayPages = Seq("2027-12-20", "2026-12-20", "2021-12-20", "2019-12-20")
+
+      assert(day("today", Seq(), dayPages).endsWith("""<div class="dayPages"><span class="label">지난 기록</span> <a href="/w/2021-12-20" rel="nofollow">2021</a> <a href="/w/2019-12-20" rel="nofollow">2019</a></div></div>"""))
       assert("""rel="nofollow">(\d+)</a>""".r.findAllMatchIn(list(Seq(), dayPages)).map(_.group(1)).toSeq === Seq("2027", "2026", "2021", "2019"))
     }
 
     "a day with nothing on it is not drawn" in {
-      assert(MacroOnThisDay.toCard(Day("12", "20", Some("today")), Seq(), Map(), Seq("2026-12-20"), Language.Korean)(on("FrontPage", today)) === "")
-      assert(MacroOnThisDay.toLine(Day("12", "19", Some("yesterday")), Seq(), Language.Korean)(on("FrontPage", today)) === "")
+      assert(day("today", Seq(), Seq("2026-12-20")) === "")
+      assert(day("yesterday", Seq()) === "")
+      assert(MacroOnThisDay.toCard(Seq("", "", "")) === "")
       assert(list(Seq()) === "")
     }
 

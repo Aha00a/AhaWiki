@@ -14,6 +14,7 @@ import models.tables.PageMeta
 import models.tables.Site
 
 import java.sql.Connection
+import java.time.LocalDate
 
 /**
  * What the wiki has on one month and day, whatever the year: the pages whose date properties fall on
@@ -28,9 +29,9 @@ import java.sql.Connection
  * question, «which pages have a date on this day» not being «what was written on it» -- and a wiki
  * with a diary, where every day of the year has six of them, said nothing of it.
  *
- * It is drawn in two ways, since the same day. About today, it is a card for today with a picture for
- * each page and a line for the day before and the day after (toCard, toLine). About one day, it is a
- * list (toList); a day page gets one under its See Also without asking (monthDayOfOtherYears).
+ * It is drawn in two ways, since the same day. About today, it is a card of three days, the day before
+ * and the day after as today is, with a picture for each page (toCard). About one day, it is a list
+ * (toList); a day page gets one under its See Also without asking (monthDayOfOtherYears).
  */
 object MacroOnThisDay extends TraitMacro {
   override def isBlock: Boolean = true
@@ -60,11 +61,9 @@ object MacroOnThisDay extends TraitMacro {
           days match {
             case Seq(day) => toList(entries(day), dayPages(day), language)
             case _ =>
-              val (today, near) = days.partition(_.relative.contains(Today))
-              val pictures = PageMeta.selectImageMap(today.flatMap(entries).map(_.page))
+              val pictures = PageMeta.selectImageMap(days.flatMap(entries).map(_.page).distinct)
                 .view.mapValues(PageImageUrl.forReader(_)).filter(_._2.nonEmpty).toMap
-              (today.map(d => toCard(d, entries(d), pictures, dayPages(d), language)) ++
-                near.map(d => toLine(d, entries(d), language))).mkString
+              toCard(days.map(d => toDay(d, entries(d), pictures, if (d.relative.contains(Today)) dayPages(d) else Seq(), language)))
           }
         }
     }
@@ -96,8 +95,8 @@ object MacroOnThisDay extends TraitMacro {
     argument match {
       case "" | null => parse(wikiContext.name) match {
         case Some((m, d)) => Some(Seq(Day(m, d)))
-        case None => Some(Seq(-1 -> "yesterday", 0 -> Today, 1 -> "tomorrow").map { case (offset, word) =>
-          val date = wikiContext.localDateNow.plusDays(offset)
+        case None => Some(aroundToday.map { case (word, _) =>
+          val date = dateOf(word)
           Day(f"${date.getMonthValue}%02d", f"${date.getDayOfMonth}%02d", Some(word))
         })
       }
@@ -105,6 +104,12 @@ object MacroOnThisDay extends TraitMacro {
     }
 
   private val Today = "today"
+
+  /** The days a call about today lists, in the order they are drawn in: each by how many days it is from today. */
+  private val aroundToday: Seq[(String, Int)] = Seq("yesterday" -> -1, Today -> 0, "tomorrow" -> 1)
+
+  private def dateOf(relative: String)(implicit wikiContext: ContextWikiPage): LocalDate =
+    wikiContext.localDateNow.plusDays(aroundToday.toMap.getOrElse(relative, 0).toLong)
 
   private def parse(s: String): Option[(String, String)] = s match {
     case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some(m -> d)
@@ -121,7 +126,7 @@ object MacroOnThisDay extends TraitMacro {
   private def entriesOn(days: Seq[Day])(implicit wikiContext: ContextWikiPage, connection: Connection): Map[Day, Seq[Entry]] = {
     implicit val site: Site = wikiContext.site
     val rows = CalculatedSchemaOrg.selectWhereDateOn(days.map(_.monthDay))
-      .filter(r => !dateOf(r.value).contains(wikiContext.name) && wikiContext.pageCanSee(r.page))
+      .filter(r => !fullDate(r.value).contains(wikiContext.name) && wikiContext.pageCanSee(r.page))
     days.map(d => d -> toEntries(rows.filter(_.value.endsWith(s"-${d.monthDay}")))).toMap
   }
 
@@ -147,7 +152,7 @@ object MacroOnThisDay extends TraitMacro {
   def toEntries(rows: Seq[CalculatedSchemaOrg]): Seq[Entry] =
     rows
       .filter(r => InterpreterSchema.isDateKey(r.prop) && parse(r.value).isDefined)
-      .groupBy(r => (dateOf(r.value), r.page))
+      .groupBy(r => (fullDate(r.value), r.page))
       .map { case ((date, page), of) =>
         Entry(date, of.map(_.prop).distinct.sortBy(p => (propOrder.getOrElse(p, propWords.size), p)), page, of.map(_.cls).min)
       }
@@ -156,7 +161,7 @@ object MacroOnThisDay extends TraitMacro {
         Ordering.Tuple3(Ordering.Boolean, Ordering.String.reverse, Ordering.String))
 
   // Every entry shares the month and day, so ordering the dates as strings is ordering the years.
-  private def dateOf(value: String): Option[String] = Some(value).filter(DateTimeUtil.regexIsoLocalDate.matches(_))
+  private def fullDate(value: String): Option[String] = Some(value).filter(DateTimeUtil.regexIsoLocalDate.matches(_))
 
   private def yearOf(date: String): String = date.take(4)
 
@@ -191,30 +196,34 @@ object MacroOnThisDay extends TraitMacro {
   private val propText: Map[String, Text] = propWords.toMap
   private val propOrder: Map[String, Int] = propWords.map(_._1).zipWithIndex.toMap
 
-  // The day pages of the years before this one, on today's card; and on a list, where the years after
-  // the page's own are among them.
+  // The day pages of the years before this one, under today; and on a list, where the years after the
+  // page's own are among them.
   private val pastRecords = Text("지난 기록", "Past days")
   private val dayPagesLabel = Text("날짜 문서", "Day pages")
 
+  /** The days around today that have something on them, or nothing when none has. */
+  def toCard(days: Seq[String]): String =
+    if (days.forall(_.isEmpty)) "" else days.mkString("""<div class="days">""", "", "</div>")
+
   /**
-   * Today: a picture for each page on it, and under them the day pages of the years past. A day that
-   * has only day pages is only their line, and one with neither is not drawn.
+   * One of the days around today: a picture for each page on it, and under them the day pages of the
+   * years past. A day that has only day pages is only their line, and one with neither is not drawn.
+   *
+   * On the morning of 2026-12-27 the day before and the day after were a line each, of names and years.
+   * The owner had chosen that from a drawing, and then missed the rest: what the day is to a page, and
+   * how long ago, were to be had only by going to it.
    */
-  def toCard(d: Day, entries: Seq[Entry], pictures: Map[String, String], dayPages: Seq[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
-    val past = dayPages.filter(yearOf(_).toInt < wikiContext.localDateNow.getYear)
+  def toDay(d: Day, entries: Seq[Entry], pictures: Map[String, String], dayPages: Seq[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    // The year of that day, which is not today's for the day before January 1st.
+    val year = d.relative.map(dateOf(_)).getOrElse(wikiContext.localDateNow).getYear
+    val past = dayPages.filter(yearOf(_).toInt < year)
     if (entries.isEmpty && past.isEmpty) ""
     else {
-      val posters = if (entries.isEmpty) "" else entries.map(e => toPoster(e, pictures.get(e.page), language)).mkString("""<div class="posters">""", "", "</div>")
-      s"""<div class="today">${toCaption(d, language)}$posters${toYears(past, pastRecords, language)}</div>"""
+      val posters = if (entries.isEmpty) "" else entries.map(e => toPoster(e, pictures.get(e.page), year, language)).mkString("""<div class="posters">""", "", "</div>")
+      val cls = if (d.relative.contains(Today)) "day today" else "day"
+      s"""<div class="$cls">${toCaption(d, language)}$posters${toYears(past, pastRecords, language)}</div>"""
     }
   }
-
-  /** The day before today or the day after, on one line, each page with its year; one with nothing on it is left out. */
-  def toLine(d: Day, entries: Seq[Entry], language: Language)(implicit wikiContext: ContextWikiPage): String =
-    if (entries.isEmpty) ""
-    else entries
-      .map(e => s"""<span class="entry">${toTitle(e)}${e.date.map(date => s""" <span class="year">${toYear(date)}</span>""").getOrElse("")}</span>""")
-      .mkString(s"""<div class="near">${toCaption(d, language)} """, " ", "</div>")
 
   /** One day by itself: its day pages, and a row for each page on it. Nothing when it has neither. */
   def toList(entries: Seq[Entry], dayPages: Seq[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
@@ -245,7 +254,8 @@ object MacroOnThisDay extends TraitMacro {
     AhaMarkLink(date, yearOf(date), noFollow = true).toHtmlString()
 
   /**
-   * A page's picture (PageMeta.image), its name, and what the day is to it and how long ago. The
+   * A page's picture (PageMeta.image), its name, and what the day is to it and how long ago, counted
+   * from the day it is drawn under. The
    * picture is another way to the page the name links to, so it is kept out of the way of a keyboard
    * and a screen reader.
    *
@@ -253,9 +263,9 @@ object MacroOnThisDay extends TraitMacro {
    * `::before`, by its class, as on every link to a class -- so it is there for a page that names no
    * picture, and for one whose picture does not come: that one takes itself out.
    */
-  def toPoster(e: Entry, picture: Option[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+  def toPoster(e: Entry, picture: Option[String], thisYear: Int, language: Language)(implicit wikiContext: ContextWikiPage): String = {
     val img = picture.map(src => s"""<img src="${src.escapeHtmlAttribute()}" alt="" loading="lazy" onerror="this.remove()"/>""").getOrElse("")
-    val ago = e.date.map(date => s"""&nbsp;· ${AhaMarkLink(date, saidAgo(yearOf(date).toInt, wikiContext.localDateNow.getYear, language), noFollow = true).toHtmlString()}""").getOrElse("")
+    val ago = e.date.map(date => s"""&nbsp;· ${AhaMarkLink(date, saidAgo(yearOf(date).toInt, thisYear, language), noFollow = true).toHtmlString()}""").getOrElse("")
     s"""<div class="poster"><a class="picture ${AhaMarkLink.classMark(e.cls)}" href="/w/${PageNameUrl.encode(e.page)}" rel="nofollow" tabindex="-1" aria-hidden="true">$img</a>""" +
       s"""<div class="name">${toName(e)}</div><div class="what">${toWords(e, language)}$ago</div></div>"""
   }
