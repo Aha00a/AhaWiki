@@ -83,7 +83,7 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
       |""".stripMargin
 
   private val mapContent = Seq(
-    "#!Map",
+    "#!Map home=Pool",
     Seq("Name", "Address", "Category", "Comment", "Score").mkString("\t"),
     Seq("Pool", "Somewhere 1", "Place", "map-marker", "10").mkString("\t"),
   ).mkString("\n")
@@ -201,6 +201,8 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
         val html = contentAsString(result)
         html must include("map-marker")
         mustNotHaveStarved(html)
+        // Its first line names the place it opens round.
+        Jsoup.parse(html).select(".mapPlace.home .placeName").text mustBe "Pool Place"
       }
     }
 

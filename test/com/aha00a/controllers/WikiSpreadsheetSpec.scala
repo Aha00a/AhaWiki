@@ -1,6 +1,7 @@
 package controllers
 
 import models.ContextWikiPage
+import models.PageContent
 import org.scalatest.freespec.AnyFreeSpec
 
 /**
@@ -25,6 +26,13 @@ class WikiSpreadsheetSpec extends AnyFreeSpec {
       assert(synced === Seq("= Places", vim, s"[[[#!Map $url Sheet1\n$fetched]]]", table, otherMap, "end").mkString("\n"))
     }
 
+    // The block's first line was written anew until 2026-12-26, of the address and the sheet alone.
+    "keeps what else the block's first lines say" in {
+      for (first <- Seq(s"#!Map $url Sheet1 home=Old", s"#!Map home=Old $url Sheet1", s"#!Map $url Sheet1\n#!var a b")) {
+        assert(WikiSpreadsheet.syncEmbeddedBlocks(s"[[[$first\nName\tAddress\nOld\tBusan]]]", url, "Sheet1", fetch) === s"[[[$first\n$fetched]]]")
+      }
+    }
+
     // No block of this sheet: nothing changes, so the controller answers NotChanged and saves no
     // revision. Until 2026-11-21 the other blocks lost their brackets here too, which made the
     // content differ and was saved.
@@ -41,5 +49,13 @@ class WikiSpreadsheetSpec extends AnyFreeSpec {
     "leaves a page with no blocks alone" in {
       assert(WikiSpreadsheet.syncEmbeddedBlocks("just text", url, "Sheet1", fetch) === "just text")
     }
+  }
+
+  "a page that is one map is of its sheet too, and keeps its first lines" in {
+    val page = PageContent(s"#!read all\n#!Map $url Sheet1 home=Old\nName\tAddress\nOld\tBusan")
+    assert(WikiSpreadsheet.isOfSheet(page, url, "Sheet1"))
+    assert(!WikiSpreadsheet.isOfSheet(page, url, "home=Old") && !WikiSpreadsheet.isOfSheet(page, "", "Sheet1"))
+    assert(WikiSpreadsheet.withBody(page, fetched) === s"#!read all\n#!Map $url Sheet1 home=Old\n$fetched")
+    assert(WikiSpreadsheet.withBody(PageContent("= Places"), "= Other") === "= Other")
   }
 }

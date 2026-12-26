@@ -85,7 +85,7 @@
                 <div class="mapList" role="list">
                     @for(i <- drawing.order; place = drawing.places(i)) {
                         <div class="mapPlace @place.look" role="listitem" data-i="@i">
-                            <button type="button" class="mapBadge" title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@if(place.wish) {<i class="fas fa-bookmark"></i>} else {@place.mark}</button>
+                            <button type="button" class="mapBadge" title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.home) f("map.home") else if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@for(sign <- place.sign) {<i class="fas @sign"></i>}@place.mark</button>
                             <div class="placeText">
                                 <div class="placeName">@if(place.location.exists) {<a href="/w/@logics.wikis.PageNameUrl.encode(place.location.name)">@place.location.name</a>} else {<span>@place.location.name</span>}@if(drawing.kind(place).nonEmpty) { <small>@drawing.kind(place)</small>}</div>
                                 @if(drawing.note(place).nonEmpty) {<div class="placeNote">@drawing.note(place)</div>}

@@ -10,8 +10,9 @@ scripts a page has, and measures and presses what is in it.
 - `page.html` is the page around it. It takes what a wiki page's address does (`?Score=>=8`,
   `?mapView=table`), and `?theme=dark`, `?width=960`, `?in=cell` (a cell of a
   `#!WikiSyntaxPreview`), `?in=contents` (after contents that float), `?google=no` and `?scripts=no`
-  (as the server writes it, before any script has run). Its clock says Saturday 2026-12-26, 18:00 in
-  Korea.
+  (as the server writes it, before any script has run). `places.html` is of a map that names its home
+  (`home=`), and opens round it with `?home=yes`; without that, as one that names none. Its clock says
+  Saturday 2026-12-26, 18:00 in Korea.
 - `../lib/google-map.js` stands in for Google's API, of which it has what `AhaWiki.Map.js` uses: a
   map that is dragged and zoomed, with Google's projection, its panes, and its buttons and links where
   and when Google puts them. No streets. Its head says what it does because the real one was seen to.
@@ -43,6 +44,10 @@ It checks:
   giving the same places in the list, on the map and in the table, and being in the page's address;
   an address that asks for something; the map going to what is found elsewhere, and back; which places
   are open now, reckoned here from the hours in the table;
+- a map that names its home, in eight windows: opened on the home and the places nearest to it, as near
+  as the streets have names, or as three of them have room; the home a house, with its name, over all
+  the other dots and the last in the list, whatever is rated; what is asked for looked for there first,
+  and elsewhere when it is not there, and from there back;
 - the map dragged, taken to a part of the city, loaded again; the dots small with all forty in sight,
   and large with four; a place pointed at, reached with the keyboard, opened, closed with Escape, and
   rated; the table in the map's stead; the reader's own place, with something asked for before it; Google not coming, or
@@ -85,7 +90,7 @@ It ends in `PASS — N checks` or `FAIL — n of N`. To look at the page itself,
 ## Trusting it
 
 It has been seen to fail. On 2026-12-26 one rule or line was taken out at a time, the files on disk as
-they were, and each of the forty-four was found:
+they were, and each of the fifty-seven was found:
 
 | taken out | what failed |
 |---|---|
@@ -125,7 +130,16 @@ they were, and each of the forty-four was found:
 | a window's room at the top, as high as the buttons there; at the right | a window opened from each corner is under none of them |
 | the look at whether a row's focus is seen | the dot of the row the keyboard is at is larger, and no other |
 | the look at whether a table is in sight, before it is said to fit | the table scrolls in its own box, at once: until the browser had told its size the page was as wide as the table |
+| the home, for where a map opens; its zoom, farther out or nearer; the nearest first; one or six for the three at least; the room for the buttons | the home and the two nearest in sight, as near as the streets have names |
+| the look elsewhere for what is asked for | with the map asked for after the table |
+| the home's turn on the map; its place in the list; its sign, when places are rated | a house over all the other dots, and the last in the list |
+| the look at whether a map that has come to rest was moved | with what was asked for taken off, back round its home |
 
-Eight of them got away at first -- the crowd, the names on dots, Google's buttons giving way, the day
-of the week, the logo, the buttons that come late, the field and how many are in sight -- and the
-checks that find them now were written for that.
+Ten of them got away at first -- the crowd, the names on dots, Google's buttons giving way, the day
+of the week, the logo, the buttons that come late, the field, how many are in sight, the look
+elsewhere and the home's place in the list -- and the checks that find them now were written for that.
+
+The last line of the table was found by the harness itself, with nothing taken out: now and then, and
+19 times of 84 when that alone was done again and again, the map stayed where it had gone for what was
+asked for after that was taken off. A map can say twice that it has come to rest and be moved once,
+and the second time was taken for the reader's own hand.

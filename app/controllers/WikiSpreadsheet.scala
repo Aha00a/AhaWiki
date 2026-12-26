@@ -9,6 +9,7 @@ import logics.wikis.ExtractConvertInject
 import logics.wikis.PageLogic
 import logics.wikis.RawHtml
 import logics.wikis.WikiPermission
+import logics.wikis.interpreters.InterpreterMap
 import models.RequestWrapper
 import models._
 import models.tables.Config
@@ -73,15 +74,11 @@ class WikiSpreadsheet @Inject()(
             val updatedBodyContent = WikiSpreadsheet.syncEmbeddedBlocks(pageContent.content, url, sheetName, fetchTsv)
             val newPageBody = PageLogic.withoutControlCharacters(if (updatedBodyContent != pageContent.content) {
               // embedded form updated — reconstruct full page preserving page-level directives
-              if (pageContent.directives.isEmpty) updatedBodyContent
-              else pageContent.directives.map("#!" + _).mkString("\n") + "\n" + updatedBodyContent
-            } else if (pageContent.interpreter.contains("Map") &&
-                       url == pageContent.argument.getOrElse(0, "") &&
-                       sheetName == pageContent.argument.getOrElse(1, "")) {
+              WikiSpreadsheet.withBody(pageContent, updatedBodyContent)
+            } else if (pageContent.interpreter.contains("Map") && WikiSpreadsheet.isOfSheet(pageContent, url, sheetName)) {
               // Case 2: page-level #!Map directive form
               url match {
-                case regexGoogleSpreadsheetUrl(id) =>
-                  pageContent.directives.map("#!" + _).mkString("\n") + "\n" + fetchTsv(id)
+                case regexGoogleSpreadsheetUrl(id) => WikiSpreadsheet.withBody(pageContent, fetchTsv(id))
                 case _ => page.content
               }
             } else {
@@ -132,15 +129,24 @@ object WikiSpreadsheet {
   def syncEmbeddedBlocks(content: String, url: String, sheetName: String, fetchTsv: String => String)(implicit wikiContext: ContextWikiPage): String = {
     val extractor = ExtractConvertInject.markedBlocks(block => {
       val chunk = PageContent(block)
-      val isThisSheet = url == chunk.argument.getOrElse(0, "") && sheetName == chunk.argument.getOrElse(1, "")
-      (isThisSheet, url) match {
-        case (true, regexGoogleSpreadsheetUrl(id)) =>
-          val mapHeader = if (sheetName.nonEmpty) s"#!Map $url $sheetName" else s"#!Map $url"
-          s"[[[$mapHeader\n${fetchTsv(id)}]]]"
-        case _ =>
-          s"[[[$block]]]"
+      (isOfSheet(chunk, url, sheetName), url) match {
+        case (true, regexGoogleSpreadsheetUrl(id)) => s"[[[${withBody(chunk, fetchTsv(id))}]]]"
+        case _ => s"[[[$block]]]"
       }
     })
     extractor.inject(extractor.extract(content))
   }
+
+  /** Whether a block, or a page that is one block, is a map of this sheet. */
+  def isOfSheet(content: PageContent, url: String, sheetName: String): Boolean = {
+    val shebang = InterpreterMap.parseShebang(content.argument)
+    url == shebang.url && sheetName == shebang.sheetName
+  }
+
+  /**
+   * Another text under the first lines of a block or of a page, which stay as they are written: a
+   * page's `#!read`, a map's `home=`. A block's was written anew from the address and the sheet until
+   * 2026-12-26, when it came to say more than those.
+   */
+  def withBody(content: PageContent, body: String): String = (content.directives.map("#!" + _) :+ body).mkString("\n")
 }

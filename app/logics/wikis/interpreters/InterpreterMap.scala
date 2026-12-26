@@ -34,6 +34,21 @@ import java.net.URLEncoder
  */
 object InterpreterMap extends TraitInterpreter {
 
+  /**
+   * A map's first line, parsed: `#!Map [the sheet's address] [the sheet's name] [home=a place's name]`.
+   * The map opens round its home, one of its own places (Drawing.home). Of the words with `=` in them
+   * only `home=` is an option, wherever it stands: a sheet's address has one too, `…/edit#gid=0`.
+   */
+  case class Shebang(url: String = "", sheetName: String = "", home: String = "")
+
+  def parseShebang(argument: Seq[String]): Shebang = {
+    val (homes, words) = argument.partitionMap {
+      case s"$key=$name" if key.equalsIgnoreCase("home") => Left(name)
+      case word => Right(word)
+    }
+    Shebang(words.getOrElse(0, ""), words.getOrElse(1, ""), homes.getOrElse(0, ""))
+  }
+
   /** A place as its row says it. `raw` is the row, a cell for each of the header's columns. */
   case class Location(
     name: String,
@@ -48,7 +63,7 @@ object InterpreterMap extends TraitInterpreter {
 
   /**
    * The score of a place nobody has been to yet, when no day page links to it: a mark rather than a
-   * score. The owner's sheet has had it on 62 of its 214 restaurants, and a map of a city to visit on
+   * score. The owner's sheet has had it on 61 of its 213 restaurants, and a map of a city to visit on
    * all ten of its places (2026-12-26). Among the scores they were the best there is -- the reddest
    * dots, first in the table -- for no more reason than that nothing is known of them.
    */
@@ -57,19 +72,35 @@ object InterpreterMap extends TraitInterpreter {
   /** The classes a place is drawn by for its score, each from a score up: the badge in the list, the dot on the map, the mark in the table (_map.less). */
   val Looks: Seq[(Double, String)] = Seq(9.0 -> "score9", 8.0 -> "score8", 7.0 -> "score7", 6.0 -> "score6", 0.1 -> "score5")
 
-  /** A place on the map: its row, its point, and the day pages that link to its name. */
-  case class Place(location: Location, latLng: LatLng, visited: Option[DstMaxMinCount] = None) {
+  /** A place on the map: its row, its point, the day pages that link to its name, and whether the map opens round it. */
+  case class Place(location: Location, latLng: LatLng, visited: Option[DstMaxMinCount] = None, home: Boolean = false) {
     val visits: Long = visited.map(_.count).getOrElse(0)
     /** Yet to be visited. */
-    val wish: Boolean = location.score == WishScore && visits == 0
-    val look: String = if (wish) "wish" else Looks.collectFirst { case (from, look) if location.score >= from => look }.getOrElse("unscored")
-    /** What its badge and its dot say: `9`, `8.4`; nothing with no score, and one to visit has a bookmark there. */
-    val mark: String = if (wish || look == "unscored") "" else f"${location.score}%.1f".stripSuffix(".0")
+    val wish: Boolean = location.score == WishScore && visits == 0 && !home
+    val look: String =
+      if (home) "home"
+      else if (wish) "wish"
+      else Looks.collectFirst { case (from, look) if location.score >= from => look }.getOrElse("unscored")
+    /** What its badge and its dot say: `9`, `8.4`; nothing with no score. */
+    val mark: String = if (look.startsWith("score")) f"${location.score}%.1f".stripSuffix(".0") else ""
+    /** The sign there in a score's stead. */
+    val sign: Option[String] = if (home) Some("fa-house") else if (wish) Some("fa-bookmark") else None
     /** The month it was last visited, `2026-12`: of the last day page that links to it. */
     def lastMonth: Option[String] = visited.flatMap(v => Month.findFirstIn(v.max))
   }
 
   private val Month = """\d{4}-(?:0[1-9]|1[012])""".limited
+
+  /**
+   * The places, the first of the name a map's first line gives its home marked so: the name without its
+   * spaces, which would end the word there. With no place of that name the map has no home, and opens as
+   * one that names none.
+   */
+  def withHome(places: Seq[Place], home: String): Seq[Place] =
+    places.indexWhere(place => home.nonEmpty && place.location.name.filterNot(_.isWhitespace) == home) match {
+      case -1 => places
+      case i => places.updated(i, places(i).copy(home = true))
+    }
 
   /**
    * One place, in RenderLimit's characters: its row of the table, its card in the list and what the
@@ -164,15 +195,16 @@ object InterpreterMap extends TraitInterpreter {
     /**
      * The places from the best: by score, of those with the same one by visits, and after them all the
      * ones nobody has been to. So the names on the map are written while there is room for them, and so
-     * the list is, unless its rows come in an order of their own.
+     * the list is, unless its rows come in an order of their own. The home is the last, no place to
+     * choose; on the map the script puts it first.
      */
     val best: Seq[Int] = places.indices.sortBy { i =>
       val place = places(i)
-      (place.wish, -place.location.score, -place.visits)
+      (place.home, place.wish, -place.location.score, -place.visits)
     }
 
     /** Whether the scores tell the places apart: a list of clinics may have a 9 on every one. */
-    private val scored: Boolean = places.map(place => (place.wish, place.location.score)).distinct.size > 1
+    private val scored: Boolean = places.filterNot(_.home).map(place => (place.wish, place.location.score)).distinct.size > 1
     private val byScore: Boolean = scored && columns.sorted.forall(_ == (header.indexOf(columns.score) -> true))
 
     /** The orders the list can be put in, the one it comes in first. */
@@ -195,7 +227,7 @@ object InterpreterMap extends TraitInterpreter {
 
     /** `N or more` for each N that leaves some of the scored places out and keeps some, the four highest. */
     val steps: Seq[Int] = {
-      val scores = places.filterNot(_.wish).map(_.location.score)
+      val scores = places.filterNot(place => place.wish || place.home).map(_.location.score)
       (9 to 1 by -1).filter(n => scores.exists(_ >= n) && scores.exists(_ < n)).take(4).reverse
     }
 
@@ -236,6 +268,7 @@ object InterpreterMap extends TraitInterpreter {
         ),
         "looks" -> Looks.map { case (from, look) => Json.arr(from, look) },
         "best" -> best,
+        "home" -> Some(places.indexWhere(_.home)).filter(_ >= 0),
         "places" -> places.zip(hoursOf).map { case (place, hours) =>
           val at = place.latLng.nudged(place.location.name)
           Json.obj("lat" -> at.lat, "lng" -> at.lng, "score" -> place.location.score, "visits" -> place.visits) ++
@@ -288,7 +321,7 @@ object InterpreterMap extends TraitInterpreter {
       return MacroError.toHtmlString("[[[#!Map Error - The first line has to name the columns, and needs at least Name or Address.]]]")
     }
 
-    draw(pageContent.argument.getOrElse(0, ""), pageContent.argument.getOrElse(1, ""), seqHeader, seqLocation, Columns())
+    draw(parseShebang(pageContent.argument), seqHeader, seqLocation, Columns())
   }
 
   /**
@@ -299,8 +332,7 @@ object InterpreterMap extends TraitInterpreter {
    * a `#!Map` read six columns' and lost the rest when the page was loaded again.
    */
   def draw(
-    url: String,
-    sheetName: String,
+    shebang: Shebang,
     seqHeader: Seq[String],
     seqLocation: Seq[Location],
     columns: Columns,
@@ -321,7 +353,7 @@ object InterpreterMap extends TraitInterpreter {
         // One whose address has no point yet, or one Google does not know, is on the map from the view after.
         latLng.filterNot(_.lat.isNaN).map(at => Place(location, at, mapDstMaxMinCount.get(location.name)))
       })
-      views.html.Wiki.map(url, sheetName, Drawing(places, seqHeader, columns), query).toString()
+      views.html.Wiki.map(shebang.url, shebang.sheetName, Drawing(withHome(places, shebang.home), seqHeader, columns), query).toString()
     }
   }
 

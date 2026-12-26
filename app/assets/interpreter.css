@@ -44,6 +44,10 @@
   --look-text: #1864ab;
   --look-rim: #1864ab;
 }
+.AhaWiki .interpreterMap .home {
+  --look: #2b3036;
+  --look-text: #ffffff;
+}
 html.theme-ahawiki-dark .AhaWiki .interpreterMap .unscored {
   --look: #2a3038;
   --look-text: #c3cbd6;
@@ -53,6 +57,10 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .wish {
   --look: #12243a;
   --look-text: #9cc7f2;
   --look-rim: #8fc1f3;
+}
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .home {
+  --look: #e6e9ee;
+  --look-text: #14171c;
 }
 @media (min-height: 600px) {
   .AhaWiki .interpreterMap {

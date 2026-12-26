@@ -8,6 +8,7 @@
 // The page index.html opens in windows of each size; it can be opened by itself to be looked at.
 //   ?in=contents    after a contents box that floats at the right
 //   ?in=cell        in a cell of a table, where a #!WikiSyntaxPreview puts its map
+//   ?home=yes       the map opens round its home, which places.html has: without this, as a map that names none
 //   ?width=960      the page held to that width, as the button in the bar does
 //   ?theme=dark
 //   ?google=no      Google's script does not come
@@ -61,6 +62,7 @@ request.send();
 // What the server writes into it for the page's address (Wiki/map.scala.html, whose spec is InterpreterMapSpec):
 // what a column is asked for by, and the table shown in the map's stead.
 let places = request.responseText;
+if (params.get('home') !== 'yes') places = places.replace(/"home":\d+/, '"home":null');
 for (const [name, value] of params) places = places.replace(new RegExp(`(<th rowspan="2" class="[^"]*")(>${name.replace(/\W/g, '')}</th>)`), (all, th, rest) => `${th} data-value="${value.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)}"${rest}`);
 if (params.get('mapView') === 'table') places = places.replace('<div class="mapBody">', '<div class="mapBody" hidden>').replace('<div class="tableArea" hidden>', '<div class="tableArea">');
 const block = `<div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="#edit" data-line-start="7" data-line-end="48" data-edit-title="Edit (r1, L7-L47)"><div class="InterpreterRenderContent">${places}</div></div>`;

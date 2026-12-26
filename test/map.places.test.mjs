@@ -65,12 +65,13 @@ test('one place, two, and several at one point', () => {
     assert.equal(map.crowd([home, home, home, cities[0]]).length, 3, 'three at one, and one far away');
 });
 
+/** What something gives, and how many ms of the processor's time it took: what else the machine does meanwhile, a compile beside the tests for one, is none of it. */
+const timed = (does) => { const began = process.cpuUsage(), gave = does(), { user } = process.cpuUsage(began); return [gave, user / 1000]; };
+
 test('of thousands of places the crowd is found too, and soon', () => {
-    const many = [...block(60, 0.0004), ...cities];
-    const began = performance.now();
-    const found = map.crowd(many);
+    const many = [...block(60, 0.0004), ...cities], [found, took] = timed(() => map.crowd(many));
     assert.ok(found.length >= many.length * 0.6 && !cities.some((city) => found.includes(city)), String(found.length));
-    assert.ok(performance.now() - began < 3000);
+    assert.ok(took < 3000, `${took}ms`);
 });
 
 const size = { width: 800, height: 600 };
@@ -100,6 +101,37 @@ test('a place alone is shown with the streets around it, in the middle of the ro
     const { x, y } = onMap(view, home);
     near(x, 400, 0.01);
     near(y, (70 + 560) / 2, 0.01);
+});
+
+test('a map with a home opens round it, on the nearest places, as many as it holds with the streets named', () => {
+    // Its home at the corner of a hundred places some 150m apart.
+    const all = [...cities, ...block(10, 0.0015).reverse()], view = map.viewRound(home, all, size, room);
+    const clear = (place) => { const { x, y } = onMap(view, place); return x >= 60 - 0.01 && x <= 740.01 && y >= 70 - 0.01 && y <= 560.01; };
+    assert.ok(view.zoom >= 16 && view.zoom < 16.5, `zoom ${view.zoom}`);
+    // Not in the middle: nothing lies on its other side.
+    const { x, y } = onMap(view, home);
+    assert.ok(clear(home) && x < 300 && y > 400, `the home at ${x}, ${y}`);
+    // The first of them that is not there would have taken it farther out.
+    const near = all.slice().sort((a, b) => map.metres(home, a) - map.metres(home, b)), first = near.findIndex((place) => !clear(place));
+    assert.ok(first > 20 && first < 100, `the nearest ${first} are there`);
+    assert.ok(map.viewOf(near.slice(0, first + 1), size, room).zoom < 16);
+});
+
+test('and with others only far away, on three of them', () => {
+    const view = map.viewRound(home, [...cities, home], size, room), inSight = map.sightOf(view, size);
+    assert.ok(view.zoom < 10);
+    assert.ok(inSight(map.worldOf(home)));
+    const nearest = cities.slice().sort((a, b) => map.metres(home, a) - map.metres(home, b));
+    assert.ok(nearest.slice(0, 2).every((place) => inSight(map.worldOf(place))), 'the home and the two nearest');
+    // Two places, and one alone: all there are.
+    assert.deepEqual(plain(map.viewRound(home, [home, cities[0]], size, room)), plain(map.viewOf([home, cities[0]], size, room)));
+    assert.deepEqual(plain(map.viewRound(home, [home], size, room)), plain(map.viewOf([home], size, room)));
+});
+
+test('round the home of thousands of places too, and soon', () => {
+    const [view, took] = timed(() => map.viewRound(home, block(60, 0.0004), size, room));
+    assert.ok(view.zoom >= 16 && map.sightOf(view, size)(map.worldOf(home)));
+    assert.ok(took < 1000, `${took}ms`);
 });
 
 test('what is in sight is what is on the map', () => {
@@ -232,7 +264,7 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 test('every look has its colours, its dot and its scores', () => {
     const drawn = Object.keys(looks.light).sort();
-    assert.deepEqual(drawn, ['score5', 'score6', 'score7', 'score8', 'score9', 'unscored', 'wish']);
+    assert.deepEqual(drawn, ['home', 'score5', 'score6', 'score7', 'score8', 'score9', 'unscored', 'wish']);
     const [, sizes] = /const dotSizes = \{([^}]+)\}/.exec(read('public/js/AhaWiki.Map.js'));
     assert.deepEqual([...sizes.matchAll(/(\w+): \d+/g)].map((m) => m[1]).sort(), drawn, 'the dots of the map');
     const [, scores] = /val Looks: [^=]+= Seq\((.+)\)/.exec(read('app/logics/wikis/interpreters/InterpreterMap.scala'));

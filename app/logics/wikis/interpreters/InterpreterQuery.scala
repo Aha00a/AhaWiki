@@ -287,7 +287,7 @@ object InterpreterQuery extends TraitInterpreter {
           .map(prop => prop -> rows.flatMap(row => shown(row, prop))).filter(_._2.nonEmpty)
         val (short, long) = others.partition { case (prop, values) => !Notes.contains(prop) && values.forall(v => v.length <= 20 && !WebAddress.matches(v)) }
         val dropDowns = short.map { case (prop, values) => prop -> values.distinct.sorted }
-        InterpreterMap.draw("", "", header, locations, InterpreterMap.Columns(
+        InterpreterMap.draw(InterpreterMap.Shebang(), header, locations, InterpreterMap.Columns(
           name = "Name",
           score = PageRating.RatingValue,
           address = QueryEngine.AddressProp,

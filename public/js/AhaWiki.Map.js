@@ -77,6 +77,29 @@
         return { ...placeOf({ x: x + (room.right - room.left) / 2 / px, y: y + (room.bottom - room.top) / 2 / px }), zoom };
     }
 
+    /**
+     * The view a map opens at round its home, one of its places: of the places from there on, the nearest
+     * first, as many as it holds at a zoom at which the streets have names; but three of them, however far
+     * they are. So the home is well inside, and not in the middle when the others lie to one side of it.
+     */
+    const streetZoom = 16;
+    function viewRound(home, places, size, room) {
+        const near = places.map((place) => [metres(home, place), place]).sort(([a], [b]) => a - b).map(([, place]) => place);
+        const viewOfFirst = (n) => viewOf(near.slice(0, n), size, room);
+        let holds = Math.min(3, near.length), most = near.length;
+        while (holds < most) {
+            const n = Math.ceil((holds + most) / 2);
+            if (viewOfFirst(n).zoom >= streetZoom) holds = n; else most = n - 1;
+        }
+        return viewOfFirst(holds);
+    }
+
+    /** Whether a map at the one view is where it is at the other, to a px: a map asked where it is does not say it in the very numbers it was given. */
+    function sameView(a, b) {
+        const p = worldOf(a), q = worldOf(b);
+        return Math.abs(a.zoom - b.zoom) < 0.01 && Math.hypot(p.x - q.x, p.y - q.y) * 2 ** a.zoom < 1;
+    }
+
     /** Whether a point of the square is in sight on a map of a size, at a view. */
     function sightOf(view, size) {
         const c = worldOf(view), x = size.width / 2 / 2 ** view.zoom, y = size.height / 2 / 2 ** view.zoom;
@@ -271,7 +294,7 @@
     const words = (text) => text.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);
 
     /** How wide the dot of each look is, in px (InterpreterMap.Looks), and where the dots are close. */
-    const dotSizes = { score9: 30, score8: 28, score7: 26, score6: 24, score5: 21, unscored: 18, wish: 24 };
+    const dotSizes = { score9: 30, score8: 28, score7: 26, score6: 24, score5: 21, unscored: 18, wish: 24, home: 28 };
     const smallDot = 14;
     /** The zoom the map goes to for where the reader is, or farther out for the first places from there. */
     const nearbyZoom = 16;
@@ -318,8 +341,11 @@
             place.text = Array.from(row.cells).slice(0, header.length).filter((cell) => !cell.querySelector('span > a[target]'))
                 .flatMap((cell) => words(cell.textContent)).join(' ');
         }
+        /** The place the map opens round, when its block names one. */
+        const home = places[data.home];
         let best = data.best.map((i) => places[i]);
-        const rank = () => best.forEach((place, i) => { place.rank = i; });
+        // The home is the last in the list. On the map it is before all: its name is written first, and its dot lies over the others.
+        const rank = () => best.forEach((place, i) => { place.rank = i; place.turn = place === home ? -1 : i; });
         rank();
 
         // ---- what is asked for
@@ -405,17 +431,20 @@
 
         const edge = 50;                // the buttons at a map's top and at its right are 40px, and 10 from its edge
 
-        /** Shows these places, all of them, and none under a button. At first the map may go on under the window's edge, and they do not. */
+        /** The room to leave at each side of the map, so that no place it goes to is under a button. At first the map may go on under the window's edge, and they do not. */
         const clear = edge + 16;        // and half a dot
-        function fit(which, margin = 40) {
+        function room(margin = 40) {
             const { width, height } = size();
-            if (!which.length || !width) return;
             const under = Math.max(0, canvas.getBoundingClientRect().bottom - window.innerHeight);
             const aside = Math.min(margin + 40, width / 10);
-            goTo(viewOf(which, { width, height }, {
+            return {
                 left: aside, right: Math.max(aside, clear),
                 top: Math.max(clear, Math.min(margin + 30, height / 5)), bottom: Math.min(margin, height / 8) + (under < height / 2 ? under : 0),
-            }));
+            };
+        }
+        /** Shows these places, all of them. */
+        function fit(which, margin) {
+            if (which.length && size().width) goTo(viewOf(which, size(), room(margin)));
         }
 
         /** To what is asked for, when all of it is somewhere else; and back, when nothing is asked for any more. */
@@ -444,7 +473,7 @@
             place.pin.classList.remove(...Object.keys(dotSizes));
             place.pin.classList.add('mapPin', place.look);
             place.pin.style.setProperty('--full', dotSizes[place.look] + 'px');
-            place.pin.style.setProperty('--z', String(places.length - place.rank));
+            place.pin.style.setProperty('--z', String(places.length - place.turn));
             place.pin.setAttribute('aria-label', place.sign.getAttribute('aria-label'));
             place.pin.firstElementChild.replaceChildren(...copies(place.sign));
         }
@@ -490,7 +519,7 @@
                 for (const place of passing) moveTo(place.pin, Object.assign(place, projection.fromLatLngToDivPixel(place.latLng)));
                 if (namedAt !== zoom) {
                     namedAt = zoom;
-                    const answering = new Set(passing), named = best.filter((place) => answering.has(place)), sight = sightNow(projection);
+                    const answering = new Set(passing), named = passing.slice().sort((a, b) => a.turn - b.turn), sight = sightNow(projection);
                     for (const place of places) place.pin.hidden = !answering.has(place);
                     // Where Google has them: between two whole zooms its scale is a little off 2 ** zoom, for the tiles' sake.
                     overlay.small = crowded(named, sight);
@@ -876,7 +905,8 @@
             },
             /** A page has another rating: in the list, on the map, in the window over it and in the table. */
             rated: (page, rating) => {
-                const those = places.filter((place) => place.name === page);
+                // The home has its sign and no score.
+                const those = places.filter((place) => place.name === page && place !== home);
                 if (!those.length) return;
                 for (const place of those) {
                     const was = place.look, text = rating.replace(/\.0$/, '');
@@ -893,7 +923,7 @@
                     }
                     place.sign.setAttribute('aria-label', [place.name, text].filter(Boolean).join(' ') + ', ' + place.sign.title);
                 }
-                best = best.slice().sort((a, b) => (a.look === 'wish') - (b.look === 'wish') || b.score - a.score || b.visits - a.visits);
+                best = best.slice().sort((a, b) => (a === home) - (b === home) || (a.look === 'wish') - (b.look === 'wish') || b.score - a.score || b.visits - a.visits);
                 rank();
                 if (!pins || !best[0].pin) return;
                 places.forEach(dress);
@@ -951,6 +981,7 @@
             map.addListener('idle', () => {
                 // Google may refuse the key with the map drawn.
                 if (!map) return;
+                const was = view;
                 view = { lat: map.getCenter().lat(), lng: map.getCenter().lng(), zoom: map.getZoom() };
                 keep();
                 // While the map moves, the names go with it as they are; at rest each is whole again.
@@ -958,8 +989,8 @@
                 const by = mover;
                 mover = '';
                 if (by === 'pick') return;
-                // Moved by the reader, it is where the reader wants it.
-                if (!by) away = null;
+                // Moved by the reader, it is where the reader wants it. It can come to rest twice and be moved once: when its size is another, for one.
+                if (!by && !sameView(was, view)) away = null;
                 if (showList()) toStart();
             });
             window.AhaWikiD3CanvasControls.whileInPage(canvas, {
@@ -979,7 +1010,10 @@
             measure();
             if (!view) {
                 if (kept) goTo(kept);
-                else fit(passing.length && passing.length < places.length ? passing : crowd(places));
+                else if (home) {
+                    goTo(viewRound(home, places, size(), room()));
+                    follow();
+                } else fit(passing.length && passing.length < places.length ? passing : crowd(places));
                 return;
             }
             follow();
@@ -1033,7 +1067,7 @@
     const initAll = (root) => (root || document).querySelectorAll('script.mapData[data-map-id]').forEach(setUp);
 
     window.AhaWiki = window.AhaWiki || {};
-    window.AhaWiki.Map = { initAll, worldOf, placeOf, metres, distanceText, crowd, viewOf, sightOf, placeNames, crowded, clock, openUntil, timeText, filterFunctions };
+    window.AhaWiki.Map = { initAll, worldOf, placeOf, metres, distanceText, crowd, viewOf, viewRound, sightOf, placeNames, crowded, clock, openUntil, timeText, filterFunctions };
 
     document.addEventListener('DOMContentLoaded', () => initAll(document));
     // A rating set in the table, in the page or in the window over a dot (AhaWiki.Rating.js).

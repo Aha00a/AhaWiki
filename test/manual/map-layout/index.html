@@ -333,6 +333,59 @@ const underIt = (...sizes) => async function theListUnder() {
     }
 };
 
+/** A map whose block names its home opens round it, in every window. */
+const home = '자람 식당';
+const roundIt = (...sizes) => async function theHome() {
+    for (const [width, height] of sizes) {
+        const w = await open(width, height, 'home=yes'), pin = w.$$('.mapPin').find((one) => nameOfPin(one) === home), { zoom } = w.view();
+        listFollows(w);
+        namesApart(w);
+        // Of a phone on its side the window has too little of the map, and it opens for the whole of it.
+        if (w.box('.map').bottom - height > w.box('.map').height / 2) w.$('.mapArea').scrollIntoView({ block: 'nearest' });
+        await wait(60);
+        const map = w.box('.map'), bottom = Math.min(map.bottom, height), order = (one) => Number(w.win.getComputedStyle(one).zIndex);
+        const at = (one) => { const { left, top, width: across } = one.firstElementChild.getBoundingClientRect(); return { x: left + across / 2, y: top + across / 2 }; };
+        const { x, y } = at(pin), pins = w.$$('.mapPin').map((one) => ({ one, ...at(one) })).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+        const three = pins.slice(0, 3), seen = three.filter((p) => p.x > map.left + 10 && p.x < map.right - 10 && p.y > map.top + 10 && p.y < bottom - 10);
+        check(seen.length === 3 && three[0].one === pin, `${w.name}: the home and the two places nearest to it are in sight`,
+            `the home at ${px(x)}, ${px(y)} on the map ${px(map.left)}..${px(map.right)}, ${px(map.top)}..${px(bottom)}; ${seen.length} of 3`);
+        const take = (axis, all) => (Math.max(...three.map((p) => p[axis])) - Math.min(...three.map((p) => p[axis]))) / all, most = Math.max(take('x', map.width), take('y', bottom - map.top));
+        check((zoom >= 16 && zoom < 17) || (zoom < 16 && most > 0.6), `${w.name}: as near as the streets have names, or as those three have room`, `zoom ${zoom}, where they take ${Math.round(most * 100)}% of it`);
+        const others = Math.max(...pins.slice(1).map(({ one }) => order(one)));
+        check(!!pin.querySelector('.fa-house') && !!pin.dataset.name && order(pin) > others, `${w.name}: a house with its name, over all the other dots`, `name '${pin.dataset.name}', ${order(pin)} over ${others}`);
+        const listed = w.listed();
+        check(listed[listed.length - 1] === home, `${w.name}: and the last in the list`, `${listed.length}: ${listed.join(', ')}`);
+        w.close();
+    }
+    // What is asked for is looked for there first.
+    const plain = await open(1280, 860, 'home=yes'), first = plain.view();
+    const there = await open(1280, 860, 'home=yes&Tag=' + encodeURIComponent('술'));
+    check(there.listed().length > 0 && there.listed().length < plain.listed().length && sameView(there.view(), first), `${there.name}: with some of the places by it asked for, the map opens as without`, `${there.listed().length} of ${plain.listed().length}, ${JSON.stringify([first, there.view()])}`);
+    const elsewhere = await open(1280, 860, 'home=yes&Address=' + encodeURIComponent('해운대'));
+    check(elsewhere.listed().length === 4 && elsewhere.view().lat < 36, `${elsewhere.name}: with none of them, on those`, `${elsewhere.listed().length} at ${JSON.stringify(elsewhere.view())}`);
+    // Google's says so again when its size is another, and nobody has moved it.
+    elsewhere.win.StandInMaps[0].say('idle');
+    await elsewhere.press('.mapOthers button');
+    check(sameView(elsewhere.view(), first), 'and with that taken off, round its home, though the map came to rest twice', JSON.stringify([first, elsewhere.view()]));
+    // Behind its table a map has no size, and opens when it is asked for.
+    const behind = await open(1280, 860, 'home=yes&mapView=table&Address=' + encodeURIComponent('해운대'));
+    await behind.press(behind.button('.mapViews', '지도'));
+    await wait(120);
+    check(behind.listed().length === 4 && behind.view().lat < 36, `${behind.name}: and so with the map asked for after the table`, `${behind.listed().length}: ${behind.listed().join(', ')}`);
+
+    for (const [page, rating] of [[home, '5.0'], ['자람 돈까스집', '9.9']]) plain.doc.dispatchEvent(new plain.win.CustomEvent('ahawiki:ratingSaved', { detail: { page, rating } }));
+    await plain.press(plain.button('.mapKinds', '가 본 곳'));
+    check(!!plain.card(home).querySelector('.mapBadge > .fa-house') && plain.rows().includes(home) && plain.listed()[0] === '자람 돈까스집' && plain.listed().pop() === home,
+        'whatever is rated, the home is a house and the last in the list, and among the places one has been to', plain.listed().join(', '));
+    await plain.press(plain.button('.mapKinds', '모두'));
+    await plain.press(plain.button('.mapAreas', '종로'));
+    const left = plain.view();
+    plain.win.location.reload();
+    await wait(100);
+    await plain.up();
+    check(!sameView(left, first) && sameView(plain.view(), left), 'loaded again, a map with a home too is as it was left', JSON.stringify([left, plain.view()]));
+};
+
 /** The list, the map, the table and the page's address say the same of what is asked for. */
 async function whatIsAskedFor() {
     const w = await open(1280, 860), first = w.view();
@@ -624,9 +677,10 @@ async function otherPlaces() {
         }
     };
     const aLowWindow = async () => windows(await open(1280, 720));
-    // Three at a time: most of it is waiting. The one that needs the keyboard, which only one window has, alone.
+    // Four at a time: most of it is waiting. The one that needs the keyboard, which only one window has, alone.
     await Promise.all([
         run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap),
+        run(roundIt([3840, 2040], [1920, 945], [1280, 860], [768, 1024], [390, 844], [360, 740], [320, 568], [844, 390])),
         // The third, a narrow column of a high screen, has its easternmost places by the buttons at the map's right.
         run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs),
         run(underIt([320, 568, false], [844, 390, false]), aLowWindow, whatIsAskedFor, otherPlaces, inTheCorners([1280, 860], [768, 1024])),

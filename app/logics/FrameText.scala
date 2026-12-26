@@ -114,6 +114,7 @@ object FrameText extends TextTable("FrameText", Map(
   "map.all" -> Text("모두", "All"),
   "map.been" -> Text("가 본 곳", "Been there"),
   "map.wish" -> Text("가 볼 곳", "Yet to visit"),
+  "map.home" -> Text("첫 화면의 기준", "Where the map opens"),
   "map.least" -> Text("{n}점 이상", "{n} or more"),
   "map.open" -> Text("지금 여는 곳", "Open now"),
   "map.asMap" -> Text("지도", "Map"),

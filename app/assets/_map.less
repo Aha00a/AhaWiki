@@ -10,7 +10,8 @@
 
 // How each score looks, on the badge in the list, on the map's dot and in the table: the redder the
 // better. Every text on its colour has a contrast of 4.5:1 or more (test/map.places.test.mjs). A place
-// nobody has been to yet has no score, and is a bookmark.
+// nobody has been to yet has no score, and is a bookmark; the one the map opens round is a house, in a
+// colour no score has.
 .mapLooks() {
 	.score9 { --look: #b3140c; --look-text: #ffffff; }
 	.score8 { --look: #cf4307; --look-text: #ffffff; }
@@ -19,10 +20,12 @@
 	.score5 { --look: #cfd4da; --look-text: #2b3036; }
 	.unscored { --look: #ffffff; --look-text: #5b6472; --look-rim: #868e98; }
 	.wish { --look: #ffffff; --look-text: #1864ab; --look-rim: #1864ab; }
-	// White on a dark map would be the first thing seen.
+	.home { --look: #2b3036; --look-text: #ffffff; }
+	// White on a dark map would be the first thing seen, which only the home is to be.
 	html.theme-ahawiki-dark & {
 		.unscored { --look: #2a3038; --look-text: #c3cbd6; --look-rim: #8791a0; }
 		.wish { --look: #12243a; --look-text: #9cc7f2; --look-rim: #8fc1f3; }
+		.home { --look: #e6e9ee; --look-text: #14171c; }
 	}
 }
 

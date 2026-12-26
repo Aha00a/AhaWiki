@@ -10,8 +10,10 @@ import logics.wikis.interpreters.InterpreterMap.Columns
 import logics.wikis.interpreters.InterpreterMap.Drawing
 import logics.wikis.interpreters.InterpreterMap.Location
 import logics.wikis.interpreters.InterpreterMap.Place
+import logics.wikis.interpreters.InterpreterMap.Shebang
 import models.ContextWikiPage
 import models.LatLng
+import models.PageContent
 import models.RequestWrapper
 import models.tables.CalculatedLink.DstMaxMinCount
 import models.tables.User
@@ -36,9 +38,9 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
   private val header = Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Web")
 
   private def place(name: String, score: String = "", tag: String = "", kind: String = "", address: String = "", note: String = "", hours: String = "", web: String = "",
-    visits: Long = 0, last: String = "2026-12-26", exists: Boolean = false): Place =
+    visits: Long = 0, last: String = "2026-12-26", exists: Boolean = false, home: Boolean = false): Place =
     Place(Location(name, exists, address, score, Seq(name, score, tag, kind, address, note, hours, web)), LatLng(37.5, 127),
-      if (visits == 0) None else Some(DstMaxMinCount(name, last, "2020-01-01", visits)))
+      if (visits == 0) None else Some(DstMaxMinCount(name, last, "2020-01-01", visits)), home)
 
   private def drawing(places: Place*): Drawing = Drawing(places, header, Columns())
 
@@ -63,6 +65,34 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
   private def texts(page: Document, selector: String): Seq[String] = page.select(selector).asScala.map(_.text).toSeq
   private def data(page: Document): JsValue = Json.parse(page.select("script.mapData").first.data)
 
+  "a map's first line" - {
+    def read(line: String): Shebang = InterpreterMap.parseShebang(PageContent(s"#!Map$line\nName").argument)
+    val sheet = "https://docs.example/d/1/edit#gid=0"
+
+    "names a sheet, by its address and its own name, or none" in {
+      assert(read("") === Shebang())
+      assert(read(s" $sheet") === Shebang(sheet))
+      assert(read(s" $sheet All") === Shebang(sheet, "All"))
+    }
+
+    "and the place it opens round, before them or after" in {
+      assert(read(s" $sheet All home=Inn") === Shebang(sheet, "All", "Inn"))
+      assert(read(s" Home=Inn $sheet All") === Shebang(sheet, "All", "Inn"))
+      assert(read(s" $sheet home=Inn") === Shebang(sheet, "", "Inn"))
+      assert(read(" home=Inn") === Shebang(home = "Inn"))
+      assert(read(" home=") === Shebang())
+    }
+  }
+
+  "the home of a map is the first place of the name, which is written without its spaces" in {
+    val places = Seq(place("Inn"), place("The Old  Inn"), place("The Old Inn"))
+    def homes(name: String): Seq[Boolean] = InterpreterMap.withHome(places, name).map(_.home)
+    assert(homes("TheOldInn") === Seq(false, true, false))
+    assert(homes("Inn") === Seq(true, false, false))
+    for (none <- Seq("", "Old", "theoldinn")) assert(homes(none) === Seq(false, false, false), none)
+    assert(InterpreterMap.withHome(Seq(place("")), "").map(_.home) === Seq(false), "a place with no name, and no home named")
+  }
+
   "a place" - {
     "is drawn by its score, and says it with no needless nought" in {
       val scores = Seq("10", "9.5", "9", "8.4", "7", "6.9", "6", "5", "2.5", "0.5")
@@ -74,11 +104,20 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       for (none <- Seq("", "0", "?")) assert((place("a", none).look, place("a", none).mark) === (("unscored", "")), none)
     }
 
-    // 62 of the owner's 214 restaurants, 2026-12-26: 9.9 and no day page that links to them.
+    // 61 of the owner's 213 restaurants, 2026-12-26: 9.9 and no day page that links to them.
     "with 9.9 and no visit is one to visit, and with a visit one scored 9.9" in {
       assert(place("a", "9.9").look === "wish")
       assert(place("a", "9.9", visits = 1).look === "score9")
       assert(place("a", "9.8").look === "score9")
+    }
+
+    // With 9.9 in its row and no day page that links to it, it was the first of the places to visit.
+    "that is the home has a look of its own, whatever its score, and is not one to visit" in {
+      for (score <- Seq("9.9", "9", "")) {
+        val home = place("a", score, home = true)
+        assert((home.look, home.mark, home.sign, home.wish) === (("home", "", Some("fa-house"), false)), score)
+      }
+      assert(Seq(place("a", "9.9"), place("a", "9"), place("a")).map(_.sign) === Seq(Some("fa-bookmark"), None, None))
     }
 
     "is in its neighbourhood, or at its address when that is not read" in {
@@ -124,6 +163,15 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       val d = drawing(place("wish", "9.9"), place("a", "9"), place("b", "9"))
       assert(d.order === Seq(1, 2, 0))
       assert(d.sorts === Seq("score", "near"))
+    }
+
+    "puts the home after all of them, and does not take its score for one of theirs" in {
+      val home = place("home", "9.9", visits = 3, home = true)
+      assert(drawing(home, place("wish", "9.9"), place("a", "9")).order === Seq(2, 1, 0))
+      val clinics = drawing(home, place("b", "9"), place("a", "9"))
+      assert(clinics.order === Seq(0, 1, 2), "with the others all alike: as written")
+      assert(clinics.steps === Seq.empty)
+      assert(drawing(place("home", "2", home = true), place("b", "9"), place("a", "8")).steps === Seq(9))
     }
 
     "is after the order a #!Query gives, when that is another" in {
@@ -229,6 +277,20 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(table.select(".mapViews button[aria-pressed=true]").attr("data-view") === "table")
     }
 
+    "opens round its home, when it has one" in {
+      assert((data(page) \ "home").asOpt[Int] === None)
+      val home = place("Home", "9.9", "밥", home = true)
+      val round = draw(drawing(wish, nine, home))
+      assert((data(round) \ "home").as[Int] === 2)
+      val card = round.select(".mapPlace").last
+      assert((card.attr("data-i"), card.className) === (("2", "mapPlace home")), "the last in the list")
+      assert(card.select(".mapBadge > .fas.fa-house").size === 1 && card.select(".mapBadge").text === "")
+      assert(card.select(".mapBadge").attr("aria-label") === "Home 첫 화면의 기준, 지도에서 보기")
+      assert(round.select(".tableArea .circle").asScala.map(_.className).toSeq === Seq("circle wish", "circle score9", "circle home"))
+      // One has been at one's home.
+      assert(round.select(".mapKinds button").asScala.map(b => b.attr("data-kind") -> b.select("small").text).toSeq === Seq("" -> "3", "been" -> "2", "wish" -> "1"))
+    }
+
     "hands on what its address asks of a column" in {
       val asked = draw(drawing(wish, nine), asked = Map("Score" -> ">=6"))
       assert(asked.select("th[data-value]").asScala.map(th => th.text -> th.attr("data-value")).toSeq === Seq("Score" -> ">=6"))
@@ -253,7 +315,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
   /**
    * Restaurants of nobody's, for test/manual/map-layout/: most of them in one part of Seoul, a few in
    * another and in two other cities. Of every look, with names and notes of several lengths, one named
-   * in markup; some have pages, whose ratings can be set from here.
+   * in markup; some have pages, whose ratings can be set from here. The home is at the west end of most.
    */
   private def madeUp: Drawing = {
     val parts = Seq(
@@ -284,7 +346,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       Place(Location(name, i % 3 == 0, address, score, row), at,
         Some(DstMaxMinCount(name, f"2026-${i % 12 + 1}%02d-14", "2019-05-02", visits)).filter(_.count > 0))
     }
-    Drawing(places, Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Video", "Web"),
+    Drawing(InterpreterMap.withHome(places, "자람식당"), Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Video", "Web"),
       Columns(rateable = places.map(_.location).filter(_.exists).map(_.name).toSet))
   }
 
