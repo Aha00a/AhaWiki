@@ -448,6 +448,12 @@
                 for (var i = 0; i < markers.length; i++) {
                     bounds.extend(markers[i].position);
                 }
+                @* And some 200m around their middle: one place alone, as a filter leaves it, was
+                   shown on the roof of its building, at the closest zoom, with no street by it. *@
+                var middle = bounds.getCenter();
+                [-0.002, 0.002].forEach(function (aside) {
+                    bounds.extend({ lat: middle.lat() + aside, lng: middle.lng() + aside });
+                });
 
                 map.fitBounds(bounds);
             }
