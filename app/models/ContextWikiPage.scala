@@ -10,6 +10,7 @@ import play.api.db.Database
 import play.api.mvc.Request
 
 import java.time.LocalDate
+import scala.collection.mutable
 
 object ContextWikiPage {
   def apply(name: String)(
@@ -55,6 +56,13 @@ class ContextWikiPage(
   parent: Option[ContextSite] = None,
   /** What this render does with HTML the page's author wrote to go out as written: RawHtml. */
   val rawHtml: RawHtml = RawHtml.AsWritten,
+  /**
+   * What each code span of the page says, by the key that stands for it until the page is drawn
+   * (ExtractConvertInjectBackQuote). A link is asked for its address before that, and in a table or a
+   * #!Schema by a drawing of its own, which finds the key there and has never seen the span: so all the
+   * drawings of one page share this. An included page has its own, which goes when it is drawn.
+   */
+  val saidBySpan: mutable.Map[String, String] = mutable.HashMap(),
 )(
   implicit
   database: Database,
@@ -99,7 +107,7 @@ class ContextWikiPage(
 
   /** The same page as of another date. Specs use it to pin "today". */
   def at(localDateNow: LocalDate): ContextWikiPage = {
-    val copy = new ContextWikiPage(seqName, renderingMode, parent, rawHtml)(
+    val copy = new ContextWikiPage(seqName, renderingMode, parent, rawHtml, saidBySpan)(
       database, wikiActors, applicationConf, ahaWikiCache, requestWrapper, site, localDateNow,
     )
     heldConnection.foreach(copy.holding)
@@ -111,7 +119,7 @@ class ContextWikiPage(
    * worked out about the site and the reader is worked out once.
    */
   def withRawHtml(rawHtml: RawHtml): ContextWikiPage =
-    new ContextWikiPage(seqName, renderingMode, Some(this), rawHtml)(
+    new ContextWikiPage(seqName, renderingMode, Some(this), rawHtml, saidBySpan)(
       database, wikiActors, applicationConf, ahaWikiCache, requestWrapper, site, localDateNow,
     )
 }

@@ -36,14 +36,17 @@ object ExtractConvertInject {
    * readings of the page as it had keys, and HtmlPlaceholders went on replacing one at a time.
    * Since 2026-12-26 it looks for what has the form of a key, by its dashes, and asks what it is.
    */
-  def replaceKeys(s: String)(textOf: String => Option[String]): String = {
+  def replaceKeys(s: String)(textOf: String => Option[String]): String = replaceKeysAt(s)((key, _) => textOf(key))
+
+  /** `replaceKeys`, for a text that depends on where in `s` its key stands. The places are asked about in order. */
+  def replaceKeysAt(s: String)(textOf: (String, Int) => Option[String]): String = {
     val places = ArrayBuffer[(Int, String)]()
     var length = s.length.toLong
     var from = 0
     var dash = s.indexOf('-')
     while (dash >= 0) {
       val at = dash - 8
-      for (text <- if (at >= from && mayBeKey(s, at)) textOf(s.substring(at, at + KeyLength)) else None) {
+      for (text <- if (at >= from && mayBeKey(s, at)) textOf(s.substring(at, at + KeyLength), at) else None) {
         places += ((at, text))
         length += text.length - KeyLength
         from = at + KeyLength

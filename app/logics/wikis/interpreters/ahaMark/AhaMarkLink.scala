@@ -1,6 +1,7 @@
 package logics.wikis.interpreters.ahaMark
 
 import com.aha00a.commons.Implicits._
+import logics.wikis.ExtractConvertInject
 import logics.wikis.RenderLimit.LimitedPattern
 import models.ContextWikiPage
 
@@ -11,8 +12,12 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
   import scala.xml.Elem
   import scala.xml.XML
 
-  lazy val uriNormalized: String = if (uri.startsWith("wiki:")) uri.substring(5) else uri
-  lazy val aliasWithDefault: String = if (alias == null || alias.isEmpty) uriNormalized else alias
+  // Where the link goes. A code span in the address is what the span says: [`JsonResults`] goes to the
+  // page JsonResults, and is shown as code. Until 2026-12-26 the span's HTML was the page's name.
+  private lazy val address: String = ExtractConvertInject.replaceKeys(uri)(wikiContext.saidBySpan.get)
+  lazy val uriNormalized: String = address.stripPrefix("wiki:")
+  private lazy val uriShown: String = uri.stripPrefix("wiki:")
+  lazy val aliasWithDefault: String = if (alias == null || alias.isEmpty) uriShown else alias
 
   import AhaMarkLink._
 
@@ -40,12 +45,12 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
   }
 
   def toHtmlString(set: Set[String] = Set[String]()): String = {
-    if (logics.wikis.PageNameLogic.isExternal(uri) && runsScript(uriNormalized)) {
+    if (logics.wikis.PageNameLogic.isExternal(address) && runsScript(uriNormalized)) {
       // Shown as the text it was written as, not as a link: following it would run a script in
       // the reader's browser. `://` is all that makes a link external, so until 2026-12-01
       // `javascript://%0Aalert(1)` was a link anyone who could write a page could hand its readers.
       aliasWithDefault.escapeHtml()
-    } else if (wikiContext.name == uri) {
+    } else if (wikiContext.name == address) {
       // The page it is on: bold, not a link. Its words are text, as every other link's are. Until
       // 2026-12-05 they went out as written. A `#!Schema` value that is the page's own name comes
       // here unescaped, so on a page named `A & B` the block failed -- `<b>A & B</b>` is not XML --
@@ -57,7 +62,7 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       import logics.DefaultPageLogic
       import logics.wikis.PageNameLogic
       import logics.wikis.PageNameUrl
-      val external: Boolean = PageNameLogic.isExternal(uri)
+      val external: Boolean = PageNameLogic.isExternal(address)
       val isSchema = uriNormalized.startsWith("schema:")
       val schemaTypeClass = if (isSchema) {
         uriNormalized.stripPrefix("schema:").trim match {
@@ -122,11 +127,11 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
       val isUserPage = !external && uriNormalized.startsWith("User:")
       val rawDisplayText =
         if (isUserPage && (alias == null || alias.isEmpty)) {
-          uriNormalized.stripPrefix("User:").trim
+          uriShown.stripPrefix("User:").trim
         } else if (isSchema && (alias == null || alias.isEmpty)) {
-          uriNormalized.stripPrefix("schema:").trim
+          uriShown.stripPrefix("schema:").trim
         } else if (external && (alias == null || alias.isEmpty)) {
-          UriUtil.decodeNonAscii(uriNormalized)
+          UriUtil.decodeNonAscii(uriShown)
         } else {
           aliasWithDefault
         }
@@ -158,7 +163,7 @@ case class AhaMarkLink(uri: String, alias: String = "", noFollow: Boolean = fals
    */
   def toLink(src: String): CalculatedLink = {
     val pageName = nameAndSuffix._1
-    val dst = if (logics.wikis.PageNameLogic.isExternal(uri) || pageName.isEmpty) uriNormalized else pageName
+    val dst = if (logics.wikis.PageNameLogic.isExternal(address) || pageName.isEmpty) uriNormalized else pageName
     CalculatedLink(src, dst, alias)
   }
 

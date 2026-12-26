@@ -58,7 +58,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     val Normal, Hr, Heading, List = Value
   }
 
-  abstract class Handler[T](val pageContent: PageContent) {
+  abstract class Handler[T](val pageContent: PageContent)(implicit wikiContext: ContextWikiPage) {
     val extractConvertInjectVariable = {
       val eciv = new ExtractConvertInjectVariable()
       // Variables come from the #!var directives and nowhere else. There is no [[[#!Variable]]]
@@ -70,7 +70,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     RenderLimit.spend(5L * pageContent.content.length)
     val extractConvertInjectInterpreter = new ExtractConvertInjectInterpreter()
     val extractConvertInjectMacro = new ExtractConvertInjectMacro()
-    val extractConvertInjectBackQuote = new ExtractConvertInjectBackQuote()
+    val extractConvertInjectBackQuote = new ExtractConvertInjectBackQuote(wikiContext.saidBySpan)
 
     // Step 1: nothing. extract returns the content untouched -- the variables were already read
     // from the #!var directives above. The step is kept so the numbering below still reads.
@@ -84,10 +84,22 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     // Step 5: [[macro]] 추출
     val chunkMacroExtracted: String = extractConvertInjectMacro.extract(chunkExtracted)
 
+    /**
+     * What was read off the text while keys stand in it, a heading's title or what a page is stored
+     * with, as words: a code span is what it says, and a macro nothing, since what one says is not known
+     * before it is drawn.
+     *
+     * A heading's anchor held their HTML until 2026-11-21 -- `#<code>JsonResults</code>` for
+     * `=== `JsonResults``, and an id attribute cut short by a quote in a code span or by any macro. A
+     * page's links and values were stored with the keys until 2026-12-26, others at every calculation.
+     */
+    protected def withoutKeys(s: String): String =
+      ExtractConvertInject.replaceKeys(s)(key => wikiContext.saidBySpan.get(key).orElse(Option.when(extractConvertInjectMacro.contains(key))("")))
+
     def process(): T
   }
 
-  abstract class HandlerContentIterateBase[T](override val pageContent: PageContent) extends Handler[T](pageContent) {
+  abstract class HandlerContentIterateBase[T](override val pageContent: PageContent)(implicit wikiContext: ContextWikiPage) extends Handler[T](pageContent) {
     override def process(): T = {
       for((s, index) <- chunkMacroExtracted.split("""(\r\n|\n)""", -1).zipWithIndex) {
         val lineNumber = extractConvertInjectInterpreter.originalLineNumber(index + 1)
@@ -126,18 +138,6 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
     private val headingLineRangeByLineStart: Map[Int, Int] = InterpreterWiki.buildHeadingLineRangeByLineStart(variableExtractedContent)
 
     var oldIndent = 0
-    // While a page is read, every code span and macro stands as a placeholder key; their HTML is
-    // put back at the end, wherever the key ended up. A heading's anchor is built from its title in
-    // between, so it has to turn the keys into words first: a code span into its text, a macro
-    // into nothing. Until 2026-11-21 it did not, and the HTML was put back inside the id, the
-    // wrapper class and the contents link -- `#<code>JsonResults</code>` for `=== `JsonResults``,
-    // and an id attribute cut short by a quote in a code span or by any macro.
-    private def placeholdersAsText(s: String): String = ExtractConvertInject.regexKey.replaceAllIn(s, m => Regex.quoteReplacement(
-      extractConvertInjectBackQuote.extracted(m.matched).map(html => org.jsoup.Jsoup.parse(html).text())
-        .orElse(extractConvertInjectMacro.extracted(m.matched).map(_ => ""))
-        .getOrElse(m.matched)
-    )).replaceAll("""\s+""", " ")
-
     private def previewLineStartAttr(lineNumber: Int): String =
       if (wikiContext.renderingMode == RenderingMode.Preview) s""" data-line-start="$lineNumber"""" else ""
 
@@ -236,7 +236,7 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       val headingId = headingAttributes.collectFirst { case m if m.group(1) == "#" => m.group(2) }
       val rawHeadingClasses = headingAttributes.collect { case m if m.group(1) == "." => m.group(2) }
       val headingClasses = rawHeadingClasses.map("Heading" + _)
-      val idNotEmpty = headingId.getOrElse(placeholdersAsText(titleForToc).trim.replaceAll("""\s+""", "-"))
+      val idNotEmpty = headingId.getOrElse(withoutKeys(titleForToc).trim.replaceAll("""\s+""", "-"))
       val isGeneratedHeading = rawHeadingClasses.contains("generated")
       val wrapperClass = Seq("HeadingWrapper" + idNotEmpty, if (isInitiallyCollapsed) "sectionCollapsed" else "", if (isGeneratedHeading) "generatedSection" else "").filter(_.nonEmpty).mkString(" ")
       val normalizedHeadingClasses = if (isGeneratedHeading) headingClasses :+ "generated" else headingClasses
@@ -400,13 +400,15 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
       val seqLinkInterpreter: Seq[CalculatedLink] = extractConvertInjectInterpreter.extractLink().toList
       val seqLinkMacro: Seq[CalculatedLink] = extractConvertInjectMacro.toSeqLink().toList
       val seqLinkWikiText: Seq[CalculatedLink] = InterpreterWiki.extractLinkMarkup(chunkMacroExtracted).map(_.toLink(wikiContext.name)).filterNot(_.dst.startsWith("[")).toList
-      seqLinkInterpreter ++ seqLinkMacro ++ seqLinkWikiText
+      (seqLinkInterpreter ++ seqLinkMacro ++ seqLinkWikiText)
+        .map(link => link.copy(dst = withoutKeys(link.dst), alias = withoutKeys(link.alias)))
+        .filter(_.dst.nonEmpty)
     }
   }
 
   class HandlerToSeqSchemaOrg(override val pageContent: PageContent)(implicit wikiContext:ContextWikiPage) extends Handler[Seq[CalculatedSchemaOrg]](pageContent) {
     override def process(): Seq[CalculatedSchemaOrg] = {
-      extractConvertInjectInterpreter.extractSchemaOrg()
+      extractConvertInjectInterpreter.extractSchemaOrg().map(schemaOrg => schemaOrg.copy(value = withoutKeys(schemaOrg.value)))
     }
   }
 
@@ -600,11 +602,12 @@ object InterpreterWiki extends TraitInterpreterOfPageContent {
 
   /**
    * The page's `[[[...]]]` blocks as the renderer finds them -- after the backquotes and the
-   * variables, so a block quoted in backquotes is not one -- each with its #! line.
+   * variables, so a block quoted in backquotes is not one -- each with its #! line, and with what a
+   * code span in it says where the span was.
    */
   def blocks(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[String] =
     Interpreters.limited(new Handler[Seq[String]](pageContent) {
-      override def process(): Seq[String] = extractConvertInjectInterpreter.blocks
+      override def process(): Seq[String] = extractConvertInjectInterpreter.blocks.map(withoutKeys)
     }.process())(_ => Seq())
 
   override def toSeqSchemaOrg(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): Seq[CalculatedSchemaOrg] = {

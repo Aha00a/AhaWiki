@@ -3,7 +3,9 @@ package com.aha00a.tests.unit
 import com.aha00a.tests.TestUtil
 import logics.wikis.ExtractConvertInjectBackQuote
 import logics.wikis.interpreters.Interpreters
+import logics.wikis.interpreters.InterpreterWiki
 import models.ContextWikiPage
+import models.PageContent
 import play.api.mvc.{AnyContent, Request}
 
 // Backticks are pulled out of the document before [[[blocks]]] are, so a backtick may protect a
@@ -20,6 +22,48 @@ object BackQuoteBlockUnit {
     import testUtil.assertEquals
 
     def values(e: ExtractConvertInjectBackQuote): List[String] = e.arrayBuffer.map(_._2).toList
+
+    // Where HTML has no place, a span is what it says: in an address, in quotes of either kind or in none.
+    // An address with one is an address like any other: spelled as they are, to a place on the page too.
+    Seq(
+      "[`a b` c?#`x y`]" -> """<a href="/w/a%20b%20c%3F#x%20y" class="missing" rel="nofollow"><code>a b</code> c?#<code>x y</code></a>""",
+      "[`#x`] [`UnitTest`]" -> """<a href="#x"><code>#x</code></a> <b><code>UnitTest</code></b>""",
+      "[`http://example.com/`] [`wiki:schema:Movie`] [`javascript://%0Aalert(1)`]" -> """<a href="http://example.com/" target="_blank" rel="noopener"><code>http://example.com/</code></a> <a href="/w/schema:Movie" class="schema schema-link schema-movie"><code>wiki:schema:Movie</code></a> <code>javascript://%0Aalert(1)</code>""",
+      "[[[#!Schema Movie\ndirector\t`a?`\n]]]" -> """property="director"><a href="/w/a%3F" class="missing" rel="nofollow"><code>a?</code></a></dd>""",
+      "[`c`]" -> """<a href="/w/c" class="missing" rel="nofollow"><code>c</code></a>""",
+      "[`c`|d] `e`" -> """<a href="/w/c" class="missing" rel="nofollow">d</a> <code>e</code>""",
+      "[http://example.com/`x` y]" -> """<a href="http://example.com/x" target="_blank" rel="noopener">y</a>""",
+      "[``c``|d]" -> """<a href="/w/c" class="missing" rel="nofollow">d</a>""",
+      "[s``c``|d]" -> """<a href="/w/******" class="missing" rel="nofollow">d</a>""",
+      "[[Image(http://example.com/`x`.png)]]" -> """<img src="http://example.com/x.png" alt="http://example.com/x.png"""",
+      "[[Html(<b title='>' class = \"`x`\" id=`y`>`z`</b> a < b `c` <가 `d`)]]" -> """<b title='>' class = "x" id=y><code>z</code></b> a < b <code>c</code> <가 <code>d</code>""",
+      "a < b `c` Map<String> `d`" -> """<p>a &lt; b <code>c</code> Map&lt;String> <code>d</code></p>""",
+      // The quote and the bracket of the span end neither the value nor the tag.
+      "[`a\" x='>`|d]" -> """<a href="/w/a%22%20x%3D'%3E" class="missing" rel="nofollow">d</a>""",
+      "[[Image(http://example.com/`a\" x='>`.png)]]" -> """<img src="http://example.com/a&quot; x=&apos;&gt;.png" alt="http://example.com/a&quot; x=&apos;&gt;.png"""",
+      // A heading's anchor is its words.
+      "== a `b`  ``c`` s``d`` [[Kbd(e)]] f" -> """<h2 id="a-b-c-******-f"""",
+      "[[[#!Table tsv\n[`c`|d]\t`e`\n]]]" -> """<a href="/w/c" class="missing" rel="nofollow">d</a>""",
+      "[[[#!Markdown\n[x](`y`) `z`\n]]]" -> """<p><a href="y">x</a> <code>z</code></p>""",
+    ).foreach { case (text, expected) =>
+      val html = Interpreters.toHtmlString(text)
+      assertEquals(if (html.contains(expected)) expected else html, expected)
+    }
+
+    // And in what is stored of a page, wherever on it the link or the value is.
+    locally {
+      def links(text: String): Seq[(String, String)] = Interpreters.toSeqLink(PageContent(text)).map(l => (l.dst, l.alias))
+      assertEquals(links("[a|`b`] [`c`] [`d` e] `[f]` [`#g`] [`h#i`]"), Seq(("a", "b"), ("c", ""), ("d e", ""), ("h", "")))
+      assertEquals(links("[[[#!Table tsv\n[a|`b`]\t[`c`]\n]]]"), Seq(("a", "b"), ("c", "")))
+      assertEquals(links("[[[#!Quote\n[a|`b`]\n[[[#!Quote\n[`c`]\n]]]\n]]]"), Seq(("a", "b"), ("c", "")))
+      assertEquals(links("[[[#!Markdown\n[`a` b](c)\n]]]"), Seq(("c", "a b")))
+      assertEquals(links("[[Include(`a`)]] [b|[[Br]]] [s``c``|``d``]"), Seq(("a", ""), ("b", ""), ("******", "d")))
+      assertEquals(
+        Interpreters.toSeqSchemaOrg(PageContent("[[[#!Schema Movie\nname\ta `b` c\ndirector\t`Somebody`\n]]]")).map(v => (v.prop, v.value)),
+        Seq(("", "schema:Movie"), ("name", "a b c"), ("director", "Somebody")),
+      )
+      assertEquals(InterpreterWiki.blocks(PageContent("x\n[[[#!Schema Article\nheadline\ta `b` c\n]]]")).map(_.trim), Seq("#!Schema Article\nheadline\ta b c"))
+    }
 
     // A backtick outside any block is pulled out and stored as its rendered HTML.
     {

@@ -68,11 +68,14 @@ Everything inside the brackets is the page name, spaces included; write the alia
  * [Page With Space|Alias]
  * ["Page With Space"]
  * ["Page With Space" Alias]
+ * [`Page1`]
  * [#Anchor Anchor Alias]
  * [http://aha00a.com aha00a.com Alias]
 ]]]
 
 '''`[Page With Space]` 는 `Page With Space` 로 가는 링크입니다''' (2026-09-14 부터). 자세한 규칙과 바뀐 내력은 [InterpreterWiki].
+
+이름을 코드로 보이려면 괄호 안에서 백틱으로 감쌉니다. 링크는 백틱 안의 글자가 가리키는 페이지로 갑니다(2026-12-26 부터. 전에는 없는 페이지로 갔습니다).
 
 바깥 주소는 한글 그대로 써도, 퍼센트 인코딩된 꼴(`%ED%99%94…`)로 써도 같은 링크입니다. 별칭 없이 주소만 쓰면 한글·일본어 같은 글자는 풀어서 보여 주고, 링크(`href`)와 `#!Schema` 의 JSON-LD 에는 인코딩된 꼴로 냅니다(`UriUtil.decodeNonAscii`·`encodeNonAscii`). 글자가 아닌 인코딩(`%3F` 같은 `?`, `%20` 같은 공백)과 보이지 않는 방향 표시는 풀지 않습니다 — 풀면 다른 주소가 되거나, 보이는 글자가 실제 주소와 달라집니다. 2026-12-20 전에는 쓴 그대로 냈고, 주소창에서 복사한 대부분의 주소가 `%ED%99%94…` 로 보였습니다.
 

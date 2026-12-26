@@ -11,7 +11,8 @@ import scala.collection.mutable
 import scala.collection.mutable.ArrayBuffer
 import scala.util.matching.Regex
 
-class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
+/** `said`: what each span says, for where its HTML has no place. A Secret says what stands for it. */
+class ExtractConvertInjectBackQuote(said: mutable.Map[String, String] = mutable.HashMap()) extends ExtractConvertInject {
   import ExtractConvertInjectBackQuote._
 
   // Backticks are pulled before [[[blocks]]] are, so a backtick can shield a [[[ or {{var}} written
@@ -67,33 +68,34 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
     regexSingleBackquote.replaceAllIn(s1, _ match {
       case regexSingleBackquote(body) =>
         // Its quotes escaped too, unlike other text's. The key may have ended up inside an attribute
-        // -- a link's address, a heading's id, a #!Schema value's class -- and the span's HTML is put
-        // back wherever the key is. Until 2026-12-26 a quote went out as it was written and ended the
-        // attribute there, so [a`" onmouseover="..."`] ran a script when the pointer passed over the link:
-        // anyone with an account could write one on an open wiki, past RawHtml, which sees the three
-        // constructs that are for HTML.
+        // -- a link's address, a heading's id, a #!Schema value's class -- and until 2026-12-26 the span's
+        // HTML was put back wherever the key was, with its quotes as they were written. One ended the
+        // attribute, so [a`" onmouseover="..."`] ran a script when the pointer passed over the link: anyone
+        // with an account could write one on an open wiki, past RawHtml, which sees the three constructs
+        // that are for HTML. `inject` puts no HTML into a tag now, as far as it can tell what is one.
         hold(s"<code>${body.escapeXml()}</code>", body)
       case _ => "error"
     })
   }
 
-  // What each span says, for where its HTML has no place.
-  private val textInScript = mutable.HashMap[String, String]()
-
   private def hold(html: String, text: String): String = {
     val key = getUniqueKey
     arrayBuffer += key -> RenderLimit.made(html)
-    textInScript(key) = RenderLimit.made(HtmlJson.inString(text))
+    said(key) = RenderLimit.made(text)
     key
   }
 
   override def convert(s: String)(implicit wikiContext: ContextWikiPage): String = s
 
   /**
-   * Each key replaced by its span's HTML, and in a script by what the span says, written as the
-   * string around it holds it: the JSON-LD of a #!Schema, the name of a #!Map's sheet. Until
-   * 2026-12-26 the HTML went in there too: its quotes ended the string, and one whose text held
-   * `</script>` ended the script, with whatever came after it read as markup.
+   * Each key replaced by its span's HTML where that is text of the page, and where it is not by what
+   * the span says:
+   *
+   *   - In a tag, a picture's address or its alternative text. (A link's address holds no key by now:
+   *     AhaMarkLink.)
+   *   - In a script, written as the string around it holds it: the JSON-LD of a #!Schema, the name of
+   *     a #!Map's sheet. Until the same day the HTML's quotes ended the string there, and one whose text
+   *     held `</script>` ended the script, with whatever came after it read as markup.
    */
   override def inject(s: String)(implicit wikiContext: ContextWikiPage): String =
     if (arrayBuffer.isEmpty) s
@@ -101,13 +103,18 @@ class ExtractConvertInjectBackQuote() extends ExtractConvertInject {
       val sb = new StringBuilder
       var end = 0
       for (script <- regexScript.findAllMatchIn(s)) {
-        sb.append(ExtractConvertInject.replaceKeys(s.substring(end, script.start))(extracted))
-        sb.append(ExtractConvertInject.replaceKeys(script.matched)(textInScript.get))
+        sb.append(injectInMarkup(s.substring(end, script.start)))
+        sb.append(ExtractConvertInject.replaceKeys(script.matched)(said.get(_).map(HtmlJson.inString)))
         end = script.end
       }
-      val rest = ExtractConvertInject.replaceKeys(s.substring(end))(extracted)
+      val rest = injectInMarkup(s.substring(end))
       if (end == 0) rest else sb.append(rest).toString
     }
+
+  private def injectInMarkup(s: String): String = {
+    val tags = new Tags(s)
+    ExtractConvertInject.replaceKeysAt(s)((key, at) => if (tags.hold(at)) said.get(key).map(_.escapeXml()) else extracted(key))
+  }
 }
 
 object ExtractConvertInjectBackQuote {
@@ -121,6 +128,34 @@ object ExtractConvertInjectBackQuote {
 
   // A script element, to its end or the text's: possessive, so that a long one takes no stack.
   private val regexScript = """(?i)<script\b(?:[^<]|<(?!/script))*+""".limited
+
+  /**
+   * Which places of some HTML stand in a tag, asked from its start on. It is read as a browser reads
+   * it: a tag begins with a `<` and a letter of a to z or a `/`, and ends at the next `>` that is not
+   * in the quotes of a value.
+   */
+  private final class Tags(html: String) {
+    private var at = 0
+    private var inTag = false
+    // The one that ends the value being read, or none.
+    private var quote = ' '
+    private var afterEquals = false
+
+    private def beginsTag(c: Char): Boolean = c == '/' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+
+    def hold(place: Int): Boolean = {
+      while (at < place) {
+        val c = html.charAt(at)
+        if (!inTag) inTag = c == '<' && at + 1 < html.length && beginsTag(html.charAt(at + 1))
+        else if (quote != ' ') { if (c == quote) quote = ' ' }
+        else if (c == '>') inTag = false
+        else if (afterEquals && (c == '"' || c == '\'')) quote = c
+        if (!c.isWhitespace) afterEquals = c == '='
+        at += 1
+      }
+      inTag
+    }
+  }
 
   // The interpreter a [[[block]]] body reads as, matching how Interpreters/ShebangUtil resolve it:
   // a body with no shebang is Text, a body that has only directives (#!read etc.) is Wiki, otherwise
