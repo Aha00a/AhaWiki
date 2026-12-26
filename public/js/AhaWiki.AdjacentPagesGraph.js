@@ -114,7 +114,8 @@ window.AhaWikiAdjacentPagesGraph = {
                     hop1: cssVar('--color-adjacent-dot-hop1', '#3f7bcf'),
                     hop2: cssVar('--color-adjacent-dot-hop2', '#7ea2df'),
                     distant: cssVar('--color-muted', '#9099ab'),
-                    imageBg: cssVar('--color-surface', '#fff'),
+                    // The dark theme has a ground of its own for pictures (less.less).
+                    imageBg: cssVar('--color-picture-bg', cssVar('--color-surface', '#fff')),
                     rootRing: cssVar('--color-flash-info-border', '#ffb300'),
                     labelRoot: cssVar('--color-adjacent-hud-title', '#1e2f80'),
                     label: cssVar('--color-adjacent-hud-text', '#23314a')

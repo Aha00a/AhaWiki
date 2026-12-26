@@ -75,6 +75,8 @@ const pairs = {
         ['--color-kanban-primary', '--color-kanban-card-bg', mark],
         ['--color-adjacent-dot-hop1', '--color-surface', mark],
         ['--color-on-accent', '--color-link', text],
+        // The words in place of a page's picture that did not load (2026-12-26).
+        ['--color-bg', '--color-picture-bg', text],
     ],
 };
 
@@ -93,6 +95,15 @@ for (const [theme, tokens] of [['light', light], ['dark', dark]]) {
         assert.deepEqual(failures, []);
     });
 }
+
+// A logo's letters are whatever colour its owner drew them in, and they are drawn on this ground.
+// Black and white are the two ends. A lighter ground reads better under most logos and loses the
+// white ones: at the 91.2% of a code block's, white stands at 1.29:1. A darker one loses pale blue.
+test('black letters and white ones both show on the ground the dark theme gives a picture', () => {
+    const lowest = (ink) => Math.min(...Array.from({ length: 360 }, (_, hue) => contrast(ink, colour(dark, '--color-picture-bg', hue))));
+    assert.ok(lowest([0, 0, 0]) >= 10, `black at ${lowest([0, 0, 0]).toFixed(2)}`);
+    assert.ok(lowest([255, 255, 255]) >= 1.5, `white at ${lowest([255, 255, 255]).toFixed(2)}`);
+});
 
 test('no theme token is left in HSL', () => {
     const code = file => fs.readFileSync(`app/assets/${file}`, 'utf8').split('\n').filter(line => !line.trim().startsWith('//')).join('\n');

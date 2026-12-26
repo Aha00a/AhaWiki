@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-ahawiki-light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>page picture harness</title>
+<link rel="stylesheet" href="../../../public/vendor/fonts/fonts.css">
+<script>
+// ?from= takes the stylesheets and the graph's script from another directory -- a copy from before a
+// change, to see the checks fail.
+const from = new URLSearchParams(location.search).get('from');
+const file = (path) => encodeURI(from ? from + path.split('/').pop() : '../../../' + path);
+for (const css of ['less.css', 'wiki.css', 'adjacent.css']) document.write(`<link rel="stylesheet" href="${file('app/assets/' + css)}">`);
+</script>
+<script src="../../../public/vendor/jquery/jquery.min.js"></script>
+<script src="../../../public/vendor/d3/d3.min.js"></script>
+<script src="../../../public/vendor/tablesorter/jquery.tablesorter.min.js"></script>
+<script src="../../../public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
+<script src="../../../public/js/AhaWiki.Tablesorter.js"></script>
+<script src="../../../public/js/AhaWiki.DomUtil.js"></script>
+<script src="../../../public/js/AhaWiki.Color.js"></script>
+<script src="../../../public/js/AhaWiki.PageNameUrl.js"></script>
+<script src="../../../public/js/AhaWiki.D3CanvasControls.js"></script>
+<script src="../../../public/js/AhaWiki.GraphGlow.js"></script>
+<script src="../lib/adjacent-graph.js"></script>
+<script src="../lib/graph-pages.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    .aspectRatioWrapper, .aspectRatioWrapper canvas { width: 340px; height: 340px; }
+    .aspectRatioWrapper { margin: 8px 0 24px; }
+</style>
+</head>
+<body class="AhaWiki no-mathjax">
+<h1>Page picture harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+<div role="main" class="wikiContent">
+<!-- As InterpreterSchema writes a block whose image is a logo, a poster and a picture that is gone. -->
+<div class="schema InterpreterSchema" id="box"><dl vocab="https://schema.org/" typeof="OperatingSystem"><h5 class="schemaClassTitle">OperatingSystem</h5><div class="schemaFields"><div class="schemaFieldRow"><dt class="schemaFieldKey">Image</dt><dd class="schemaFieldValue schemaFieldImage" property="image"><img id="logo" src="dark-letters.svg" alt="Logo image"></dd><dd class="schemaFieldValue schemaFieldImage" property="image"><img id="poster" src="../../../public/img/screenshots/project.png" alt="Poster image"></dd><dd class="schemaFieldValue schemaFieldImage" property="image"><img id="gone" src="data:image/png;base64,AAAA" alt="Gone image"></dd></div></div></dl></div>
+<p><a id="link" href="/w/Logo">Logo</a></p>
+<div id="graphs"></div>
+</div>
+
+<script>
+$.ajax = function (options) {
+    const known = options.url === '/api/pagePreview/Logo';
+    setTimeout(() => known ? options.success({ success: true, title: 'Logo', image: 'dark-letters.svg', color: '', description: 'A page whose picture is dark letters on nothing.', revision: 1 }) : options.error({ status: 404 }, 'error', 'Not Found'), 40);
+};
+adjacentGraph.answerLinks((name) => name === 'Logo' ? [{ src: 'Logo', dst: 'Another', srcImageUrl: 'dark-letters.svg' }] : []);
+adjacentGraph.neverHidden();
+document.write('<script src="../../../public/js/AhaWiki.PageView.js" data-page-name="Harness" data-old-revision="true"><\/script>');
+</script>
+<script>
+const { sleep } = adjacentGraph;
+const out = [];
+let checks = 0, bad = 0;
+// Shown all at once, at the end: a page that goes quiet after a PASS reads as done (scripts/harnesses.mjs).
+function say(s) { out.push(s); console.log(s); }
+function check(ok, name, detail) {
+    checks++;
+    if (!ok) bad++;
+    say((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' (' + detail + ')' : ''));
+}
+const $id = (id) => document.getElementById(id);
+const { contrast } = AhaWiki.Color;
+
+// Any colour a stylesheet can say, as the three numbers a screen gets, or null for none at all.
+const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+function rgb(colour) {
+    if (!colour) return null;
+    dot.clearRect(0, 0, 1, 1);
+    dot.fillStyle = colour;
+    dot.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = dot.getImageData(0, 0, 1, 1).data;
+    return a ? [r, g, b] : null;
+}
+const token = (name) => rgb(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1);
+const said = (colour) => colour ? 'rgb ' + colour.join(' ') : 'none';
+const size = (img) => { const at = img.getBoundingClientRect(); return Math.round(at.width) + 'x' + Math.round(at.height); };
+
+$(async () => {
+    await Promise.all([$id('logo'), $id('poster')].map((img) => img.decode()));
+    const graph = await adjacentGraph.draw(file('public/js/AhaWiki.AdjacentPagesGraph.js'), 'Logo', $id('graphs'));
+    for (let waited = 0; graph.nodes() < 2 && waited < 10000; waited += 100) await sleep(100);
+    graph.engine.stop();
+    await sleep(500);                       // the picture comes after the page it is of
+
+    // What the middle of the root page's picture shows, where the logo has nothing, and what one of its
+    // two letters shows, a third of the way out.
+    const canvas = graph.canvas;
+    function drawnAt(aside) {
+        const at = graphPages.picture(canvas).Logo, dots = canvas.width / canvas.clientWidth;
+        const [r, g, b, a] = canvas.getContext('2d').getImageData(Math.round((at.x + aside) * dots), Math.round(at.y * dots), 1, 1).data;
+        return a ? [r, g, b] : null;
+    }
+    const letterAside = () => {
+        for (let aside = -4; aside > -60; aside--) if (contrast(drawnAt(aside), [0, 0, 0]) < 1.2) return aside;
+        return null;
+    };
+    async function card() {
+        $id('link').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+        for (let waited = 0; !document.querySelector('.crawlerPreview img.preview') && waited < 3000; waited += 50) await sleep(50);
+        const img = document.querySelector('.crawlerPreview img.preview');
+        const ground = img && rgb(getComputedStyle(img).backgroundColor);
+        $id('link').dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+        await sleep(100);
+        return ground;
+    }
+    async function look(theme) {
+        document.documentElement.className = 'theme-ahawiki-' + theme;
+        $(document).trigger('ahawiki:themeChanged', [theme]);
+        await sleep(300);
+        const style = getComputedStyle($id('logo')), gone = getComputedStyle($id('gone'));
+        const box = $id('box').getBoundingClientRect();
+        return {
+            box: rgb(style.backgroundColor), card: await card(), graph: drawnAt(0), letters: letterAside(),
+            around: parseFloat(style.paddingLeft), logo: size($id('logo')), poster: size($id('poster')), posterAround: parseFloat(getComputedStyle($id('poster')).paddingLeft),
+            alt: rgb(gone.color), altOn: rgb(gone.backgroundColor) || token('--color-surface'),
+            inside: ['logo', 'poster'].every((id) => { const at = $id(id).getBoundingClientRect(); return at.left >= box.left && at.right <= box.right; }),
+        };
+    }
+
+    const light = await look('light');
+    const [surface, surfaceAlt] = [token('--color-surface'), token('--color-surface-alt')];
+    check(light.box === null && light.around === 0, 'in the light theme the box puts nothing under a picture and nothing around it', said(light.box) + ', ' + light.around + 'px around');
+    check(same(light.card, surfaceAlt) && same(light.graph, surface), 'and a link\'s card and the graph have the ground they had', `card ${said(light.card)}, graph ${said(light.graph)}`);
+
+    const dark = await look('dark');
+    const ground = token('--color-picture-bg');
+    check(same(dark.box, ground), 'in the dark theme a logo in the box is on the ground for pictures', `${said(dark.box)}, the token ${said(ground)}`);
+    check(same(dark.card, ground), 'so is the picture of a link\'s card', said(dark.card));
+    check(same(dark.graph, ground), 'and the picture of a page in the graph', said(dark.graph));
+    check(dark.letters !== null && [dark.box, dark.card, dark.graph].every((on) => on && contrast(on, [0, 0, 0]) >= 10), 'where black letters read', [dark.box, dark.card, dark.graph].map((on) => on ? contrast(on, [0, 0, 0]).toFixed(1) : 'nothing').join(', ') + ' to 1');
+    check(dark.around === 8 && dark.inside, 'a logo has some of the ground around it, and stays in its box', `${dark.around}px, ${dark.logo}, ${light.logo} in the light theme`);
+    check(dark.poster === light.poster && dark.posterAround === 0, 'a poster is as large as in the light theme, with nothing around it', `${dark.poster}, ${light.poster}`);
+    check(contrast(dark.alt, dark.altOn) >= 4.5, 'and the words in place of a picture that did not load can be read', contrast(dark.alt, dark.altOn).toFixed(1) + ' to 1');
+
+    const theme = new URLSearchParams(location.search).get('theme');
+    if (theme === 'light') await look('light');                     // to be looked at
+
+    say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);
+    $id('result').textContent = out.join('\n');
+});
+</script>
+</body>
+</html>

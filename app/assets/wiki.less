@@ -107,8 +107,7 @@
 			&.schema-country::before { content: "🌏"; }
 			&.schema-civic-structure::before { content: "🏛️"; }
 			&.schema-product::before { content: "📦"; }
-			&.schema-custom::before { content: "🧷"; }
-			&.schema-cognag::before { content: "🥃"; }
+			&.schema-cognac::before { content: "🥃"; }
 			&.schema-poem::before { content: "✒️"; }
 			&.schema-standard::before { content: "📏"; }
 			&.schema-whiskey::before { content: "🥃"; }
@@ -561,6 +560,26 @@
 			img {
 				min-width: 230px;
 				max-width: 100%;
+			}
+			// The dark theme's ground for a picture (--color-picture-bg, less.less). A poster or a
+			// photo covers its own and looks as it did. A drawing gets some of it around as well,
+			// since a logo's letters go right to its edges: an .svg, or the .svg.png Wikimedia makes
+			// of one. Not every picture, or each poster would come out framed.
+			// Under `@media screen` as every dark token is: a page prints on white.
+			.schemaFieldImage img {
+				@media screen {
+					html.theme-ahawiki-dark & {
+						background-color: var(--color-picture-bg);
+						// Its alt text, when the picture does not load.
+						color: var(--color-bg);
+						&[src$=".svg"],
+						&[src$=".svg.png"] {
+							box-sizing: border-box;
+							padding: 8px;
+							border-radius: 4px;
+						}
+					}
+				}
 			}
 			dl {
 				margin: 0;

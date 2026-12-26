@@ -6,6 +6,8 @@ import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
 import play.api.mvc.{AnyContent, Request}
 
+import java.nio.file.{Files, Paths}
+
 object InterpreterBlockUnit {
   def run(testUtil: TestUtil)(implicit request: Request[AnyContent], contextWikiPage: ContextWikiPage): Unit = {
     import testUtil.assertEquals
@@ -32,6 +34,25 @@ object InterpreterBlockUnit {
       // A block that renders is untouched by the net.
       assertEquals(Interpreters.render(InterpreterWiki, "plain") == InterpreterWiki.toHtmlString("plain"), true)
     }; testFailingBlockStaysInItsBox()
+
+    // wiki.less draws a class's icon by the name a link to the class carries, `schema-video-game`, which
+    // AhaMarkLink makes of the class's own. A rule that spells one wrong draws nothing and says nothing:
+    // `schema-cognag` was right while the wiki said Cognag, the wiki was corrected, and until 2026-12-26
+    // Cognac's links had the puzzle piece of a class without an icon. So the names in the rules are
+    // looked for among those the engine writes: every class's, and the index's, `schema:Schema`.
+    def testSchemaIconsAreForClassesThereAre(): Unit = {
+      val written = ("Schema" +: logics.CalculatedSchemaOrg.mapClass.keys.toSeq).flatMap { name =>
+        """ class="schema schema-link (schema-[a-z0-9-]+)""".r
+          .findFirstMatchIn(InterpreterWiki.inlineToHtmlString(s"[schema:$name]"))
+          .map(_.group(1))
+      }.toSet
+      val rules = """&\.(schema-[a-z0-9-]+)::before""".r
+        .findAllMatchIn(Files.readString(Paths.get("app", "assets", "wiki.less")))
+        .map(_.group(1))
+        .toSeq
+      assertEquals(rules.contains("schema-movie"), true)
+      assertEquals(rules.filterNot(written.contains), Seq())
+    }; testSchemaIconsAreForClassesThereAre()
 
     // A sparkline in a cell is drawn there, and it does not make its column numeric: the column
     // of a trend is not a number to right-align, bar or sort by.

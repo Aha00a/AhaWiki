@@ -219,10 +219,7 @@
 .AhaWiki a.schema-link.schema-product::before {
   content: "📦";
 }
-.AhaWiki a.schema-link.schema-custom::before {
-  content: "🧷";
-}
-.AhaWiki a.schema-link.schema-cognag::before {
+.AhaWiki a.schema-link.schema-cognac::before {
   content: "🥃";
 }
 .AhaWiki a.schema-link.schema-poem::before {
@@ -717,6 +714,18 @@
 .AhaWiki .wikiContent div.InterpreterSchema img {
   min-width: 230px;
   max-width: 100%;
+}
+@media screen {
+  html.theme-ahawiki-dark .AhaWiki .wikiContent div.InterpreterSchema .schemaFieldImage img {
+    background-color: var(--color-picture-bg);
+    color: var(--color-bg);
+  }
+  html.theme-ahawiki-dark .AhaWiki .wikiContent div.InterpreterSchema .schemaFieldImage img[src$=".svg"],
+  html.theme-ahawiki-dark .AhaWiki .wikiContent div.InterpreterSchema .schemaFieldImage img[src$=".svg.png"] {
+    box-sizing: border-box;
+    padding: 8px;
+    border-radius: 4px;
+  }
 }
 .AhaWiki .wikiContent div.InterpreterSchema dl {
   margin: 0;
@@ -1723,6 +1732,18 @@
 .AhaWiki .paperContent .page .pageContent div.InterpreterSchema img {
   min-width: 230px;
   max-width: 100%;
+}
+@media screen {
+  html.theme-ahawiki-dark .AhaWiki .paperContent .page .pageContent div.InterpreterSchema .schemaFieldImage img {
+    background-color: var(--color-picture-bg);
+    color: var(--color-bg);
+  }
+  html.theme-ahawiki-dark .AhaWiki .paperContent .page .pageContent div.InterpreterSchema .schemaFieldImage img[src$=".svg"],
+  html.theme-ahawiki-dark .AhaWiki .paperContent .page .pageContent div.InterpreterSchema .schemaFieldImage img[src$=".svg.png"] {
+    box-sizing: border-box;
+    padding: 8px;
+    border-radius: 4px;
+  }
 }
 .AhaWiki .paperContent .page .pageContent div.InterpreterSchema dl {
   margin: 0;

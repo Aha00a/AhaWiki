@@ -148,6 +148,12 @@ html.theme-ahawiki-light,
 		--color-surface-alt: ~"oklch(25.1% 0.016 var(--hue))";
 		--color-surface-panel: ~"linear-gradient(135deg, oklch(22.0% 0.013 var(--hue)) 0%, oklch(26.8% 0.022 var(--hue)) 100%)";
 		--color-surface-panel-frosted: ~"oklch(22.0% 0.013 var(--hue) / 0.56)";
+		// What a page's picture is drawn on, wherever one is: many a logo is dark letters on nothing,
+		// and on this theme's own ground there was nothing to see of macOS's or GitHub's until
+		// 2026-12-26. Not lighter, or white letters go the same way; the wiki page Dev Theme Support
+		// has what was measured. Declared here only: in the light theme each place has the ground it
+		// had, the fallback of its var().
+		--color-picture-bg: ~"oklch(84.5% 0.019 var(--hue))";
 		--color-border: ~"oklch(36.9% 0.020 var(--hue))";
 		--color-border-subtle: ~"oklch(30.2% 0.016 var(--hue))";
 		--color-muted: ~"oklch(79.5% 0.018 var(--hue))";

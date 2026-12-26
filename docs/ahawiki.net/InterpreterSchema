@@ -38,7 +38,7 @@ sameAs	https://github.com/Aha00a/AhaWiki	https://ahawiki.net
 
 일반 값은 위키 링크로 렌더링합니다.
 `url`, `codeRepository`, `sameAs`는 URL로 렌더링하고, scheme이 없으면 `https://`를 붙입니다.
-`image`, `logo`는 이미지로 렌더링합니다.
+`image`, `logo`는 이미지로 렌더링합니다. 어두운 테마에서는 그림 뒤에 옅은 바탕을 깝니다 — 투명한 바탕에 검은 글자인 로고가 묻히지 않게 하려는 것이고, 포스터와 사진은 그대로 보입니다([Dev Theme Support] «그림의 바탕»).
 `image`, `logo` 값에 `[[Attachment(...)]]`를 사용할 수 있습니다. 단, 그 페이지에 실제로 올린 첨부여야 합니다 — 없는 파일이면 볼 때마다 대체 이미지가 뜨고 브라우저의 S3 요청이 실패합니다. 아래 예시에 `logo` 가 없는 이유입니다(이 페이지에는 첨부가 없습니다).
 
 [[[#!WikiSyntaxPreview Schema SoftwareSourceCode
