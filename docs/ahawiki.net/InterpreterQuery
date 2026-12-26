@@ -21,7 +21,7 @@ sort	birthDate
 `sort	속성 [asc|desc]`	정렬. 기본은 이름순
 `group	속성`	그 속성의 값별로 묶어 보입니다. 날짜는 연월로 묶입니다. 없는 페이지는 맨 뒤
 `limit	N`	최대 N 쪽(기본 100, 상한 500)
-`view	table|list|map`	표(기본), 목록, 또는 지도와 그 아래의 표(«지도» 절)
+`view	table|list|map`	표(기본), 목록, 또는 지도와 표(«지도» 절)
 ]]]
 
 == 조건 (`where`)

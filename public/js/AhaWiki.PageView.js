@@ -483,9 +483,10 @@
             window.AhaWiki.Tablesorter.markServerSort(this);
         });
 
-        // A sorted table's headings stay in view: AhaWiki.StickyHeadings.js says how. The same
-        // tables the line above sets up, after it, so the filter row it adds is measured too.
-        $('.tablesorter').not('[id^="mapTable"]').each(function () {
+        // A sorted table's headings stay in view: AhaWiki.StickyHeadings.js says how. After the
+        // tables are set up, so that the filter row that adds is measured too -- a map's table by
+        // its own script, which stands in the page and so was called before this one.
+        $('.tablesorter').each(function () {
             window.AhaWiki.StickyHeadings.place(this);
         });
 

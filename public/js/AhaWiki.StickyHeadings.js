@@ -19,7 +19,7 @@
     if (typeof window.AhaWiki === 'undefined') window.AhaWiki = {};
 
     // The boxes the sticky tables sit in: #!Table's, and the one js.js puts around the tables the
-    // engine writes (#!Query, [[PageList]]).
+    // engine writes (#!Query, [[PageList]], a map's).
     var boxSelector = '.InterpreterRenderMetaWrapper.Table, .wikiTableSimpleScroll';
 
     function observe(element, then) {

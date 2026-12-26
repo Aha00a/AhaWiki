@@ -11,14 +11,11 @@
 )(implicit wikiContext: ContextWikiPage)
 @f(key: String) = @{ logics.FrameText(key, logics.ScreenLanguage.Language.current(wikiContext)) }
 @for(id <- Seq(com.aha00a.commons.utils.UuidUtil.newString)) {
-    <div class="interpreterMap">
+    @* The box is what the stylesheet asks for the block's width: whether the map and its table
+       stand side by side (interpreter.less, .interpreterMapBox). *@
+    <div class="interpreterMapBox"><div class="interpreterMap">
         <div class="mapArea">
-            <div class="aspectRatioWrapper">
-                <div class="responsiveRatio_16_9"></div>
-                <div class="aspectRatioContent">
-                    <div id="@(id)" class="map" style="width: 100%; height: 100%"></div>
-                </div>
-            </div>
+            <div id="@(id)" class="map"></div>
             @if(url && sheetName) {
                 <div class="mapButtons">
                 <button type="button" class="poi" id="store@id" title="@f("map.shops")" aria-label="@f("map.shops")">
@@ -246,7 +243,7 @@
             </table>
             }
         </div>
-    </div>
+    </div></div>
     <script type="text/javascript">
         function distance(position1, position2) {
             @* https://www.movable-type.co.uk/scripts/latlong.html *@

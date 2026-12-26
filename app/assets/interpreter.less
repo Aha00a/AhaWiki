@@ -1,10 +1,52 @@
 @import "_mixins";
 
 .AhaWiki {
+	// A map and the table whose filters it answers, kept in the window together: one over the
+	// other, or side by side in a block 2330px wide, which is a window of some 2400px. Why, and
+	// what it was before: wiki page InterpreterMap, «지도의 크기와 자리». test/manual/map-layout/
+	// measures it.
+	//
+	// The block's width counts, not the window's: the page can be held to 960px in any window
+	// (.width-960). A cell of a table, where a #!WikiSyntaxPreview puts its map, is no container:
+	// a cell is as wide as what is in it, and a container has no width to tell it -- the map came
+	// out 378px wide there instead of 695px.
+	.interpreterMapBox {
+		clear: both;
+		container-name: interpreterMap;
+		container-type: inline-size;
+	}
+	td .interpreterMapBox {
+		container-type: normal;
+	}
 	.interpreterMap {
-		clear: right;
+		@aside: 10px;
+		// AhaWiki.StickyHeadings.js measures the bar once the page is there. Until then the bar is
+		// taken to be as high as it is in a wide window, so that the map does not shrink then.
+		@bar: ~"var(--navbar-height, 55px)";
+		@container interpreterMap (min-width: 2330px) {
+			display: grid;
+			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+			column-gap: 16px;
+			align-items: start;
+		}
 		>.mapArea {
 			position: relative;
+			>.map {
+				// Said, though a block is as wide anyway: a width left to the browser is made
+				// narrower to keep the ratio when the height is held.
+				width: 100%;
+				aspect-ratio: 16 / 25;
+				max-height: 75vh;
+			}
+			@container interpreterMap (min-width: 2330px) {
+				position: sticky;
+				top: calc(@bar + @aside);
+				>.map {
+					aspect-ratio: auto;
+					max-height: none;
+					height: calc(100vh - @bar - 2 * @aside);
+				}
+			}
 			.googleMapsInfoWindow {
 				.defaultFont();
 				line-height: 1.5;

@@ -1,8 +1,37 @@
-.AhaWiki .interpreterMap {
-  clear: right;
+.AhaWiki .interpreterMapBox {
+  clear: both;
+  container-name: interpreterMap;
+  container-type: inline-size;
+}
+.AhaWiki td .interpreterMapBox {
+  container-type: normal;
+}
+@container interpreterMap (min-width: 2330px) {
+  .AhaWiki .interpreterMap {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: 16px;
+    align-items: start;
+  }
 }
 .AhaWiki .interpreterMap > .mapArea {
   position: relative;
+}
+.AhaWiki .interpreterMap > .mapArea > .map {
+  width: 100%;
+  aspect-ratio: 16 / 25;
+  max-height: 75vh;
+}
+@container interpreterMap (min-width: 2330px) {
+  .AhaWiki .interpreterMap > .mapArea {
+    position: sticky;
+    top: calc(var(--navbar-height, 55px) + 10px);
+  }
+  .AhaWiki .interpreterMap > .mapArea > .map {
+    aspect-ratio: auto;
+    max-height: none;
+    height: calc(100vh - var(--navbar-height, 55px) - 2 * 10px);
+  }
 }
 .AhaWiki .interpreterMap > .mapArea .googleMapsInfoWindow {
   font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
