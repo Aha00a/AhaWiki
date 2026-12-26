@@ -20,7 +20,7 @@ not which character is coming -- and then writes into CodeMirror what that key w
 Korean layouts: ㅌ, composed, on 세벌식 390, and `'` on 두벌식. Only the second may be closed.
 Until 2026-12-13 the editor guessed `'` from the key's place and closed it at the keydown, so on
 세벌식 390 every word starting with ㅌ came out as `ㅌ'`. The editor scripts from before that day
-(`git show 447e89c8:public/js/AhaWiki.Editor.js`) make it say `"가나 ㅌ'"` and `FAIL — 1 of 5`.
+(`git show 447e89c8:public/js/AhaWiki.Editor.js`) make it say `"가나 ㅌ'"` and fail there.
 The events are made in the page, so this is CodeMirror reading what a script put in its textarea,
 not an input method; `test/editor.ime-pairs.test.mjs` holds the same cases without a browser.
 
@@ -28,7 +28,15 @@ And it types `genre<Tab>Dr` in a `#!Schema Movie` block: the values a property a
 are offered after its tab since 2026-12-21 (`/api/schemaPropertyValues`, here `schemaValues.json`),
 so the popup offers `Drama` alone and Tab writes `genre<Tab>Drama` -- and on the empty cell,
 before `Dr`, nothing is offered, so an Enter there ends the line. The editor script from before
-(`git show 7bf721b1:public/js/Wiki/edit.page.js`) says `FAIL — 1 of 6`.
+(`git show 7bf721b1:public/js/Wiki/edit.page.js`) fails there.
+
+And it drops a file on the page and pastes a picture into it, answers the upload itself, and
+reads what went out: the CSRF token in the `Csrf-Token` header and not in the body. The server
+looks for an upload's token in the header alone since 2026-12-26 (`Filters.scala`, wiki page
+Dev Api), and until that day these two sent it in the body alone. An upload that goes back to
+that is answered 403, and no spec would say so: `FiltersSpec` knows what the server asks for,
+not what the editor sends. The editor script from before
+(`git show 861b047d:public/js/Wiki/edit.page.js`) fails both.
 
 ## Running it
 
@@ -76,7 +84,7 @@ Point those two entries of `../lib/edit-page.js`, the list of the editor's scrip
 ...
     after  "가나 ㅌ'" ch=4  MISMATCH, expected "가나 ㅌ" ch=4
 ...
-FAIL — 3 of 5
+FAIL — 3 of 8
 ```
 
 (The ㅌ check fails there too: the guess it catches came in on 2026-05-02, before `e7d28758`.)
@@ -84,7 +92,8 @@ FAIL — 3 of 5
 The table check has its own old version: `Wiki/edit.page.js` from the parent of the commit that
 added `Wiki/edit.tableOptions.js` (`git log --diff-filter=A --format=%h -- public/js/Wiki/edit.tableOptions.js`).
 Point the `edit.page.js` entry of `../lib/edit-page.js` at that copy and it offers `tsv`, `csv` and the whole first lines
-after `tsv 1 `, and ends `FAIL — 1 of 5`.
+after `tsv 1 `, and fails there -- and at what the editor learned later: the Schema value and the
+two uploads.
 
 Then `git checkout` `../lib/edit-page.js` and delete `_old`. If it prints `PASS` against those scripts,
 the harness is lying and the result means nothing.

@@ -28,6 +28,7 @@ window.AhaWikiEditConfig = {
     <form id="form">
         <textarea name="text" id="text"></textarea>
         <input type="text" name="comment"/>
+        <input type="hidden" name="csrfToken" value="the harness's token"/>
     </form>
 </div>
 <div class="right"><div class="toolbar"></div><div class="previewPane"></div></div>
@@ -152,9 +153,42 @@ const EXPECTED = { value: ' * [JIH0]', ch: 8 };
         say('    after  ' + JSON.stringify(cm.getLine(1)) + '  ' + (ok ? 'OK' : 'MISMATCH, expected "genre\\tDrama" and Drama alone offered'));
     }
 
+    // A file dropped on the page, and a picture pasted into it: each goes out with the token in its
+    // header. The server looks for one nowhere else in an upload, and until 2026-12-26 these two
+    // had it in the body alone.
+    {
+        const sent = [];
+        $.ajaxTransport('+*', (options) => /^\/api\/upload/.test(options.url) ? {
+            send(headers, complete) {
+                sent.push({ url: options.url, headers, body: options.data });
+                complete(200, 'OK', { json: { attachmentMacro: '[[Attachment(' + options.data.get('file').name + ')]]' } });
+            },
+            abort() {}
+        } : undefined);
+        const carrying = (file) => { const data = new DataTransfer(); data.items.add(file); return data; };
+        for (const [name, url, file, event] of [
+            ['a file dropped', '/api/uploadAttachment', new File(['text'], 'a.txt', { type: 'text/plain' }),
+                (data) => new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true })],
+            ['a picture pasted', '/api/uploadClipboardImage', new File(['picture'], 'b.png', { type: 'image/png' }),
+                (data) => new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })],
+        ]) {
+            cm.setValue('');
+            sent.length = 0;
+            document.body.dispatchEvent(event(carrying(file)));
+            await sleep(300);
+            const one = sent.length === 1 ? sent[0] : { headers: {}, body: new FormData() };
+            const ok = one.url === url && one.headers['Csrf-Token'] === "the harness's token" && !one.body.has('csrfToken')
+                && one.body.get('pageName') === 'HarnessPage' && cm.getValue() === '[[Attachment(' + file.name + ')]]\n';
+            if (!ok) bad++;
+            say('--- ' + name + ' | sent ' + sent.length + ' to ' + one.url + ', token in the header: ' + JSON.stringify(one.headers['Csrf-Token'])
+                + ', in the body: ' + one.body.has('csrfToken'));
+            say('    after  ' + JSON.stringify(cm.getValue()) + '  ' + (ok ? 'OK' : 'MISMATCH'));
+        }
+    }
+
     say(bad === 0
-        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, only a written quote is closed, and a Schema value is offered'
-        : 'FAIL — ' + bad + ' of 6');
+        ? 'PASS — both keys give ' + JSON.stringify(EXPECTED.value) + ' ch=' + EXPECTED.ch + ', the table options follow the word, only a written quote is closed, a Schema value is offered, and an upload shows its token'
+        : 'FAIL — ' + bad + ' of 8');
     document.title = 'done';
 })();
 </script>
