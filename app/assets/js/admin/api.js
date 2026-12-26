@@ -65,12 +65,14 @@ export function sendForm(url, method, fields) {
     });
 }
 
-/** 파일 업로드. `Content-Type` 을 직접 적지 않는다 — boundary 는 브라우저가 붙인다. */
+/**
+ * 파일 업로드. `Content-Type` 을 직접 적지 않는다 — boundary 는 브라우저가 붙인다.
+ * token 은 `send` 가 붙이는 헤더에만 있다. 서버는 업로드의 본문에서 token 을 찾지 않는다(Filters.scala).
+ */
 export function sendMultipart(url, method, fields) {
-    return send(url, method, (csrf) => {
+    return send(url, method, () => {
         const payload = new FormData();
         Object.entries(fields ?? {}).forEach(([key, value]) => payload.append(key, value));
-        payload.append(csrf.name, csrf.value);
         return {body: payload};
     });
 }

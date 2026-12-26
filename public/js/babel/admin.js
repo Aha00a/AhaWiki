@@ -64,10 +64,9 @@ function sendForm(url, method, fields) {
   });
 }
 function sendMultipart(url, method, fields) {
-  return send(url, method, (csrf) => {
+  return send(url, method, () => {
     const payload = new FormData();
     Object.entries(fields ?? {}).forEach(([key, value]) => payload.append(key, value));
-    payload.append(csrf.name, csrf.value);
     return { body: payload };
   });
 }

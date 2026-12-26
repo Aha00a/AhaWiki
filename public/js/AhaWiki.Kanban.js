@@ -801,18 +801,18 @@
         return raw.slice(first + marker.length).trim();
     };
 
-    var requestUploadClipboardImage = function (pageName, file) {
+    // The token goes in a header: the server does not look for one in an upload (Filters.scala).
+    var requestUpload = function (url, pageName, file, filename, failedMessage) {
         if (!pageName || !file) {
             return Promise.resolve(null);
         }
 
         return fetchCsrfTokenValue().then(function (tokenValue) {
             var formData = new FormData();
-            formData.append('csrfToken', tokenValue);
             formData.append('pageName', pageName);
-            formData.append('file', file, file.name || 'clipboard');
+            formData.append('file', file, filename);
 
-            return fetch('/api/uploadClipboardImage', {
+            return fetch(url, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: withCsrfHeaders(tokenValue),
@@ -822,7 +822,7 @@
                     return {};
                 }).then(function (payload) {
                     if (!response.ok) {
-                        throw new Error(payload.error || payload.message || 'Failed to upload clipboard image.');
+                        throw new Error(payload.error || payload.message || failedMessage);
                     }
                     return payload;
                 });
@@ -830,34 +830,12 @@
         });
     };
 
+    var requestUploadClipboardImage = function (pageName, file) {
+        return requestUpload('/api/uploadClipboardImage', pageName, file, file && file.name || 'clipboard', 'Failed to upload clipboard image.');
+    };
 
     var requestUploadAttachmentFile = function (pageName, file) {
-        if (!pageName || !file) {
-            return Promise.resolve(null);
-        }
-
-        return fetchCsrfTokenValue().then(function (tokenValue) {
-            var formData = new FormData();
-            formData.append('csrfToken', tokenValue);
-            formData.append('pageName', pageName);
-            formData.append('file', file, file.name || 'attachment');
-
-            return fetch('/api/uploadAttachment', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: withCsrfHeaders(tokenValue),
-                body: formData
-            }).then(function (response) {
-                return response.json().catch(function () {
-                    return {};
-                }).then(function (payload) {
-                    if (!response.ok) {
-                        throw new Error(payload.error || payload.message || 'Failed to upload attachment.');
-                    }
-                    return payload;
-                });
-            });
-        });
+        return requestUpload('/api/uploadAttachment', pageName, file, file && file.name || 'attachment', 'Failed to upload attachment.');
     };
 
 

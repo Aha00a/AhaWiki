@@ -2045,6 +2045,21 @@ function editText(key) {
                 return editText(failedKey) + ' ' + reason;
             }
 
+            // The token goes in a header: the server does not look for one in an upload (Filters.scala).
+            function upload(url, file, filename, options) {
+                const formData = new FormData();
+                formData.append('pageName', AhaWikiEditConfig.pageName);
+                formData.append('file', file, filename);
+                return $.ajax(Object.assign({
+                    url: url,
+                    method: 'POST',
+                    headers: {'Csrf-Token': $('[name=csrfToken]').val()},
+                    data: formData,
+                    processData: false,
+                    contentType: false
+                }, options));
+            }
+
             function uploadFile(file) {
                 if (refuseIfTooLarge('upload.fileFailed', file))
                     return;
@@ -2056,17 +2071,7 @@ function editText(key) {
                 });
                 renderAttachmentList();
 
-                const formData = new FormData();
-                formData.append('csrfToken', $('[name=csrfToken]').val());
-                formData.append('pageName', AhaWikiEditConfig.pageName);
-                formData.append('file', file, file.name);
-
-                return $.ajax({
-                    url: '/api/uploadAttachment',
-                    method: 'POST',
-                    data: formData,
-                    processData: false,
-                    contentType: false,
+                return upload('/api/uploadAttachment', file, file.name, {
                     xhr: function () {
                         const xhr = $.ajaxSettings.xhr();
                         if (xhr.upload) {
@@ -2158,17 +2163,7 @@ function editText(key) {
             $("html").pasteImageReader(function(results) {
                 if (refuseIfTooLarge('upload.imageFailed', results.file))
                     return;
-                const formData = new FormData();
-                formData.append('csrfToken', $('[name=csrfToken]').val());
-                formData.append('pageName', AhaWikiEditConfig.pageName);
-                formData.append('file', results.file, results.name || 'clipboard');
-                $.ajax({
-                    url: '/api/uploadClipboardImage',
-                    method: 'POST',
-                    data: formData,
-                    processData: false,
-                    contentType: false
-                }).done(function (data) {
+                upload('/api/uploadClipboardImage', results.file, results.name || 'clipboard').done(function (data) {
                     if (data && data.attachmentMacro) {
                         insertTextAtCursor(data.attachmentMacro + '\n');
                         loadAttachments();
