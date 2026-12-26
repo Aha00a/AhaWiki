@@ -144,6 +144,9 @@ for (const id of ['boardContents', 'deckContents', 'wordsContents', 'htmlContent
     {
         const link = document.getElementById('secondLink');
         link.scrollIntoView({ block: 'center' });
+        // js.js puts the block's buttons in their places when the page has scrolled. Asked before
+        // that, on a machine busy with other harnesses, the Edit button was once still on the contents.
+        await frame();
         const at = link.getClientRects()[0];
         const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
         check(hit === link, 'words: a link in the second paragraph is on top, to be pressed',
