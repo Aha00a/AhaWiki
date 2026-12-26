@@ -194,9 +194,17 @@ controllerComponents: ControllerComponents,
   }
 
   // Every name under the parent domain reaches this server through the wildcard, and a host with
-  // no site otherwise draws an empty wiki titled notFound.
+  // no site otherwise draws an empty wiki titled notFound. One of those names a reader types by
+  // habit, a wiki's own address with `www.` before it, and that leads to the wiki.
   def view(nameEncoded: String, revision: Int, action: String): Action[AnyContent] = Action { implicit request =>
-    if (SiteLogic.get(request.host).isNotFound && OAuthHandoff.isUnderParent(request.host, applicationConf.AhaWiki.siteRequest.parentDomain()))
+    def isWiki(host: String): Boolean = !SiteLogic.get(host).isNotFound
+    val withoutWww = request.host.stripPrefix("www.")
+
+    if (isWiki(request.host))
+      renderView(nameEncoded, revision, action)
+    else if (isWiki(withoutWww))
+      MovedPermanently(s"${request.scheme}://$withoutWww${request.uri}")
+    else if (OAuthHandoff.isUnderParent(request.host, applicationConf.AhaWiki.siteRequest.parentDomain()))
       NotFound("There is no wiki at this address.").withHeaderRobotNoIndexNoFollow
     else
       renderView(nameEncoded, revision, action)

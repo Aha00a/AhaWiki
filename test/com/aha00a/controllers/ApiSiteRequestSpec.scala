@@ -89,6 +89,23 @@ class ApiSiteRequestSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAn
     }
   }
 
+  "a page asked for at an address with no wiki" should {
+    def view(host: String, path: String) = route(app, FakeRequest(GET, path).withHeaders(HOST -> host)).get
+
+    "be told that there is none" in {
+      val answer = view(s"nobody.$parent", "/w/FrontPage")
+      status(answer) mustBe NOT_FOUND
+      contentAsString(answer) mustBe "There is no wiki at this address."
+      status(view(s"www.nobody.$parent", "/w/FrontPage")) mustBe NOT_FOUND
+    }
+
+    "be looked for at the wiki whose address it is with www. before it" in {
+      val answer = view(s"www.$parent", "/w/schema:Movie?action=raw")
+      status(answer) mustBe MOVED_PERMANENTLY
+      redirectLocation(answer) mustBe Some(s"http://$parent/w/schema:Movie?action=raw")
+    }
+  }
+
   "a request" should {
     "ask for a login, and make no site by itself" in {
       status(route(app, FakeRequest(GET, "/site/request").withHeaders(HOST -> parent)).get) mustBe OK
