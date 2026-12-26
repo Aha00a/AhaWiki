@@ -233,8 +233,9 @@ AHAWIKI_DEPLOY_HOST=<ssh host> bash scripts/compare-instances.sh 10000 10001 <si
 Exit status 0 when nothing changed, 1 when something did, 2 when there is nothing to compare —
 it refuses two instances running the same release. A page that differs only in the version its
 stylesheets and scripts are linked by (`?v=`) is counted apart and does not make it 1, and the
-assets whose version moved are listed once; since 2026-12-21 (the header says why). It needs `ssh` to the server and `node`
-locally.
+assets whose version moved are listed once; since 2026-12-21 (the header says why). What differs in
+anything else is looked at a second time before it counts: the comparison's own views have some
+pages calculated anew. It needs `ssh` to the server and `node` locally.
 
 With a paths file, since 2026-12-25, it compares the paths in it and no others: one to a line
 (`/w/FrontPage`), as the sweeps below take them, written as an address bar copies them. That is
@@ -247,7 +248,7 @@ instance does not answer with 200 is listed apart in the report, with or without
 the exit status is as before.
 
 `test/compare-instances.test.mjs` runs the script against two servers on this machine, with
-stand-ins for `ssh`, `sudo` and `systemctl` — the first test the script has had.
+stand-ins for `ssh`, `sudo`, `systemctl` and `sleep` — the first test the script has had.
 
 ## Opening every page in a browser
 

@@ -75,7 +75,7 @@ fi
 
 # Runs on the server: reads URL paths on stdin and compares what the two ports render for each.
 compare_on_server() {
-  local old=$1 new=$2 site=$3 path n=0 key
+  local old=$1 new=$2 site=$3 path n=0 key verdict
   # Not local: the EXIT trap runs after this function has returned, and a local would be gone by
   # then, leaving the directory behind on the server.
   work=$(mktemp -d) || return 2
@@ -107,59 +107,72 @@ compare_on_server() {
     canon < raw
   }
 
+  # An asset's address with its version taken out: `?v=` and the ten hex digits of its sha1.
+  unversioned() { sed -E 's/\?v=[0-9a-f]{10}/?v=VERSION/g' "$1"; }
+  # The asset addresses that moved between the renders in a and c, whatever else did, gathered
+  # once for the report.
+  note_assets() { diff a c | grep '^[<>]' | grep -F '?v=' >> assetlines || true; }
+
   # The old port twice and the new one once. A page the old code renders two ways already says
   # nothing about the new code, so it is set aside rather than called changed. Prints the name of
-  # the file the path belongs in, and leaves the renders in a, b and c.
+  # the file the path belongs in, and leaves the renders in a, b and c, and in au, bu and cu
+  # without their assets' versions when the versions had to be told from the rest.
   #
   # A path the old instance does not answer with 200 is noted. Two instances that refuse it alike
   # are «same», which says nothing about the page: a name mistyped in a paths file was 404 twice.
   classify() {
+    local render
     fetch "$old" "$1" > a
     [ "$(cat status)" = 200 ] || echo "$(cat status) $1" >> unanswered
     fetch "$old" "$1" > b
     fetch "$new" "$1" > c
-    if cmp -s a c || cmp -s b c; then echo same
-    elif ! cmp -s a b; then echo varies
+    if cmp -s a c || cmp -s b c; then echo same; return; fi
+    for render in a b c; do unversioned "$render" > "${render}u"; done
+    if cmp -s au cu || cmp -s bu cu; then echo assets
+    elif ! cmp -s au bu; then echo varies
     else echo differs
     fi
   }
-
-  # An asset's address with its version taken out: `?v=` and the ten hex digits of its sha1.
-  unversioned() { sed -E 's/\?v=[0-9a-f]{10}/?v=VERSION/g' "$1"; }
 
   : > same; : > varies; : > differs; : > settled; : > changed; : > assets; : > assetlines; : > unanswered
   mkdir changes
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     n=$((n + 1))
-    echo "$path" >> "$(classify "$path")"
+    verdict=$(classify "$path")
+    echo "$path" >> "$verdict"
+    [ "$verdict" != assets ] || note_assets
   done
 
-  # A page can change between the fetches. On 2026-09-26 the similar-pages term lists of three
-  # pages were recalculated in the middle of the comparison, and they rendered alike on both
-  # instances a minute later. So every difference is looked at once more before it counts.
+  # A page can change between the fetches, and the fetches are what changes it: one view in ten
+  # has the page calculated again when its last calculation is more than a day old, which writes
+  # its description and its similar pages anew. So every difference is looked at once more before
+  # it counts. Seen on 2026-09-26, on three pages. The pause is for a short list, whose second
+  # look would come before the calculation is done: of the 28,217 in the month to 2026-12-27 half
+  # took a sixth of a second, and 59 took more than five.
+  #
+  # Only what differs in more than its assets' versions comes to a second look. Until 2026-12-27
+  # the versions were taken out here and not before, so a deploy that changed a stylesheet sent
+  # every page to it. That took twice as long; and a page calculated in the middle of its second
+  # look was called changed, as MacroKbd was that day, for a deploy of one line of CSS.
+  [ ! -s differs ] || sleep 5
   while IFS= read -r path; do
-    case $(classify "$path") in
+    verdict=$(classify "$path")
+    case $verdict in
       same) echo "$path" >> settled ;;
+      assets) note_assets; echo "$path" >> assets ;;
       varies) echo "$path" >> varies ;;
       differs)
-        # The asset addresses that moved, whatever else did, gathered once for the report.
-        diff a c | grep '^[<>]' | grep -F '?v=' >> assetlines || true
-        unversioned a > au
-        unversioned c > cu
-        if cmp -s au cu; then
-          echo "$path" >> assets
-        else
-          # Grouped by what changed, so a change every page shares prints once. A page's own name
-          # is left out of the key: the page view's script tag carries it (data-page-name), so a
-          # change to that script made a group of every page -- 133 groups for one change on
-          # 2026-12-01, 2 with the name left out. What is printed for a group is still its first
-          # page's hunk, name and all, with the asset versions taken out, which are reported apart.
-          diff au cu | grep '^[<>]' > hunk || true
-          key=$(sed -E 's/data-page-name="[^"]*"/data-page-name=""/g' hunk | md5sum | cut -c1-12)
-          [ -e "changes/$key" ] || cp hunk "changes/$key"
-          echo "$key $path" >> changed
-        fi
+        note_assets
+        # Grouped by what changed, so a change every page shares prints once. A page's own name
+        # is left out of the key: the page view's script tag carries it (data-page-name), so a
+        # change to that script made a group of every page -- 133 groups for one change on
+        # 2026-12-01, 2 with the name left out. What is printed for a group is still its first
+        # page's hunk, name and all, with the asset versions taken out, which are reported apart.
+        diff au cu | grep '^[<>]' > hunk || true
+        key=$(sed -E 's/data-page-name="[^"]*"/data-page-name=""/g' hunk | md5sum | cut -c1-12)
+        [ -e "changes/$key" ] || cp hunk "changes/$key"
+        echo "$key $path" >> changed
         ;;
     esac
   done < differs
