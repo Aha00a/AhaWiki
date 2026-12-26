@@ -55,10 +55,10 @@ object InterpreterMap extends TraitInterpreter {
    * its way (public/js/AhaWiki.Map.js).
    */
   def nameOrder(places: Seq[LocationLatLngDstMaxMinCount]): Seq[Int] = {
-    val best = places.indices.sortBy { i =>
-      (-places(i).location.score, -Option(places(i).dstMaxMinCount).map(_.count).getOrElse(0L))
+    val best = places.toVector.zipWithIndex.sortBy { case (place, _) =>
+      (-place.location.score, -Option(place.dstMaxMinCount).map(_.count).getOrElse(0L))
     }
-    best.zipWithIndex.sorted.map(_._2)
+    best.map(_._2).zipWithIndex.sorted.map(_._2)
   }
 
   def parse(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): (Seq[String], Seq[Location]) = {

@@ -108,6 +108,8 @@ object InterpreterVimUnit {
         s"See ${same("http://h/a")}. Then",
         s"""<span class="Comment"># ${same("http://h/a")}</span>""",
         s"""<span class="Comment"># ${same("http://h/a")}</span>.""",
+        // The `;` that ends `&amp;` is the ampersand's, not the sentence's.
+        s"${same("http://h/a?b&amp;")} ${same("http://h/a?b&amp;")}; ${same("http://h/a")}; x",
         s"(${same("http://h/a?b=1&amp;c")}&lt;br&gt; ${same("https://h")}, ${same("http://h/한글")}; ",
         s"""url(${same("http://h/a.png")}<span class="Function">)</span>;""",
         s"""<span class="A">'${same("http://h/a")}'</span>, ${number("1")}""",

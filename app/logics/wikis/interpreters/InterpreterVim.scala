@@ -184,10 +184,11 @@ object InterpreterVim extends TraitInterpreter with Logging {
     @tailrec def beforeTags(i: Int): Int =
       if (i > from && line.charAt(i - 1) == '>') beforeTags(line.lastIndexOf('<', i - 1)) else i
     val end = goOn(textEnd(from))
-    // Nor is a mark that ends the sentence.
+    // Nor is a mark that ends the sentence, which the semicolon of an `&amp;` does not.
     val following = pastTags(end)
     val endsASentence = following == line.length || line.charAt(following).isWhitespace
-    if (end > from && endsASentence && ".,;:}".indexOf(line.charAt(end - 1)) >= 0) beforeTags(end - 1) else end
+    val isMark = end > from && ".,;:}".indexOf(line.charAt(end - 1)) >= 0 && !line.startsWith("&amp;", end - 5)
+    if (endsASentence && isMark) beforeTags(end - 1) else end
   }
 
   /**
