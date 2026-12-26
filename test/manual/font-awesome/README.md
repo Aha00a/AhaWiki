@@ -21,6 +21,15 @@ and are put in front of the full ones by `unicode-range`, so nothing that worked
 `scripts/README.md`, «Vendored page assets», says how they are made; `test/font-awesome.test.mjs`
 says, without a browser, when the source uses an icon they lack.
 
+## In Firefox
+
+Its first check fails there. Firefox 162 fetches the full fonts beside the small ones (2026-12-27): on
+a live page the solid one, 153kB, until its cache forgets it. The icons are drawn right. A space in
+the small fonts' `unicode-range`, for the font a line is measured by, did not keep the full ones
+away. It is left so: in two weeks of the log, some 50 of the 10,500 addresses that asked for what a
+page's scripts ask for (`/api/links`, `/api/pagePreview`) said they were Firefox. `npm run harnesses`
+and CI run Chrome.
+
 ## Running it
 
 `npm run harnesses font-awesome`, or serve the repository root (`python -m http.server 9998`) and
