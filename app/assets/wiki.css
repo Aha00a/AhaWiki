@@ -105,6 +105,12 @@
 .AhaWiki a.schema-link.schema-software-application::before {
   content: "💻";
 }
+.AhaWiki a.schema-link.schema-operating-system::before {
+  content: "🖥️";
+}
+.AhaWiki a.schema-link.schema-runtime-platform::before {
+  content: "⚙️";
+}
 .AhaWiki a.schema-link.schema-web-application::before {
   content: "🌐";
 }

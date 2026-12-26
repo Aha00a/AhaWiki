@@ -88,7 +88,7 @@ object PageColor {
     "#be8200" -> Seq("ComicSeries"),
     "#999500" -> Seq("Book", "BookSeries", "Periodical"),
     "#63a33e" -> Seq("Article", "TechArticle", "BlogPosting", "NewsArticle", "SocialMediaPosting", "HowTo", "Recipe"),
-    "#00ab75" -> Seq("SoftwareApplication", "WebApplication", "SoftwareSourceCode", "WebSite", "ComputerLanguage"),
+    "#00ab75" -> Seq("SoftwareApplication", "OperatingSystem", "RuntimePlatform", "WebApplication", "SoftwareSourceCode", "WebSite", "ComputerLanguage"),
     "#00aaa5" -> Seq("Game", "VideoGame"),
     "#00a3cc" -> Seq("Person"),
     "#2d95e4" -> Seq("Organization", "Corporation", "NGO", "EducationalOrganization", "CollegeOrUniversity", "GovernmentOffice", "PoliticalParty", "PerformingGroup", "MusicGroup"),
