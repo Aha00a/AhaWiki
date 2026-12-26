@@ -35,8 +35,7 @@ trait TraitInterpreter {
 
   def toText(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): String = {
     val html = toHtmlString(pageContent)
-    // Taken apart, the HTML is many times its own size.
-    RenderLimit.spend(4L * html.length)
+    RenderLimit.spendOnTree(html)
     val document = Jsoup.parse(html)
     document.select(".headingNumber").remove()
     // The contents list a page of seven or more headings gets. It is the headings again, so the

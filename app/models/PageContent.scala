@@ -1,8 +1,10 @@
 package models
 
 import com.aha00a.commons.Implicits._
+import logics.wikis.RenderLimit
 
 case class PageContent(raw: String) {
+  RenderLimit.spendOnLines(raw)
   private val split: Array[String] = raw.replaceAll("""^\n#!""", "#!").split("""(\n|\r\n)""")
 
   val directives: Seq[String] = split.iterator.takeWhile(_.startsWith("#!")).map(_.substring(2)).toSeq

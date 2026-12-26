@@ -44,12 +44,16 @@ object InterpreterMarkdown extends TraitInterpreter {
   }
 
   private def draw(body: String): String = {
+    RenderLimit.spendOnLines(body)
     RenderLimit.spend(5L * body.length + costOfMarks(body))
     // An address defined once may be used a thousand times, so what is made is counted as it is made.
     val html = new RenderLimit.Counted
     renderer.render(parser.parse(body), html)
     html.toString
   }
+
+  /** A mark is a text of its own until the library has seen what it is for: that, in RenderLimit's characters. */
+  private val CostOfMark = 40L
 
   /**
    * What the marks of `body` may cost at the worst, in RenderLimit's characters. The library goes
@@ -61,7 +65,7 @@ object InterpreterMarkdown extends TraitInterpreter {
   private def costOfMarks(body: String): Long = {
     var cost, marks, closers, length = 0L
     def endParagraph(): Unit = {
-      cost += marks * marks / 32 + closers * length / 12
+      cost += CostOfMark * marks + marks * marks / 32 + closers * length / 12
       marks = 0; closers = 0; length = 0
     }
     body.linesIterator.foreach { line =>
@@ -70,6 +74,7 @@ object InterpreterMarkdown extends TraitInterpreter {
       line.foreach {
         case '*' | '_' | '[' => marks += 1
         case ']' => marks += 1; closers += 1
+        case '!' | '&' | '<' | '`' | '\\' => cost += CostOfMark
         case _ =>
       }
     }
@@ -90,7 +95,7 @@ object InterpreterMarkdown extends TraitInterpreter {
    * for being indented: a line may be by mistake, and a short Secret on it would be shown.
    */
   def codeBlocks(body: String): Seq[(Int, Int)] = {
-    RenderLimit.spend(body.length)
+    RenderLimit.spendOnLines(body)
     val found = Seq.newBuilder[(Int, Int)]
     blockParser.parse(body).accept(new AbstractVisitor {
       override def visit(code: FencedCodeBlock): Unit = {

@@ -40,6 +40,8 @@ import services.ServicePageCalculator
 import java.lang.management.ManagementFactory
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
@@ -152,7 +154,8 @@ class RenderLimitSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
     (took, outcome.getOrElse(Left("still going: " + thread.getStackTrace.take(200).filter(_.getClassName.startsWith("logics.")).take(4).mkString(" < "))))
   }
 
-  private val Short = RenderLimit.Limits(cpu = 100.millis, clock = 20.seconds, characters = 20000000L, depth = 60)
+  private val Short = RenderLimit.Default.copy(cpu = 100.millis, clock = 20.seconds)
+  private val TooManyCharacters = s"it comes to more than ${RenderLimit.Default.characters} characters"
   private val NotDrawn = "NOT DRAWN: "
 
   private def draw(text: String, mode: RenderingMode = RenderingMode.Normal, limits: RenderLimit.Limits = RenderLimit.Default): String = {
@@ -263,7 +266,36 @@ class RenderLimitSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
         s"#!var a ${"b" * 100000}\n${"{{a}}" * 10000}",
         s"#!Paper\n#!var topLeft ${"b" * 100000}\n${"x\n----\n" * 10000}",
       ).foreach { text =>
-        withClue(text.take(60)) { draw(text) must include("it comes to more than 20000000 characters") }
+        withClue(text.take(60)) { draw(text) must include(TooManyCharacters) }
+      }
+    }
+
+    // Each of these fits in a request, and until 2026-12-26 three of the last two at once filled the heap.
+    "stop where a text is a great many short lines, which take more room than their letters" in {
+      Seq("#!Table tsv\na\tb\n", "a\n", "#!Slide\na\n", "#!Markdown\n- a\n").foreach { text =>
+        withClue(text) { draw(text + text.linesIterator.toSeq.last.concat("\n") * 400000) must include(TooManyCharacters) }
+      }
+    }
+  }
+
+  "long drawings" should {
+    "go on two at a time, and a short one wait for nobody" in {
+      val long = RenderLimit.Default.characters / 3
+      val limits = RenderLimit.Default.copy(clock = 300.millis)
+      def drawing(size: Long): String = RenderLimit.under(limits) { RenderLimit.spend(size); "drawn" }(identity)
+      val (begun, finish) = (new CountDownLatch(2), new CountDownLatch(1))
+      val two = Seq.fill(2)(new Thread(() => RenderLimit.within { RenderLimit.spend(long); begun.countDown(); finish.await() }(_ => ())))
+      two.foreach(_.start())
+      try {
+        begun.await(10, TimeUnit.SECONDS) mustBe true
+        drawing(long / 100) mustBe "drawn"
+        drawing(long) mustBe "it takes more than 300 milliseconds"
+      } finally finish.countDown()
+      two.foreach(_.join())
+      // Both gave their turns back, and so does one that is given up.
+      (1 to 3).foreach { _ =>
+        drawing(RenderLimit.Default.characters + 1) mustBe TooManyCharacters
+        drawing(long) mustBe "drawn"
       }
     }
   }
@@ -277,7 +309,7 @@ class RenderLimitSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
   "a page that is too much to draw" should {
     "say so where its text would be, and be a page like any other around it" in {
       val html = contentAsString(route(app, FakeRequest(GET, "/w/Ten1").withHeaders(HOST -> host)).get)
-      html must (include("Not drawn - it comes to more than 20000000 characters.") and include("</html>") and include("Ten1"))
+      html must (include(s"Not drawn - $TooManyCharacters.") and include("</html>") and include("Ten1"))
       preview("[[Include(Ten1)]]") must include("Not drawn")
     }
 
@@ -308,7 +340,7 @@ class RenderLimitSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
   "a query over the API" should {
     "be refused with the reason, when it asks too much of too many pages" in {
       db.withConnection { implicit connection =>
-        SQL"INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) SELECT 95, CONCAT('Book', X), 'Book', 'name', 'x' FROM SYSTEM_RANGE(1, 3000)".execute()
+        SQL"INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) SELECT 95, CONCAT('Book', X), 'Book', 'name', 'x' FROM SYSTEM_RANGE(1, 5000)".execute()
       }
       def ask(conditions: Int) = {
         val q = "Book\n" + "where\tname\t=\tx\n" * conditions
@@ -317,7 +349,7 @@ class RenderLimitSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
       status(ask(3)) mustBe OK
       val refused = ask(700)
       status(refused) mustBe BAD_REQUEST
-      contentAsString(refused) must include("The query is too much to answer - it comes to more than 20000000 characters.")
+      contentAsString(refused) must include(s"The query is too much to answer - $TooManyCharacters.")
     }
   }
 

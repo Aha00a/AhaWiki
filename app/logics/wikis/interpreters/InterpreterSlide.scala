@@ -125,6 +125,7 @@ object InterpreterSlide extends TraitInterpreter {
   private[interpreters] def layout(html: String, classes: Seq[String]): Layout = {
     // Parsed as the body's children, so a <style> or <script> a block writes stays where it is
     // rather than moving to a <head>; preserveCase, so an inline SVG's viewBox is not lower-cased.
+    RenderLimit.spendOnTree(html)
     val document = Document.createShell("")
     document.outputSettings().prettyPrint(false)
     val root = document.body()

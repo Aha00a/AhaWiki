@@ -1,6 +1,7 @@
 package logics.wikis
 
 import java.lang.management.ManagementFactory
+import java.util.concurrent.{Semaphore, TimeUnit}
 import java.util.regex.Matcher
 import scala.collection.mutable
 import scala.concurrent.duration._
@@ -29,6 +30,12 @@ import scala.util.matching.Regex
  * each macro keeps its own failures (Interpreters.render), but not this one: the rest of the text
  * would only fail one piece at a time.
  *
+ * The characters stand for the heap: one of them for three bytes at the most, of what a drawing has
+ * at a time. What is many small things rather than one long text costs more than its characters,
+ * then: a line, a cell of a table, a mark in a Markdown text. And one account's worth fits in the
+ * heap, but not ten: so only so many drawings go on at once past the size of an ordinary page
+ * (`waitForTurn`).
+ *
  * The account is the thread's rather than the context's because most of what spends it -- a pattern,
  * the pieces a text is taken apart into -- has no context, and because the time is the thread's.
  */
@@ -40,13 +47,14 @@ object RenderLimit {
    * @param cpu        what the thread itself may work.
    * @param clock      what may pass on the clock, waiting for the database or for vi included. nginx
    *                   waits 60 seconds for an answer, so nobody would see a later one.
-   * @param characters what may be made, every copy counted.
+   * @param characters what may be made, every copy counted. The largest page there is, a list of
+   *                   the six thousand roles in the films of a wiki, takes a quarter of it.
    * @param depth      how many drawings may stand inside one another. A block in a page is two: the
    *                   block, and the text in it.
    */
   case class Limits(cpu: FiniteDuration, clock: FiniteDuration, characters: Long, depth: Int)
 
-  val Default: Limits = Limits(cpu = 10.seconds, clock = 60.seconds, characters = 20000000L, depth = 60)
+  val Default: Limits = Limits(cpu = 10.seconds, clock = 60.seconds, characters = 30000000L, depth = 60)
 
   /**
    * `f` under the limit. The outermost on this thread opens the account, and when it is spent gives
@@ -60,7 +68,8 @@ object RenderLimit {
     val opened = account.get
     if (opened != null) opened.deeper(f)
     else {
-      account.set(new Account(limits))
+      val mine = new Account(limits)
+      account.set(mine)
       try f
       catch {
         case e: Exceeded => instead(e.getMessage)
@@ -68,7 +77,10 @@ object RenderLimit {
         // each turn of a group whose turns differ in length, as a letter and an emoji do.
         case _: StackOverflowError => instead(OutOfStack)
       }
-      finally account.remove()
+      finally {
+        account.remove()
+        mine.close()
+      }
     }
   }
 
@@ -93,6 +105,12 @@ object RenderLimit {
     val opened = account.get
     if (opened != null) opened.spend(n)
   }
+
+  /** `html`, which is about to be taken apart into Jsoup's tree: a few objects for each element. */
+  def spendOnTree(html: String): Unit = spend(4L * html.length)
+
+  /** `text`, which is about to be split into its lines: each is an object or two, and a few more in what is made of it. */
+  def spendOnLines(text: String): Unit = spend(100L * (1 + text.count(_ == '\n')))
 
   /** `text`, which has just been made. */
   def made(text: String): String = {
@@ -132,6 +150,10 @@ object RenderLimit {
     else try f finally opened.drawing.remove(name)
   }
 
+  // Past this a drawing is a long one, as a few pages in ten thousand are.
+  private val LongFrom = 5000000L
+  private val turns = new Semaphore(2, true)
+
   private val account = new ThreadLocal[Account]
   private val threads = ManagementFactory.getThreadMXBean
   private val CharactersBetweenLooks = 10000L
@@ -142,6 +164,7 @@ object RenderLimit {
     private var characters = 0L
     private var nextLook = CharactersBetweenLooks
     private var depth = 0
+    private var hasTurn = false
     val drawing: mutable.Set[String] = mutable.Set.empty
 
     private def cpu: FiniteDuration = (threads.getCurrentThreadCpuTime - cpuAtStart).nanos
@@ -166,11 +189,20 @@ object RenderLimit {
       characters += n
       if (characters > limits.characters)
         throw new Exceeded(s"it comes to more than ${limits.characters} characters")
+      if (characters > LongFrom && !hasTurn) waitForTurn()
       if (characters >= nextLook) {
         nextLook = characters + CharactersBetweenLooks
         look()
       }
     }
+
+    /** Two long drawings may go on at once, one for each processor; a third waits for as long as its clock allows. */
+    private def waitForTurn(): Unit = {
+      hasTurn = turns.tryAcquire((limits.clock - clock).toMillis, TimeUnit.MILLISECONDS)
+      if (!hasTurn) throw new Exceeded(s"it takes more than ${limits.clock}")
+    }
+
+    def close(): Unit = if (hasTurn) turns.release()
 
     def deeper[A](f: => A): A = {
       if (depth >= limits.depth)
