@@ -72,7 +72,8 @@ object Crawler {
   // The server is asked for that much and no more, and for the file as it is: the beginning of a
   // compressed one could not be unpacked. One that does not know `Range` sends all of it, and the
   // reading stops at maxBytes. Wikimedia's refuses many requests for whole files and hardly any for
-  // their beginnings (wiki page Dev Cache, «PictureSize»).
+  // their beginnings (wiki page Dev Cache, «PictureSize»). And it is asked for a picture: Java's own
+  // Accept begins with text/html, and imgur sends whoever says so to the page the picture is on.
   private[logics] def fetchHead(url: String, maxBytes: Int, validate: String => Either[String, Unit]): Array[Byte] = {
     val response = answer(url, validate, _
       .maxBodySize(maxBytes)
@@ -80,6 +81,7 @@ object Crawler {
       .ignoreHttpErrors(true)
       .header("Range", s"bytes=0-${maxBytes - 1}")
       .header("Accept-Encoding", "identity")
+      .header("Accept", "image/*,*/*;q=0.8")
     )
     response.statusCode() match {
       case StatusTooManyRequests => throw new TooManyRequests(url, Option(response.header("Retry-After")).flatMap(_.trim.toIntOption).map(_.seconds))

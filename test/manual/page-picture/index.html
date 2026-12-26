@@ -205,7 +205,7 @@ $(async () => {
     const asLarge = (one, other) => one.shapes.every(({ size }, i) => size === other.shapes[i].size);
     const sizesOf = (...arrivals) => arrivals.map(({ shapes }) => shapes.map(({ size }) => size).join(', ')).join('; ');
 
-    const film = { html: await drawnFor('film.html'), sizes: / width="\d+" height="\d+"/g, pictures: 2, kept: 2 };
+    const film = { html: await drawnFor('film.html'), sizes: / width="\d+" height="\d+"/g, pictures: 3, kept: 3 };
     // Ten: as wide as they are and as wide as the author said, in a line of words, in a table and in a
     // list, one of the wiki's own; then one that has been put in another's place since, and one that is gone.
     const text = {

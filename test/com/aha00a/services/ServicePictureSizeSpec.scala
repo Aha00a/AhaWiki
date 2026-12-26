@@ -31,6 +31,8 @@ import services.ServicePageCalculator
 import services.ServicePictureSize
 
 import java.io.IOException
+import java.io.UncheckedIOException
+import java.net.SocketTimeoutException
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.time.LocalDateTime
@@ -146,7 +148,7 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
   private class Watched(answers: PartialFunction[String, Array[Byte]], var clock: LocalDateTime = LocalDateTime.now()) extends ServicePictureSize(database, app.injector.instanceOf[ApplicationConf]) {
     val asked = ArrayBuffer[String]()
     val pauses = ArrayBuffer[FiniteDuration]()
-    override protected def head(url: String): Array[Byte] = { asked += url; answers.applyOrElse(url, (_: String) => throw new HttpStatusException("gone", 404, url)) }
+    override protected def head(url: String, bytes: Int): Array[Byte] = { asked += url; answers.applyOrElse(url, (_: String) => throw new HttpStatusException("gone", 404, url)).take(bytes) }
     override protected def pause(duration: FiniteDuration): Unit = pauses += duration
     override protected def now(): LocalDateTime = clock
   }
@@ -178,7 +180,7 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
 
   "The service" should {
     "ask each address once, with a pause between two, and the pages be drawn with what they said" in {
-      val service = new Watched({ case `poster` => svg(Size(220, 326)); case `still` => svg(Size(640, 360)); case `logo` => "<svg viewBox='0 0 1 1'/>".getBytes })
+      val service = new Watched({ case `poster` => svg(Size(220, 326)); case `still` => svg(Size(640, 360)); case `logo` => "<svg/>".getBytes })
       service.askForMissing()
       service.asked.toSeq mustBe Seq(logo, gone, poster, still)
       service.pauses.toSeq mustBe Seq.fill(3)(ServicePictureSize.Pause)
@@ -242,17 +244,38 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       (commons ++ others).map(known) mustBe Seq.fill(5)(Some(Size(10, 20)))
     }
 
-    "leave it alone for a while of its own when it says less, or nothing" in {
-      Seq(Some(1.second), None).zipWithIndex.foreach { case (said, n) =>
+    // Of the first 868 pictures six came to «Read timed out», five of them posters. One had begun to come.
+    "leave it alone for a while of its own when it says less, or nothing, or does not answer in time" in {
+      Seq[String => Throwable](
+        new Crawler.TooManyRequests(_, Some(1.second)),
+        new Crawler.TooManyRequests(_, None),
+        _ => new SocketTimeoutException("Read timed out"),
+        _ => new UncheckedIOException(new SocketTimeoutException("Read timed out")),
+      ).zipWithIndex.foreach { case (said, n) =>
         val some = (1 to 2).map(m => s"https://busy$n.test/$m.jpg")
         some.foreach(want(_, LocalDateTime.now()))
-        val service = new Watched({ case url => throw new Crawler.TooManyRequests(url, said) })
+        val service = new Watched({ case url => throw said(url) })
         service.askForMissing()
         service.clock = service.clock.plusSeconds(ServicePictureSize.LeftAlone.toSeconds - 1)
         service.askForMissing()
         service.asked.toSeq mustBe some.take(1)
+        toAsk mustBe some
         new Watched({ case _ => svg(Size(10, 20)) }).askForMissing()
       }
+    }
+
+    "ask once more, and for more of it, a JPEG that has not come to its size in its beginning" in {
+      val (long, short) = ("https://photoshop.test/long.jpg", "https://photoshop.test/short.jpg")
+      // The poster of the harness, its size after five segments of 64KB. The other one ends in the third.
+      val metadata = Array.fill(5)(Array[Byte](-1, -19, -1, -1) ++ Array.fill[Byte](65533)(0)).flatten
+      val file = Array[Byte](-1, -40) ++ metadata ++ Array[Byte](-1, -64, 0, 11, 8, 1, 70, 0, -36, 1, 1, 17, 0)
+      Seq(long, short).foreach(want(_, LocalDateTime.now()))
+      val service = new Watched({ case `long` => file; case `short` => file.take(150000) })
+      service.askForMissing()
+      service.asked.toSeq mustBe Seq(long, long, short)
+      service.pauses.toSeq mustBe Seq.fill(2)(ServicePictureSize.Pause)
+      Seq(long, short).map(known) mustBe Seq(Some(Size(220, 326)), None)
+      toAsk mustBe Nil
     }
 
     "take that for the answer when it goes on saying so, and not ask it for ever" in {
@@ -277,7 +300,7 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
            |
            |[[[#!Schema Movie
            |name	Harness
-           |image	${webOfHarness}poster.png	${webOfHarness}dark-letters.svg
+           |image	${webOfHarness}poster.png	${webOfHarness}dark-letters.svg	${webOfHarness}dark-letters-no-size.svg
            |director	Somebody
            |]]]
            |
@@ -291,6 +314,7 @@ class ServicePictureSizeSpec extends PlaySpec with GuiceOneAppPerSuite with Befo
       // What the harness counts on, should the file be written again without anyone reading it.
       html must include("""poster.png" width="220" height="326"""")
       html must include("""dark-letters.svg" width="""")
+      html must include("""dark-letters-no-size.svg" width="230" height="230"""")
       html must include("""data-edit-link="""")
     }
 

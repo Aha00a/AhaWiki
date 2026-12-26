@@ -27,12 +27,15 @@ What is checked:
    drawing, `dark-letters.svg` with a width and a height and `dark-letters-no-size.svg` with a
    `viewBox` only, and the letters have to begin equally far from the middle.
  * **A picture whose size the page says has its place before it comes.** `film.html` is what the server
-   draws for a page with a `Movie` block, a poster and a logo in it, and a `Rating` block under that;
-   `ServicePictureSizeSpec` keeps it so, having had this directory's `poster.png` and
-   `dark-letters.svg` asked how large they are. It is drawn in a frame 1100px wide in the light theme
+   draws for a page with a `Movie` block, a poster and two logos in it, and a `Rating` block under that;
+   `ServicePictureSizeSpec` keeps it so, having had this directory's `poster.png`, `dark-letters.svg`
+   and `dark-letters-no-size.svg` asked how large they are. It is drawn in a frame 1100px wide in the light theme
    and in one 360px wide in the dark, far enough down that the browser leaves the pictures for later,
    and every title, name, value, box, paragraph and Edit button is where it was once they have come.
- * **It is as large as one whose size nobody knew**, and in its own shape.
+ * **It is as large as one whose size nobody knew**, and in its own shape. For the logo that says its
+   shape alone that is 230px wide, the least a block draws a picture at. The server takes it for one of
+   that width (`PictureFile.WidthOfShape`), and this is what fails when the stylesheet's `min-width`
+   comes to be less.
  * **What is under one of no known size goes down when it comes, and takes its Edit button along.** The
    same page with the sizes taken out, which is what a page is until its pictures have been asked.
  * **The pictures in a text have their places too.** `text.html` is what the server draws for a page

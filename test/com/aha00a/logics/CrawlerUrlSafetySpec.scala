@@ -138,6 +138,9 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
           scala.util.Try(exchange.getResponseBody.write(picture))
           exchange.close()
         case "/moved-picture" => answer(exchange, 301, Seq("Location" -> "/picture"), "")
+        // One that sends whoever would read HTML to the page the picture is on, as imgur does.
+        case "/picture-on-a-page" =>
+          answer(exchange, 302, Seq("Location" -> (if (exchange.getRequestHeaders.getFirst("Accept").contains("text/html")) "/page" else "/picture")), "")
         case "/part-of-picture" =>
           // One that sends the part it is asked for, and refuses whoever asks for more or for less than the file is.
           val sent = exchange.getRequestHeaders
@@ -218,6 +221,10 @@ class CrawlerUrlSafetySpec extends AnyFreeSpec with BeforeAndAfterAll {
     "asks for that beginning alone, as it is in the file" in {
       assert(Crawler.fetchHead(s"$base/part-of-picture", 1000, onlyTheStandIn).toSeq === picture.take(1000).toSeq)
       assert(Crawler.fetchHead(s"$base/part-of-picture", picture.length + 1, onlyTheStandIn).toSeq === picture.toSeq)
+    }
+
+    "asks for the picture, not for the page it is on" in {
+      assert(Crawler.fetchHead(s"$base/picture-on-a-page", 1000, onlyTheStandIn).toSeq === picture.take(1000).toSeq)
     }
 
     "does not follow a redirect to a host the check refuses, and is refused by the real check" in {

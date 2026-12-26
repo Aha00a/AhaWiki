@@ -77,13 +77,35 @@ class PictureFileSpec extends AnyFreeSpec {
         """<svg width="165pt" height="244.5pt">""" -> Some(Size(220, 326)),
         """<svg width="2in" height="1in">""" -> Some(Size(192, 96)),
         """<svg width="25.4mm" height="5.08cm">""" -> Some(Size(96, 192)),
-        // Drawn as wide as its place. The width of a line is not the picture's.
-        """<svg viewBox="0 0 220 326" stroke-width="3" height="326">""" -> None,
-        """<svg width="100%" height="100%" viewBox="0 0 220 326">""" -> None,
+        // One side, and the other by its shape. The width of a line is not the picture's.
+        """<svg viewBox="0 0 220 326" stroke-width="3" height="326">""" -> Some(Size(220, 326)),
+        """<svg viewBox="0 0 22 32.6" width="220px" height="100%">""" -> Some(Size(220, 326)),
+        // Both sides are the picture's own though its shape is another: it is drawn with room beside it.
+        """<svg width="220" height="326" viewBox="0 0 10 10">""" -> Some(Size(220, 326)),
         """<svg width="20em" height="10em">""" -> None,
+        // A length that is not known here is not one that is not said.
+        """<svg width="20em" viewBox="0 0 220 326">""" -> None,
+        """<svg height="10em" viewBox="0 0 220 326">""" -> None,
+        """<svg width="100%" height="100%">""" -> None,
+        """<svg height="326">""" -> None,
         """<svg width="0" height="0">""" -> None,
         """<svg width="1.2.3" height="10">""" -> None,
       ).foreach { case (svg, size) => assert(PictureFile.sizeOf(text(svg + "<path/></svg>")) === size, svg) }
+    }
+
+    "takes an SVG that says its shape alone for one as wide as a block draws it" in {
+      Seq(
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">""" -> Some(230),
+        """<svg width="100%" height="100%" viewBox="0 0 220 326">""" -> Some(341),
+        "<svg viewBox = '-11.5,-10.23174 , 23 20.46348'>" -> Some(205),
+        "<svg\n\tviewBox='0 0 1E3 2.5e2'>" -> Some(58),
+        // No shape: a side of nothing, too few numbers, what is no number, and a viewBox of something else.
+        """<svg viewBox="0 0 0 10">""" -> None,
+        """<svg viewBox="0 0 10 0">""" -> None,
+        """<svg viewBox="0 0 10">""" -> None,
+        """<svg viewBox="0 0 1.2.3 10">""" -> None,
+        """<svg><symbol viewBox="0 0 10 10">""" -> None,
+      ).foreach { case (svg, height) => assert(PictureFile.sizeOf(text(svg + "<path/></svg>")) === height.map(Size(PictureFile.WidthOfShape, _)), svg) }
     }
 
     "says nothing of a file that is no picture" in {
@@ -111,12 +133,39 @@ class PictureFileSpec extends AnyFreeSpec {
           "<svg" + (" width" + " " * 500) * (long / 506),
           "<svg width='" + "1" * long + "'>",
           "<svg" + " width='1" * (long / 9) + ">",
+          "<svg viewBox='" + "1" * long + "'>",
+          "<svg viewBox='" + "1 " * (long / 2) + "'>",
+          "<svg viewBox='1" + " " * long + "'>",
+          "<svg" + " viewBox='1 1 1 1" * (long / 17) + ">",
           "<!" * (long / 2),
         ).foreach(svg => assert(PictureFile.sizeOf(text(svg)) === None))
         // A JPEG of nothing but empty segments.
         assert(PictureFile.sizeOf(bytes(0xff, 0xd8) ++ Array.fill(long / 4)(bytes(0xff, 0xe0, 0, 0)).flatten) === None)
       }
       assert(took < 5.seconds)
+    }
+  }
+
+  "goesOn" - {
+    // What Photoshop keeps with a picture, in segments of at most 65,533 bytes each.
+    def photograph(metadata: Int): Array[Byte] =
+      jpeg.take(2) ++ (0 until metadata).flatMap(_ => bytes(0xff, 0xed, 0xff, 0xff) ++ Array.fill(65533)(0.toByte)) ++ jpeg.drop(2)
+
+    "says of a JPEG whose metadata alone is longer than its beginning that its size comes later" in {
+      val file = photograph(5)
+      assert(PictureFile.sizeOf(file.take(PictureFile.HeadBytes)) === None)
+      assert(PictureFile.goesOn(file.take(PictureFile.HeadBytes)))
+      assert(PictureFile.sizeOf(file.take(PictureFile.LongHeadBytes)) === Some(Size(220, 326)))
+    }
+
+    "says it of nothing else" in {
+      Seq(
+        "one that has said its size" -> photograph(2).padTo(PictureFile.HeadBytes, 0.toByte),
+        "one that ends there" -> photograph(5).take(PictureFile.HeadBytes - 1),
+        "one that is broken before" -> (photograph(1).take(65539) ++ Array.fill(PictureFile.HeadBytes)(0.toByte)),
+        "an SVG with nothing to say" -> text("<svg>" + " " * PictureFile.HeadBytes),
+        "no picture" -> Array.fill(PictureFile.HeadBytes)(0.toByte),
+      ).foreach { case (what, file) => assert(!PictureFile.goesOn(file), what) }
     }
   }
 }
