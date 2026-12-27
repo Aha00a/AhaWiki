@@ -1,7 +1,7 @@
 // Every block macro is drawn in `<div class="Macro BlockMacro Name">`, and one rule of wiki.less
 // indents that box as the page's text is: `margin-left: var(--wiki-indent-body)`. A macro's own
 // rule names it more specifically, so a `margin: 12px 0` there, written for the room above and
-// below, takes the indent away as well and nothing says so: [[OnThisDay]] stood 30px to the left of
+// below, takes the indent away as well and nothing says so: [[AroundThisDay]] stood 30px to the left of
 // its section's text from the day it was written, 2026-10-24, to 2026-12-27.
 //
 // This reads the compiled wiki.css and fails for a macro's box whose own rule sets its left margin,
@@ -52,7 +52,7 @@ test('a margin on the box is found, and one inside it or above it is not', () =>
 });
 
 test('a block macro keeps the indent of the page\'s text', () => {
-    assert.ok(blockMacros.includes('OnThisDay') && blockMacros.includes('InlineDays'), `the block macros are not found in ${macrosDir}`);
+    assert.ok(blockMacros.includes('AroundThisDay') && blockMacros.includes('InlineDays'), `the block macros are not found in ${macrosDir}`);
     const found = leftMargins(fs.readFileSync(path.join(assetsDir, 'wiki.css'), 'utf8'), blockMacros);
     const listed = setsItsLeftMarginOnPurpose.map(({ macro }) => macro);
 

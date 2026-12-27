@@ -151,7 +151,7 @@ object InterpreterSchema extends TraitInterpreter {
     if (skip) seqSeqFieldNew else seqSeqFieldNew :+ seqSeqField.last
   }
 
-  // Not private: MacroOnThisDay asks the same question of the properties it finds in the database,
+  // Not private: MacroAroundThisDay asks the same question of the properties it finds in the database,
   // and the answer has to be the one this renderer gives.
   def isDateKey(key: String): Boolean = key.startsWith("date") || key.endsWith("Date")
   // One question for drawing a place and for storing it: a property drawn as a map is split into

@@ -184,9 +184,9 @@ limit	500
   * 표는 그만큼 옆으로 길어집니다(그 표는 518px 에서 670px). 이름과 평점은 스크롤 전에 보이는 자리에 그대로 있습니다.
   * 검사는 `test/manual/rating-edit/` 의 320px 폭 창과 `RatingSpec`(어느 칸에 클래스가 붙는지).
  * '''같은 답을 데이터로도 받습니다(2026-12-21).''' `GET /api/v1/query` 가 블록의 글을 받아 같은 `answer` 의 답을 JSON 으로 내주고, MCP 의 `ahawiki_query` 가 그것을 씁니다 — 에이전트가 표를 긁지 않아도 됩니다. 모양은 [Api] «질의».
- * 같은 데이터 위에 [MacroOnThisDay] 가 먼저 있었습니다. 그것은 «이 날짜에 걸린 페이지» 한 가지를 고정해 둔 질의입니다.
+ * 같은 데이터 위에 [MacroAroundThisDay] 가 먼저 있었습니다. 그것은 «이 날짜에 걸린 페이지» 한 가지를 고정해 둔 질의입니다.
 
 == 관련
  * [InterpreterSchema]
- * [MacroOnThisDay]
+ * [MacroAroundThisDay]
  * [Dev Mcp]

@@ -57,7 +57,7 @@ object ExtractConvertInjectMacro extends Logging {
 
     MacroDayHeader,
     MacroLinkDate,
-    MacroOnThisDay,
+    MacroAroundThisDay,
     MacroWeekdayName,
     MacroMonthName,
     MacroNavigationYearMonth,

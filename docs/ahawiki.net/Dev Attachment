@@ -30,7 +30,7 @@ Attachment/1/MyPage/clipboard/clipboard.2024-01-01T12-00-00.png
  * `pageName`과 파일명의 특수문자는 `[^\p{IsHangul}\p{IsHan}\p{IsHiragana}\p{IsKatakana}a-zA-Z0-9._-]` 패턴으로 `_` 치환
  * 클립보드 이미지는 `{pageName}/clipboard/` 하위에 저장
 
-프리픽스 조각(`Root`, `sitePrefix`, `pagePrefix`, `sanitizePathSegment`)과 업로드가 쓰는 전체 키(`objectKey`)가 `logics.AttachmentLogic` 에 있다. 전체 키는 2026-10-04 까지 `WikiAttachment` 의 private 메서드라 테스트할 수 없었다 — 지금은 `AttachmentLogicSpec` 이 위 예시 그대로의 키와, 그 키가 목록 조회의 프리픽스 아래에 든다는 것을 확인한다. 다 모이지는 않았다 — `PageImageUrl.forReader`(미리보기와 `links`, [MacroOnThisDay] 가 같이 쓴다. 2026-12-27 까지는 `Api` 안에 있었다. 2026-10-04 까지는 미리보기 쪽 `previewImageUrl` 과 두 벌이었다), `PageLogic.extractAttachmentImage`, `MacroAttachment.normalizeObjectKey`·`toAttachmentUri` 는 아직 `Attachment/{siteSeq}/` 를 문자열로 직접 붙이거나 떼어 낸다.
+프리픽스 조각(`Root`, `sitePrefix`, `pagePrefix`, `sanitizePathSegment`)과 업로드가 쓰는 전체 키(`objectKey`)가 `logics.AttachmentLogic` 에 있다. 전체 키는 2026-10-04 까지 `WikiAttachment` 의 private 메서드라 테스트할 수 없었다 — 지금은 `AttachmentLogicSpec` 이 위 예시 그대로의 키와, 그 키가 목록 조회의 프리픽스 아래에 든다는 것을 확인한다. 다 모이지는 않았다 — `PageImageUrl.forReader`(미리보기와 `links`, [MacroAroundThisDay] 가 같이 쓴다. 2026-12-27 까지는 `Api` 안에 있었다. 2026-10-04 까지는 미리보기 쪽 `previewImageUrl` 과 두 벌이었다), `PageLogic.extractAttachmentImage`, `MacroAttachment.normalizeObjectKey`·`toAttachmentUri` 는 아직 `Attachment/{siteSeq}/` 를 문자열로 직접 붙이거나 떼어 낸다.
 
 키를 쓰는 쪽과 읽는 쪽이 프리픽스를 각자 조립하면, 어긋나도 컴파일은 통과하고 **첨부가 사라진 뒤에야** 드러난다. 실제로 치환 함수가 `Api`·`ApiV1`·`Wiki`·`MacroAttachment` 에 네 벌 있었다.
 

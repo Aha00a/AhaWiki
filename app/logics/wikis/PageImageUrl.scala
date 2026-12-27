@@ -16,7 +16,7 @@ object PageImageUrl {
     else s"$scheme://$host/$value"
 
   /** As an address the reader's browser can load, `""` when there is none: what a page preview and the
-    * adjacent-pages graph hand out (Api) and `[[OnThisDay]]` draws. The graph had a copy of its own
+    * adjacent-pages graph hand out (Api) and `[[AroundThisDay]]` draws. The graph had a copy of its own
     * that knew only full URLs and `attachment:`, and glued anything else after `https://<host>/` --
     * `/public/x.png` became `https://<host>//public/x.png`. nginx merged the two slashes until
     * 2026-10-04, when proxy_pass stopped rewriting paths (wiki page Dev Deploying), and from then on

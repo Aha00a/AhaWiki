@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>[[OnThisDay]] harness</title>
+<title>[[AroundThisDay]] harness</title>
 <script src="../lib/last-line.js"></script>
 <script src="../lib/framed-page.js"></script>
 <style>
@@ -12,7 +12,7 @@
 </style>
 </head>
 <body>
-<h1>[[OnThisDay]] harness</h1>
+<h1>[[AroundThisDay]] harness</h1>
 <p>Read <code>README.md</code> next to this file.</p>
 <pre id="result">running…</pre>
 <script>
@@ -22,7 +22,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const text = async (file) => (await fetch(file)).text();
 const near = (a, b) => Math.abs(a - b) < 1;
 
-// The addresses OnThisDaySpec gives its pages: a poster, a logo, and one nothing answers.
+// The addresses AroundThisDaySpec gives its pages: a poster, a logo, and one nothing answers.
 const local = (html) => html
     .replaceAll('https://pictures.test/poster.png', '../page-picture/poster.png')
     .replaceAll('https://pictures.test/logo.svg', '../page-picture/dark-letters.svg')
@@ -54,7 +54,7 @@ function lines(node) {
 
 /** What holds for both drawings: nothing sideways or out of its box, every link pressed, and the posters. */
 async function checkDrawn(name, width, theme, body, doc, win) {
-    const macro = doc.querySelector('.Macro.OnThisDay'), style = (e) => win.getComputedStyle(e);
+    const macro = doc.querySelector('.Macro.AroundThisDay'), style = (e) => win.getComputedStyle(e);
     const root = doc.documentElement;
     check(root.scrollWidth <= root.clientWidth, `${name}: nothing to be scrolled sideways`, `${root.scrollWidth} of ${root.clientWidth}`);
     const right = macro.getBoundingClientRect().right;
@@ -100,7 +100,7 @@ async function checkDrawn(name, width, theme, body, doc, win) {
 
     // The same page before its pictures have come: nothing is anywhere else.
     const before = await framed(width, body.replace(/ src="[^"]*"/g, '').replace(/ onerror="[^"]*"/g, ''), theme);
-    const drawnAt = (d) => rects(d, '.Macro.OnThisDay, .Macro.OnThisDay *:not(img), .wikiContent p').map((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(' ')).join('\n');
+    const drawnAt = (d) => rects(d, '.Macro.AroundThisDay, .Macro.AroundThisDay *:not(img), .wikiContent p').map((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(' ')).join('\n');
     check(drawnAt(before.doc) === drawnAt(doc), `${name}: nothing moves when the pictures come`);
     before.frame.remove();
 }
@@ -111,7 +111,7 @@ async function front(width, theme, html) {
     const { frame, doc, win } = await framed(width, body, theme);
     await checkDrawn(name, width, theme, body, doc, win);
     const style = (e) => win.getComputedStyle(e);
-    const macro = doc.querySelector('.Macro.OnThisDay').getBoundingClientRect(), card = doc.querySelector('.days').getBoundingClientRect();
+    const macro = doc.querySelector('.Macro.AroundThisDay').getBoundingClientRect(), card = doc.querySelector('.days').getBoundingClientRect();
     const words = [...doc.querySelectorAll('.wikiContent p')].find((p) => p.textContent.startsWith('이 절의 글'));
     check(near(macro.left, words.getBoundingClientRect().left) && near(card.left, macro.left), `${name}: it begins where the section's text does`, `${macro.left} and ${words.getBoundingClientRect().left}`);
 

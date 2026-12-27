@@ -2,6 +2,7 @@ package logics.wikis.macros
 
 import com.aha00a.commons.Implicits._
 import com.aha00a.commons.utils.DateTimeUtil
+import com.aha00a.commons.utils.RangeUtil
 import logics.ScreenLanguage.Language
 import logics.ScreenLanguage.Text
 import logics.wikis.PageImageUrl
@@ -20,8 +21,8 @@ import java.util.Locale
 import scala.util.Try
 
 /**
- * What the wiki has on one month and day, whatever the year: the pages whose date properties fall on
- * it, and the day pages (`2024-12-27`) of its years.
+ * What the wiki has on a month and day and on those around it, whatever the year: the pages whose date
+ * properties fall on them, and the day pages (`2024-12-27`) of their years.
  *
  * The first are read from what the `#!Schema` blocks already put in the database — `birthDate
  * 1815-12-10` on a page makes that page an entry for December 10th — so nothing has to be written
@@ -33,11 +34,10 @@ import scala.util.Try
  * with a diary, where every day of the year has six of them, said nothing of it.
  *
  * Both are posters, since the same day: a page's picture, or what a day page says, and its name under
- * it. On a day's own page, `--12-27`, and about today anywhere else, they are a card of three days, one
- * under another (toCard). On a day page they are that day's alone, and it has them under its See Also
- * without asking (monthDayOfOtherYears).
+ * it. A day and those around it are a card, one under another (toCard); a day alone is its posters and no
+ * more, and a day page has its own so, under its See Also, without asking (monthDayOfOtherYears).
  */
-object MacroOnThisDay extends TraitMacro {
+object MacroAroundThisDay extends TraitMacro {
   override def isBlock: Boolean = true
 
   /**
@@ -78,8 +78,8 @@ object MacroOnThisDay extends TraitMacro {
   /**
    * The month and day of the day page being drawn, `12-27`, when other years have something on it
    * that its reader may see: whether its See Also has a section of them (Wiki.getAhaMarkAdditionalInfo),
-   * which this macro then draws. Day pages are looked for first, among names the request already has;
-   * the database is asked only for a day that no other year has a page of.
+   * which this macro then draws, that day alone. Day pages are looked for first, among names the request
+   * already has; the database is asked only for a day that no other year has a page of.
    */
   def monthDayOfOtherYears(implicit wikiContext: ContextWikiPage, connection: Connection): Option[String] =
     wikiContext.name match {
@@ -89,54 +89,86 @@ object MacroOnThisDay extends TraitMacro {
       case _ => None
     }
 
+  /** How many days before and after come with a day when the call does not say, and the most it may ask for. */
+  private val AroundByDefault = 1
+  private val AroundAtMost = 7
+
   /**
-   * The days this call is about.
+   * The days this call is about, in the order they are drawn in: a day, and as many before and after it as
+   * the call says, `--10-23, 3`, either half of which may be left out.
    *
-   * With no argument it is the page's own day when the page is named for one — `2026-10-24` or
+   * Without a date it is the page's own day when the page is named for one — `2026-10-24` or
    * `--10-24` — and today otherwise, so the same line placed on a day page, on a `--MM-DD` page
-   * and on the front page each says what is natural there. Today comes with the day before and the
-   * day after since 2026-12-21, and a `--MM-DD` page's day since 2026-12-27, at the owner's word. A full
-   * date is accepted and its year ignored, which lets a day page pass its own name along.
+   * and on the front page each says what is natural there. Of a full date the year says only by which
+   * calendar the days around it are, so a day page can pass its own name along.
+   *
+   * Without a number it is one day each side, wherever it stands: today's came on 2026-12-21, those of a
+   * `--MM-DD` page on 2026-12-27, and later that day every other's and the number, all at the owner's word.
    */
   def days(argument: String)(implicit wikiContext: ContextWikiPage): Option[Seq[Day]] =
-    argument match {
-      case "" | null => wikiContext.name match {
-        case DateTimeUtil.regexIsoLocalDate(_, m, d) => Some(Seq(alone(m, d)))
-        case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some(aroundMonthDay(m, d))
-        case _ => Some(around(wikiContext.localDateNow, Text("어제", "yesterday"), Some(Text("오늘", "today")), Text("내일", "tomorrow"), _.getYear))
+    parseArgument(argument).map { case (named, around) =>
+      named.orElse(parse(wikiContext.name)) match {
+        // Each is counted from its own year, which is not today's for the days after December 31st.
+        case None => spread(wikiContext.localDateNow, around, fromToday, day => Some(day.getYear))
+        case Some((y, m, d)) =>
+          // On a day page the year is said, not how long ago: a reader could not tell whether it was
+          // counted from the page's year or from this one.
+          val countedFrom = Option.when(!DateTimeUtil.regexIsoLocalDate.matches(wikiContext.name))(wikiContext.localDateNow.getYear)
+          // A day no month has, `--02-30`, is beside no other.
+          Try(LocalDate.of(y.toInt, m.toInt, d.toInt)).toOption
+            .map(spread(_, around, fromADay, _ => countedFrom))
+            .getOrElse(Seq(Day(m, d, isMain = true, countedFrom = countedFrom)))
       }
-      case _ => parse(argument).map { case (m, d) => Seq(alone(m, d)) }
     }
 
-  /**
-   * A day by itself. On a day page the year is said, not how long ago: a reader could not tell whether it
-   * was counted from the page's year or from this one.
-   */
-  private def alone(month: String, day: String)(implicit wikiContext: ContextWikiPage): Day =
-    Day(month, day, countedFrom = Option.when(!DateTimeUtil.regexIsoLocalDate.matches(wikiContext.name))(wikiContext.localDateNow.getYear))
-
-  /**
-   * A month and day of no year with the days beside it, by the calendar of a leap year, or February 29th
-   * would be beside no day. A day no month has, `--02-30`, is by itself.
-   */
-  private def aroundMonthDay(month: String, day: String)(implicit wikiContext: ContextWikiPage): Seq[Day] =
-    Try(LocalDate.of(2000, month.toInt, day.toInt)).toOption
-      .map(around(_, Text("전날", "the day before"), None, Text("다음 날", "the day after"), _ => wikiContext.localDateNow.getYear))
-      .getOrElse(Seq(alone(month, day)))
-
-  /**
-   * A day with the one before it and the one after it, in the order they are drawn in. About today each is
-   * counted from its own year, which is not today's for the day after December 31st.
-   */
-  private def around(date: LocalDate, before: Text, itself: Option[Text], after: Text, countedFrom: LocalDate => Int): Seq[Day] =
-    Seq(-1L -> Some(before), 0L -> itself, 1L -> Some(after)).map { case (days, word) =>
+  private def spread(date: LocalDate, around: Int, wordFor: Int => Option[Text], countedFrom: LocalDate => Option[Int]): Seq[Day] =
+    RangeUtil.around(0, around).map { days =>
       val day = date.plusDays(days)
-      Day(f"${day.getMonthValue}%02d", f"${day.getDayOfMonth}%02d", word, isMain = days == 0, Some(countedFrom(day)))
+      Day(f"${day.getMonthValue}%02d", f"${day.getDayOfMonth}%02d", wordFor(days), isMain = days == 0, countedFrom(day))
     }
 
-  private def parse(s: String): Option[(String, String)] = s match {
-    case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some(m -> d)
-    case DateTimeUtil.regexIsoLocalDate(_, m, d) => Some(m -> d)
+  /** What the day so many days after today is called, or before it when that is below 0. */
+  private def fromToday(days: Int): Option[Text] = Some(days match {
+    case -2 => Text("그저께", "the day before yesterday")
+    case -1 => Text("어제", "yesterday")
+    case 0 => Text("오늘", "today")
+    case 1 => Text("내일", "tomorrow")
+    case 2 => Text("모레", "the day after tomorrow")
+    case _ if days < 0 => Text(s"${-days}일 전", s"${-days} days ago")
+    case _ => Text(s"${days}일 뒤", s"in $days days")
+  })
+
+  /** The same from any other day, which has no word of its own. */
+  private def fromADay(days: Int): Option[Text] = days match {
+    case -1 => Some(Text("전날", "the day before"))
+    case 0 => None
+    case 1 => Some(Text("다음 날", "the day after"))
+    case _ if days < 0 => Some(Text(s"${-days}일 전", s"${-days} days before"))
+    case _ => Some(Text(s"${days}일 뒤", s"$days days after"))
+  }
+
+  /** The date and the number of days of `--10-23, 3`, of `--10-23`, of `3` or of nothing. */
+  private def parseArgument(argument: String): Option[(Option[(String, String, String)], Int)] =
+    argument.orEmpty.split(",", -1).map(_.trim) match {
+      case Array("") => Some(None -> AroundByDefault)
+      case Array(Around(days)) => Some(None -> days)
+      case Array(date) => parse(date).map(Some(_) -> AroundByDefault)
+      case Array(date, Around(days)) => parse(date).map(Some(_) -> days)
+      case _ => None
+    }
+
+  // A number larger than the most is taken for the most, as [[RecentChanges]] takes one.
+  private object Around {
+    def unapply(s: String): Option[Int] = Option.when(s.matches("\\d+"))(s.toIntOption.getOrElse(AroundAtMost).min(AroundAtMost))
+  }
+
+  /**
+   * A date's year, month and day. The year is for the calendar the days around it are by, so a date without
+   * one has a leap year's, or February 29th would be beside no day.
+   */
+  private def parse(s: String): Option[(String, String, String)] = s match {
+    case DateTimeUtil.regexIsoLocalDate(y, m, d) => Some((y, m, d))
+    case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some(("2000", m, d))
     case _ => None
   }
 

@@ -5,10 +5,10 @@ import logics.ScreenLanguage.Language
 import logics.ScreenLanguage.Text
 import logics.wikis.ExtractConvertInjectMacro
 import logics.wikis.RenderingMode
-import logics.wikis.macros.MacroOnThisDay
-import logics.wikis.macros.MacroOnThisDay.Day
-import logics.wikis.macros.MacroOnThisDay.DayPage
-import logics.wikis.macros.MacroOnThisDay.Entry
+import logics.wikis.macros.MacroAroundThisDay
+import logics.wikis.macros.MacroAroundThisDay.Day
+import logics.wikis.macros.MacroAroundThisDay.DayPage
+import logics.wikis.macros.MacroAroundThisDay.Entry
 import models.ContextWikiPage
 import models.tables.CalculatedLink
 import models.tables.CalculatedSchemaOrg
@@ -17,48 +17,88 @@ import org.scalatest.freespec.AnyFreeSpec
 import java.time.LocalDate
 
 /**
- * The parts of `OnThisDay` that do not need a database: which day a call is about, how the rows
+ * The parts of `AroundThisDay` that do not need a database: which days a call is about, how the rows
  * the database returns become a list, and how an entry and a day are drawn. Reading the rows is not
  * covered here. The links are drawn without the page-name set, as the macro draws them, so none is
  * marked missing.
  */
-class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
+class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
   private def on(name: String, today: LocalDate = LocalDate.of(2026, 10, 24)): ContextWikiPage =
     new ContextWikiPage(Seq(name), RenderingMode.Normal).at(today)
 
-  "which day" - {
+  "which days" - {
     // Which days, by month and day, and the one a card is about.
-    def monthDays(argument: String, context: ContextWikiPage) = MacroOnThisDay.days(argument)(context).map(_.map(d => (if (d.isMain) "*" else "") + d.monthDay))
-
-    "an explicit --MM-DD is that day, by itself" in {
-      assert(MacroOnThisDay.days("--10-23")(on("Anything")) === Some(Seq(Day("10", "23", countedFrom = Some(2026)))))
-    }
-
-    "an explicit full date is its month and day, the year ignored" in {
-      assert(MacroOnThisDay.days("1815-12-10")(on("Anything")) === Some(Seq(Day("12", "10", countedFrom = Some(2026)))))
-    }
-
-    "no argument on a day page is that page's day by itself, not today, and says the year" in {
-      assert(MacroOnThisDay.days("")(on("2020-01-04")) === Some(Seq(Day("01", "04"))))
-      assert(MacroOnThisDay.days("2020-01-04")(on("2020-01-04")) === Some(Seq(Day("01", "04"))))
-    }
+    def monthDays(argument: String, context: ContextWikiPage) = MacroAroundThisDay.days(argument)(context).map(_.map(d => (if (d.isMain) "*" else "") + d.monthDay))
+    def words(argument: String, context: ContextWikiPage, language: Language = Language.Korean) =
+      MacroAroundThisDay.days(argument)(context).map(_.map(_.word.map(_(language)).getOrElse("")))
+    val march4to6 = Seq(
+      Day("03", "04", Some(Text("전날", "the day before")), countedFrom = Some(2026)),
+      Day("03", "05", isMain = true, countedFrom = Some(2026)),
+      Day("03", "06", Some(Text("다음 날", "the day after")), countedFrom = Some(2026)))
 
     "no argument on a --MM-DD page is that page's day, with the day before and the day after" in {
-      assert(MacroOnThisDay.days("")(on("--03-05")) === Some(Seq(
-        Day("03", "04", Some(Text("전날", "the day before")), countedFrom = Some(2026)),
-        Day("03", "05", isMain = true, countedFrom = Some(2026)),
-        Day("03", "06", Some(Text("다음 날", "the day after")), countedFrom = Some(2026)))))
+      assert(MacroAroundThisDay.days("")(on("--03-05")) === Some(march4to6))
+    }
+
+    "a day named in the call is the same wherever it stands, and a full date's year is not asked for" in {
+      assert(MacroAroundThisDay.days("--03-05")(on("Anything")) === Some(march4to6))
+      assert(MacroAroundThisDay.days("--03-05")(on("--10-24")) === Some(march4to6))
+      assert(MacroAroundThisDay.days("1815-03-05")(on("Anything")) === Some(march4to6))
+    }
+
+    "no argument on a day page is that page's day, not today, and each says the year" in {
+      assert(MacroAroundThisDay.days("")(on("2020-03-05")) === Some(march4to6.map(_.copy(countedFrom = None))))
+      assert(MacroAroundThisDay.days("2020-03-05")(on("2020-03-05")) === MacroAroundThisDay.days("")(on("2020-03-05")))
+      assert(MacroAroundThisDay.days("--03-05")(on("2020-10-24")) === MacroAroundThisDay.days("")(on("2020-03-05")))
     }
 
     "the days beside a --MM-DD run across the ends of months and years, with February 29th among them" in {
       assert(monthDays("", on("--03-01")) === Some(Seq("02-29", "*03-01", "03-02")))
       assert(monthDays("", on("--02-29")) === Some(Seq("02-28", "*02-29", "03-01")))
       assert(monthDays("", on("--12-31")) === Some(Seq("12-30", "*12-31", "01-01")))
-      assert(monthDays("", on("--02-30")) === Some(Seq("02-30")))
+    }
+
+    "those beside a full date are by its own year's calendar" in {
+      assert(monthDays("", on("2027-03-01")) === Some(Seq("02-28", "*03-01", "03-02")))
+      assert(monthDays("", on("2028-03-01")) === Some(Seq("02-29", "*03-01", "03-02")))
+    }
+
+    "a day no month has is by itself, however many days are asked for" in {
+      assert(monthDays("", on("--02-30")) === Some(Seq("*02-30")))
+      assert(monthDays("2026-02-29, 3", on("Anything")) === Some(Seq("*02-29")))
+    }
+
+    "a number is as many days before it and after it, of the page's day or today, or of the day before the comma" in {
+      assert(monthDays("3", on("FrontPage")) === Some(Seq("10-21", "10-22", "10-23", "*10-24", "10-25", "10-26", "10-27")))
+      assert(monthDays("2", on("--03-01")) === Some(Seq("02-28", "02-29", "*03-01", "03-02", "03-03")))
+      assert(monthDays("2", on("2026-03-01")) === Some(Seq("02-27", "02-28", "*03-01", "03-02", "03-03")))
+      assert(monthDays("--10-23, 2", on("Anything")) === Some(Seq("10-21", "10-22", "*10-23", "10-24", "10-25")))
+      assert(monthDays(" --10-23,2 ", on("Anything")) === monthDays("--10-23, 2", on("Anything")))
+      assert(MacroAroundThisDay.days("1")(on("--03-05")) === Some(march4to6))
+    }
+
+    "0 is the day by itself" in {
+      assert(MacroAroundThisDay.days("0")(on("2020-01-04")) === Some(Seq(Day("01", "04", isMain = true))))
+      assert(monthDays("0", on("FrontPage")) === Some(Seq("*10-24")))
+      assert(monthDays("--10-23, 0", on("Anything")) === Some(Seq("*10-23")))
+    }
+
+    "7 is the most, and a larger number is taken for it" in {
+      assert(monthDays("7", on("FrontPage")).map(days => (days.size, days.head, days.last)) === Some((15, "10-17", "10-31")))
+      for (many <- Seq("8", "365", "99999999999999999999"))
+        assert(monthDays(many, on("FrontPage")) === monthDays("7", on("FrontPage")))
+    }
+
+    "each day has its word: from today, and from any other day" in {
+      assert(words("4", on("FrontPage")) === Some(Seq("4일 전", "3일 전", "그저께", "어제", "오늘", "내일", "모레", "3일 뒤", "4일 뒤")))
+      assert(words("3", on("FrontPage"), Language.English) ===
+        Some(Seq("3 days ago", "the day before yesterday", "yesterday", "today", "tomorrow", "the day after tomorrow", "in 3 days")))
+      assert(words("3", on("--03-05")) === Some(Seq("3일 전", "2일 전", "전날", "", "다음 날", "2일 뒤", "3일 뒤")))
+      assert(words("2", on("--03-05"), Language.English) === Some(Seq("2 days before", "the day before", "", "the day after", "2 days after")))
     }
 
     "no argument on any other page is today, with the day before and the day after, zero-padded" in {
-      assert(MacroOnThisDay.days("")(on("FrontPage", LocalDate.of(2026, 3, 5))) === Some(Seq(
+      assert(MacroAroundThisDay.days("")(on("FrontPage", LocalDate.of(2026, 3, 5))) === Some(Seq(
         Day("03", "04", Some(Text("어제", "yesterday")), countedFrom = Some(2026)),
         Day("03", "05", Some(Text("오늘", "today")), isMain = true, countedFrom = Some(2026)),
         Day("03", "06", Some(Text("내일", "tomorrow")), countedFrom = Some(2026)))))
@@ -71,23 +111,29 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "how long ago is counted from the day, which across a new year is not in today's" in {
-      assert(MacroOnThisDay.days("")(on("FrontPage", LocalDate.of(2026, 12, 31))).map(_.flatMap(_.countedFrom)) === Some(Seq(2026, 2026, 2027)))
+      assert(MacroAroundThisDay.days("")(on("FrontPage", LocalDate.of(2026, 12, 31))).map(_.flatMap(_.countedFrom)) === Some(Seq(2026, 2026, 2027)))
+      assert(MacroAroundThisDay.days("2")(on("FrontPage", LocalDate.of(2026, 1, 1))).map(_.flatMap(_.countedFrom)) === Some(Seq(2025, 2025, 2026, 2026, 2026)))
     }
 
-    "[[OnThisDay]] without parentheses reads as an empty argument" in {
-      assert(MacroOnThisDay.days(null)(on("--03-01")) === MacroOnThisDay.days("")(on("--03-01")))
+    "[[AroundThisDay]] without parentheses reads as an empty argument" in {
+      assert(MacroAroundThisDay.days(null)(on("--03-01")) === MacroAroundThisDay.days("")(on("--03-01")))
     }
 
     "an impossible month or day is not a day" in {
-      assert(MacroOnThisDay.days("--13-01")(on("Anything")) === None)
-      assert(MacroOnThisDay.days("--10-32")(on("Anything")) === None)
-      assert(MacroOnThisDay.days("October 23")(on("Anything")) === None)
+      assert(MacroAroundThisDay.days("--13-01")(on("Anything")) === None)
+      assert(MacroAroundThisDay.days("--10-32")(on("Anything")) === None)
+      assert(MacroAroundThisDay.days("October 23")(on("Anything")) === None)
+    }
+
+    "nor is anything else that is not a day, a number of days, or the two with a comma between" in {
+      for (argument <- Seq("-1", "1.5", "+1", "three", ",", ", 3", "--10-23,", "3, --10-23", "--10-23, -1", "--10-23, 3, 4", "--10-23, --10-25", "--10-23 3"))
+        assert(MacroAroundThisDay.days(argument)(on("Anything")) === None, argument)
     }
 
     "a bad argument is an argument error rather than today" in {
-      val html = MacroOnThisDay.toHtmlString("not-a-day")(on("Anything"))
+      val html = MacroAroundThisDay.toHtmlString("not-a-day")(on("Anything"))
 
-      assert(html === """<div class="error">Argument Error - [[OnThisDay(not-a-day)]]</div>""")
+      assert(html === """<div class="error">Argument Error - [[AroundThisDay(not-a-day)]]</div>""")
     }
   }
 
@@ -95,7 +141,7 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     def row(page: String, prop: String, value: String, cls: String = "Person") = CalculatedSchemaOrg(page, cls, prop, value)
 
     "run newest first, with the year-less ones after the dated ones" in {
-      val entries = MacroOnThisDay.toEntries(Seq(
+      val entries = MacroAroundThisDay.toEntries(Seq(
         row("Me", "birthDate", "--10-23"),
         row("Ada", "birthDate", "1815-10-23"),
         row("Old", "deathDate", "1066-10-23"),
@@ -111,7 +157,7 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "have a page once a date, whatever number of classes it declares" in {
-      val entries = MacroOnThisDay.toEntries(Seq(
+      val entries = MacroAroundThisDay.toEntries(Seq(
         row("Ada", "birthDate", "1815-10-23", cls = "Thing"),
         row("Ada", "birthDate", "1815-10-23", cls = "Person"),
       ))
@@ -120,20 +166,20 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "have a page once a date, whatever number of properties hold it, in the order they come about" in {
-      val entries = MacroOnThisDay.toEntries(Seq("endDate", "datePublished", "dateOfNothing", "startDate")
+      val entries = MacroAroundThisDay.toEntries(Seq("endDate", "datePublished", "dateOfNothing", "startDate")
         .map(row("Series", _, "2020-10-23", cls = "TVSeries")))
 
       assert(entries === Seq(Entry(Some("2020-10-23"), Seq("startDate", "datePublished", "endDate", "dateOfNothing"), "Series", "TVSeries")))
     }
 
     "have a page twice that has the day in two years" in {
-      val entries = MacroOnThisDay.toEntries(Seq(row("Ada", "birthDate", "1815-10-23"), row("Ada", "deathDate", "1852-10-23")))
+      val entries = MacroAroundThisDay.toEntries(Seq(row("Ada", "birthDate", "1815-10-23"), row("Ada", "deathDate", "1852-10-23")))
 
       assert(entries.map(e => e.date -> e.props) === Seq(Some("1852-10-23") -> Seq("deathDate"), Some("1815-10-23") -> Seq("birthDate")))
     }
 
     "ignore a property that is not a date, as the Schema renderer does, and a value that is none" in {
-      assert(MacroOnThisDay.toEntries(Seq(row("Ada", "description", "1815-10-23"), row("Ada", "birthDate", "18ab-10-23"))).isEmpty)
+      assert(MacroAroundThisDay.toEntries(Seq(row("Ada", "description", "1815-10-23"), row("Ada", "birthDate", "18ab-10-23"))).isEmpty)
     }
   }
 
@@ -142,11 +188,11 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     val today = LocalDate.of(2026, 12, 20)
 
     def poster(e: Entry, picture: Option[String] = None, countedFrom: Option[Int] = Some(today.getYear), language: Language = Language.Korean) =
-      MacroOnThisDay.toPoster(e, picture, countedFrom, language)(on("FrontPage", today))
+      MacroAroundThisDay.toPoster(e, picture, countedFrom, language)(on("FrontPage", today))
     def dayPoster(page: DayPage, countedFrom: Option[Int] = Some(today.getYear)) =
-      MacroOnThisDay.toPoster(page, countedFrom, Language.Korean)(on("FrontPage", today))
+      MacroAroundThisDay.toPoster(page, countedFrom, Language.Korean)(on("FrontPage", today))
     def posters(entries: Seq[Entry], dayPages: Seq[DayPage] = Seq(), countedFrom: Option[Int] = Some(today.getYear), language: Language = Language.Korean) =
-      MacroOnThisDay.toPosters(entries, dayPages, _ => None, countedFrom, language)(on("FrontPage", today))
+      MacroAroundThisDay.toPosters(entries, dayPages, _ => None, countedFrom, language)(on("FrontPage", today))
 
     "a page's name goes to it, and what the day is to it to the pages that have the property" in {
       val html = poster(film)
@@ -174,7 +220,7 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
 
     "how long ago is in the reader's language, a year to come too, and goes to that date's page" in {
       assert(poster(film).contains("""&nbsp;· <a href="/w/2017-12-20" rel="nofollow">9년 전</a>"""))
-      val said = Seq(2017, 2025, 2026, 2028).map(year => MacroOnThisDay.saidAgo(year, 2026, _: Language))
+      val said = Seq(2017, 2025, 2026, 2028).map(year => MacroAroundThisDay.saidAgo(year, 2026, _: Language))
       assert(said.map(_(Language.Korean)) === Seq("9년 전", "1년 전", "올해", "2년 뒤"))
       assert(said.map(_(Language.English)) === Seq("9 years ago", "1 year ago", "this year", "in 2 years"))
     }
@@ -199,7 +245,7 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "a day's month and day go to that day's own list; the word beside it, in the reader's language, goes nowhere" in {
-      def day(word: Option[Text], isMain: Boolean = false, language: Language = Language.Korean) = MacroOnThisDay.toDay(Day("12", "20", word, isMain), "(posters)", language)(on("FrontPage", today))
+      def day(word: Option[Text], isMain: Boolean = false, language: Language = Language.Korean) = MacroAroundThisDay.toDay(Day("12", "20", word, isMain), "(posters)", language)(on("FrontPage", today))
 
       assert(day(Some(Text("어제", "yesterday"))) === """<div class="day"><span class="when"><b>어제</b> <a href="/w/--12-20" rel="nofollow">12-20</a></span>(posters)</div>""")
       assert(day(Some(Text("어제", "yesterday")), language = Language.English).contains("<b>yesterday</b> "))
@@ -208,8 +254,8 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
 
     "a day with nothing on it is not drawn, and no card when there is none" in {
       assert(posters(Seq()) === "")
-      assert(MacroOnThisDay.toDay(Day("12", "20", isMain = true), "", Language.Korean)(on("FrontPage", today)) === "")
-      assert(MacroOnThisDay.toCard(Seq("", "", "")) === "")
+      assert(MacroAroundThisDay.toDay(Day("12", "20", isMain = true), "", Language.Korean)(on("FrontPage", today)) === "")
+      assert(MacroAroundThisDay.toCard(Seq("", "", "")) === "")
     }
 
     "the newest is first, day page or not; on one date the day page is last, and what has no year is at the end" in {
@@ -233,7 +279,7 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
   "a day page" - {
     val pictures = Map("Film" -> "film.png", "Later" -> "later.png", "Attached" -> "a.png", "2017-12-20" -> "own.png")
     def link(dst: String, alias: String = "") = CalculatedLink("2019-12-20", dst, alias)
-    def read(description: String, links: Seq[CalculatedLink] = Seq(), date: String = "2019-12-20") = MacroOnThisDay.toDayPage(date, description, links, pictures.get)
+    def read(description: String, links: Seq[CalculatedLink] = Seq(), date: String = "2019-12-20") = MacroAroundThisDay.toDayPage(date, description, links, pictures.get)
 
     "says what it says, without its own date and weekday, in either language" in {
       assert(Seq("2019-12-20 금 비가 오다.", "2019-12-20 Fri 비가 오다.", "2019-12-20 비가 오다.", "비가 오다.").map(read(_).words).distinct === Seq("비가 오다."))
@@ -264,6 +310,6 @@ class MacroOnThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
   }
 
   "is registered, so the editor offers it and a page can call it" in {
-    assert(ExtractConvertInjectMacro.macroNames.contains("OnThisDay"))
+    assert(ExtractConvertInjectMacro.macroNames.contains("AroundThisDay"))
   }
 }

@@ -38,7 +38,7 @@ Sister Wiki 기능은 여러 AhaWiki site 사이의 같은 이름 문서와 유�
 
 == See Also
  * generated `See Also` 영역은 다음 순서로 구성된다.
-  * 날짜 문서면 «다른 해의 MM-DD» ([MacroOnThisDay])
+  * 날짜 문서면 «다른 해의 MM-DD» ([MacroAroundThisDay])
   * `Schema`
   * `Backlinks`
   * `Twin Pages`

@@ -98,7 +98,7 @@ curl "https://ahawiki.net/api/v1/pages?prefix=ToDo&limit=100" \
 == 검색
 
 [[[#!Vim sh
-curl "https://ahawiki.net/api/v1/search?q=OnThisDay&limit=20" \
+curl "https://ahawiki.net/api/v1/search?q=AroundThisDay&limit=20" \
   -H "Authorization: Bearer <api-key>"
 ]]]
 
@@ -106,11 +106,11 @@ curl "https://ahawiki.net/api/v1/search?q=OnThisDay&limit=20" \
 
 [[[#!Vim json
 {
-  "q": "OnThisDay",
+  "q": "AroundThisDay",
   "truncated": false,
   "pages": [
     {
-      "name": "MacroOnThisDay",
+      "name": "MacroAroundThisDay",
       "dateTime": "2026-10-25T14:01:23",
       "snippet": "…같은 월·일에 날짜 속성이 걸린 페이지를…"
     }

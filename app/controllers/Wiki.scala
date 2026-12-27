@@ -22,8 +22,8 @@ import logics.wikis.WikiPermissionDetail
 import logics.wikis.WikiSnippet
 import logics.wikis.SignedReadUrlLogic
 import logics.wikis.interpreters.Interpreters
+import logics.wikis.macros.MacroAroundThisDay
 import logics.wikis.macros.MacroBacklinks
-import logics.wikis.macros.MacroOnThisDay
 import logics.wikis.macros.MacroTwinPages
 import models.RequestWrapper
 import models._
@@ -468,7 +468,7 @@ controllerComponents: ControllerComponents,
     val adjacentPagesCount = Adjacent.getSeqLinkFiltered(name).length
 
     val context = MarkupContext(
-      otherYears = MacroOnThisDay.monthDayOfOtherYears,
+      otherYears = MacroAroundThisDay.monthDayOfOtherYears,
       schema = schemaMarkup.toOption.map(generateSchemaMarkup).getOrElse(""),
       backlinks = hasBacklinks,
       twinPages = hasTwinPages(name),
@@ -480,9 +480,12 @@ controllerComponents: ControllerComponents,
     if (context.otherYears.isEmpty && isEmptyMarkup(context)) "" else generateFullMarkup(context, logics.ScreenLanguage.Language.current)
   }
 
-  /** With the blank line after it, so that a page without this section is drawn as if there were no such section. */
+  /**
+   * That day alone, as the title says. With the blank line after it, so that a page without this section is
+   * drawn as if there were no such section.
+   */
   private def generateOtherYearsMarkup(t: String => String, monthDay: String): String =
-    s"=== ${t("otherYears").replace("{day}", monthDay)} === #Other-Years-Generated.generated\n[[OnThisDay]]\n\n"
+    s"=== ${t("otherYears").replace("{day}", monthDay)} === #Other-Years-Generated.generated\n[[AroundThisDay(0)]]\n\n"
 
   private def generateSchemaMarkup(schema: String): String =
     s"=== [schema:Schema Schema] === #Schema-Generated.generated\n$schema"

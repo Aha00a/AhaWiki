@@ -900,12 +900,12 @@
 			color: var(--color-flash-error-text);
 		}
 
-		// [[OnThisDay]]: what the wiki has on a day (MacroOnThisDay). Not floated like the boxes above —
+		// [[AroundThisDay]]: what the wiki has on a day (MacroAroundThisDay). Not floated like the boxes above —
 		// it is the content of a page, not a margin note.
 		// margin-top and -bottom, not `margin: 12px 0`: its 0 took the indent .Macro.BlockMacro (below)
 		// gives every block macro, and the card stood 30px to the left of its section's text until
 		// 2026-12-27. test/less.block-macro-indent.test.mjs keeps every macro's box from that.
-		div.Macro.OnThisDay {
+		div.Macro.AroundThisDay {
 			margin-top: 12px;
 			margin-bottom: 12px;
 			line-height: @lineUi;

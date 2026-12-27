@@ -207,7 +207,7 @@ object DefaultPageLogic {
         lazySome(
           sm"""= $mm-$dd
              |[--$mm|$mm]-[---$dd|$dd]
-             |[[OnThisDay]]
+             |[[AroundThisDay]]
              |[[[#!Html
              |${renderMonthDaysTable(mm)}
              |]]]

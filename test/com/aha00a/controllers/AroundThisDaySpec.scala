@@ -32,21 +32,21 @@ import java.nio.file.Paths
 import java.time.LocalDate
 import scala.jdk.CollectionConverters._
 
-/** `[[OnThisDay]]` from the rows to the page: on a front page of a day of the spec's choosing, and under
+/** `[[AroundThisDay]]` from the rows to the page: on a front page of a day of the spec's choosing, and under
   * the See Also of a day page, where nobody has to write it. Nothing of a page the reader may not read is
   * in either, not even a day page's year.
   *
-  * What it draws of the two is what `test/manual/on-this-day/` measures in a browser (HarnessFixture).
-  * How a row becomes a line, without a database, is MacroOnThisDaySpec's.
+  * What it draws of the two is what `test/manual/around-this-day/` measures in a browser (HarnessFixture).
+  * How a row becomes a line, without a database, is MacroAroundThisDaySpec's.
   *
   * A site of its own, since the memory caches are the JVM's and keyed by site. */
-class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
-  private implicit val site: Site = Site(98, "OnThisDay", "OnThisDay", "on-this-day.test")
-  private val directory = Paths.get("test", "manual", "on-this-day")
+class AroundThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
+  private implicit val site: Site = Site(98, "AroundThisDay", "AroundThisDay", "around-this-day.test")
+  private val directory = Paths.get("test", "manual", "around-this-day")
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
-      .configure(TestApplication.baseConfiguration(TestApplication.randomDbName("on_this_day")))
+      .configure(TestApplication.baseConfiguration(TestApplication.randomDbName("around_this_day")))
       .overrides(bind[SyncCacheApi].toInstance(new TestApplication.TestSyncCacheApi))
       .build()
 
@@ -86,12 +86,12 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     db.withConnection { implicit connection =>
       TestSchema.createAll()
       Seq(
-        "INSERT INTO Site (seq, name, abbr, mainDomain) VALUES (98, 'OnThisDay', 'OnThisDay', 'on-this-day.test')",
-        "INSERT INTO SiteDomain (site, domain) VALUES (98, 'on-this-day.test')",
+        "INSERT INTO Site (seq, name, abbr, mainDomain) VALUES (98, 'AroundThisDay', 'AroundThisDay', 'around-this-day.test')",
+        "INSERT INTO SiteDomain (site, domain) VALUES (98, 'around-this-day.test')",
         "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (98, '', 'All', '', 'All', 1)",
         "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (98, 'Hidden Film', 'Exact', '', 'All', 0)",
         "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (98, '2020-03-24', 'Exact', '', 'All', 0)",
-        "INSERT INTO `User` (seq, nickname) VALUES (98, 'onthisday')",
+        "INSERT INTO `User` (seq, nickname) VALUES (98, 'aroundthisday')",
       ).foreach(sql => SQL(sql).execute())
       // Calculated just now, as far as a view can tell, so that no view calculates them again and
       // replaces the rows below with what their text gives.
@@ -118,18 +118,18 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
   private def request(path: String, language: String) =
     FakeRequest(GET, path).withHeaders(HOST -> site.mainDomain, ACCEPT_LANGUAGE -> language, "X-Forwarded-Proto" -> "https")
 
-  /** The front page of a day: a section that is this macro and some words, as the engine draws it that day. */
-  private def front(today: LocalDate, language: String = "ko"): String = {
+  /** The front page of a day: a section of some words and this macro, as the engine draws it that day. */
+  private def front(today: LocalDate, language: String = "ko", call: String = "[[AroundThisDay]]"): String = {
     val context = new ContextWikiPage(Seq("FrontPage"), RenderingMode.Normal)(
       db, WikiActors(null, null), app.injector.instanceOf[ApplicationConf], app.injector.instanceOf[AhaWikiCache],
       RequestWrapper()(request("/w/FrontPage", language)), site).at(today)
-    Interpreters.toHtmlString("== 오늘 있었던 일\n[[OnThisDay]]\n\n이 절의 글입니다.\n")(context)
+    Interpreters.toHtmlString(s"== Around This Day\n이맘때\n$call\n\n이 절의 글입니다.\n")(context)
   }
 
   private def view(name: String, language: String = "ko"): Document =
     Jsoup.parse(contentAsString(route(app, request(s"/w/$name", language)).get))
 
-  private def onThisDay(html: String): Element = Jsoup.parse(html).select(".Macro.OnThisDay").first()
+  private def aroundThisDay(html: String): Element = Jsoup.parse(html).select(".Macro.AroundThisDay").first()
   // Not eachText, which leaves out an element that has none: a year nobody wrote is one.
   private def texts(of: Element, selector: String): Seq[String] = of.select(selector).asScala.map(_.text).toSeq
 
@@ -148,7 +148,7 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     }
 
     "have a picture, a name and what the day is to it for each page on today, the latest first" in {
-      val today = onThisDay(front(day)).select(".main").first()
+      val today = aroundThisDay(front(day)).select(".main").first()
       texts(today, ".when") mustBe Seq("오늘 03-24")
       texts(today, ".poster:not(.dayPage) .name") mustBe Seq("The Long Serial of Many Words: Season Two", "Same Day Film", "어느 영화", "Picture Gone", "Some System", "하루에 나온 소설", "Somebody")
       texts(today, ".poster:not(.dayPage) .what").map(_.replace('\u00a0', ' ')) mustBe
@@ -159,7 +159,7 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     }
 
     "have among them, by year, a poster for each day page of the day: what it says, without its own date" in {
-      val drawn = onThisDay(front(day))
+      val drawn = aroundThisDay(front(day))
       val posters = drawn.select(".main .poster.dayPage")
       texts(drawn, ".main .posters > .poster > .name") mustBe Seq("2027", "The Long Serial of Many Words: Season Two", "2026", "2022", "2021",
         "Same Day Film", "2019", "어느 영화", "Picture Gone", "Some System", "하루에 나온 소설", "Somebody")
@@ -172,14 +172,14 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     }
 
     "give a day page the picture of the first page it speaks of that has one and the reader may read, and its words under it" in {
-      val poster = onThisDay(front(day)).select(".main .poster.dayPage").get(3)
+      val poster = aroundThisDay(front(day)).select(".main .poster.dayPage").get(3)
       poster.select(".picture img").eachAttr("src").asScala.toSeq mustBe Seq("https://pictures.test/poster.png")
       poster.select(".picture .words").size mustBe 0
       texts(poster, ".words") mustBe Seq("집에서 쉬다. 어느 영화 보다. 저녁에는 비가 그쳐서 강가까지 걸어갔다 왔다. 오는 길에 빵을 샀다.")
     }
 
     "have the day before over it and the day after under it, with all that today has" in {
-      val days = onThisDay(front(day)).select(".days > .day")
+      val days = aroundThisDay(front(day)).select(".days > .day")
       days.eachAttr("class").asScala.toSeq mustBe Seq("day", "day main", "day")
       Seq(days.first(), days.last()).map(_.text.replace('\u00a0', ' ')) mustBe Seq(
         "어제 03-23 어제의 글. 2019 7년 전 Yesterday's Film 공개 · 8년 전 A Film Whose Name Is Longer Than a Phone Is Wide 공개 · 10년 전",
@@ -188,8 +188,26 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       days.last().select(".picture").first().className mustBe "picture schema-link schema-book"
     }
 
+    "have as many days before and after as it asks for, each of them the same" in {
+      val drawn = aroundThisDay(front(LocalDate.of(2026, 3, 26), call = "[[AroundThisDay(3)]]"))
+      texts(drawn, ".when") mustBe Seq("3일 전 03-23", "그저께 03-24", "어제 03-25")
+      texts(drawn, ".poster .name") mustBe texts(aroundThisDay(front(day)), ".poster .name")
+    }
+
+    "be about another day when it names one, with those around it" in {
+      val drawn = aroundThisDay(front(day, call = "[[AroundThisDay(--03-22, 3)]]"))
+      texts(drawn, ".when") mustBe Seq("다음 날 03-23", "2일 뒤 03-24", "3일 뒤 03-25")
+      texts(drawn, ".poster .name") mustBe texts(aroundThisDay(front(day)), ".poster .name")
+    }
+
+    "be that day's posters and nothing around them when it asks for none beside it" in {
+      val drawn = aroundThisDay(front(day, call = "[[AroundThisDay(0)]]"))
+      drawn.select(".days, .when").size mustBe 0
+      drawn.select(".posters").outerHtml mustBe aroundThisDay(front(day)).select(".main .posters").outerHtml
+    }
+
     "speak the reader's language" in {
-      val drawn = onThisDay(front(day, "en"))
+      val drawn = aroundThisDay(front(day, "en"))
       texts(drawn, ".when") mustBe Seq("yesterday 03-23", "today 03-24", "tomorrow 03-25")
       texts(drawn, ".main .poster:not(.dayPage) .what").map(_.replace('\u00a0', ' ')).take(2) mustBe Seq("began · this year", "published · 7 years ago")
       texts(drawn, ".main .dayPage .what") mustBe Seq("in 1 year", "this year", "4 years ago", "5 years ago", "7 years ago")
@@ -203,9 +221,9 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     }
 
     "be the day pages alone on a day that has nothing else, and nothing on one that has neither" in {
-      val drawn = onThisDay(front(LocalDate.of(2026, 9, 9)))
+      val drawn = aroundThisDay(front(LocalDate.of(2026, 9, 9)))
       drawn.text mustBe "오늘 09-09 걷다. 2018 8년 전"
-      onThisDay(front(LocalDate.of(2026, 1, 5))).text mustBe ""
+      aroundThisDay(front(LocalDate.of(2026, 1, 5))).text mustBe ""
     }
   }
 
@@ -215,12 +233,12 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       page.select("h3[id$=-Generated]").eachAttr("id").asScala.head mustBe "Other-Years-Generated"
       page.select("#Other-Years-Generated").text must endWith("다른 해의 03-24")
       page.outputSettings().prettyPrint(false)
-      kept("day.html", page.select(".Macro.OnThisDay").first().outerHtml)
+      kept("day.html", page.select(".Macro.AroundThisDay").first().outerHtml)
     }
 
     "leave out its own year: the page itself, and what the Schema list beside it has" in {
       val page = view("2019-03-24")
-      val drawn = page.select(".Macro.OnThisDay").first()
+      val drawn = page.select(".Macro.AroundThisDay").first()
       drawn.select(".days, .when").size mustBe 0
       texts(drawn, ".poster .name") mustBe
         Seq("2027", "The Long Serial of Many Words: Season Two", "2026", "2022", "2021", "어느 영화", "Picture Gone", "Some System", "하루에 나온 소설", "Somebody")
@@ -239,12 +257,12 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
 
     "have it when only other pages have the day, and no graph of pages it is not joined to" in {
       val page = view("2019-03-23")
-      texts(page, ".Macro.OnThisDay .what a:last-child") mustBe Seq("2018", "2016")
+      texts(page, ".Macro.AroundThisDay .what a:last-child") mustBe Seq("2018", "2016")
       page.select("#Adjacent-Pages-Generated").size mustBe 0
     }
 
     "have it before anyone has written the page" in {
-      texts(view("2023-03-24"), ".Macro.OnThisDay .dayPage .name") mustBe Seq("2027", "2026", "2022", "2021", "2019")
+      texts(view("2023-03-24"), ".Macro.AroundThisDay .dayPage .name") mustBe Seq("2027", "2026", "2022", "2021", "2019")
     }
 
     "have none when no other year has anything on it" in {
@@ -254,7 +272,7 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
     "not bring it into the page of its month" in {
       val month = view("2019-03")
       month.select(".Macro.InlineDays").text must include("words")
-      month.select(".Macro.OnThisDay, #Other-Years-Generated").size mustBe 0
+      month.select(".Macro.AroundThisDay, #Other-Years-Generated").size mustBe 0
     }
   }
 
@@ -266,13 +284,13 @@ class OnThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
 
   "the page of a month and day" should {
     "be the card a front page has on that day, but for the words of its days" in {
-      val drawn = view("--03-24").select(".Macro.OnThisDay").first()
+      val drawn = view("--03-24").select(".Macro.AroundThisDay").first()
       val year = LocalDate.now().getYear
       texts(drawn, ".when") mustBe Seq("전날 03-23", "03-24", "다음 날 03-25")
       drawn.select(".days > .day").eachAttr("class").asScala.toSeq mustBe Seq("day", "day main", "day")
-      texts(drawn, ".poster .name") mustBe texts(onThisDay(front(day)), ".poster .name")
+      texts(drawn, ".poster .name") mustBe texts(aroundThisDay(front(day)), ".poster .name")
       drawn.select(".main .dayPage").asScala.map(p => texts(p, ".name, .what")).last mustBe Seq("2019", s"${year - 2019}년 전")
-      texts(view("--03-24", "en"), ".Macro.OnThisDay .when") mustBe Seq("the day before 03-23", "03-24", "the day after 03-25")
+      texts(view("--03-24", "en"), ".Macro.AroundThisDay .when") mustBe Seq("the day before 03-23", "03-24", "the day after 03-25")
     }
   }
 
