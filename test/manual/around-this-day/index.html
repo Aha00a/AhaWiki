@@ -22,9 +22,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const text = async (file) => (await fetch(file)).text();
 const near = (a, b) => Math.abs(a - b) < 1;
 
-// The addresses AroundThisDaySpec gives its pages: a poster, a logo, and one nothing answers.
+// The addresses AroundThisDaySpec gives its pages: a poster, a day page's borrowed one, a logo, and one nothing answers.
 const local = (html) => html
     .replaceAll('https://pictures.test/poster.png', '../page-picture/poster.png')
+    .replaceAll('https://pictures.test/bakery.png', '../page-picture/poster.png')
     .replaceAll('https://pictures.test/logo.svg', '../page-picture/dark-letters.svg')
     .replaceAll('https://pictures.test/gone.png', 'data:image/png;base64,AAAA');
 

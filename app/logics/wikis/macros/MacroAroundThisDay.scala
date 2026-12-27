@@ -46,8 +46,11 @@ object MacroAroundThisDay extends TraitMacro {
    */
   case class Entry(date: Option[String], props: Seq[String], page: String, cls: String)
 
-  /** A day page: its name, which is its date, what it says, and the address of its picture. */
-  case class DayPage(date: String, words: String, picture: Option[String])
+  /**
+   * A day page: its name, which is its date, what it says, and the address of its picture. Without one of
+   * its own it may borrow one of `lent`, those of the pages it speaks of, the first of them first (lend).
+   */
+  case class DayPage(date: String, words: String, picture: Option[String], lent: Seq[String] = Seq())
 
   /**
    * A day a call lists: its month and day, as two-digit strings; in a card, the word that says where it is
@@ -209,17 +212,34 @@ object MacroAroundThisDay extends TraitMacro {
   }
 
   /**
-   * A day page and its picture: its own, when something is attached to it, and otherwise that of the
-   * first page it speaks of that has one -- the film seen that day. The links are stored in no order, so
-   * the words say which is first.
+   * A day page, with the picture that is its own, when something is attached to it, and those of the pages
+   * it speaks of -- the film seen that day. The links are stored in no order, so the words say which is
+   * first.
    */
   def toDayPage(date: String, description: String, links: Seq[CalculatedLink], pictureOf: String => Option[String]): DayPage = {
     val words = wordsOf(date, description)
     val linked = links.sortBy { link =>
       val at = words.indexOf(link.alias.toOption.getOrElse(link.dst))
       (at < 0, at, link.dst)
-    }.iterator.flatMap(link => pictureOf(link.dst)).nextOption()
-    DayPage(date, words, pictureOf(date).orElse(linked))
+    }.flatMap(link => pictureOf(link.dst)).distinct
+    DayPage(date, words, pictureOf(date), linked)
+  }
+
+  /**
+   * The day pages of one day, newest first, each without a picture of its own given the first of those it
+   * may borrow that is not on the day already: with a page that has the day, or with another day page.
+   *
+   * Until 2026-12-27 it was the first, whatever else was there. A page written on the day it is about is
+   * spoken of by that day's page, so the two stood side by side with one picture, and the owner asked
+   * whether that was meant; on one day of the owner's wiki four day pages and the page they spoke of had
+   * the same.
+   */
+  def lend(dayPages: Seq[DayPage], shown: Seq[String]): Seq[DayPage] = {
+    val newestFirst = dayPages.sortBy(_.date)(Ordering.String.reverse)
+    newestFirst.foldLeft((Seq[DayPage](), (shown ++ dayPages.flatMap(_.picture)).toSet)) { case ((drawn, taken), page) =>
+      val picture = page.picture.orElse(page.lent.find(!taken(_)))
+      (drawn :+ page.copy(picture = picture), taken ++ picture)
+    }._1
   }
 
   /**
@@ -315,9 +335,10 @@ object MacroAroundThisDay extends TraitMacro {
    * came after all the others, and a film of nine years ago stood before a day of two years ago.
    */
   def toPosters(entries: Seq[Entry], dayPages: Seq[DayPage], pictureOf: String => Option[String], countedFrom: Option[Int], language: Language)(implicit wikiContext: ContextWikiPage): String = {
+    val pictures = entries.map(e => pictureOf(e.page))
     // The sort is stable, so on one date the entries keep their order and stay before the day page.
-    val posters = (entries.map(e => e.date.getOrElse("") -> toPoster(e, pictureOf(e.page), countedFrom, language)) ++
-      dayPages.map(p => p.date -> toPoster(p, countedFrom, language))).sortBy(_._1)(Ordering.String.reverse).map(_._2)
+    val posters = (entries.zip(pictures).map { case (e, picture) => e.date.getOrElse("") -> toPoster(e, picture, countedFrom, language) } ++
+      lend(dayPages, pictures.flatten).map(p => p.date -> toPoster(p, countedFrom, language))).sortBy(_._1)(Ordering.String.reverse).map(_._2)
     if (posters.isEmpty) "" else posters.mkString("""<div class="posters">""", "", "</div>")
   }
 

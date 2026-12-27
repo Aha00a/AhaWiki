@@ -63,6 +63,7 @@ class AroundThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     ("Somebody", "Person", Seq("birthDate" -> "--03-24"), None),
     ("Hidden Film", "Movie", Seq("datePublished" -> "2010-03-24"), Some("https://pictures.test/poster.png")),
     ("Not a Date", "Movie", Seq("datePublished" -> "12ab-03-24"), None),
+    ("Some Bakery", "Bakery", Seq(), Some("https://pictures.test/bakery.png")),
     ("Yesterday's Film", "Movie", Seq("datePublished" -> "2018-03-23"), Some("https://pictures.test/poster.png")),
     ("A Film Whose Name Is Longer Than a Phone Is Wide", "Movie", Seq("datePublished" -> "2016-03-23"), None),
     ("Tomorrow's Temperature", "Book", Seq("dateCreated" -> "2019-03-25"), None),
@@ -72,8 +73,8 @@ class AroundThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     ("2027-03-24", Some("2027-03-24 수 아직 오지 않은 날."), Seq()),
     // As it was made before 2026-12-27, with the dates of the links around it.
     ("2026-03-24", Some("2026-03-21 2026-03-22 2026-03-23 2026-03-24 2026-03-25 2026-03-26 2026-03-27 2026-03-24 2026-03-24 2026-03-24 2026-03-24 2026-03-24 Tue Rain."), Seq()),
-    ("2022-03-24", Some("2022-03-24 목 비가 오다. 우산을 두고 나와서 길 건너 가게에서 하나 샀다. 저녁에는 국수를 먹고, 어느 책을 다 읽었다. 다음 권은 아직 도서관에 없다. 내일은 일찍 일어나서 강가를 걸어 볼까 한다. 오래 걸은 지가 언제인지 모르겠다."), Seq()),
-    ("2021-03-24", Some("2021-03-24 수 집에서 쉬다. 어느 영화 보다. 저녁에는 비가 그쳐서 강가까지 걸어갔다 왔다. 오는 길에 빵을 샀다."), Seq("Some System" -> "", "Hidden Film" -> "집", "어느 영화" -> "", "Somebody" -> "강가")),
+    ("2022-03-24", Some("2022-03-24 목 비가 오다. 우산을 두고 나와서 길 건너 가게에서 하나 샀다. 저녁에는 국수를 먹고, 어느 책을 다 읽었다. 다음 권은 아직 도서관에 없다. 내일은 일찍 일어나서 강가를 걸어 볼까 한다. 오래 걸은 지가 언제인지 모르겠다."), Seq("Picture Gone" -> "어느 책")),
+    ("2021-03-24", Some("2021-03-24 수 집에서 쉬다. 어느 영화 보다. 저녁에는 비가 그쳐서 강가까지 걸어갔다 왔다. 오는 길에 빵을 샀다."), Seq("Some System" -> "", "Hidden Film" -> "집", "어느 영화" -> "", "Somebody" -> "강가", "Some Bakery" -> "빵")),
     ("2020-03-24", Some("2020-03-24 화 숨긴 글."), Seq()),
     ("2019-03-24", None, Seq()),
     ("2019-03-23", Some("2019-03-23 토 어제의 글."), Seq()),
@@ -173,7 +174,8 @@ class AroundThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
 
     "give a day page the picture of the first page it speaks of that has one and the reader may read, and its words under it" in {
       val poster = aroundThisDay(front(day)).select(".main .poster.dayPage").get(3)
-      poster.select(".picture img").eachAttr("src").asScala.toSeq mustBe Seq("https://pictures.test/poster.png")
+      // It speaks of 어느 영화 before the bakery, but that one is on the day itself, with its picture.
+      poster.select(".picture img").eachAttr("src").asScala.toSeq mustBe Seq("https://pictures.test/bakery.png")
       poster.select(".picture .words").size mustBe 0
       texts(poster, ".words") mustBe Seq("집에서 쉬다. 어느 영화 보다. 저녁에는 비가 그쳐서 강가까지 걸어갔다 왔다. 오는 길에 빵을 샀다.")
     }

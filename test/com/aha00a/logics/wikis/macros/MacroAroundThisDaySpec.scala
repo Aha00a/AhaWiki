@@ -264,6 +264,25 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(names === Seq("2021", "Some Film", "2017", "2009", "Somebody"))
     }
 
+    "a day page borrows no picture that is on its day already, with a page or with another day page" in {
+      def drawn(entries: Seq[Entry], dayPages: DayPage*) = {
+        val html = MacroAroundThisDay.toPosters(entries, dayPages, Map("Some Film" -> "film.png").get, None, Language.Korean)(on("FrontPage", today))
+        """<div class="poster[ "].*?(?=<div class="poster[ "]|$)""".r.findAllIn(html).map(p =>
+          """<div class="name"><a [^>]*>([^<]+)<""".r.findFirstMatchIn(p).get.group(1) -> """<img src="([^"]*)"""".r.findFirstMatchIn(p).map(_.group(1)).getOrElse("")).toSeq
+      }
+      def dayPage(year: Int, own: Option[String], lent: String*) = DayPage(s"$year-12-20", "words", own, lent)
+
+      // The page written on the day it is about, and that day's page.
+      assert(drawn(Seq(film), dayPage(2017, None, "film.png")) === Seq("Some Film" -> "film.png", "2017" -> ""))
+      assert(drawn(Seq(film), dayPage(2017, None, "film.png", "food.png")) === Seq("Some Film" -> "film.png", "2017" -> "food.png"))
+      // Between day pages the newest has it, in whatever order they come.
+      assert(drawn(Seq(), dayPage(2016, None, "food.png"), dayPage(2021, None, "food.png"), dayPage(2019, None, "food.png", "film.png")) ===
+        Seq("2021" -> "food.png", "2019" -> "film.png", "2016" -> ""))
+      // One of its own is not borrowed, so it stays, and no other day page takes it first.
+      assert(drawn(Seq(film), dayPage(2021, None, "own.png"), dayPage(2016, Some("own.png")), dayPage(2015, Some("film.png"))) ===
+        Seq("2021" -> "", "Some Film" -> "film.png", "2016" -> "own.png", "2015" -> "film.png"))
+    }
+
     "each says how long ago it was" in {
       assert(""">([^<]+)</a></div>""".r.findAllMatchIn(posters(Seq(film), Seq(DayPage("2021-12-20", "", None)))).map(_.group(1)).toSeq === Seq("2021", "5년 전", "Some Film", "9년 전"))
     }
@@ -295,17 +314,20 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(read(around.mkString(" ")).words === "")
     }
 
-    "has the picture of the page it speaks of first, by the words its link is drawn with" in {
+    "may borrow the pictures of the pages it speaks of, the first of them first, by the words its links are drawn with" in {
       val links = Seq(link("Attached"), link("Film", "그 영화"), link("Later"), link("No Picture", "비가"))
 
-      assert(read("2019-12-20 금 비가 오다. 그 영화 보다. Later 읽다.", links).picture === Some("film.png"))
-      assert(read("2019-12-20 금 Later 읽다. 그 영화 보다.", links).picture === Some("later.png"))
-      assert(read("2019-12-20 금 비가 오다.", links).picture === Some("a.png"))
-      assert(read("2019-12-20 금 비가 오다.", Seq(link("No Picture"))).picture === None)
+      assert(read("2019-12-20 금 비가 오다. 그 영화 보다. Later 읽다.", links).lent === Seq("film.png", "later.png", "a.png"))
+      assert(read("2019-12-20 금 Later 읽다. 그 영화 보다.", links).lent === Seq("later.png", "film.png", "a.png"))
+      assert(read("2019-12-20 금 비가 오다.", links).lent.head === "a.png")
+      assert(read("2019-12-20 금 비가 오다.", Seq(link("No Picture"))) === DayPage("2019-12-20", "비가 오다.", None))
     }
 
     "has its own picture before any other's" in {
-      assert(read("", Seq(link("Film")), "2017-12-20").picture === Some("own.png"))
+      val page = read("", Seq(link("Film")), "2017-12-20")
+
+      assert(page.picture === Some("own.png"))
+      assert(MacroAroundThisDay.lend(Seq(page), Seq()).map(_.picture) === Seq(Some("own.png")))
     }
   }
 
