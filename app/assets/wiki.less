@@ -927,12 +927,25 @@
 					color: var(--color-text);
 				}
 			}
+			// The year stays whole; what the day is to the page gives way.
 			.what {
+				display: flex;
 				font-size: 0.85em;
-				// `9년 전` stays whole, wherever its line ends.
-				> a {
-					white-space: nowrap;
+				white-space: nowrap;
+				.props {
+					.aLine();
 				}
+				.year {
+					flex: none;
+				}
+			}
+			// One line, cut where the poster ends, at the owner's word: a name of two lines, or four lines of
+			// what a day page says, left empty places under every poster beside it.
+			.aLine() {
+				min-width: 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
 			}
 
 			// A day and the days around it, a card. One under another however wide the page is, at the owner's word:
@@ -959,25 +972,58 @@
 				}
 				.posters {
 					margin-top: 7px;
+					// To the card's edge, so that the corner of the next poster is cut by the card.
+					@media (max-width: 768px) {
+						margin-right: -9px;
+					}
 				}
 			}
-			// All of one width, so that a day is as wide as its pages are many; on a phone narrower, for
-			// three beside each other in a window 360px wide. At 80px «Temperature» was cut before its last
-			// letter.
+			// All of one width. In a narrow window a day is one row, pushed sideways, at the owner's word: in
+			// lines of three, today began 630px down its card on a phone 360px wide. That there is more is said
+			// by the corner of the next poster, so the posters are as wide as leaves always 13px of it, however
+			// wide the phone is; a row without that corner is all there is. A wide window keeps its lines: a
+			// mouse does not push sideways well.
+			@corner: 13px;
+			@between: 6px;
 			.posters {
 				display: flex;
 				flex-wrap: wrap;
 				gap: 12px 10px;
+				@media (max-width: 768px) {
+					flex-wrap: nowrap;
+					gap: @between;
+					container-type: inline-size;
+					overflow-x: auto;
+					overflow-y: hidden;
+					overscroll-behavior-x: contain;
+					scroll-snap-type: x proximity;
+					scrollbar-width: thin;
+				}
 			}
 			.poster {
 				width: 92px;
-				@media (max-width: 768px) {
-					width: 84px;
-				}
 				font-size: 0.9em;
 				line-height: 1.3;
+				@media (max-width: 768px) {
+					--across: 2;
+					flex: none;
+					width: calc((100cqw - @corner) / var(--across) - @between);
+					scroll-snap-align: start;
+				}
+				// As many whole ones as there is room for at 82px, seven lines of a day page's words high:
+				// three on a phone 360px wide.
+				.across(@n) when (@n < 8) {
+					@media (max-width: 768px) {
+						@container (min-width: (@n * (82px + @between) + @corner)) {
+							--across: @n;
+						}
+					}
+					.across(@n + 1);
+				}
+				.across(3);
 				.name {
 					margin-top: 4px;
+					.aLine();
 				}
 			}
 			// As large before its picture comes as after, so nothing under it moves. The mark of the
@@ -1013,17 +1059,19 @@
 			}
 
 			// What a day page says: where the picture goes when it has none, in as many whole lines as there is
-			// room for, and under the rest when it has one. A link's preview has all of it.
+			// room for, and in a line under its year when it has one. A link's preview has all of it.
 			.words {
-				display: -webkit-box;
-				-webkit-box-orient: vertical;
-				-webkit-line-clamp: 4;
-				overflow: hidden;
 				color: var(--color-muted);
 				font-size: 0.77em;
 				line-height: 1.3;
 			}
+			.poster > .words {
+				.aLine();
+			}
 			a.picture .words {
+				display: -webkit-box;
+				-webkit-box-orient: vertical;
+				overflow: hidden;
 				-webkit-line-clamp: 8;
 				@media (max-width: 768px) {
 					-webkit-line-clamp: 7;
