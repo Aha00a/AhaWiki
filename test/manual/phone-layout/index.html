@@ -59,18 +59,18 @@ const page = '<div role="main" class="wikiContent"><div class="limitWidth">'
     + '<ol><li><span class="MacroCopyable" id="longCopyable"><input class="auto resizeInputToContent" value="chrome://flags/#extension-manifest-v2-deprecation-unsupported" readonly="readonly"/>'
     + '<button type="button" aria-label="Copy"><i class="far fa-copy" aria-hidden="true"></i></button><span class="tooltip">Copied!!</span></span> - Extension Manifest V2 Deprecation Unsupported Stage</li></ol>'
     // A #!WikiSyntaxPreview: the source beside what it draws.
-    + '<table class="wikiTableSimple wikiSyntax" id="syntax"><thead><tr><th>Raw</th><th>Preview</th></tr></thead><tbody><tr>'
+    + '<div class="wikiTableSimpleScroll"><table class="wikiTableSimple wikiSyntax" id="syntax"><thead><tr><th>Raw</th><th>Preview</th></tr></thead><tbody><tr>'
     + '<td class="raw"><pre class="Interpreter Text text">[[[#!Table tsv\na\tb\tc\td\n]]]</pre></td>'
-    + '<td class="preview"><table class="wikiTableSimple"><tbody><tr><td>a</td><td>b</td><td>c</td><td>d</td></tr></tbody></table></td></tr></tbody></table>'
+    + '<td class="preview"><table class="wikiTableSimple"><tbody><tr><td>a</td><td>b</td><td>c</td><td>d</td></tr></tbody></table></td></tr></tbody></table></div>'
     + '</div></div>'
-    // A page's history, as Wiki/history.scala.html writes it. js.js puts the table in a box that
-    // scrolls sideways, as it does every wikiTableSimple.
-    + '<div class="wikiContent wikiHistory" id="history"><form><table class="wikiTableSimple"><tr>'
+    // A page's history, as Wiki/history.scala.html writes it: the table in a box that
+    // scrolls sideways, as every wikiTableSimple is.
+    + '<div class="wikiContent wikiHistory" id="history"><form><div class="wikiTableSimpleScroll"><table class="wikiTableSimple"><tr>'
     + '<th colspan="2"><input type="submit" value="Diff"/></th><th>revision</th><th>Date</th><th>Nickname</th><th>IP</th>'
     + '<th class="revisionFlagColumn" title="Minor edit"><span aria-hidden="true">✏️</span></th><th class="revisionFlagColumn" title="Via API"><span aria-hidden="true">🔌</span></th><th>Comment</th></tr>'
     + historyRow(22, '2026-12-19T18:56:15', 'The rating column headed by a star')
     + historyRow(21, '2026-12-18T22:27:59', '짧은 줄.')
-    + '</table></form></div>';
+    + '</table></div></form></div>';
 
 // The top of a page: the line of who made and changed it, as Wiki/action.scala.html writes it
 // with logics.FrameText's words for a Korean reader and for an English one, the anchor
@@ -97,7 +97,8 @@ const pageTop = (w) => '<div role="main" class="wikiContent"><div class="limitWi
     + '<p>The page begins.</p>'
     + '</div></div>';
 
-// A page to watch while its scripts come: titles of every length, so that at any width some end
+// A page to watch while its scripts come: a #!WikiSyntaxPreview beside the contents, which float at
+// the right in a wide window; titles of every length, so that at any width some end
 // where a button does not fit after them; three that get no button, or one of the two; a #!Schema
 // box, as InterpreterSchema writes one, whose title has a button and is wider than its fields;
 // then a table wider than a phone, as InterpreterQuery writes one, whose names take two lines
@@ -109,14 +110,19 @@ const titled = (level, letters) => '<div class="HeadingWrapper"><div class="Inte
 const schemaBox = '<div class="InterpreterRenderMetaWrapper Schema" style="position: relative;" data-edit-link="#edit" data-line-start="1" data-line-end="3" data-edit-title="Edit"><div class="InterpreterRenderContent"><div class="schema InterpreterSchema"><dl vocab="https://schema.org/" typeof="SoftwareSourceCode">\n        <h5 class="schemaClassTitle">\n          <a href="#c">Software Source Code</a>\n        </h5>\n        <div class="schemaFields"><div class="schemaFieldRow"><dt class="schemaFieldKey"><a href="#k">Name</a></dt><dd class="schemaFieldValue"><span property="name">A</span></dd></div></div>\n      </dl></div></div></div>';
 const filterCell = '<td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td>';
 const arriving = '<div role="main" class="wikiContent"><div class="limitWidth">'
+    + '<div><div class="toc" data-default-collapsed-mobile="true"><button type="button" class="tocToggle" aria-label="Toggle table of contents" aria-expanded="true"><i class="fas fa-chevron-down fa-fw"></i></button>'
+    + '<div class="tocBody"><div><p> <a href="#Harness">Harness</a></p><ul style="list-style-type: decimal;">' + '<li><a href="#A">A section</a></li>'.repeat(12) + '</ul></div></div></div></div>'
+    + '<div class="InterpreterRenderMetaWrapper WikiSyntaxPreview" style="position: relative;" data-edit-link="#edit" data-line-start="1" data-line-end="3" data-edit-title="Edit"><div class="InterpreterRenderContent">'
+    + '<div class="wikiTableSimpleScroll"><table class="wikiTableSimple wikiSyntax" id="besideContents"><thead><tr><th>Raw</th><th>Preview</th></tr></thead><tbody><tr>'
+    + '<td class="raw"><pre class="Interpreter Text text">a line</pre></td><td class="preview"><p>a line</p></td></tr></tbody></table></div></div></div>'
     + [1, 2, 3, 4, 5, 6].flatMap((level) => Array.from({ length: 40 }, (_, i) => titled(level, i + 1))).join('')
     + '<div class="slideDeck"><section class="slide">' + titled(2, 5) + '</section></div><div class="paperContent">' + titled(2, 5) + '</div><div data-render-inert>' + titled(2, 5) + '</div>'
     + schemaBox
-    + '<div class="InterpreterQuery"><table class="wikiTableSimple tablesorter" data-sorted-column="1" data-sorted-order="1"><thead><tr><th>Name</th><th class="ratingHeading" title="ratingValue" aria-label="ratingValue">★</th><th>startDate</th><th>author</th></tr>'
+    + '<div class="InterpreterQuery"><div class="wikiTableSimpleScroll"><table class="wikiTableSimple tablesorter" data-sorted-column="1" data-sorted-order="1"><thead><tr><th>Name</th><th class="ratingHeading" title="ratingValue" aria-label="ratingValue">★</th><th>startDate</th><th>author</th></tr>'
     + '<tr class="tablesorter-filter-row filterRowPlaceholder" aria-hidden="true">' + filterCell.repeat(4) + '</tr></thead><tbody>'
     + ['두 낱말 이름', '짧은 이름', '조금 더 긴 이름의 드라마', 'Series (TVSeries)', '이름'].map((name, i) => '<tr><td><strong><a href="#w">' + name + '</a></strong></td><td>' + (9 - i / 2).toFixed(1) + '</td><td><a href="#d">2019-0' + (i + 1) + '-18</a></td>'
         + '<td class="several"><a href="#p">쓴 사람</a>, <a href="#p">다른 사람 (Director)</a></td></tr>').join('')
-    + '</tbody></table></div><p>The page goes on.</p></div></div>';
+    + '</tbody></table></div></div><p>The page goes on.</p></div></div>';
 
 // The cast of a drama in a #!Schema box, as InterpreterSchema writes `actor` beside `character`:
 // Japanese names, whose family names are in capitals (the longest words a cast commonly has).
@@ -161,8 +167,8 @@ const places = (doc) => Array.from(doc.querySelectorAll('.wikiContent :is(h1, h2
 
 // The page above as its reader first sees it -- it waits for no script but jQuery -- and as it is
 // once the rest have come. They act on DOMContentLoaded, which is past by then: it is said again.
-// js.js puts the table in a box that scrolls sideways. A phone draws that box's scrollbar over the
-// page; this browser gives it 15px of its own, which would come with the scripts too.
+// The table is in a box that scrolls sideways. A phone draws that box's scrollbar over the page;
+// this browser gives it 15px of its own.
 async function arrival(width) {
     const { doc, win } = framedPage(width, arriving, '<style>.wikiTableSimpleScroll { scrollbar-width: none; }</style>');
     await until(() => doc.readyState === 'complete');
@@ -306,6 +312,12 @@ const pressedAt = (win, element, dy) => win.pressedAt(element, dy);
         const moved = before.map((place, i) => [place, after[i]]).filter(([was, is]) => !is || was.at !== is.at);
         check(before.length === after.length && moved.length === 0, width + 'px: the page\'s scripts move no title and no cell',
             `${moved.length} of ${before.length} moved (left, top, width, height, where the words begin), first: ${moved.slice(0, 3).map(([was, is]) => `${was.what} ${was.at} → ${is && is.at}`).join('; ')}`);
+        // In a wide window a #!WikiSyntaxPreview is beside the contents from the start.
+        if (width >= 768) {
+            const table = doc.getElementById('besideContents').getBoundingClientRect(), toc = doc.querySelector('.toc').getBoundingClientRect();
+            check(table.top < toc.bottom - 20 && table.right <= toc.left, width + 'px: a #!WikiSyntaxPreview stands beside the contents',
+                `table from ${Math.round(table.top)} to ${Math.round(table.right)}px, contents down to ${Math.round(toc.bottom)} from ${Math.round(toc.left)}px`);
+        }
         // On a phone the Edit button is in the title's last line, and where it does not fit there it
         // has one of its own: the titles above are to hold such ones, or the check sees nothing.
         const alone = Array.from(doc.querySelectorAll('.InterpreterRenderEditLink')).filter((link) => {

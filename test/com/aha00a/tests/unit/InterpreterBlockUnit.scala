@@ -591,6 +591,11 @@ object InterpreterBlockUnit {
       // in a note -- used to run to the next ] and become a link named after the text in between.
       assertEquals(InterpreterWiki.toSeqLink("index in [0, size) - half open\n\n== Counting ==\nsee [b]").toList, Seq(CalculatedLink("UnitTest", "b", "")))
 
+      // Its table comes from the server in the box it scrolls in. Until 2026-12-27 js.js put the box
+      // in once the page was drawn, and the table jumped up from under the contents to beside them.
+      val preview = Interpreters.toHtmlString("#!WikiSyntaxPreview\na")
+      assertEquals(preview.startsWith("<div class=\"wikiTableSimpleScroll\"><table class=\"wikiTableSimple wikiSyntax\">") -> preview.endsWith("</table></div>"), true -> true)
+
       // WikiSyntaxPreview draws its Preview side with the interpreter it names, so its links are
       // that interpreter's. A JavaScript example shown through Vim has none -- until 2026-10-03 the
       // body was read as wiki text whatever the name, and InterpreterVim's [...Array(1000).keys()]

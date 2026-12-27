@@ -6,6 +6,7 @@ import logics.wikis.PageRating
 import logics.wikis.QueryEngine
 import logics.wikis.QueryEngine.Row
 import logics.wikis.RenderLimit.LimitedPattern
+import logics.wikis.TableScrollBox
 import logics.wikis.TablesorterMarkup
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import logics.wikis.macros.MacroError
@@ -216,7 +217,7 @@ object InterpreterQuery extends TraitInterpreter {
     )(_.map(row =>
       s"<tr><td><strong>${link(row.page)}</strong></td>${spec.show.map(td(row, _, rateable)).mkString}</tr>"
     ).mkString("<tbody>", "", "</tbody>"))
-    s"""<table class="wikiTableSimple tablesorter"$sorted><thead><tr>$head</tr>${TablesorterMarkup.filterRowPlaceholder(columns)}</thead>$bodies</table>"""
+    TableScrollBox(s"""<table class="wikiTableSimple tablesorter"$sorted><thead><tr>$head</tr>${TablesorterMarkup.filterRowPlaceholder(columns)}</thead>$bodies</table>""")
   }
 
   private def renderList(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String =

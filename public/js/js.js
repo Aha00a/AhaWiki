@@ -62,6 +62,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
+// The box a wide table scrolls sideways in, for a table the server wrote without one: a page that is
+// a #!Table itself, with no block around it, and a table in someone's own #!Html. The engine's other
+// tables have it from the server (logics.wikis.TableScrollBox) since 2026-12-27: put in here, after
+// the page had been drawn, it moved a table drawn under the contents up beside them.
 document.addEventListener('DOMContentLoaded', function () {
     var wrappedTableAncestorSelector = [
         '.wikiTableSimpleScroll',

@@ -21,8 +21,8 @@ It checks, at each width:
   three of them made aha00a.com's uBlock Origin 606px wide on a 360px phone);
 - a `#!WikiSyntaxPreview`'s Raw stands above its Preview, as wide as it;
 - a page history's rows are one line with their dates whole, a long comment wraps within 80% of
-  the screen, and the table scrolls in its own box -- the one js.js puts every `wikiTableSimple` in
-  -- not the page;
+  the screen, and the table scrolls in its own box -- the one every `wikiTableSimple` is in --
+  not the page;
 - above the title, in a second frame with the real `AhaWiki.PageView.js` and the frame's words in
   Korean and again in English: who changed the page last, when, and the revision on one line
   (Korean; English may take two), without who made it or the words «last modified by»; the
@@ -36,7 +36,9 @@ It checks, at each width:
   they are loaded, and each title, cell and paragraph is where it was, as large, its words
   beginning where they did -- here, and at 1100px as well. Among the titles are some whose Edit
   button takes a line of its own, which is where a phone's page jumped. And a title no button
-  comes to, in a slide deck, a Paper or an example, has no room for one. (Since 2026-12-27; wiki
+  comes to, in a slide deck, a Paper or an example, has no room for one. A `#!WikiSyntaxPreview` at
+  the top of that page stands beside the floating contents at 1100px from the start: until the box
+  it scrolls in came from the server it was drawn under them and jumped up. (Since 2026-12-27; wiki
   page Dev Page, «글은 스크립트를 기다리지 않는다».)
 
 - a cast, the actors and characters of a `#!Schema` box, stands in two columns, none of its names cut
@@ -67,4 +69,7 @@ dates broken. Put the files back with `git checkout` afterwards.
 
 With `wiki.css` of `737ba7ad` the last of them fail, at all three widths: 257 of the 269 places move
 at 360px. The scrollbar this browser gives the box a wide table scrolls in is taken away for that
-check: a phone draws it over the page, and here it would come with the box, 15px high.
+check: a phone draws it over the page, and here it is 15px high.
+
+With the `wikiTableSimpleScroll` boxes taken out of `arriving` in `index.html`, as the server wrote
+it until 2026-12-27, the 1100px one fails: `js.js` puts them in and what is under the contents moves up.

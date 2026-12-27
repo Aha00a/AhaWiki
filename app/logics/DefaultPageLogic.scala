@@ -276,7 +276,7 @@ object DefaultPageLogic {
       </tbody>
     </table>
 
-    table.toString()
+    logics.wikis.TableScrollBox(table.toString())
   }
 
   private def schemaIndexPageContent(implicit wikiContext: ContextWikiPage, connection: Connection): String = {

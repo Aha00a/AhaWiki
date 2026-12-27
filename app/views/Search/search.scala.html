@@ -18,6 +18,7 @@
                 <div class="item">
                     <h2 class="pageName"><a href="/w/@(logics.wikis.PageNameUrl.encode(searchResultSummary.name))" >@(searchResultSummary.name)</a></h2>
                     last modified at @(searchResultSummary.dateTime)
+                    <div class="wikiTableSimpleScroll">
                     <table class="wikiTableSimple tableSearchResult">
                         <tbody>
                             @for(seq2 <- searchResultSummary.summary) {
@@ -33,6 +34,7 @@
                             }
                         </tbody>
                     </table>
+                    </div>
                     @if(searchResultSummary.hitLinesNotShown > 0) {
                         <a href="/w/@(logics.wikis.PageNameUrl.encode(searchResultSummary.name))">@(searchResultSummary.hitLinesNotShown) more matching lines</a>
                     }

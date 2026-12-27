@@ -117,6 +117,7 @@
                for its filter row hold before the table is set up as well as after: the row in its
                place (logics.wikis.TablesorterMarkup) is as tall as the row that takes it. *@
             @defining(drawing.places.exists(_.visited.isDefined)) { visited =>
+            <div class="wikiTableSimpleScroll">
             <table id="mapTable@id" class="wikiTableSimple tablesorter"@Html(columns.sorted.map { case (i, descending) => s""" data-sorted-column="$i" data-sorted-order="${if (descending) 1 else 0}"""" }.getOrElse(""))>
                 <thead>
                     <tr>
@@ -213,6 +214,7 @@
                     }
                 </tbody>
             </table>
+            </div>
             }
         </div>
         <script type="application/json" class="mapData" data-map-id="@id">@Html(drawing.script)</script>

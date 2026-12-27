@@ -235,7 +235,7 @@
 	-webkit-overflow-scrolling: touch;
 
 	// The body-indent list in wiki.less names `>table` and `>.wikiTableSimpleScroll` alike, and
-	// js.js wraps every .wikiTableSimple in this div after load. So the wrapper takes the indent
+	// every .wikiTableSimple is in this div (logics.wikis.TableScrollBox). So the wrapper takes the indent
 	// and the table inside takes it a second time: 60px of left margin, and max-width shaved
 	// twice. At 375px that is a sixth of the screen gone, which is how it was noticed.
 	//

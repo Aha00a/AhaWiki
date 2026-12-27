@@ -2,6 +2,7 @@ package logics.wikis.macros
 
 import com.aha00a.commons.Implicits._
 import logics.wikis.PageNameUrl
+import logics.wikis.TableScrollBox
 import logics.wikis.TablesorterMarkup
 import models.ContextWikiPage
 
@@ -36,6 +37,6 @@ object MacroPageList extends TraitMacro {
         .append("</a></td></tr>")
     }
 
-    sb.append("</tbody></table>").result()
+    TableScrollBox(sb.append("</tbody></table>").result())
   }
 }

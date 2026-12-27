@@ -61,7 +61,7 @@ checks that they match.
 ```
 
 The `#!WikiSyntaxPreview` is 28px wider than the narrow box whatever the stylesheet: neither of
-its sides can give way there. On a page `js.js` puts a scrolling box around it, and the check
+its sides can give way there. On a page it is in a box that scrolls, and the check
 that nothing ends past the right edge leaves it out.
 
 The 390px box is a phone's width for the breaks only. The stylesheet's phone rules follow the

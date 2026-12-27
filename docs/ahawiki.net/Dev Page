@@ -387,6 +387,10 @@ aha00a.com 의 TikTok Live Gifts	3.3초	1.7초	3.2초	2.0초
   * `@toGetEdit`·`@toGetFold` 는 `js.js` 와 `AhaWiki.Fold.js` 가 단추를 넣기 전에 묻는 것을 선택자로 옮긴 것이다. 한쪽을 고치면 다른 쪽도 고친다. 접기 단추가 붙는 것은 절의 제목과 `#!Schema` 상자의 제목이다.
   * 확인은 `test/manual/phone-layout/` — 쪽을 스크립트 없이 그린 뒤 스크립트를 넣고 제목·칸·문단의 자리를 모두 견준다. 표만 보는 것은 `table-data-bars` 의 같은 검사다(`?lateroom` 이면 화살표 자리를 빼고 재서 실패한다).
   * 택하지 않은 것: 서버가 단추와 `tablesorter-header` 까지 써 넣기 — 스크립트가 없으면 눌리지 않는 단추가 남고, 단추의 낱말과 조건이 서버에 한 벌 더 생긴다. 스크립트가 올 때까지 쪽을 감추기 — 위의 표가 얻은 것을 도로 내놓는 일이다.
+ * '''표가 스크롤하는 상자는 서버가 쓴다'''(2026-12-27). 그날까지는 글이 보인 뒤에 `js.js` 가 표마다 상자(`.wikiTableSimpleScroll`)를 씌웠다. 폭이 100% 인 표는 떠 있는 목차 옆에 들어가지 못해 목차 아래에 그려지는데, 상자는 옆에 들어간다. 그래서 `#!WikiSyntaxPreview` 표가 목차 아래에 그려졌다가 옆으로 올라왔다. 1280px 에서 이 위키의 138쪽 가운데 14쪽이 21~348px, aha00a.com 의 Mermaid 는 979px 움직였다.
+  * 이제 엔진이 쓰는 표는 모두 `TableScrollBox` 나 템플릿이 상자째 쓴다. `#!Table` 은 그것을 담은 블록이 상자라서 따로 쓰지 않는다. `js.js` 에 남은 것은 서버가 상자를 쓰지 않은 표의 몫이다 — 쪽 전체가 `#!Table` 인 쪽과 사람이 `#!Html` 에 쓴 표.
+  * 스크립트를 돌리지 않는 편집기 미리보기에서도 넓은 표가 이때부터 상자 안에서 스크롤한다.
+  * 확인은 `test/manual/phone-layout/` 의 1100px.
  * '''접어 쓴 절(`==>`)은 처음부터 접힌 채 그린다'''(2026-12-27). 접는 것은 `AhaWiki.Fold.js` 인데, 그날까지는 그 파일이 올 때까지 펼쳐져 있다가 읽는 사람 앞에서 접혔다. 360px 휴대폰의 첫 방문에서 aha00a.com Boycott 의 삼성그룹 절은 6,579px 에서 37px 로, KR History and Media 의 시대 절은 1,175px 에서 41px 로 줄었다.
   * 서버가 접힌 절에 `sectionCollapsed` 를, 그 아래의 절마다 `sectionUnderCollapsed` 를 적고(`InterpreterWiki.heading`), `<html>` 에 `foldsToCome` 이 있는 동안 스타일시트가 둘을 접는다(`wiki.less`). 그 클래스는 `_base.scala.html` 본문 맨 앞의 스크립트가 붙이고 `AhaWiki.Fold.js` 가 뗀다. 그때부터는 그 파일이 요소마다 적어 접고 편다.
   * 아래의 절까지 서버가 표시하는 것은, 절들이 서로를 담지 않는 형제라서 «같은 높이의 제목이 나올 때까지» 를 선택자로 적을 수 없기 때문이다.
