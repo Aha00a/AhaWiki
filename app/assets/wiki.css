@@ -1119,7 +1119,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  aspect-ratio: 92 / 130;
+  aspect-ratio: 210 / 297;
   border: 1px solid var(--color-border-subtle);
   border-radius: 6px;
   overflow: hidden;
@@ -2257,7 +2257,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  aspect-ratio: 92 / 130;
+  aspect-ratio: 210 / 297;
   border: 1px solid var(--color-border-subtle);
   border-radius: 6px;
   overflow: hidden;

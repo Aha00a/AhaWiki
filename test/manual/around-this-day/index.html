@@ -87,7 +87,7 @@ async function checkDrawn(name, width, theme, body, doc, win) {
     rows.forEach((row) => { row.scrollLeft = 0; });
 
     const posters = [...doc.querySelectorAll('.poster')], places = posters.map((p) => p.querySelector('.picture').getBoundingClientRect());
-    check(places.every((r) => near(r.width, places[0].width) && near(r.height, r.width * 130 / 92)) && places[0].width >= 80, `${name}: every picture's place is as large as the others, with one, with words or with neither`, `${posters.length} of ${Math.round(places[0].width)} by ${Math.round(places[0].height)}`);
+    check(places.every((r) => near(r.width, places[0].width) && near(r.height, r.width * 297 / 210)) && places[0].width >= 80, `${name}: every picture's place is as large as the others, with one, with words or with neither`, `${posters.length} of ${Math.round(places[0].width)} by ${Math.round(places[0].height)}`);
 
     // Under it a line for its name and one for the rest, whatever they say: a longer one is cut, with an ellipsis.
     const under = posters.flatMap((p) => [...p.querySelectorAll(':scope > .name, :scope > .what, :scope > .words')]);
