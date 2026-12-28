@@ -253,7 +253,7 @@ class AroundThisDaySpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
     }
 
     "have it in English for an English reader" in {
-      view("2019-03-24", "en").select("#Other-Years-Generated").text must endWith("03-24 in other years")
+      view("2019-03-24", "en").select("#Other-Years-Generated").text must endWith("03-24 in Other Years")
     }
 
     "have it when only other pages have the day, and no graph of pages it is not joined to" in {

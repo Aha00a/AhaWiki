@@ -185,7 +185,7 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
     }
 
     "say so in the reader's language" in {
-      view(home, "en").select("h3#Nearby-Places-Generated").text must endWith("Nearby on the map")
+      view(home, "en").select("h3#Nearby-Places-Generated").text must endWith("Nearby on the Map")
     }
 
     "have the map alone when no place is near it" in {
