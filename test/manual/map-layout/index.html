@@ -567,6 +567,10 @@ async function aPlace() {
     await wait(120);
     const text = w.$('.popupBox') ? w.$('.popupBox').textContent : '';
     check(['돼지고기와 야채와 육수', '서울특별시 마포구', '3번, 마지막 2026-04-14', '카카오맵', '네이버 지도', 'Video', 'Web 1', 'Web 2'].every((part) => text.includes(part)), 'pressed in the list, it opens over its dot with all its row says', text);
+    // Naver's, Kakao's, Google's: the order the owner asked for on 2026-12-29. Until then Kakao's was first, and Google's was for a place abroad alone.
+    const maps = w.$$('.popupBox .popupLinks a').slice(0, 3);
+    check(same(maps.map((a) => a.textContent.trim()), ['네이버 지도', '카카오맵', 'Google 지도']) && maps.map((a) => a.textContent.trim()).join() === '네이버 지도,카카오맵,Google 지도'
+        && maps.map((a) => new URL(a.href).host).join() === 'map.naver.com,map.kakao.com,www.google.com', 'its links to other maps are Naver\'s, Kakao\'s and Google\'s, in that order', maps.map((a) => a.textContent.trim() + ' ' + a.href).join(' | '));
     const listed = w.listed();
     await w.press(pinOf('가람 식당'));
     check(w.$$('.popupBox').length === 1 && w.$('.popupBox').getAttribute('aria-label') === '가람 식당' && w.card('가람 식당').classList.contains('picked') && !card.classList.contains('picked') && same(listed, w.listed()),

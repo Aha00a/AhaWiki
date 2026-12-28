@@ -674,9 +674,13 @@
 
             const where = place.card.querySelector('.placeWhere');
             const query = encodeURIComponent([where && where.textContent, place.name].filter(Boolean).join(' '));
+            // The maps a reader looks a place up on: for one in Korea the two that know it best, in the order the
+            // owner asked for on 2026-12-29 (Kakao's was first until then), and Google's after them, which had
+            // been only for a place abroad.
+            const google = link('https://www.google.com/maps/search/?api=1&query=' + query, say('google'));
             const elsewhere = place.korean
-                ? [link(`https://map.kakao.com/link/map/${encodeURIComponent(place.name)},${place.lat},${place.lng}`, say('kakao')), link('https://map.naver.com/p/search/' + query, say('naver'))]
-                : [link('https://www.google.com/maps/search/?api=1&query=' + query, say('google'))];
+                ? [link('https://map.naver.com/p/search/' + query, say('naver')), link(`https://map.kakao.com/link/map/${encodeURIComponent(place.name)},${place.lat},${place.lng}`, say('kakao')), google]
+                : [google];
 
             const shut = make('button', { type: 'button', class: 'popupClose', title: say('close'), 'aria-label': say('close') }, make('i', { class: 'fas fa-xmark' }));
             shut.addEventListener('click', close);
