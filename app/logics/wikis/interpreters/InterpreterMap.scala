@@ -50,9 +50,10 @@ object InterpreterMap extends TraitInterpreter {
   }
 
   /**
-   * A place as its row says it. `raw` is the row, a cell for each of the header's columns. `closed` is
-   * whether it says the place has closed for good: a `#!Map`'s row by its hours (OpeningHours.closedForGood),
-   * a page by its `dissolutionDate` (InterpreterQuery).
+   * A place as its row says it. `raw` is the row, a cell for each of the header's columns. `defunct` is
+   * whether it says the place has gone out of business: a `#!Map`'s row by its hours (OpeningHours.defunct),
+   * a page by its `dissolutionDate` (InterpreterQuery). It was `closed` on its first day, 2026-12-28: what a
+   * place is every night, the owner said, and no word for one that is gone (폐업).
    */
   case class Location(
     name: String,
@@ -60,7 +61,7 @@ object InterpreterMap extends TraitInterpreter {
     address: String,
     scoreRaw: String,
     raw: Seq[String],
-    closed: Boolean = false,
+    defunct: Boolean = false,
   ) {
     val score: Double = scoreRaw.toDoubleOrZero
     val urlMap: String = address.toOption.map(u => s"https://www.google.com/maps/search/${URLEncoder.encode(u, "utf-8")}").getOrElse("")
@@ -83,19 +84,19 @@ object InterpreterMap extends TraitInterpreter {
    */
   case class Place(location: Location, latLng: LatLng, visited: Option[DstMaxMinCount] = None, home: Boolean = false, years: Seq[(String, Int)] = Seq.empty) {
     val visits: Long = visited.map(_.count).getOrElse(0)
-    /** Closed for good: no place to go to any more, whatever its score was, and one that cannot be visited yet. */
-    val closed: Boolean = location.closed && !home
+    /** Out of business: no place to go to any more, whatever its score was, and one that cannot be visited yet. */
+    val defunct: Boolean = location.defunct && !home
     /** Yet to be visited. */
-    val wish: Boolean = location.score == WishScore && visits == 0 && !home && !closed
+    val wish: Boolean = location.score == WishScore && visits == 0 && !home && !defunct
     val look: String =
       if (home) "home"
-      else if (closed) "closed"
+      else if (defunct) "defunct"
       else if (wish) "wish"
       else Looks.collectFirst { case (from, look) if location.score >= from => look }.getOrElse("unscored")
     /** What its badge and its dot say: `9`, `8.4`; nothing with no score. */
     val mark: String = if (look.startsWith("score")) f"${location.score}%.1f".stripSuffix(".0") else ""
     /** The sign there in a score's stead. */
-    val sign: Option[String] = if (home) Some("fa-house") else if (closed) Some("fa-store-slash") else if (wish) Some("fa-bookmark") else None
+    val sign: Option[String] = if (home) Some("fa-house") else if (defunct) Some("fa-store-slash") else if (wish) Some("fa-bookmark") else None
     /** The month it was last visited, `2026-12`: of the last day page that links to it. */
     def lastMonth: Option[String] = visited.flatMap(v => Month.findFirstIn(v.max))
   }
@@ -158,7 +159,7 @@ object InterpreterMap extends TraitInterpreter {
       val row = head.indices.map(i => cells.lift(i).flatMap(Option(_)).getOrElse(""))
       val name = row.getOrElse(indexName, "")
       Location(name, exists(name), row.getOrElse(indexAddress, ""), row.getOrElse(indexScore, ""), row,
-        closed = OpeningHours.closedForGood(row.getOrElse(indexHours, "")))
+        defunct = OpeningHours.defunct(row.getOrElse(indexHours, "")))
     })
   }
 
@@ -225,13 +226,13 @@ object InterpreterMap extends TraitInterpreter {
 
     /**
      * The places from the best: by score, of those with the same one by visits, and after them all the
-     * ones nobody has been to, and then those that have closed. So the names on the map are written while
+     * ones nobody has been to, and then those that have gone out of business. So the names on the map are written while
      * there is room for them, and so the list is, unless its rows come in an order of their own. The home
      * is the last, no place to choose; on the map the script puts it first.
      */
     val best: Seq[Int] = places.indices.sortBy { i =>
       val place = places(i)
-      (place.home, place.closed, place.wish, -place.location.score, -place.visits)
+      (place.home, place.defunct, place.wish, -place.location.score, -place.visits)
     }
 
     /** Whether the scores tell the places apart: a list of clinics may have a 9 on every one. */
@@ -263,14 +264,14 @@ object InterpreterMap extends TraitInterpreter {
     }
 
     val wishes: Int = places.count(_.wish)
-    val closed: Int = places.count(_.closed)
+    val defunct: Int = places.count(_.defunct)
 
     /**
      * The kinds of place a reader may want apart, each with how many: those been to, those yet to visit and
-     * those that have closed for good. None when all are of one kind: there is nothing to tell apart.
+     * those that have gone out of business. None when all are of one kind: there is nothing to tell apart.
      */
     val kinds: Seq[(String, Int)] = {
-      val counted = Seq("been" -> (places.size - wishes - closed), "wish" -> wishes, "closed" -> closed).filter(_._2 > 0)
+      val counted = Seq("been" -> (places.size - wishes - defunct), "wish" -> wishes, "defunct" -> defunct).filter(_._2 > 0)
       if (counted.size > 1) counted else Seq.empty
     }
 
@@ -286,8 +287,8 @@ object InterpreterMap extends TraitInterpreter {
 
     private val hoursOf: Seq[Seq[(Int, Int, Int)]] = places.map { place =>
       val rules =
-        // The hours a page still has of a place that has closed are not hours it opens at.
-        if (place.closed) Seq.empty
+        // The hours a page still has of a place that has gone out of business are not hours it opens at.
+        if (place.defunct) Seq.empty
         else if (columns.openingHours.nonEmpty) columns.openingHours.flatMap(column => cell(place, column).split("\t").toSeq.flatMap(OpeningHours.parse))
         else OpeningHours.shorthand(cell(place, columns.shorthandHours))
       OpeningHours.spans(rules)

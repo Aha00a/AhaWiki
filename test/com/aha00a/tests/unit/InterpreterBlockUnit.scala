@@ -761,6 +761,23 @@ object InterpreterBlockUnit {
         assertEquals(drawn.contains("\"reviewBody\":\"Soup \\u0026 dumplings\""), true)
       }
 
+      // A day nobody wrote down is `?`: drawn as written, with no day page to go to, and not in the
+      // JSON-LD. A restaurant that has gone out of business says so by it (2026-12-28).
+      {
+        val drawn = Interpreters.toHtmlString("[[[#!Schema Restaurant\nname\tGone\ndissolutionDate\t?\n]]]")(contextWikiPage)
+        assertEquals(drawn.contains("failed"), false)
+        assertEquals(drawn.contains("""<dd class="schemaFieldValue schemaFieldUnknown">?</dd>"""), true)
+        assertEquals(drawn.contains("datePeriod"), false)
+        assertEquals(drawn.contains("dissolutionDate\":"), false)
+        val known = Interpreters.toHtmlString("[[[#!Schema Restaurant\nname\tGone\ndissolutionDate\t2023-05\n]]]")(contextWikiPage)
+        assertEquals(known.contains("\"dissolutionDate\":\"2023-05\""), true)
+        assertEquals(known.contains("datePeriod"), true)
+        // Only a date's: a name that is a question mark is a name.
+        assertEquals(InterpreterSchema.isUnknownDate("name", "?"), false)
+        assertEquals(InterpreterSchema.isUnknownDate("dateCreated", " ? "), true)
+        assertEquals(InterpreterSchema.isUnknownDate("dissolutionDate", "2023?"), false)
+      }
+
 
       assertEquals(
         InterpreterSchema.toSeqSchemaOrg(

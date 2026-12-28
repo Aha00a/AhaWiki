@@ -277,7 +277,7 @@ object InterpreterQuery extends TraitInterpreter {
           address = address(row),
           scoreRaw = row.first(PageRating.RatingValue).getOrElse(""),
           raw = row.page +: spec.show.map(prop => text(row, prop)),
-          closed = row.first(QueryEngine.DissolutionDateProp).exists(_.trim.nonEmpty),
+          defunct = defunct(row),
         ))
         val others = spec.show.filterNot(prop => Set(PageRating.RatingValue, QueryEngine.AddressProp, OpeningHours.Key)(prop))
           .map(prop => prop -> rows.flatMap(row => shown(row, prop))).filter(_._2.nonEmpty)
@@ -332,10 +332,19 @@ object InterpreterQuery extends TraitInterpreter {
     }
 
   /**
+   * Whether a page says its place has gone out of business: it has a `dissolutionDate`, which is a day or,
+   * when nobody wrote the day down, `?` (InterpreterSchema.UnknownDate).
+   */
+  private def defunct(row: Row): Boolean = row.first(QueryEngine.DissolutionDateProp).exists(_.trim.nonEmpty)
+
+  /**
    * A small map of the place a page is of and of the places near it, for under the page (MacroNearbyPlaces,
    * since 2026-12-28): the pages of places and organizations the reader may see whose address is within
    * NearbyMetres of this one's, the nearest first and NearbyAtMost of them, drawn as a `#!Query` is drawn
    * as a map, which opens round the page's own place. "" for a page that is nowhere the map knows.
+   *
+   * None of them one that has gone out of business: they are places to go on to from here, and such a
+   * one took the place of one that is still there. The page's own place is drawn whatever became of it.
    */
   def nearby(name: String)(implicit wikiContext: ContextWikiPage): String = {
     val spec = QueryEngine.Spec(Placed, Seq.empty, Seq(PageRating.RatingValue, "servesCuisine", QueryEngine.AddressProp), None, None, Int.MaxValue, "map")
@@ -344,7 +353,7 @@ object InterpreterQuery extends TraitInterpreter {
         val rows = answer(spec).rows
         rows.find(_.page == name).map { own =>
           val at = models.tables.GeocodeCache.select(rows.map(address).filter(_.nonEmpty).distinct).map(point => point.address -> point.latLng).toMap
-          val near = rows.filter(_.page != name)
+          val near = rows.filter(row => row.page != name && !defunct(row))
             .flatMap(row => at.get(address(row)).filterNot(_.lat.isNaN).map(point => row -> here.metresTo(point)))
             .filter(_._2 <= NearbyMetres).sortBy(_._2).take(NearbyAtMost).map(_._1)
           val those = own +: near

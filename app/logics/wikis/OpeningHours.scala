@@ -107,15 +107,20 @@ object OpeningHours {
     rules
   }
 
-  private val ClosedForGood = """(?i)^\s*(?:폐업|폐점|closed)(?![a-z가-힣])""".limited
+  private val Defunct = """(?i)^\s*(?:폐업|폐점|out of business|permanently closed)(?![a-z가-힣])""".limited
 
   /**
-   * Whether a `#!Map` table's `영업시간` says the place has closed for good: it begins with `폐업`, `폐점` or
-   * `closed`, and may go on to say since when (`폐업 2023-05`). No sheet had a way to say it until
-   * 2026-12-28, and of the owner's 132 restaurants with visits 79 were last gone to in 2020 or before.
-   * A day it is closed on (`일요일 휴무`) is another thing, and so is a word that only begins so.
+   * Whether a `#!Map` table's `영업시간` says the place has gone out of business: it begins with `폐업`, `폐점`,
+   * `out of business` or `permanently closed`, and may go on to say since when (`폐업 2023-05`). No sheet
+   * had a way to say it until 2026-12-28, and of the owner's 132 restaurants with visits 79 were last
+   * gone to in 2020 or before. A day it is closed on (`일요일 휴무`) is another thing, and so is a word that
+   * only begins so.
+   *
+   * `closed` alone said it too on that first day, and it was a fault: a cell that begins `Closed Sundays`
+   * says when the place rests, which is what the word means among hours. So the owner said of the word,
+   * which this was named by until then.
    */
-  def closedForGood(text: String): Boolean = ClosedForGood.findFirstIn(text).isDefined
+  def defunct(text: String): Boolean = Defunct.findFirstIn(text).isDefined
 
   private val Day24 = 24 * 60
   /** How far into the next day a shorthand's hours may go: `19~28` is until four in the morning, and 9~32 no hours. */

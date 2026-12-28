@@ -59,10 +59,11 @@ It checks:
   page's own, the nearest first, each saying how far it is; the map holding them all, with the page's
   own place a house; beside the list and 360px high, or over it on a phone; a place pressed opened;
   and with no map the list still there;
-- the places that have closed for good: a kind of their own to choose, counted apart from those been
-  to; the last of the list before the home; a crossed-out shop for a score and the name crossed out,
-  in the list, on the map and in the window; never open, and never the one the button picks; in the
-  dark theme on a dark ground;
+- the places that have gone out of business: a kind of their own to choose, counted apart from those been
+  to; not in the list, on the map or in the table until they are asked for, by their button, by a year
+  or by words, and not by a score; a crossed-out shop for a score and the name crossed out, in the
+  list, on the map and in the window; never open, and never the one the button picks; in the dark
+  theme on a dark ground;
 - the button that picks one, with the dice held: it opens a place of the list, another when pressed
   again and never the home, and brings its row to where it can be seen, beside the map and under one
   on a phone, where the button is the first of its row; of what is asked for it opens the one place

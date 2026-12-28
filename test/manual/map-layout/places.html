@@ -7,10 +7,10 @@
 </div>
 <div class="mapAsks">
 <div class="mapSwitch mapKinds">
-<button type="button" data-kind="" aria-pressed="true">모두 <small>40</small></button>
+<button type="button" data-kind="" aria-pressed="true">모두 <small>38</small></button>
 <button type="button" data-kind="been" aria-pressed="false">가 본 곳 <small>31</small></button>
 <button type="button" data-kind="wish" aria-pressed="false"><i class="fas fa-bookmark"></i> 가 볼 곳 <small>7</small></button>
-<button type="button" data-kind="closed" aria-pressed="false"><i class="fas fa-store-slash"></i> 문 닫은 곳 <small>2</small></button>
+<button type="button" data-kind="defunct" aria-pressed="false"><i class="fas fa-store-slash"></i> 폐업한 곳 <small>2</small></button>
 </div>
 <select class="mapYears" aria-label="간 해" autocomplete="off">
 <option value="">간 해</option>
@@ -367,21 +367,21 @@ data-confirm="시트를 다시 읽어 이 문서에 저장할까요?" data-uncha
 </div>
 <div class="placeAside"><a href="https://www.youtube.com/watch?v=1" target="_blank" rel="noopener" title="Video" aria-label="Video: 라온 식당"><i class="fas fa-play"></i></a><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 라온 식당"><i class="fas fa-link"></i></a></div>
 </div>
-<div class="mapPlace closed" role="listitem" data-i="22">
-<button type="button" class="mapBadge" data-nosnippet title="지도에서 보기" aria-label="아라 이자카야 본점 문 닫음, 지도에서 보기"><i class="fas fa-store-slash"></i></button>
+<div class="mapPlace defunct" role="listitem" data-i="22">
+<button type="button" class="mapBadge" data-nosnippet title="지도에서 보기" aria-label="아라 이자카야 본점 폐업, 지도에서 보기"><i class="fas fa-store-slash"></i></button>
 <div class="placeText">
 <div class="placeName"><span>아라 이자카야 본점</span> <small>일식</small></div>
 <div class="placeNote">예약 필요.</div>
-<div class="placeFacts"><span class="placeWhere">합정동</span> <span class="placeShut">문 닫음</span> <span class="placeVisits"><b>1번</b></span> <span>2026-11</span></div>
+<div class="placeFacts"><span class="placeWhere">합정동</span> <span class="placeDefunct">폐업</span> <span class="placeVisits"><b>1번</b></span> <span>2026-11</span></div>
 </div>
 <div class="placeAside"></div>
 </div>
-<div class="mapPlace closed" role="listitem" data-i="38">
-<button type="button" class="mapBadge" data-nosnippet title="지도에서 보기" aria-label="아라 돈까스집 문 닫음, 지도에서 보기"><i class="fas fa-store-slash"></i></button>
+<div class="mapPlace defunct" role="listitem" data-i="38">
+<button type="button" class="mapBadge" data-nosnippet title="지도에서 보기" aria-label="아라 돈까스집 폐업, 지도에서 보기"><i class="fas fa-store-slash"></i></button>
 <div class="placeText">
 <div class="placeName"><span>아라 돈까스집</span> <small>돈까스</small></div>
 <div class="placeNote">예약 필요.</div>
-<div class="placeFacts"><span class="placeWhere">풍남동3가</span> <span class="placeShut">문 닫음</span> <span class="placeVisits"><b>3번</b></span> <span>2026-03</span></div>
+<div class="placeFacts"><span class="placeWhere">풍남동3가</span> <span class="placeDefunct">폐업</span> <span class="placeVisits"><b>3번</b></span> <span>2026-03</span></div>
 </div>
 <div class="placeAside"><a href="https://a.example/3" target="_blank" rel="noopener" title="Web" aria-label="Web: 아라 돈까스집"><i class="fas fa-link"></i></a></div>
 </div>
@@ -839,7 +839,7 @@ data-confirm="시트를 다시 읽어 이 문서에 저장할까요?" data-uncha
 </tr>
 <tr data-i="22">
 <td>아라 이자카야 본점</td>
-<td><span class="circle closed"></span> 8.5</td>
+<td><span class="circle defunct"></span> 8.5</td>
 <td>밥</td>
 <td>일식</td>
 <td><a href="https://www.google.com/maps/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C+%EB%A7%88%ED%8F%AC%EA%B5%AC+%EC%96%91%ED%99%94%EB%A1%9C+76+%28%ED%95%A9%EC%A0%95%EB%8F%99%29" target="_blank" rel="noopener">서울특별시 마포구 양화로 76 (합정동)</a></td>
@@ -1130,7 +1130,7 @@ data-confirm="시트를 다시 읽어 이 문서에 저장할까요?" data-uncha
 </tr>
 <tr data-i="38">
 <td>아라 돈까스집</td>
-<td><span class="circle closed"></span> 5</td>
+<td><span class="circle defunct"></span> 5</td>
 <td>술</td>
 <td>돈까스</td>
 <td><a href="https://www.google.com/maps/search/%EC%A0%84%EB%9D%BC%EB%B6%81%EB%8F%84+%EC%A0%84%EC%A3%BC%EC%8B%9C+%EC%99%84%EC%82%B0%EA%B5%AC+%ED%83%9C%EC%A1%B0%EB%A1%9C+13+%28%ED%92%8D%EB%82%A8%EB%8F%993%EA%B0%80%29" target="_blank" rel="noopener">전라북도 전주시 완산구 태조로 13 (풍남동3가)</a></td>

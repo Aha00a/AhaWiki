@@ -11,7 +11,7 @@
 // How each score looks, on the badge in the list, on the map's dot and in the table: the redder the
 // better. Every text on its colour has a contrast of 4.5:1 or more (test/map.places.test.mjs). A place
 // nobody has been to yet has no score, and is a bookmark; the one the map opens round is a house, in a
-// colour no score has; and one that has closed for good is a crossed-out shop in grey, whatever its score was.
+// colour no score has; and one that has gone out of business is a crossed-out shop in grey, whatever its score was.
 .mapLooks() {
 	.score9 { --look: #b3140c; --look-text: #ffffff; }
 	.score8 { --look: #cf4307; --look-text: #ffffff; }
@@ -20,13 +20,13 @@
 	.score5 { --look: #cfd4da; --look-text: #2b3036; }
 	.unscored { --look: #ffffff; --look-text: #5b6472; --look-rim: #868e98; }
 	.wish { --look: #ffffff; --look-text: #1864ab; --look-rim: #1864ab; }
-	.closed { --look: #eceef1; --look-text: #5b6472; --look-rim: #868e98; }
+	.defunct { --look: #eceef1; --look-text: #5b6472; --look-rim: #868e98; }
 	.home { --look: #2b3036; --look-text: #ffffff; }
 	// White on a dark map would be the first thing seen, which only the home is to be.
 	html.theme-ahawiki-dark & {
 		.unscored { --look: #2a3038; --look-text: #c3cbd6; --look-rim: #8791a0; }
 		.wish { --look: #12243a; --look-text: #9cc7f2; --look-rim: #8fc1f3; }
-		.closed { --look: #2a3038; --look-text: #9aa6b8; --look-rim: #8791a0; }
+		.defunct { --look: #2a3038; --look-text: #9aa6b8; --look-rim: #8791a0; }
 		.home { --look: #e6e9ee; --look-text: #14171c; }
 	}
 }
@@ -422,13 +422,13 @@ td .interpreterMapBox {
 		}
 	}
 	&.noMap .mapPlace { cursor: default; }
-	// One that has closed for good: its name crossed out, and no place to go to.
-	.mapPlace.closed .placeName > :first-child, .popupBox.closed .popupHead > div > :first-child {
+	// One that has gone out of business: its name crossed out, and no place to go to.
+	.mapPlace.defunct .placeName > :first-child, .popupBox.defunct .popupHead > div > :first-child {
 		text-decoration: line-through;
 		text-decoration-color: var(--color-muted);
 	}
-	.mapPlace.closed .placeName > span { color: var(--color-muted-strong); }
-	.placeShut { font-weight: 600; }
+	.mapPlace.defunct .placeName > span { color: var(--color-muted-strong); }
+	.placeDefunct { font-weight: 600; }
 	.placeText { min-width: 0; }
 	.placeName {
 		display: flex;
@@ -645,7 +645,7 @@ td .interpreterMapBox {
 			}
 			> i { font-size: 10px; }
 		}
-		&.unscored > i, &.wish > i, &.closed > i { border-color: var(--look-rim); }
+		&.unscored > i, &.wish > i, &.defunct > i { border-color: var(--look-rim); }
 		// Its name, on a rim of the map's colour for the roads and names under it.
 		> b {
 			display: none;
@@ -668,7 +668,7 @@ td .interpreterMapBox {
 			color: #1864ab;
 			html.theme-ahawiki-dark & { color: #9cc7f2; }
 		}
-		&.closed > b {
+		&.defunct > b {
 			color: #5b6472;
 			text-decoration: line-through;
 			html.theme-ahawiki-dark & { color: #9aa6b8; }

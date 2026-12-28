@@ -154,6 +154,15 @@ object InterpreterSchema extends TraitInterpreter {
   // Not private: MacroAroundThisDay asks the same question of the properties it finds in the database,
   // and the answer has to be the one this renderer gives.
   def isDateKey(key: String): Boolean = key.startsWith("date") || key.endsWith("Date")
+  /**
+   * A day nobody wrote down, as a date's value: `dissolutionDate ?` says a restaurant has gone out of
+   * business and leaves open when (since 2026-12-28). That it has such a day is the statement, and a
+   * map draws the place by it (InterpreterQuery); a year made up to have something to write would be
+   * read as known. Drawn as written -- there is no day page to go to and no time since to reckon --
+   * and left out of the JSON-LD, where schema.org has no word for it and a date is expected.
+   */
+  val UnknownDate: String = "?"
+  def isUnknownDate(key: String, value: String): Boolean = isDateKey(key) && value.trim == UnknownDate
   // One question for drawing a place and for storing it: a property drawn as a map is split into
   // its Korean address's steps when stored. Until 2026-12-20 only locationKeys were split, and
   // contentLocation -- drawn as a place, by its name -- was stored as written.
@@ -218,7 +227,8 @@ object InterpreterSchema extends TraitInterpreter {
       val fields = parseResult.seqSeqField
         .collect { case key +: values if values.nonEmpty && key != logics.PageColor.Key => key -> values }
         .groupMap(_._1)(_._2)
-        .map { case (key, groupedValues) => key -> groupedValues.flatten }
+        .map { case (key, groupedValues) => key -> groupedValues.flatten.filterNot(isUnknownDate(key, _)) }
+        .filter(_._2.nonEmpty)
       val properties: Seq[(String, JsValue)] = fields.toSeq.map { case (key, values) => key -> toJsonFieldValue(key, values, baseUrl) }
       val defaultProperties = Seq(
         pageUrl.filter(_ => !fields.contains("url")).map("url" -> JsString(_)),
@@ -384,6 +394,8 @@ object InterpreterSchema extends TraitInterpreter {
                         // one page that holds those words. Since 2026-12-22 (PageRating.reviewKeys).
                         case v if logics.wikis.PageRating.reviewKeys.contains(key) =>
                           <dd class="schemaFieldValue schemaFieldText" property={property}>{v}</dd>
+                        case v if isUnknownDate(key, v) =>
+                          <dd class="schemaFieldValue schemaFieldUnknown">{UnknownDate}</dd>
                         case v if isDateKey(key) =>
                           <dd class="schemaFieldValue" property={property}>
                             {mapAndWrapLink(v, pageNameSet)}

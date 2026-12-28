@@ -63,13 +63,15 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
     ("라온 이자카야 본점", "BarOrPub", 150, -140, Seq("ratingValue" -> "8", "servesCuisine" -> "일식")),
     ("마루 상사", "Corporation", -260, -180, Seq()),
     ("바다빛깔고운 돈까스집", "Restaurant", 380, 150, Seq("ratingValue" -> "6.5", "servesCuisine" -> "돈까스")),
-    ("문 닫은 식당", "Restaurant", -500, -100, Seq("ratingValue" -> "8.2", "dissolutionDate" -> "2023")),
+    // Out of business, and nobody wrote down since when (InterpreterSchema.UnknownDate).
+    ("폐업한 식당", "Restaurant", -500, -100, Seq("ratingValue" -> "8.2", "dissolutionDate" -> "?")),
     ("아라 부엌", "Restaurant", -300, 420, Seq("ratingValue" -> "9.9", "servesCuisine" -> "양식")),
     ("자람 빵집", "Bakery", 610, -90, Seq("ratingValue" -> "5")),
     ("차오름 서점", "BookStore", -700, -250, Seq()),
     ("하늘 공원", "Park", 850, 300, Seq()),
-    // The eleventh within a kilometre, and the first beyond it.
+    // The tenth within a kilometre that is still there, the eleventh, and the first beyond it.
     ("소문난 분식", "Restaurant", 940, -260, Seq("ratingValue" -> "7.5", "servesCuisine" -> "분식")),
+    ("끝자리 식당", "Restaurant", -700, -700, Seq("ratingValue" -> "7")),
     ("먼 식당", "Restaurant", 1100, 300, Seq("ratingValue" -> "8")),
     // Near, and not for a map: one the reader may not read, and a person.
     ("숨은 식당", "Restaurant", 60, 60, Seq("ratingValue" -> "9.5")),
@@ -123,16 +125,19 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
     Jsoup.parse(contentAsString(route(app, request(s"/w/$name", language)).get))
 
   /** What `[[NearbyPlaces]]` writes on a page, as the engine draws it there. */
-  private def macroOn(name: String): String = {
+  private def macroOn(name: String): String = drawnOn(name, "[[NearbyPlaces]]\n")
+
+  /** A text as the engine draws it on a page. */
+  private def drawnOn(name: String, text: String): String = {
     val context = new ContextWikiPage(Seq(name), RenderingMode.Normal)(
       db, WikiActors(null, null), app.injector.instanceOf[ApplicationConf], app.injector.instanceOf[AhaWikiCache],
       RequestWrapper()(request(s"/w/$name", "ko")), site)
-    Interpreters.toHtmlString("[[NearbyPlaces]]\n")(context)
+    Interpreters.toHtmlString(text)(context)
   }
 
   private def names(page: Document): Seq[String] = page.select(".interpreterMap.mini .mapPlace .placeName > :first-child").asScala.map(_.text).toSeq
 
-  private val near = Seq("나래 국수", "다솜 카페", "라온 이자카야 본점", "마루 상사", "바다빛깔고운 돈까스집", "문 닫은 식당", "아라 부엌", "자람 빵집", "차오름 서점", "하늘 공원")
+  private val near = Seq("나래 국수", "다솜 카페", "라온 이자카야 본점", "마루 상사", "바다빛깔고운 돈까스집", "아라 부엌", "자람 빵집", "차오름 서점", "하늘 공원", "소문난 분식")
 
   "a page of a place" should {
     "have under it a small map of its place and of the places near it, the nearest first and ten of them" in {
@@ -151,16 +156,30 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
 
     "not have on it a place a kilometre away and more, the eleventh of those that are nearer, a person, or a page the reader may not read" in {
       val html = view(home).select(".interpreterMapBox").outerHtml
-      for (absent <- Seq("먼 식당", "소문난 분식", "어느 사람", "숨은 식당", "외딴 식당")) withClue(absent) { html must not include absent }
+      for (absent <- Seq("먼 식당", "끝자리 식당", "어느 사람", "숨은 식당", "외딴 식당")) withClue(absent) { html must not include absent }
       InterpreterQuery.NearbyMetres mustBe 1000
       InterpreterQuery.NearbyAtMost mustBe near.size
     }
 
-    "draw each as a map draws it: by its rating, one yet to visit, one that has closed, an organization with no rating" in {
+    // They are places to go on to from here. Until the night of 2026-12-28 one out of business was among the ten, in another's place.
+    "nor one that has gone out of business, which is nearer than four of the ten; its own page has its map all the same" in {
+      view(home).select(".interpreterMapBox").outerHtml must not include "폐업한 식당"
+      val page = view("폐업한 식당")
+      names(page).head mustBe "폐업한 식당"
+      page.select(".mapPlace").first.className mustBe "mapPlace home"
+      names(page).size must be > 1
+    }
+
+    "be drawn as out of business on a map of pages, where it is one of them: by its dissolutionDate, a day or none known" in {
+      val page = Jsoup.parse(drawnOn(home, "[[[#!Query Restaurant\nview\tmap\n]]]\n"))
+      page.select(".mapPlace.defunct .placeName > :first-child").asScala.map(_.text).toSeq mustBe Seq("폐업한 식당")
+      page.select(".mapKinds > button").asScala.map(_.text).toSeq mustBe Seq("모두 8", "가 본 곳 7", "가 볼 곳 1", "폐업한 곳 1")
+    }
+
+    "draw each as a map draws it: by its rating, one yet to visit, an organization with no rating" in {
       val looks = view(home).select(".mapPlace").asScala.map(card => card.select(".placeName > :first-child").text -> card.className.stripPrefix("mapPlace ")).toMap
       looks("나래 국수") mustBe "score9"
       looks("아라 부엌") mustBe "wish"
-      looks("문 닫은 식당") mustBe "closed"
       looks("마루 상사") mustBe "unscored"
     }
 

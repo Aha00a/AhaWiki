@@ -294,7 +294,7 @@
     const words = (text) => text.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);
 
     /** How wide the dot of each look is, in px (InterpreterMap.Looks), and where the dots are close. */
-    const dotSizes = { score9: 30, score8: 28, score7: 26, score6: 24, score5: 21, unscored: 18, wish: 24, closed: 18, home: 28 };
+    const dotSizes = { score9: 30, score8: 28, score7: 26, score6: 24, score5: 21, unscored: 18, wish: 24, defunct: 18, home: 28 };
     const smallDot = 14;
     /** The zoom the map goes to for where the reader is, or farther out for the first places from there. */
     const nearbyZoom = 16;
@@ -361,9 +361,19 @@
         const sortSelect = $('.mapSort'), find = $('.mapFind > input');
         const asks = { find: '', kind: '', year: '', open: false, sort: sortSelect.options[0].value };
         const holds = (place, text) => words(text).every((word) => place.text.includes(word));
-        /** Been to, yet to visit, or closed for good: the home is one been to. */
-        const kindOf = (place) => (place.look === 'wish' || place.look === 'closed' ? place.look : 'been');
+        /** Been to, yet to visit, or out of business: the home is one been to. */
+        const kindOf = (place) => (place.look === 'wish' || place.look === 'defunct' ? place.look : 'been');
+        /**
+         * One out of business is no place to go to, and a map is looked at to choose one: it is not among the
+         * places until it is asked for -- by its own button, by a year, where one went in it being a record
+         * it is part of, or by words, which may be its name (since 2026-12-28). Where there is no button to
+         * ask for them by, on a small map or on one of nothing else, they are there as the others are.
+         */
+        const apart = !data.mini && !!$('.mapKinds > button[data-kind="defunct"]');
+        const there = apart ? places.filter((place) => place.look !== 'defunct') : places;
+        const wanted = (place) => !apart || place.look !== 'defunct' || asks.kind === 'defunct' || !!asks.year || !!asks.find.trim();
         const passes = (place) => !place.out
+            && wanted(place)
             && (!asks.kind || asks.kind === kindOf(place))
             && (!asks.year || place.years[asks.year] > 0)
             && (!asks.open || place.until > 0)
@@ -371,7 +381,9 @@
         /** How often a place was gone to: in the year asked for, when one is. */
         const gone = (place) => (asks.year ? place.years[asks.year] || 0 : place.visits);
         /** The places that answer all of it. */
-        let passing = places;
+        let passing = there;
+        /** Whether they are the ones that are there with nothing asked for. */
+        const unasked = () => passing.length === there.length && passing.every((place, i) => place === there[i]);
 
         const orders = {
             score: (a, b) => a.rank - b.rank,
@@ -401,8 +413,8 @@
         const drawn = () => !!view && size().width > 0;
 
         let shown = written;
-        /** The places of the list there is a choice among: the home is no place to choose, nor one that has closed. */
-        const choosable = () => shown.filter((place) => place !== home && place.look !== 'closed');
+        /** The places of the list there is a choice among: the home is no place to choose, nor one that has gone out of business. */
+        const choosable = () => shown.filter((place) => place !== home && place.look !== 'defunct');
         /** Whether it is another list than it was. */
         function showList() {
             const before = shown, onMap = drawn();
@@ -470,7 +482,7 @@
             if (passing.length && !passing.some((place) => seen(place.world))) {
                 away = away || view;
                 fit(passing);
-            } else if (away && passing.length === places.length) {
+            } else if (away && unasked()) {
                 const back = away;
                 away = null;
                 goTo(back);
@@ -975,8 +987,8 @@
             },
             /** A page has another rating: in the list, on the map, in the window over it and in the table. */
             rated: (page, rating) => {
-                // The home has its sign and no score, and so has a place that has closed.
-                const those = places.filter((place) => place.name === page && place !== home && place.look !== 'closed');
+                // The home has its sign and no score, and so has a place that has gone out of business.
+                const those = places.filter((place) => place.name === page && place !== home && place.look !== 'defunct');
                 if (!those.length) return;
                 for (const place of those) {
                     const was = place.look, text = rating.replace(/\.0$/, '');
@@ -993,7 +1005,7 @@
                     }
                     place.sign.setAttribute('aria-label', [place.name, text].filter(Boolean).join(' ') + ', ' + place.sign.title);
                 }
-                best = best.slice().sort((a, b) => (a === home) - (b === home) || (a.look === 'closed') - (b.look === 'closed') || (a.look === 'wish') - (b.look === 'wish') || b.score - a.score || b.visits - a.visits);
+                best = best.slice().sort((a, b) => (a === home) - (b === home) || (a.look === 'defunct') - (b.look === 'defunct') || (a.look === 'wish') - (b.look === 'wish') || b.score - a.score || b.visits - a.visits);
                 rank();
                 if (!pins || !best[0].pin) return;
                 places.forEach(dress);
@@ -1089,7 +1101,7 @@
                 else if (home) {
                     goTo(viewRound(home, places, size(), room()));
                     follow();
-                } else fit(passing.length && passing.length < places.length ? passing : crowd(places));
+                } else fit(passing.length && !unasked() ? passing : crowd(there));
                 first = view;
                 return;
             }

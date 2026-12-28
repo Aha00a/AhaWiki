@@ -115,10 +115,12 @@ class OpeningHoursSpec extends AnyFreeSpec {
     }
   }
 
-  // No sheet had a way to say it until 2026-12-28, when the owner asked for the closed places to be marked.
-  "a sheet says a place has closed for good by beginning its hours so, and by nothing else" in {
-    for (closed <- Seq("폐업", "폐업 2023-05", " 폐점(2022)", "Closed", "closed since 2021")) assert(OpeningHours.closedForGood(closed), closed)
-    for (open <- Seq("", "월화수목금 11~21", "일요일 휴무", "매일 17~26", "화수목 12~15 폐업 준비", "폐업신고", "closedown sale", "비정기적, 전화")) assert(!OpeningHours.closedForGood(open), open)
+  // No sheet had a way to say it until 2026-12-28, when the owner asked for the places that are gone to be marked.
+  "a sheet says a place has gone out of business by beginning its hours so, and by nothing else" in {
+    for (gone <- Seq("폐업", "폐업 2023-05", " 폐점(2022)", "Out of business", "permanently closed since 2021")) assert(OpeningHours.defunct(gone), gone)
+    for (open <- Seq("", "월화수목금 11~21", "일요일 휴무", "매일 17~26", "화수목 12~15 폐업 준비", "폐업신고", "out of businesses", "비정기적, 전화")) assert(!OpeningHours.defunct(open), open)
+    // `closed` said it too on its first day, 2026-12-28. Among hours the word is a day of rest, as the owner said of it.
+    for (resting <- Seq("Closed", "Closed Sundays", "closed since 2021", "closedown sale")) assert(!OpeningHours.defunct(resting), resting)
     assert(OpeningHours.shorthand("폐업 2023-05") === Seq.empty, "and such a text has no hours")
   }
 

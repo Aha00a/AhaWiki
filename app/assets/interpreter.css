@@ -45,7 +45,7 @@
   --look-text: #1864ab;
   --look-rim: #1864ab;
 }
-.AhaWiki .interpreterMap .closed {
+.AhaWiki .interpreterMap .defunct {
   --look: #eceef1;
   --look-text: #5b6472;
   --look-rim: #868e98;
@@ -64,7 +64,7 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .wish {
   --look-text: #9cc7f2;
   --look-rim: #8fc1f3;
 }
-html.theme-ahawiki-dark .AhaWiki .interpreterMap .closed {
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .defunct {
   --look: #2a3038;
   --look-text: #9aa6b8;
   --look-rim: #8791a0;
@@ -578,15 +578,15 @@ td .AhaWiki .interpreterMap > .mapBody > .mapArea {
 .AhaWiki .interpreterMap.noMap .mapPlace {
   cursor: default;
 }
-.AhaWiki .interpreterMap .mapPlace.closed .placeName > :first-child,
-.AhaWiki .interpreterMap .popupBox.closed .popupHead > div > :first-child {
+.AhaWiki .interpreterMap .mapPlace.defunct .placeName > :first-child,
+.AhaWiki .interpreterMap .popupBox.defunct .popupHead > div > :first-child {
   text-decoration: line-through;
   text-decoration-color: var(--color-muted);
 }
-.AhaWiki .interpreterMap .mapPlace.closed .placeName > span {
+.AhaWiki .interpreterMap .mapPlace.defunct .placeName > span {
   color: var(--color-muted-strong);
 }
-.AhaWiki .interpreterMap .placeShut {
+.AhaWiki .interpreterMap .placeDefunct {
   font-weight: 600;
 }
 .AhaWiki .interpreterMap .placeText {
@@ -864,7 +864,7 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .mapPin > i {
 }
 .AhaWiki .interpreterMap .mapPin.unscored > i,
 .AhaWiki .interpreterMap .mapPin.wish > i,
-.AhaWiki .interpreterMap .mapPin.closed > i {
+.AhaWiki .interpreterMap .mapPin.defunct > i {
   border-color: var(--look-rim);
 }
 .AhaWiki .interpreterMap .mapPin > b {
@@ -890,11 +890,11 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .mapPin > b {
 html.theme-ahawiki-dark .AhaWiki .interpreterMap .mapPin.wish > b {
   color: #9cc7f2;
 }
-.AhaWiki .interpreterMap .mapPin.closed > b {
+.AhaWiki .interpreterMap .mapPin.defunct > b {
   color: #5b6472;
   text-decoration: line-through;
 }
-html.theme-ahawiki-dark .AhaWiki .interpreterMap .mapPin.closed > b {
+html.theme-ahawiki-dark .AhaWiki .interpreterMap .mapPin.defunct > b {
   color: #9aa6b8;
 }
 .AhaWiki .interpreterMap .mapPin:not([data-name=""]) > b {

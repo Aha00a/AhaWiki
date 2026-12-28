@@ -23,9 +23,9 @@ object QueryEngine {
   val Views: Set[String] = Set("table", "list", "map")
   /** The property a map places a page by. */
   val AddressProp: String = "address"
-  /** The day an organization was dissolved (schema.org): of a place, that it has closed for good. A map draws it so. */
+  /** The day an organization was dissolved (schema.org): of a place, that it has gone out of business. A map draws it so. */
   val DissolutionDateProp: String = "dissolutionDate"
-  /** What a map reads of each page whether it shows it or not: where to put it, its colour, and whether it has closed. */
+  /** What a map reads of each page whether it shows it or not: where to put it, its colour, and whether it has gone out of business. */
   val MapProps: Seq[String] = Seq(AddressProp, PageRating.RatingValue, DissolutionDateProp)
   /**
    * The name a query reads what a page is by, since 2026-12-25: `show class`, and `where`, `sort`
