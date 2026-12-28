@@ -2,6 +2,10 @@
   clear: both;
   container: interpreterMap / inline-size;
 }
+.AhaWiki .interpreterMapBox:has(> .interpreterMap.mini) {
+  clear: none;
+  min-width: min(480px, 100%);
+}
 .AhaWiki td .interpreterMapBox {
   container-type: normal;
 }
@@ -686,8 +690,13 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .placeOpen {
     --under-bar: var(--navbar-height, 55px);
     --over-list: var(--navbar-height, 55px);
   }
+  .AhaWiki .interpreterMap.mini > .mapBody {
+    align-items: stretch;
+  }
   .AhaWiki .interpreterMap.mini > .mapBody > .mapArea {
-    height: 360px;
+    height: auto;
+    min-height: 360px;
+    max-height: calc(100vh - var(--under-bar) - 20px);
   }
 }
 .AhaWiki .interpreterMap.mini.alone > .mapBody {
@@ -695,6 +704,11 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .placeOpen {
 }
 .AhaWiki .interpreterMap.mini.alone > .mapBody > .mapSide {
   display: none;
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap.mini.alone > .mapBody > .mapArea {
+    height: 360px;
+  }
 }
 .AhaWiki .interpreterMap .map .mapOver {
   display: flex;

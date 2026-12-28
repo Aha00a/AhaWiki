@@ -8,6 +8,7 @@
 // The page index.html opens in windows of each size; it can be opened by itself to be looked at.
 //   ?in=contents    after a contents box that floats at the right
 //   ?in=cell        in a cell of a table, where a #!WikiSyntaxPreview puts its map
+//   ?in=box         after a box that floats at the right, 420px wide and 820px high, as a place's #!Schema is
 //   ?home=yes       the map opens round its home, which places.html has: without this, as a map that names none
 //   ?width=960      the page held to that width, as the button in the bar does
 //   ?theme=dark
@@ -70,6 +71,7 @@ const links = Array.from({ length: 30 }, (_, i) => `<li><a href="#">Section ${i 
 document.write(`<nav class="topNavbar"><div class="wrap"><a class="homeLink" href="#">Harness <small>AhaWiki</small></a></div></nav>
     <div role="main" class="wikiContent"><div class="limitWidth"><div><h1>Restaurants</h1>
     ${params.get('in') === 'contents' ? `<div><div class="toc"><div class="tocBody"><div><ul>${links}</ul></div></div></div></div>` : ''}
+    ${params.get('in') === 'box' ? '<div class="rightInfoBox" style="box-sizing: border-box; width: 420px; max-width: 100%; height: 820px;">A box.</div>' : ''}
     <ul><li><a href="#">전체</a></li><li><a href="#">마포구 술집</a></li></ul>
     ${params.get('in') === 'cell' ? `<table class="wikiTableSimple wikiSyntax"><thead><tr><th>Raw</th><th>Preview</th></tr></thead><tbody><tr>
         <td class="raw"><pre class="text">[[[#!Map\nName\tAddress\tScore\n식당\t서울 마포구\t9\n]]]</pre></td><td class="preview">${block}</td></tr></tbody></table>` : block}

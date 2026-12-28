@@ -732,13 +732,43 @@ async function aSmallMap() {
         check(dots.length === 11 && dots.includes(home) && same(dots.filter((name) => name !== home), cards.map(nameOf)), `${w.name}: the map holds them all, and the page's own place, a house`, `${dots.length} dots`);
         check(!!w.$$('.mapPin.home')[0].querySelector('.fa-house'), `${w.name}: and that place is the house`);
         const map = w.box('.mapArea'), side = w.box('.mapSide');
-        if (beside) check(near(map.height, 360) && map.left >= side.right && near(map.top, side.top, 12), `${w.name}: the map is beside the list and 360px high`, `${px(map.height)} high, at ${px(map.left)}, the list ends at ${px(side.right)}`);
+        if (beside) check(near(map.height, side.height) && near(w.box('.mapArea > .map').height, map.height) && map.left >= side.right && near(map.top, side.top, 12),
+            `${w.name}: the map is beside the list and as high as it`, `${px(map.height)} high, the map in it ${px(w.box('.mapArea > .map').height)}, at ${px(map.left)}; the list ${px(side.height)} high, to ${px(side.right)}`);
         else check(map.bottom <= side.top + 1 && near(map.width, w.box('.interpreterMapBox').width), `${w.name}: the map is over the list, as wide as the page`, `${px(map.bottom)} then ${px(side.top)}`);
         check(w.doc.documentElement.scrollWidth <= width, `${w.name}: the page is no wider than the window`, px(w.doc.documentElement.scrollWidth));
         // A place of it is opened as any map's is.
         await w.press(cards[0]);
         check(!!w.$('.popupBox') && w.$('.popupBox').getAttribute('aria-label') === nameOf(cards[0]), `${w.name}: a place pressed opens over its dot`);
         await w.press('.popupClose');
+    }
+    // A window lower than the list: the map is as high as the window lets it be, and stays in it while the list goes by.
+    {
+        const low = await open(1280, 600, 'map=nearby.html&home=yes');
+        const map = () => low.box('.mapArea'), side = low.box('.mapSide'), bar = low.box('.topNavbar').bottom;
+        const high = map().height;
+        low.win.scrollTo(0, low.win.scrollY + side.top - bar + 60);
+        await wait(120);
+        check(high < side.height && near(high, 600 - bar - 20, 2) && near(map().top, bar + 10, 2) && near(map().height, high), `${low.name}: in a window lower than its list the map is as high as the window, and stays in it`,
+            `${px(high)} high under a bar to ${px(bar)}, the list ${px(side.height)}; after the list has gone up by 60px the map is at ${px(map().top)}`);
+    }
+    // Beside the box that floats at the right, which a page of a place has (its #!Schema's): from 2026-12-28 to 12-29 the map was
+    // under it, and its heading had the height of the box empty below it.
+    // Each window is high enough to have the map in sight under the box: one in a frame is loaded only then.
+    for (const [width, height, how] of [[1228, 1114, 'over'], [1920, 1080, 'beside'], [900, 1400, 'under'], [360, 1400, 'phone']]) {
+        const w = await open(width, height, 'map=nearby.html&home=yes&in=box');
+        const box = w.box('.rightInfoBox'), whole = w.box('.interpreterMapBox'), map = w.box('.mapArea'), side = w.box('.mapSide');
+        const told = `the box from ${px(box.left)}, ${px(box.top)} to ${px(box.bottom)}; the map's from ${px(whole.left)} to ${px(whole.right)} at ${px(whole.top)}, the map ${px(map.width)} by ${px(map.height)}, the list at ${px(side.left)}, ${px(side.top)}`;
+        if (how === 'over') check(whole.top < box.bottom && whole.right <= box.left && whole.width >= 480 && map.bottom <= side.top + 1, `${w.name}: a small map stands beside the box at the right, its map over its list`, told);
+        if (how === 'beside') check(whole.top < box.bottom && whole.right <= box.left && map.left >= side.right && near(map.height, side.height), `${w.name}: a small map stands beside the box at the right, its map beside its list and as high`, told);
+        if (how === 'under') check(whole.top >= box.bottom && near(whole.width, w.box('#after').width), `${w.name}: with less than 480px beside the box, it is under the box and as wide as the page`, told);
+        if (how === 'phone') check(whole.top >= box.bottom && near(whole.width, w.box('#after').width), `${w.name}: on a phone, where the box does not float, it is as wide as the page`, told);
+        check(w.doc.documentElement.scrollWidth <= width, `${w.name}: and the page is no wider than the window`, px(w.doc.documentElement.scrollWidth));
+        check(w.dots().length === 11, `${w.name}: and the map holds all its places`, `${w.dots().length} dots`);
+    }
+    // A map of a page's own rows keeps the whole width, under such a box.
+    {
+        const w = await open(1228, 1114, 'in=box');
+        check(w.box('.interpreterMapBox').top >= w.box('.rightInfoBox').bottom, `${w.name}: a #!Map is under a box that floats, as it was`, `${px(w.box('.interpreterMapBox').top)}, the box to ${px(w.box('.rightInfoBox').bottom)}`);
     }
     // The page is about something else: what its address asks for is not the small map's, and the map writes nothing there.
     const asked = await open(1280, 860, 'map=nearby.html&home=yes&mapFind=' + encodeURIComponent('없는 식당') + '&mapKind=wish');

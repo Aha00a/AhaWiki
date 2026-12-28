@@ -57,8 +57,10 @@ It checks:
   visited first by that year's visits, and the year in the page's address; an address that asks for one;
 - the small map: no bar, no heading over the list and no table; its list of the ten places near the
   page's own, the nearest first, each saying how far it is; the map holding them all, with the page's
-  own place a house; beside the list and 360px high, or over it on a phone; a place pressed opened;
-  and with no map the list still there;
+  own place a house; beside the list and as high as it, or over it on a phone; in a window lower than
+  the list, as high as the window and staying in it; a place pressed opened; and with no map the list
+  still there; after a box that floats at the right, as a place's `#!Schema` is (`?in=box`), beside the
+  box, under it when less than 480px is left beside it, and a `#!Map` under it as it was;
 - the places that have gone out of business: a kind of their own to choose, counted apart from those been
   to; not in the list, on the map or in the table until they are asked for, by their button, by a year
   or by words, and not by a score; a crossed-out shop for a score and the name crossed out, in the

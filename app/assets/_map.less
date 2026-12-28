@@ -68,6 +68,15 @@
 .interpreterMapBox {
 	clear: both;
 	container: interpreterMap / inline-size;
+	// A small one (MacroNearbyPlaces) stands beside the box that floats at the right, which a page of a
+	// place always has, its #!Schema's: under it, the map's heading had the height of the box empty below
+	// it, 540px on a page of two lines. A container is a formatting context of its own, so it is as wide
+	// as the room beside the box, and with less room than this it goes under the box by itself. On a
+	// phone, where nothing floats, the page is narrower than that.
+	&:has(> .interpreterMap.mini) {
+		clear: none;
+		min-width: min(480px, 100%);
+	}
 }
 td .interpreterMapBox {
 	container-type: normal;
@@ -513,13 +522,27 @@ td .interpreterMapBox {
 			// No bar of its own stays over it.
 			--under-bar: @bar;
 			--over-list: @bar;
-			// As high as the lowest map beside its list is.
-			> .mapBody > .mapArea { height: 360px; }
+			// As high as its list, and no lower than the lowest map beside its list is: until 2026-12-29
+			// it was that low beside a list of any length, 630px of ten places. The places are all round
+			// the page's own, so a higher map is also a larger one. In a window lower than the list it is
+			// as high as the window, and stays in it while the list goes by.
+			> .mapBody {
+				align-items: stretch;
+				> .mapArea {
+					height: auto;
+					min-height: 360px;
+					max-height: calc(100vh - var(--under-bar) - 20px);
+				}
+			}
 		}
 		// A page that has no place near it: the map alone, as wide as the page.
 		&.alone > .mapBody {
 			display: block;
 			> .mapSide { display: none; }
+			// With no list to be as high as.
+			@container interpreterMap @beside {
+				> .mapArea { height: 360px; }
+			}
 		}
 	}
 
