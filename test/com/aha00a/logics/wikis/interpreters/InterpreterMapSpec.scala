@@ -303,6 +303,16 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
   }
 
+  // Asked for by the owner on 2026-12-28: one of the places the list has, for a reader who cannot choose.
+  "a map of two places and more has a button that opens any one of them, which is not there behind its table" in {
+    def any(page: Document) = page.select(".mapAsks .mapAny")
+    val two = drawing(place("a", "9"), place("b", "8"))
+    assert(any(draw(two)).size === 1 && !any(draw(two)).first.parent.hasAttr("hidden"))
+    assert(any(draw(two, asked = Map("mapView" -> "table"))).first.parent.hasAttr("hidden"))
+    assert(any(draw(drawing(place("a", "9")))).size === 0)
+    assert(any(draw(drawing(place("a", "9"), place("Home", home = true)))).size === 0, "the home is no place to choose")
+  }
+
   "a preview draws no map of Google's, and reads no sheet again" in {
     val page = draw(drawing(place("a", "9")), "https://docs.example/sheet", "Places", mode = RenderingMode.Preview)
     assert(page.select(".mapArea, .refreshLink").size === 0)

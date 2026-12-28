@@ -322,6 +322,8 @@
         // Neither is in a preview.
         const area = $('.mapArea'), canvas = $('.map');
         const table = $('.tableArea table'), $table = window.jQuery(table);
+        // The button that opens any one place of the list: on a map of two places and more.
+        const any = $('.mapAny');
 
         // ---- the places: what the script was told of each, its card in the list and its row of the table
 
@@ -388,6 +390,8 @@
         const drawn = () => !!view && size().width > 0;
 
         let shown = written;
+        /** The places of the list there is a choice among: the home is no place to choose. */
+        const choosable = () => shown.filter((place) => place !== home);
         /** Whether it is another list than it was. */
         function showList() {
             const before = shown, onMap = drawn();
@@ -408,6 +412,7 @@
             }
             $('.mapCount').replaceChildren(...count.filter(Boolean));
             $('.mapNone').hidden = shown.length > 0;
+            if (any) any.disabled = !choosable().length;
             return other;
         }
 
@@ -598,6 +603,21 @@
             sign.focus({ preventScroll: true });
         }
 
+        let lucky = null;                           // the place chosen for the reader on a page with no map, where nothing opens
+        const chooseWithoutMap = (place) => { mark(lucky, 'picked', false); lucky = place; mark(lucky, 'picked', true); };
+        /**
+         * Any one place of the list -- of what is asked for, in sight -- for a reader who cannot choose: opened
+         * as one pressed is, and its row where it can be seen. Another than the one that is open, when there is another.
+         */
+        function pickAny() {
+            const those = choosable(), others = those.filter((place) => place !== picked && place !== lucky);
+            const among = others.length ? others : those;
+            const place = among[Math.floor(Math.random() * among.length)];
+            if (!place) return;
+            if (pins) pick(place); else chooseWithoutMap(place);
+            place.card.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        }
+
         /** Everything a place's row says, for the window over its dot. */
         function popupOf(place) {
             const { cells } = place.row;
@@ -780,6 +800,7 @@
             tellAsks();
             if (before.length !== passing.length || before.some((place, i) => place !== passing[i])) {
                 if (picked && !passing.includes(picked)) pick(null);
+                if (lucky && !passing.includes(lucky)) chooseWithoutMap(null);
                 if (pins) pins.again();
                 follow();
                 showList();
@@ -817,6 +838,8 @@
             body.hidden = asTable;
             $('.tableArea').hidden = !asTable;
             for (const each of button.parentNode.children) press(each, each === button);
+            // The list is not there to choose from.
+            if (any) any.parentNode.hidden = asTable;
             // Set up out of sight, its columns had no widths to be kept at.
             if (asTable) window.jQuery.tablesorter.fixColumnWidth(table);
             remember();
@@ -828,6 +851,7 @@
             else fit(places);
         });
         pressed(around('.mapNear'), aroundMe);
+        if (any) any.addEventListener('click', pickAny);
         let shops = false;
         pressed(around('.mapShops'), (button) => {
             shops = !shops;

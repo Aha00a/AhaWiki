@@ -273,6 +273,21 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap {
 .AhaWiki .interpreterMap > .mapBar .mapChips:empty {
   display: none;
 }
+.AhaWiki .interpreterMap > .mapBar > .mapAsks > [hidden] {
+  display: none;
+}
+.AhaWiki .interpreterMap > .mapBar .mapAny > i {
+  color: var(--color-link);
+}
+.AhaWiki .interpreterMap > .mapBar .mapAny:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@container interpreterMap (max-width: 799.98px) {
+  .AhaWiki .interpreterMap > .mapBar .mapAnyBox {
+    order: -1;
+  }
+}
 .AhaWiki .interpreterMap > .mapBar .mapOpen > small {
   display: inline-block;
   min-width: 2ch;
@@ -513,6 +528,7 @@ td .AhaWiki .interpreterMap > .mapBody > .mapArea {
   padding: 11px 8px;
   border-top: 1px solid var(--color-border-subtle);
   cursor: pointer;
+  scroll-margin: calc(var(--over-list) + 12px) 0 12px;
 }
 .AhaWiki .interpreterMap .mapPlace.hot {
   background: var(--color-table-row-hover-bg);

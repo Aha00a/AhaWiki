@@ -185,6 +185,17 @@ td .interpreterMapBox {
 			gap: 6px;
 			&:empty { display: none; }
 		}
+		// What is not there is not, whatever it would be drawn as: the button that chooses, behind the table.
+		> .mapAsks > [hidden] { display: none; }
+		// Any one of the list's places. No filter: it is pressed, not held. On a phone the first of its
+		// row, which is moved sideways with a finger and would have it out of sight at its end.
+		.mapAny {
+			> i { color: var(--color-link); }
+			&:disabled { opacity: .45; cursor: default; }
+		}
+		@container interpreterMap (max-width: 799.98px) {
+			.mapAnyBox { order: -1; }
+		}
 		// Room for how many are open, which the script says.
 		.mapOpen > small { display: inline-block; min-width: 2ch; }
 		// One of several: what is pressed is what is shown.
@@ -388,6 +399,8 @@ td .interpreterMapBox {
 		padding: 11px 8px;
 		border-top: 1px solid var(--color-border-subtle);
 		cursor: pointer;
+		// Brought into sight for the reader it was chosen for (.mapAny), it stops under what stays over the list.
+		scroll-margin: calc(var(--over-list) + 12px) 0 12px;
 		&.hot { background: var(--color-table-row-hover-bg); }
 		&.picked {
 			background: var(--color-link-hover-bg);

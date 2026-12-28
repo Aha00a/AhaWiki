@@ -662,6 +662,59 @@ async function whereTheReaderIs() {
     check(written.length === both.length && written.every((m, i) => m > 0 && (i === 0 || m >= written[i - 1])), 'and the table sorts by how far they are', written.join(', '));
 }
 
+/** Any one of the list's places, opened for a reader who cannot choose (.mapAny, since 2026-12-28). */
+async function anyOfThem() {
+    const w = await open(1280, 860, 'home=yes');
+    const any = w.$('.mapAny'), home = nameOf(w.$('.mapPlace.home'));
+    const opened = () => (w.$('.popupBox') ? w.$('.popupBox').getAttribute('aria-label') : null), marked = () => w.$$('.mapPlace.picked').map(nameOf);
+    const choice = () => w.listed().filter((name) => name !== home);
+    // The first of those there are to choose from, and then the last: the home is the last of the list.
+    w.win.Math.random = () => 0;
+    const [first, second] = choice();
+    await w.press(any);
+    check(w.listed().includes(home) && opened() === first && same(marked(), [first]), 'the button that picks one opens a place of the list', `${opened()} of ${choice().length}, the home ${w.listed().includes(home) ? 'among them' : 'out of sight'}`);
+    await w.press(any);
+    check(opened() === second && same(marked(), [second]), 'pressed again, another than the one that is open', String(opened()));
+    w.win.Math.random = () => 0.999;
+    await w.press(any);
+    const last = choice().at(-1), at = w.card(last).getBoundingClientRect();
+    check(opened() === last && last !== home, 'never the home, which is no place to choose', String(opened()));
+    check(at.top >= w.box('.mapHead').bottom - 1 && at.bottom <= w.height + 1, 'and its row is brought to where it can be seen, under the heading that stays', `${px(at.top)} to ${px(at.bottom)}, the heading ends at ${px(w.box('.mapHead').bottom)}`);
+
+    // Of what is asked for: one place, and none.
+    await w.write('해운대 돈까스');
+    await w.press(any);
+    check(opened() === '나래 돈까스집' && !any.disabled, 'of what is asked for: the one place that answers it', String(opened()));
+    await w.write('없는 식당');
+    check(any.disabled && opened() === null, 'with no place in the list there is nothing to press');
+    await w.write('');
+    check(!any.disabled, 'and with places in it again, there is');
+
+    // The table has no list to choose from.
+    await w.press('.mapViews [data-view="table"]');
+    const behind = w.win.getComputedStyle(any.parentNode).display;
+    await w.press('.mapViews [data-view="map"]');
+    check(behind === 'none' && w.win.getComputedStyle(any.parentNode).display !== 'none', 'behind the table the button is not there, and with the map it is back', behind);
+
+    // Under a map that stays over the list, on a phone: the first of its row, and the row chosen in sight under the map.
+    const phone = await open(360, 740);
+    phone.win.Math.random = () => 0.999;
+    const button = phone.box('.mapAny');
+    check(button.left >= 0 && button.right <= 360 && button.left <= phone.box('.mapAsks > :not(.mapAnyBox)').left, `${phone.name}: the button is the first of its row, in sight`, `${px(button.left)} to ${px(button.right)}`);
+    await phone.press('.mapAny');
+    const chosen = phone.$('.mapPlace.picked'), row = chosen && chosen.getBoundingClientRect();
+    check(!!chosen && phone.$('.popupBox').getAttribute('aria-label') === nameOf(chosen) && row.top >= phone.box('.mapArea').bottom - 1 && row.bottom <= 740 + 1,
+        `${phone.name}: the row chosen is in sight under the map`, chosen ? `${px(row.top)} to ${px(row.bottom)}, the map ends at ${px(phone.box('.mapArea').bottom)}` : 'none is marked');
+
+    // With no map nothing opens: the row is marked.
+    const none = await open(1280, 860, 'google=no');
+    none.win.Math.random = () => 0;
+    await none.press('.mapAny');
+    const one = none.$$('.mapPlace.picked').map(nameOf);
+    await none.press('.mapAny');
+    check(one.length === 1 && none.$$('.mapPlace.picked').length === 1 && none.$$('.mapPlace.picked').map(nameOf)[0] !== one[0] && !none.$('.popupBox'), 'with no map, the row chosen is marked, one at a time', `${one}, then ${none.$$('.mapPlace.picked').map(nameOf)}`);
+}
+
 async function noMap() {
     for (const why of ['Google does not come', 'Google does not take the key']) {
         const refused = why.endsWith('key'), w = await open(1280, 860, refused ? '' : 'google=no');
@@ -712,7 +765,7 @@ async function otherPlaces() {
     const aLowWindow = async () => windows(await open(1280, 720));
     // Four at a time: most of it is waiting. The one that needs the keyboard, which only one window has, alone.
     await Promise.all([
-        run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap),
+        run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap, anyOfThem),
         run(roundIt([3840, 2040], [1920, 945], [1280, 860], [768, 1024], [390, 844], [360, 740], [320, 568], [844, 390])),
         // The third, a narrow column of a high screen, has its easternmost places by the buttons at the map's right.
         run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs),

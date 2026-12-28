@@ -49,6 +49,11 @@ It checks:
   as the streets have names, or as three of them have room; the home a house, with its name, over all
   the other dots and the last in the list, whatever is rated; what is asked for looked for there first,
   and elsewhere when it is not there, and from there back;
+- the button that picks one, with the dice held: it opens a place of the list, another when pressed
+  again and never the home, and brings its row to where it can be seen, beside the map and under one
+  on a phone, where the button is the first of its row; of what is asked for it opens the one place
+  that answers it, and with none it is not to be pressed; behind the table it is not there; with no
+  map it marks the row;
 - a page loaded again: a map that was moved as it was left, and with its way back when it had gone for
   what is asked for; one that nobody has moved opened by its rule, in a window turned on its side;
 - the map dragged, taken to a part of the city; the dots small with all forty in sight,
