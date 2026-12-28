@@ -209,7 +209,7 @@ Hapjeong Station	서울 마포구 합정동 420	7
 장소의 페이지에는 그 장소와 가까운 다른 장소를 보여 주는 작은 지도가 저절로 붙습니다(2026-12-28). [MacroNearbyPlaces] 를 보세요.
 
 === 표와 페이지를 한 지도에 (`pages=`)
-첫 줄에 `pages=Restaurant` 처럼 class 를 적으면, 표의 줄과 그 class 의 페이지들을 한 지도에 함께 그립니다(2026-12-29).
+첫 줄에 `pages=Restaurant` 처럼 class 를 적으면, 표의 줄과 그 class 의 페이지들을 한 지도에 함께 그립니다(2026-12-28).
 
 [[[#!Vim text
 #!Map home=Aharise pages=Restaurant

@@ -209,7 +209,7 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
     }
   }
 
-  // One map of a table's rows and of the pages of a class (InterpreterMap.withPages, since 2026-12-29): the owner's restaurants
+  // One map of a table's rows and of the pages of a class (InterpreterMap.withPages, since 2026-12-28): the owner's restaurants
   // were a table read from a sheet, with a page beside it for each of those gone to often, and a second map of the pages.
   "a #!Map that names a class" should {
     lazy val page = {

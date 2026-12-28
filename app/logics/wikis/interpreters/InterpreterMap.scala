@@ -38,7 +38,7 @@ object InterpreterMap extends TraitInterpreter {
    * A map's first line, parsed: `#!Map [the sheet's address] [the sheet's name] [home=a place's name]
    * [pages=a class]`. The map opens round its home, one of its own places (Drawing.home). `pages` are
    * the classes whose pages are drawn beside the table's rows, with commas between them (`withPages`,
-   * since 2026-12-29). Of the words with `=` in them only these two are options, wherever they stand: a
+   * since 2026-12-28). Of the words with `=` in them only these two are options, wherever they stand: a
    * sheet's address has one too, `…/edit#gid=0`.
    */
   case class Shebang(url: String = "", sheetName: String = "", home: String = "", pages: Seq[String] = Seq.empty)
@@ -393,7 +393,7 @@ object InterpreterMap extends TraitInterpreter {
 
   /**
    * A table's rows together with the pages of some classes, for one map of both (`pages=Restaurant`, since
-   * 2026-12-29), and the pages among them whose rating the reader may set.
+   * 2026-12-28), and the pages among them whose rating the reader may set.
    *
    * A place has a page once there is something to say of it, and until then it is a row of a table: the
    * owner's restaurants were 218 rows read from a sheet, 28 of them with a page of their own that said the

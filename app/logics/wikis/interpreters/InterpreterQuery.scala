@@ -334,7 +334,7 @@ object InterpreterQuery extends TraitInterpreter {
   /**
    * The pages of some classes as rows of a `#!Map`'s table, under the columns its first line names, and
    * those of them whose rating the reader may set (InterpreterMap.withPages, `pages=Restaurant`, since
-   * 2026-12-29). Of the pages the reader may see, as every query is.
+   * 2026-12-28). Of the pages the reader may see, as every query is.
    *
    * A column is filled by its name, the names a `#!Map` knows its columns by: `Score` with the page's
    * `ratingValue`, `Tag` with its `keywords`, `Category` with what it serves, `Address` with its address,
