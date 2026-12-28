@@ -3,6 +3,7 @@ package com.aha00a.logics.wikis.interpreters
 import com.aha00a.tests.HarnessFixture
 import com.aha00a.tests.provider.EmptyContextWikiPage
 import logics.ApplicationConf
+import logics.wikis.OpeningHours
 import logics.wikis.RenderingMode
 import logics.wikis.RenderingMode.RenderingMode
 import logics.wikis.interpreters.InterpreterMap
@@ -39,8 +40,8 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
   private val header = Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Web")
 
   private def place(name: String, score: String = "", tag: String = "", kind: String = "", address: String = "", note: String = "", hours: String = "", web: String = "",
-    visits: Long = 0, last: String = "2026-12-26", exists: Boolean = false, home: Boolean = false, years: Seq[(String, Int)] = Seq.empty): Place =
-    Place(Location(name, exists, address, score, Seq(name, score, tag, kind, address, note, hours, web)), LatLng(37.5, 127),
+    visits: Long = 0, last: String = "2026-12-26", exists: Boolean = false, home: Boolean = false, years: Seq[(String, Int)] = Seq.empty, closed: Boolean = false): Place =
+    Place(Location(name, exists, address, score, Seq(name, score, tag, kind, address, note, hours, web), closed), LatLng(37.5, 127),
       if (visits == 0) None else Some(DstMaxMinCount(name, last, "2020-01-01", visits)), home, years)
 
   private def drawing(places: Place*): Drawing = Drawing(places, header, Columns())
@@ -304,6 +305,53 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
   }
 
   // Asked for by the owner on 2026-12-28: where one went in a year, which the day pages are the record of.
+  // Asked for by the owner on 2026-12-28. Of the owner's 132 restaurants with visits, 79 were last gone to in 2020 or before.
+  "a place that has closed for good" - {
+    "is drawn so whatever its score, and is not one to visit; the home is the home" in {
+      for (score <- Seq("9.9", "9", "")) {
+        val shut = place("a", score, closed = true)
+        assert((shut.look, shut.mark, shut.sign, shut.wish, shut.closed) === (("closed", "", Some("fa-store-slash"), false, true)), score)
+      }
+      assert(place("a", "9", closed = true, visits = 3).look === "closed")
+      val home = place("a", closed = true, home = true)
+      assert((home.look, home.closed) === (("home", false)))
+    }
+
+    "is read off a #!Map's hours" in {
+      val rows = InterpreterMap.locations(Seq("Name", "영업시간"), Seq(Seq("Open", "매일 11~21"), Seq("Shut", "폐업 2023-05"), Seq("No hours")), _ => false)
+      assert(rows.map(row => row.name -> row.closed) === Seq("Open" -> false, "Shut" -> true, "No hours" -> false))
+      val noColumn = InterpreterMap.locations(Seq("Name", "Score"), Seq(Seq("폐업", "9")), _ => false)
+      assert(noColumn.map(_.closed) === Seq(false), "a map with no such column has no closed place, whatever its cells say")
+    }
+
+    "is after all the others, the ones to visit too, and before the home" in {
+      val d = drawing(place("shut", "9.5", closed = true), place("wish", "9.9"), place("home", home = true), place("six", "6"))
+      assert(d.best.map(d.places(_).location.name) === Seq("six", "wish", "shut", "home"))
+    }
+
+    "is a kind of its own to choose, when there is more than one kind" in {
+      val shut = place("shut", "8", closed = true, visits = 2)
+      val both = drawing(place("a", "9"), shut)
+      assert(both.kinds === Seq("been" -> 1, "closed" -> 1))
+      assert(drawing(place("a", "9"), place("b", "9.9"), shut).kinds === Seq("been" -> 1, "wish" -> 1, "closed" -> 1))
+      assert(drawing(shut, place("gone", closed = true)).kinds === Seq.empty && drawing(place("a", "9")).kinds === Seq.empty)
+      val page = draw(both)
+      assert(page.select(".mapKinds button").asScala.map(b => (b.attr("data-kind"), b.text, b.select("i").attr("class"))).toSeq ===
+        Seq(("", "모두 2", ""), ("been", "가 본 곳 1", ""), ("closed", "문 닫은 곳 1", "fas fa-store-slash")))
+    }
+
+    "says so in the list, with its sign for its score, and is never open" in {
+      val shut = place("shut", "8", closed = true, visits = 2, hours = "매일 0~24")
+      val page = draw(drawing(place("a", "9", hours = "매일 0~24"), shut))
+      val card = page.select(".mapPlace.closed")
+      assert(card.size === 1 && card.select(".mapBadge > .fas.fa-store-slash").size === 1 && card.select(".mapBadge").text === "")
+      assert(card.select(".mapBadge").attr("aria-label") === "shut 문 닫음, 지도에서 보기")
+      assert(texts(page, ".mapPlace.closed .placeFacts > span") === Seq("문 닫음", "2번", "2026-12"))
+      assert(page.select(".tableArea .circle").asScala.map(_.className).toSeq === Seq("circle score9", "circle closed"))
+      assert((data(page) \ "places").as[Seq[JsValue]].map(p => (p \ "hours").isDefined) === Seq(true, false))
+    }
+  }
+
   "a place's visits" - {
     "are the day pages that link to it: the last, the first and how many, and how many in each year" in {
       val (visited, years) = InterpreterMap.visits("a", Seq("2019-05-02", "2019-11-30", "2021-01-01", "2021-03-04 부산"))
@@ -375,8 +423,10 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
     val places = points.zipWithIndex.map { case ((address, at), i) =>
       val name = if (i == 4) "<b>굵은</b> 국수 & \"따옴표\"" else s"${cycle(first, i)} ${cycle(second, i)}"
       val score = cycle(Seq("9", "9.9", "8.5", "8", "7", "9.9", "6.5", "6", "5", ""), i)
+      // Two have closed for good, one of them in the part of the city the map opens on.
+      val hours = if (i == 22) "폐업 2023-05" else if (i == 38) "폐업" else cycle(Seq("월화수목금토일 11.5~15, 17~21", "", "월화수목금 17~26", ""), i)
       val row = Seq(name, score, cycle(Seq("밥", "밥", "술"), i), cycle(Seq("한식", "국수", "일식", "돈까스", "양고기(중식)"), i), address, cycle(notes, i),
-        cycle(Seq("월화수목금토일 11.5~15, 17~21", "", "월화수목금 17~26", ""), i),
+        hours,
         cycle(Seq("", "https://www.youtube.com/watch?v=1"), i), cycle(Seq("https://a.example/1 https://a.example/2", "", "https://a.example/3"), i))
       // The day pages that link to it: the last of them in 2026, the first in 2019, the others two to a year in the years between.
       val days = (0 until (if (score == "9.9") 0 else i % 7)).map {
@@ -385,7 +435,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
         case k => f"${2020 + (i + k / 2) % 6}%d-03-${10 + k}%02d"
       }
       val (visited, years) = InterpreterMap.visits(name, days)
-      Place(Location(name, i % 3 == 0, address, score, row), at, visited, years = years)
+      Place(Location(name, i % 3 == 0, address, score, row, OpeningHours.closedForGood(hours)), at, visited, years = years)
     }
     Drawing(InterpreterMap.withHome(places, "자람식당"), Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Video", "Web"),
       Columns(rateable = places.map(_.location).filter(_.exists).map(_.name).toSet))

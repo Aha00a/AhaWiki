@@ -223,12 +223,13 @@ class QueryEngineSpec extends AnyFreeSpec {
     assert(s.props === Seq("score", "birthPlace", "birthDate"))
   }
 
-  "a map reads where each page is and its rating, shown or not" in {
+  // Whether it has closed, since 2026-12-28: a map draws such a place so (InterpreterMap).
+  "a map reads where each page is, its rating and whether it has closed for good, shown or not" in {
     val map = QueryEngine.parse(Seq("Restaurant"), Seq(Seq("show", "keywords"), Seq("view", "map"))).toOption.get
     assert(map.view === "map")
-    assert(map.props === Seq("keywords", "address", "ratingValue"))
+    assert(map.props === Seq("keywords", "address", "ratingValue", "dissolutionDate"))
     val shown = QueryEngine.parse(Seq("Restaurant"), Seq(Seq("show", "ratingValue", "address"), Seq("view", "map"))).toOption.get
-    assert(shown.props === Seq("ratingValue", "address"))
+    assert(shown.props === Seq("ratingValue", "address", "dissolutionDate"))
   }
 
   "displayValues" - {

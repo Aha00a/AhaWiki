@@ -294,7 +294,7 @@
     const words = (text) => text.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);
 
     /** How wide the dot of each look is, in px (InterpreterMap.Looks), and where the dots are close. */
-    const dotSizes = { score9: 30, score8: 28, score7: 26, score6: 24, score5: 21, unscored: 18, wish: 24, home: 28 };
+    const dotSizes = { score9: 30, score8: 28, score7: 26, score6: 24, score5: 21, unscored: 18, wish: 24, closed: 18, home: 28 };
     const smallDot = 14;
     /** The zoom the map goes to for where the reader is, or farther out for the first places from there. */
     const nearbyZoom = 16;
@@ -361,8 +361,10 @@
         const sortSelect = $('.mapSort'), find = $('.mapFind > input');
         const asks = { find: '', kind: '', year: '', open: false, sort: sortSelect.options[0].value };
         const holds = (place, text) => words(text).every((word) => place.text.includes(word));
+        /** Been to, yet to visit, or closed for good: the home is one been to. */
+        const kindOf = (place) => (place.look === 'wish' || place.look === 'closed' ? place.look : 'been');
         const passes = (place) => !place.out
-            && (!asks.kind || (asks.kind === 'wish') === (place.look === 'wish'))
+            && (!asks.kind || asks.kind === kindOf(place))
             && (!asks.year || place.years[asks.year] > 0)
             && (!asks.open || place.until > 0)
             && holds(place, asks.find);
@@ -399,8 +401,8 @@
         const drawn = () => !!view && size().width > 0;
 
         let shown = written;
-        /** The places of the list there is a choice among: the home is no place to choose. */
-        const choosable = () => shown.filter((place) => place !== home);
+        /** The places of the list there is a choice among: the home is no place to choose, nor one that has closed. */
+        const choosable = () => shown.filter((place) => place !== home && place.look !== 'closed');
         /** Whether it is another list than it was. */
         function showList() {
             const before = shown, onMap = drawn();
@@ -965,8 +967,8 @@
             },
             /** A page has another rating: in the list, on the map, in the window over it and in the table. */
             rated: (page, rating) => {
-                // The home has its sign and no score.
-                const those = places.filter((place) => place.name === page && place !== home);
+                // The home has its sign and no score, and so has a place that has closed.
+                const those = places.filter((place) => place.name === page && place !== home && place.look !== 'closed');
                 if (!those.length) return;
                 for (const place of those) {
                     const was = place.look, text = rating.replace(/\.0$/, '');
@@ -983,7 +985,7 @@
                     }
                     place.sign.setAttribute('aria-label', [place.name, text].filter(Boolean).join(' ') + ', ' + place.sign.title);
                 }
-                best = best.slice().sort((a, b) => (a === home) - (b === home) || (a.look === 'wish') - (b.look === 'wish') || b.score - a.score || b.visits - a.visits);
+                best = best.slice().sort((a, b) => (a === home) - (b === home) || (a.look === 'closed') - (b.look === 'closed') || (a.look === 'wish') - (b.look === 'wish') || b.score - a.score || b.visits - a.visits);
                 rank();
                 if (!pins || !best[0].pin) return;
                 places.forEach(dress);

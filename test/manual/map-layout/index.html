@@ -426,7 +426,7 @@ async function whatIsAskedFor() {
     const w = await open(1280, 860), first = w.view();
     const told = w.$$('.tableArea tbody tr').map((row) => ({
         name: row.cells[0].textContent.trim(), score: parseFloat(row.cells[1].textContent) || 0, tag: row.cells[2].textContent,
-        address: row.cells[4].textContent, hours: row.cells[6].textContent, wish: !!row.querySelector('.wish'),
+        address: row.cells[4].textContent, hours: row.cells[6].textContent, wish: !!row.querySelector('.wish'), closed: !!row.querySelector('.closed'),
     }));
     const answers = (test, what) => {
         const expected = told.filter(test).map((place) => place.name), listed = w.listed();
@@ -446,7 +446,10 @@ async function whatIsAskedFor() {
     await w.press(w.button('.mapKinds', '가 볼 곳'));
     answers((p) => p.wish, 'the ones to visit');
     await w.press(w.button('.mapKinds', '가 본 곳'));
-    answers((p) => !p.wish, 'the ones visited');
+    answers((p) => !p.wish && !p.closed, 'the ones visited, which have not closed since');
+    await w.press(w.button('.mapKinds', '문 닫은 곳'));
+    answers((p) => p.closed, 'the ones that have closed for good');
+    check(w.address().get('mapKind') === 'closed', 'the address has that kind', w.win.location.search);
     await w.press(w.button('.mapKinds', '모두'));
 
     await w.press('.mapOpen');
@@ -704,6 +707,49 @@ async function aYear() {
     check(linked.$('.mapYears').value === year && same(linked.rows(), expected) && same(linked.listed(), linked.dots()), `${linked.name}: the map opens on that year's places`, `${linked.rows().length} of ${expected.length}`);
 }
 
+/** A place that has closed for good (since 2026-12-28): said so wherever it is drawn, the last of the list, never open and never chosen. */
+async function closedForGood() {
+    const w = await open(1280, 860);
+    const shut = w.$$('.tableArea tbody tr').filter((row) => row.querySelector('.circle.closed')).map((row) => row.cells[0].textContent.trim());
+    const kinds = w.$$('.mapKinds > button').map((button) => button.textContent.replace(/\s+/g, ' ').trim());
+    check(shut.length === 2 && same(kinds, ['모두 40', `가 본 곳 ${40 - 7 - shut.length}`, '가 볼 곳 7', `문 닫은 곳 ${shut.length}`]), 'the places that have closed are a kind of their own, counted apart from those been to', kinds.join(', '));
+    await w.press(w.button('.mapAreas', '전체'));
+    const listed = w.listed(), cards = shut.map(w.card);
+    const crossed = (element) => w.win.getComputedStyle(element).textDecorationLine.includes('line-through');
+    const home = nameOf(w.$('.mapPlace.home')), last = listed.filter((name) => name !== home).slice(-shut.length);
+    check(listed.at(-1) === home && same(last, shut), 'with every place in sight they are the last of the list, after the ones to visit and before the home', listed.slice(-4).join(', '));
+    check(cards.every((card) => card.querySelector('.mapBadge > .fa-store-slash') && !card.querySelector('.mapBadge').textContent.trim() && crossed(card.querySelector('.placeName').firstElementChild)
+        && card.querySelector('.placeShut').textContent === '문 닫음' && !card.querySelector('.placeOpen')), 'each has a crossed-out shop for its score and its name crossed out, says that it has closed, and is not open');
+    const pins = w.pins().filter((pin) => shut.includes(nameOfPin(pin)));
+    check(pins.length === shut.length && pins.every((pin) => pin.classList.contains('closed') && pin.querySelector('i > .fa-store-slash')), 'and so has its dot on the map', `${pins.length} dots`);
+    // The names: after all the others' in turn, crossed out where one is written.
+    const named = pins.filter((pin) => pin.dataset.name);
+    check(named.every((pin) => crossed(pin.lastElementChild)), 'its name on the map is crossed out too', `${named.length} of them named`);
+
+    // Never the one chosen: every place the button opens, as many times as there are places.
+    const opened = new Set();
+    for (let i = 0; i < listed.length; i++) {
+        w.win.Math.random = () => i / listed.length;
+        await w.press('.mapAny');
+        opened.add(w.$('.popupBox').getAttribute('aria-label'));
+    }
+    check(opened.size > 1 && shut.every((name) => !opened.has(name)), 'the button that picks one never opens one of them', `${opened.size} places opened`);
+    await w.press('.popupClose');
+
+    // Its window says so by its sign and its crossed name, and its hours are what its row says of them.
+    await w.press(w.card(shut[0]));
+    const box = w.$('.popupBox');
+    check(box.classList.contains('closed') && !!box.querySelector('.mapBadge > .fa-store-slash') && crossed(box.querySelector('.popupHead > div > :first-child')) && box.textContent.includes('폐업') && !box.querySelector('.placeOpen'),
+        'opened, its window has the sign and the crossed name, and the row\'s own word for it', box.querySelector('dl') ? box.querySelector('dl').textContent : 'no facts');
+    await w.press('.popupClose');
+
+    // In the dark theme its colours are others, and still read.
+    const dark = await open(1280, 860, 'theme=dark');
+    await dark.press(dark.button('.mapKinds', '문 닫은 곳'));
+    const badge = dark.$('.mapPlace.closed .mapBadge'), at = dark.win.getComputedStyle(badge);
+    check(!!badge && at.backgroundColor !== w.win.getComputedStyle(w.card(shut[0]).querySelector('.mapBadge')).backgroundColor, 'dark theme: its sign is on a dark ground', at.backgroundColor);
+}
+
 /** Any one of the list's places, opened for a reader who cannot choose (.mapAny, since 2026-12-28). */
 async function anyOfThem() {
     const w = await open(1280, 860, 'home=yes');
@@ -807,7 +853,7 @@ async function otherPlaces() {
     const aLowWindow = async () => windows(await open(1280, 720));
     // Four at a time: most of it is waiting. The one that needs the keyboard, which only one window has, alone.
     await Promise.all([
-        run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap, anyOfThem),
+        run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap, anyOfThem, closedForGood),
         run(roundIt([3840, 2040], [1920, 945], [1280, 860], [768, 1024], [390, 844], [360, 740], [320, 568], [844, 390])),
         // The third, a narrow column of a high screen, has its easternmost places by the buttons at the map's right.
         run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs, aYear),

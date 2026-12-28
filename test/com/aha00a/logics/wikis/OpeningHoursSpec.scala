@@ -115,6 +115,13 @@ class OpeningHoursSpec extends AnyFreeSpec {
     }
   }
 
+  // No sheet had a way to say it until 2026-12-28, when the owner asked for the closed places to be marked.
+  "a sheet says a place has closed for good by beginning its hours so, and by nothing else" in {
+    for (closed <- Seq("폐업", "폐업 2023-05", " 폐점(2022)", "Closed", "closed since 2021")) assert(OpeningHours.closedForGood(closed), closed)
+    for (open <- Seq("", "월화수목금 11~21", "일요일 휴무", "매일 17~26", "화수목 12~15 폐업 준비", "폐업신고", "closedown sale", "비정기적, 전화")) assert(!OpeningHours.closedForGood(open), open)
+    assert(OpeningHours.shorthand("폐업 2023-05") === Seq.empty, "and such a text has no hours")
+  }
+
   "when the rules have a place open: a day, and from when to when on it, past midnight too" in {
     assert(OpeningHours.spans(Seq(Rule(Seq(5, 6), Seq(1020 -> 120)))) === Seq((5, 1020, 1560), (6, 1020, 1560)))
     assert(OpeningHours.spans(Seq(Rule(Seq(1), Seq(1020 -> 1560)))) === Seq((1, 1020, 1560)))

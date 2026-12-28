@@ -116,6 +116,8 @@ object FrameText extends TextTable("FrameText", Map(
   "map.all" -> Text("모두", "All"),
   "map.been" -> Text("가 본 곳", "Been there"),
   "map.wish" -> Text("가 볼 곳", "Yet to visit"),
+  "map.closed" -> Text("문 닫은 곳", "Closed for good"),
+  "map.shut" -> Text("문 닫음", "Closed for good"),
   "map.home" -> Text("첫 화면의 기준", "Where the map opens"),
   "map.year" -> Text("간 해", "Year visited"),
   "map.least" -> Text("{n}점 이상", "{n} or more"),

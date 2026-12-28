@@ -264,7 +264,7 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 test('every look has its colours, its dot and its scores', () => {
     const drawn = Object.keys(looks.light).sort();
-    assert.deepEqual(drawn, ['home', 'score5', 'score6', 'score7', 'score8', 'score9', 'unscored', 'wish']);
+    assert.deepEqual(drawn, ['closed', 'home', 'score5', 'score6', 'score7', 'score8', 'score9', 'unscored', 'wish']);
     const [, sizes] = /const dotSizes = \{([^}]+)\}/.exec(read('public/js/AhaWiki.Map.js'));
     assert.deepEqual([...sizes.matchAll(/(\w+): \d+/g)].map((m) => m[1]).sort(), drawn, 'the dots of the map');
     const [, scores] = /val Looks: [^=]+= Seq\((.+)\)/.exec(read('app/logics/wikis/interpreters/InterpreterMap.scala'));
@@ -281,10 +281,10 @@ test('a score can be read on its colour, in both themes', () => {
 });
 
 test('a mark with a rim of its own is seen by it', () => {
-    // The place with no score, and the one to visit: as pale, or as dark, as the page around them.
+    // The place with no score, the one to visit and the one that has closed: as pale, or as dark, as the page around them.
     const page = { light: '#ffffff', dark: '#14171c' };
     for (const [theme, all] of Object.entries(looks)) {
-        for (const look of ['unscored', 'wish']) {
+        for (const look of ['unscored', 'wish', 'closed']) {
             const ratio = Color.contrast(rgb(all[look]['--look-rim']), rgb(page[theme]));
             assert.ok(ratio >= 3, `${look} in the ${theme} theme: ${ratio.toFixed(2)}`);
         }

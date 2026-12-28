@@ -277,6 +277,7 @@ object InterpreterQuery extends TraitInterpreter {
           address = address(row),
           scoreRaw = row.first(PageRating.RatingValue).getOrElse(""),
           raw = row.page +: spec.show.map(prop => text(row, prop)),
+          closed = row.first(QueryEngine.DissolutionDateProp).exists(_.trim.nonEmpty),
         ))
         val others = spec.show.filterNot(prop => Set(PageRating.RatingValue, QueryEngine.AddressProp, OpeningHours.Key)(prop))
           .map(prop => prop -> rows.flatMap(row => shown(row, prop))).filter(_._2.nonEmpty)

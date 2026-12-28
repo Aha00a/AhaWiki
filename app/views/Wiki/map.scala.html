@@ -26,11 +26,12 @@
                 <button type="button" data-view="table" aria-pressed="@asTable" aria-label="@f("map.asTable")"><i class="fas fa-table"></i> <span>@f("map.asTable")</span></button>
             </div>
             <div class="mapAsks">
-                @if(drawing.wishes > 0 && drawing.wishes < drawing.places.size) {
+                @if(drawing.kinds.nonEmpty) {
                     <div class="mapSwitch mapKinds">
                         <button type="button" data-kind="" aria-pressed="true">@f("map.all") <small>@drawing.places.size</small></button>
-                        <button type="button" data-kind="been" aria-pressed="false">@f("map.been") <small>@(drawing.places.size - drawing.wishes)</small></button>
-                        <button type="button" data-kind="wish" aria-pressed="false"><i class="fas fa-bookmark"></i> @f("map.wish") <small>@drawing.wishes</small></button>
+                        @for((kind, n) <- drawing.kinds) {
+                            <button type="button" data-kind="@kind" aria-pressed="false">@if(kind == "wish") {<i class="fas fa-bookmark"></i> }@if(kind == "closed") {<i class="fas fa-store-slash"></i> }@f(s"map.$kind") <small>@n</small></button>
+                        }
                     </div>
                 }
                 @if(drawing.years.nonEmpty) {
@@ -96,11 +97,11 @@
                 <div class="mapList" role="list">
                     @for(i <- drawing.order; place = drawing.places(i)) {
                         <div class="mapPlace @place.look" role="listitem" data-i="@i">
-                            <button type="button" class="mapBadge" data-nosnippet title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.home) f("map.home") else if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@for(sign <- place.sign) {<i class="fas @sign"></i>}@place.mark</button>
+                            <button type="button" class="mapBadge" data-nosnippet title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.home) f("map.home") else if(place.closed) f("map.shut") else if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@for(sign <- place.sign) {<i class="fas @sign"></i>}@place.mark</button>
                             <div class="placeText">
                                 <div class="placeName">@if(place.location.exists) {<a href="/w/@logics.wikis.PageNameUrl.encode(place.location.name)">@place.location.name</a>} else {<span>@place.location.name</span>}@if(drawing.kind(place).nonEmpty) { <small>@drawing.kind(place)</small>}</div>
                                 @if(drawing.note(place).nonEmpty) {<div class="placeNote">@drawing.note(place)</div>}
-                                <div class="placeFacts">@if(drawing.whereabouts(place).nonEmpty) {<span class="placeWhere">@drawing.whereabouts(place)</span>} @if(place.visits > 0) {<span class="placeVisits"><b>@fill("map.times", place.visits)</b></span> @for(month <- place.lastMonth) {<span>@month</span>}}</div>
+                                <div class="placeFacts">@if(drawing.whereabouts(place).nonEmpty) {<span class="placeWhere">@drawing.whereabouts(place)</span>} @if(place.closed) {<span class="placeShut">@f("map.shut")</span>} @if(place.visits > 0) {<span class="placeVisits"><b>@fill("map.times", place.visits)</b></span> @for(month <- place.lastMonth) {<span>@month</span>}}</div>
                             </div>
                             <div class="placeAside">@for((column, address) <- drawing.links(place)) {<a href="@address" target="_blank" rel="noopener" title="@column" aria-label="@column: @place.location.name"><i class="fas @if(InterpreterMap.isVideo(address)) {fa-play} else {fa-link}"></i></a>}</div>
                         </div>
