@@ -55,6 +55,9 @@ What it checks:
    top and bottom and scrolling, its heading running to its edges. What it keeps hidden until it
    is asked for is hidden. Its button closes it.
  * **On a phone**: tabs and one list, nothing made draggable, the page no wider than the phone.
+   And as a reader who may not change the page has it (`?writable=no`, in frames of 360 and 320px):
+   the board says «Read only» in a line of its own over the list, which is as wide as the board.
+   Until 2026-12-28 that word stood beside the list and took 81px of a 360px phone from it.
    The dialog is as wide as the phone, comes up from the bottom a tenth of the phone short of the
    top, and has round corners at the top only.
 
@@ -165,17 +168,18 @@ git show d030da95:app/assets/kanban.css | sed 's/ !important//g' > test/manual/k
 npm run harnesses -- "kanban-board?css=_old/three-copies.css" "kanban-board?css=_old/stripped.css" --lines
 ```
 
-`587c87b7` is the last commit with the look written three times: `FAIL — 18 of 129`, the two
-copies and the ring, the two checks of a card's footer, which did not wrap before 2026-12-01, and
-the thirteen of a board before its script has come, which every stylesheet before 2026-12-28
-fails. `d030da95` is the last with the sixty `!important`, and its stylesheet with every one of
-them deleted gives `FAIL — 33 of 129`: those eighteen, and the six kinds above with their repeats
+`587c87b7` is the last commit with the look written three times: `FAIL — 28 of 161`, the two
+copies and the ring, the checks of a card's footer, which did not wrap before 2026-12-01, and
+the twenty-one of a board before its script has come and of one that may not be changed, which
+every stylesheet before 2026-12-28 fails. `d030da95` is the last with the sixty `!important`, and its stylesheet with every one of
+them deleted gives `FAIL — 45 of 161`: those twenty-eight, and the six kinds above with their repeats
 on the phones. The counts go stale whenever a check is added, and twice nobody changed them here
-then: they were set right on 2026-12-02 and again on 2026-12-28, by running these lines.
+then: they were set right on 2026-12-02 and twice on 2026-12-28, by running these lines.
 `?script=` and `?template=` load another `AhaWiki.Kanban.js` and another template the same way --
-the script of `f9c7bea1`, the last before due dates were coloured, gives `FAIL — 1 of 125`, no
+the script of `f9c7bea1`, the last before due dates were coloured, gives `FAIL — 1 of 157`, no
 card drawing its date as `.kanban-card-due-date` -- and `?theme=dark` draws the dark theme. Delete
-`_old` afterwards.
+`_old` afterwards. The stylesheet of `6ca0b46a`, the last with a phone's «Read only» beside its list,
+gives `FAIL — 2 of 161`: the list is 255px of the board's 336px.
 
 For the board before its script has come, the stylesheet of the commit before it was given its
 place:
@@ -185,7 +189,8 @@ git show 91f31f01:app/assets/kanban.css > test/manual/kanban-board/_old/text-unt
 npm run harnesses -- "kanban-board?css=_old/text-until-drawn.css" --lines
 ```
 
-`FAIL — 13 of 129`, the checks of a board before its script, in the window and on each phone: the
+`FAIL — 21 of 161`, the checks of a board before its script, in the window and in each frame, and
+of the «Read only» of a phone's board, which stood beside its list in that stylesheet too: the
 text is shown, and when the board is drawn what is under it goes up 1,441px in the window and
 2,082px on a phone.
 

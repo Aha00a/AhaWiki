@@ -50,6 +50,9 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
     const say = (ok, text) => out.push((ok ? 'PASS' : 'FAIL') + ' ' + text);
     // In a frame, this is the page at a phone's width, and what it finds goes to the page that framed it.
     const phone = params.get('frame');
+    // ?writable=no is the board of a reader who may not change the page: the page says so where a wiki page does.
+    const readOnly = params.get('writable') === 'no';
+    if (readOnly) document.querySelector('.wikiContent').dataset.wikiWritable = 'false';
     // A script driving this page -- over the DevTools protocol, say -- can define window.atStage
     // before the page loads. It is called with each stage's name and the document, and waited
     // for: that is how to take a picture of a drag half way (README).
@@ -552,6 +555,10 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
         for (const width of [390, 360, 320]) {
             (await inFrame(width)).forEach(line => out.push(line.replace(' ', ' on a ' + width + 'px phone, ')));
         }
+        // And as a reader who may not change the page has it there.
+        for (const width of [360, 320]) {
+            (await inFrame(width, 1, { writable: 'no' })).forEach(line => out.push(line.replace(' ', ' on a ' + width + 'px phone, read only, ')));
+        }
 
         async function openDialog() {
             cardOf('card-a').click();
@@ -574,6 +581,17 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
             say(document.documentElement.scrollWidth <= view.width, 'the page is no wider than the phone');
             say(!fits(), 'every card\'s footer fits in its card' + fits());
             await stage('the board');
+            if (readOnly) {
+                // The board says that it may not be changed in a line of its own over the list. It is the board's
+                // first child, and until 2026-12-28 it stood beside the list and took 81px of the phone's width from it.
+                const notice = board.querySelector('.kanban-read-only-notice'), said = notice && box(notice), list = box(drawn[0]), whole = box(board);
+                say(root.classList.contains('kanban-read-only') && !!notice && notice.textContent === 'Read only' && !root.querySelector('.kanban-add-card-button, .kanban-mobile-tab-add'),
+                    'the board says that it may not be changed, and has nothing to add a card or a list with');
+                say(!!said && near(list.left, whole.left) && near(list.width, whole.width) && near(said.width, whole.width) && said.bottom <= list.top + 0.5,
+                    'it says so in a line over the list, which is as wide as the board' + (said ? ' -- the list is ' + Math.round(list.width) + 'px of ' + Math.round(whole.width) + 'px, the line ends at ' + Math.round(said.bottom) + 'px and the list begins at ' + Math.round(list.top) + 'px' : ''));
+                // The rest is of a board that can be changed.
+                return;
+            }
             tabs[1].click();
             const now = columns().filter(column => css(column).display !== 'none');
             say(now.length === 1 && titleOf(now[0]) === 'Doing', 'a tab shows its list in place of the other');
@@ -589,7 +607,7 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
         }
     }
 
-    function inFrame(width, attempt) {
+    function inFrame(width, attempt, more) {
         return new Promise(resolve => {
             const phones = document.getElementById('phones');
             const caption = phones.appendChild(document.createElement('div'));
@@ -598,6 +616,7 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
             const frame = document.createElement('iframe');
             const query = new URLSearchParams(location.search);
             query.set('frame', width);
+            for (const [name, value] of Object.entries(more || {})) query.set(name, value);
             frame.src = location.pathname + '?' + query;
             // No scrollbar of its own, which would take 15px of the width it is here to have. And
             // as tall as a phone, because the dialog is measured against the bottom of it.
@@ -608,7 +627,7 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
                 // A frame that lost a file to the server is opened again, a few times.
                 if ((attempt || 1) < 4 && event.data.lines.some(line => line.includes('not every file loaded'))) {
                     caption.remove(); frame.remove();
-                    return settle(inFrame(width, (attempt || 1) + 1));
+                    return settle(inFrame(width, (attempt || 1) + 1, more));
                 }
                 settle(event.data.lines);
             };

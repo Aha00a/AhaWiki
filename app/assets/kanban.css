@@ -444,6 +444,17 @@ html.boardsToCome .InterpreterKanban .kanban-board {
     background: transparent;
     border-radius: 0;
   }
+  .InterpreterKanban.kanban-read-only .kanban-board-ready {
+    flex-wrap: wrap;
+  }
+  .InterpreterKanban .kanban-read-only-notice {
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    padding: 4px 12px;
+    border-top: 0;
+    border-radius: 0;
+    text-align: center;
+  }
   .InterpreterKanban .kanban-add-list-wrapper {
     display: none;
   }

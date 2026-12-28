@@ -370,6 +370,17 @@
 		// Trello-style: 탭 바 + 단일 컬럼 뷰 (JS로 활성 컬럼만 표시)
 		.kanban-board-ready,
 		html.boardsToCome & .kanban-board { overflow:hidden; gap:0; padding:0; min-height:0; background:transparent; border-radius:0; }
+		// A board that may not be changed says so in a line of its own over the one list. It is the
+		// board's first child, and beside the list it took 81px of a phone's width from it until 2026-12-28.
+		&.kanban-read-only .kanban-board-ready { flex-wrap: wrap; }
+		.kanban-read-only-notice {
+			flex: 0 0 100%;
+			box-sizing: border-box;
+			padding: 4px 12px;
+			border-top: 0;
+			border-radius: 0;
+			text-align: center;
+		}
 		.kanban-add-list-wrapper { display:none; }
 		.kanban-add-list-wrapper.kanban-mobile-add-open { display:block; }
 		.kanban-column { width:100%; max-width:100%; min-width:0; border-radius:0; }

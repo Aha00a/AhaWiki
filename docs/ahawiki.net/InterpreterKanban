@@ -406,7 +406,7 @@ InterpreterKanban은 일반 위키 페이지와 같은 쓰기 권한 정책을 �
  * 보드 배경 드래그를 이용한 가로 스크롤은 read-only에서도 동작한다.
  * list/card 추가, rename, delete, drag sort는 비활성화된다.
  * 댓글 입력, DueDate 수정, 첨부 삭제, 파일 drop 업로드는 비활성화된다.
- * 보드에는 read-only 상태가 표시된다.
+ * 보드에는 read-only 상태가 표시된다. 넓은 화면에서는 목록들 앞에 선 «Read only» 이고, 휴대폰에서는 탭과 목록 사이의 한 줄이다(2026-12-28). 그날까지는 휴대폰에서도 목록 옆에 서서, 360px 화면에서 목록 폭 336px 가운데 81px 을 차지했다. 확인은 `test/manual/kanban-board/` 의 `?writable=no`.
 
 클라이언트의 read-only 처리는 UX를 위한 방어선이다.
 실제 보안 경계는 서버 저장 로직의 `/w/{page}` POST 쓰기 권한 검사이며, 쓰기 권한이 없으면 `403 Permission denied`로 차단된다.
