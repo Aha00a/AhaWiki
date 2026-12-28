@@ -986,11 +986,13 @@
   line-height: 1.4;
 }
 .AhaWiki .wikiContent div.Macro.AroundThisDay .when,
+.AhaWiki .wikiContent div.Macro.AroundThisDay .date,
 .AhaWiki .wikiContent div.Macro.AroundThisDay .what {
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
 .AhaWiki .wikiContent div.Macro.AroundThisDay .when a,
+.AhaWiki .wikiContent div.Macro.AroundThisDay .date a,
 .AhaWiki .wikiContent div.Macro.AroundThisDay .what a {
   color: var(--color-muted-strong);
   text-decoration-color: var(--color-border);
@@ -1002,19 +1004,13 @@
 .AhaWiki .wikiContent div.Macro.AroundThisDay .when b {
   color: var(--color-text);
 }
+.AhaWiki .wikiContent div.Macro.AroundThisDay .date,
 .AhaWiki .wikiContent div.Macro.AroundThisDay .what {
-  display: flex;
   font-size: 0.85em;
-  white-space: nowrap;
-}
-.AhaWiki .wikiContent div.Macro.AroundThisDay .what .props {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.AhaWiki .wikiContent div.Macro.AroundThisDay .what .year {
-  flex: none;
 }
 .AhaWiki .wikiContent div.Macro.AroundThisDay .days {
   display: flex;
@@ -2124,11 +2120,13 @@
   line-height: 1.4;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .when,
+.AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .date,
 .AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .what {
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .when a,
+.AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .date a,
 .AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .what a {
   color: var(--color-muted-strong);
   text-decoration-color: var(--color-border);
@@ -2140,19 +2138,13 @@
 .AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .when b {
   color: var(--color-text);
 }
+.AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .date,
 .AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .what {
-  display: flex;
   font-size: 0.85em;
-  white-space: nowrap;
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .what .props {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .what .year {
-  flex: none;
 }
 .AhaWiki .paperContent .page .pageContent div.Macro.AroundThisDay .days {
   display: flex;

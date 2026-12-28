@@ -71,10 +71,10 @@ async function checkDrawn(name, width, theme, body, doc, win) {
     // third word of a day that is three things to a page may be cut away whole.
     const cutAway = [];
     const pressed = (a) => {
-        const row = a.closest('.posters'), poster = a.closest('.poster'), line = a.closest('.name, .props') || a;
+        const row = a.closest('.posters'), poster = a.closest('.poster'), line = a.closest('.name, .date, .what') || a;
         if (row) row.scrollLeft += poster.getBoundingClientRect().left - row.getBoundingClientRect().left;
         const edge = line.getBoundingClientRect().right, seen = [...a.getClientRects()].map((r) => [r, Math.min(r.right, edge) - r.left]).filter(([, width]) => width > 6);
-        if (!seen.length && a.closest('.props') && a.previousElementSibling) return cutAway.push(a.textContent);
+        if (!seen.length && a.closest('.what') && a.previousElementSibling) return cutAway.push(a.textContent);
         return seen.some(([r, width]) => {
             const hit = doc.elementFromPoint(r.left + width / 2, r.top + r.height / 2);
             return hit && hit.closest('a') === a;
@@ -89,14 +89,18 @@ async function checkDrawn(name, width, theme, body, doc, win) {
     const posters = [...doc.querySelectorAll('.poster')], places = posters.map((p) => p.querySelector('.picture').getBoundingClientRect());
     check(places.every((r) => near(r.width, places[0].width) && near(r.height, r.width * 297 / 210)) && places[0].width >= 80, `${name}: every picture's place is as large as the others, with one, with words or with neither`, `${posters.length} of ${Math.round(places[0].width)} by ${Math.round(places[0].height)}`);
 
-    // Under it a line for its name and one for the rest, whatever they say: a longer one is cut, with an ellipsis.
-    const under = posters.flatMap((p) => [...p.querySelectorAll(':scope > .name, :scope > .what, :scope > .words')]);
+    // Under it a line for its name, one for its date and one for the rest, whatever they say: a longer one is
+    // cut, with an ellipsis. A day page's date is its name, so it has a line fewer.
+    const under = posters.flatMap((p) => [...p.querySelectorAll(':scope > .name, :scope > .date, :scope > .what, :scope > .words')]);
     const high = under.filter((e) => new Set(lines(e).map((r) => Math.round(r.top / 6))).size > 2 || e.getBoundingClientRect().height > 22);
-    check(!high.length && posters.every((p) => p.children.length <= 3), `${name}: a poster has a line for its name and one more at the most`, high.map((e) => e.textContent).join(' | '));
-    const cut = under.flatMap((e) => (e.matches('.what') ? [e.querySelector('.props')] : [e])).filter((e) => e.scrollWidth > e.clientWidth);
+    check(!high.length && posters.every((p) => p.children.length <= (p.matches('.dayPage') ? 3 : 4)), `${name}: a poster has a line for its name, one for its date and one more at the most`, high.map((e) => e.textContent).join(' | '));
+    const cut = under.filter((e) => e.scrollWidth > e.clientWidth);
     check(cut.length >= 2 && cut.every((e) => style(e).overflow === 'hidden' && style(e).textOverflow === 'ellipsis'), `${name}: a longer one is cut with an ellipsis, and does not run into the next poster`, `${cut.length} of ${under.length}`);
-    const years = [...doc.querySelectorAll('.year, .dayPage .name a')].filter((e) => e.getBoundingClientRect().right > e.closest('.poster').getBoundingClientRect().right + 0.5);
-    check(!years.length, `${name}: the year is whole`, years.map((e) => e.textContent).join(' | '));
+    const dates = [...doc.querySelectorAll('.date, .dayPage .name')], cutDates = dates.filter((e) => e.scrollWidth > e.clientWidth || !/^\d{4}-\d\d-\d\d$/.test(e.textContent));
+    check(dates.length >= 9 && !cutDates.length, `${name}: every date is whole, its year, month and day`, cutDates.map((e) => e.textContent).join(' | '));
+    // Under the name, over the words: a date on every poster that has one is at the same height in a row.
+    const dated = posters.filter((p) => p.querySelector(':scope > .date')), order = (p) => [...p.children].map((e) => e.className.split(' ')[0]).join(' ');
+    check(dated.length >= 5 && dated.every((p) => order(p) === 'picture name date what'), `${name}: a page's date is between its name and what the day is to it`, [...new Set(dated.map(order))].join(' | '));
 
     // On a phone a day is one row, with a corner of the next poster in sight when there are more than fit.
     const row = rows.map((of) => {
@@ -119,11 +123,11 @@ async function checkDrawn(name, width, theme, body, doc, win) {
     check(style(poster.querySelector('img')).objectFit === 'cover' && style(logo.querySelector('img')).objectFit === 'contain', `${name}: a poster fills its place and a logo is whole`);
 
     // A day page: its words where the picture goes, or its picture and the words under it.
-    const written = of('2022'), words = written.querySelector('.words'), place = written.getBoundingClientRect(), box = words.getBoundingClientRect();
+    const written = of('2022-03-24'), words = written.querySelector('.words'), place = written.getBoundingClientRect(), box = words.getBoundingClientRect();
     const height = parseFloat(style(words).lineHeight), shown = box.height / height;
     check(box.top >= place.top + 4 && box.bottom <= place.bottom - 3 && box.left >= place.left + 4 && box.right <= place.right - 4, `${name}: a day page's words are inside the picture's place`, `${Math.round(box.top - place.top)} from its top and ${Math.round(place.bottom - box.bottom)} from its bottom`);
     check(words.scrollHeight > box.height + 1 && Math.abs(shown - Math.round(shown)) < 0.1 && shown >= 6.9, `${name}: as many whole lines of them as there is room for`, shown.toFixed(2));
-    const pictured = of('2021').closest('.poster'), said = pictured.querySelector(':scope > .words');
+    const pictured = of('2021-03-24').closest('.poster'), said = pictured.querySelector(':scope > .words');
     pictured.closest('.posters').scrollLeft = pictured.offsetLeft - pictured.closest('.posters').offsetLeft;
     check(over(pictured.querySelector('.picture')) && said.getBoundingClientRect().top >= pictured.querySelector('.name').getBoundingClientRect().bottom && near(said.getBoundingClientRect().height, height), `${name}: a day page with a picture has a line of its words under it`);
     pictured.closest('.posters').scrollLeft = 0;
@@ -152,10 +156,13 @@ async function front(width, theme, html) {
     const days = [...doc.querySelectorAll('.day')], boxes = days.map((d) => d.getBoundingClientRect());
     const stacked = boxes.every((r, i) => near(r.left, boxes[0].left) && near(r.width, boxes[0].width) && (!i || r.top >= boxes[i - 1].bottom + 10));
     check(days.length === 3 && stacked && boxes.every((r) => r.left >= card.left && r.right <= card.right), `${name}: the three days are in the card, one under another`);
+    // Over each day, where it is from today and its date, whole and on one line; its month and day are the link.
+    const whens = days.map((d) => d.querySelector('.when')), dates = ['어제 2026-03-23', '오늘 2026-03-24', '내일 2026-03-25'];
+    check(whens.every((w, i) => w.textContent === dates[i] && w.querySelector('a').textContent === dates[i].slice(-5) && lines(w).every((r) => near(r.top, lines(w)[0].top))), `${name}: each day says its date, year and all, on one line`, whens.map((w) => w.textContent).join(' | '));
     const [before, main, after] = days.map((d) => style(d).borderLeftColor);
     check(before === after && main !== before, `${name}: today's line is of another colour`, `${before}, ${main}`);
-    const said = [...doc.querySelectorAll('.poster')].filter((p) => p.querySelector('.name').textContent.trim() && (p.matches('.dayPage') || p.querySelector('.props').textContent.trim()));
-    check(said.length === 16 && days.every((d) => d.querySelector('.poster')), `${name}: every page of the three days says what the day is to it, and every day page its year`, String(said.length));
+    const said = [...doc.querySelectorAll('.poster')].filter((p) => p.querySelector('.name').textContent.trim() && (p.matches('.dayPage') || p.querySelector('.what').textContent.trim()));
+    check(said.length === 16 && days.every((d) => d.querySelector('.poster')), `${name}: every page of the three days says what the day is to it, and every day page its date`, String(said.length));
 
     const tops = rects(doc, '.main .poster').map((r) => r.top), perRow = tops.filter((top) => near(top, tops[0])).length, places = rects(doc, '.main .poster');
     check(tops.length === 12 && perRow === (width > 768 ? 7 : 12) && (width !== 360 || places[1].width >= 82 && places[3].left > card.right - 30 && places[3].left < card.right), `${name}: as many beside each other as there is room for, or all of them in a row that is pushed, of which a phone 360px wide has three in sight`, `${perRow} of ${tops.length}`);

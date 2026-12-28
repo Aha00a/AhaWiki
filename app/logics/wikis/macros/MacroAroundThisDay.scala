@@ -54,9 +54,10 @@ object MacroAroundThisDay extends TraitMacro {
 
   /**
    * A day a call lists: its month and day, as two-digit strings; in a card, the word that says where it is
-   * from the day the card is about, and whether it is that one.
+   * from the day the card is about, and whether it is that one. And the year it is in, when the call is
+   * about a day that has one -- today, or a full date -- which a `--MM-DD` is not.
    */
-  case class Day(month: String, day: String, word: Option[Text] = None, isMain: Boolean = false) {
+  case class Day(month: String, day: String, word: Option[Text] = None, isMain: Boolean = false, year: Option[String] = None) {
     def monthDay: String = s"$month-$day"
   }
 
@@ -101,8 +102,9 @@ object MacroAroundThisDay extends TraitMacro {
    *
    * Without a date it is the page's own day when the page is named for one — `2026-10-24` or
    * `--10-24` — and today otherwise, so the same line placed on a day page, on a `--MM-DD` page
-   * and on the front page each says what is natural there. Of a full date the year says only by which
-   * calendar the days around it are, so a day page can pass its own name along.
+   * and on the front page each says what is natural there. Of a full date the year says by which
+   * calendar the days around it are, and is written over each of them (toCaption); what is listed under
+   * them is of every year all the same, so a day page can pass its own name along.
    *
    * Without a number it is one day each side, wherever it stands: today's came on 2026-12-21, those of a
    * `--MM-DD` page on 2026-12-27, and later that day every other's and the number, all at the owner's word.
@@ -110,43 +112,50 @@ object MacroAroundThisDay extends TraitMacro {
   def days(argument: String)(implicit wikiContext: ContextWikiPage): Option[Seq[Day]] =
     parseArgument(argument).map { case (named, around) =>
       named.orElse(parse(wikiContext.name)) match {
-        case None => spread(wikiContext.localDateNow, around, fromToday)
+        case None => spread(wikiContext.localDateNow, around, fromToday, hasYear = true)
         case Some((y, m, d)) =>
           // A day no month has, `--02-30`, is beside no other.
-          Try(LocalDate.of(y.toInt, m.toInt, d.toInt)).toOption
-            .map(spread(_, around, fromADay))
-            .getOrElse(Seq(Day(m, d, isMain = true)))
+          Try(LocalDate.of(y.getOrElse(ALeapYear).toInt, m.toInt, d.toInt)).toOption
+            .map(spread(_, around, fromADay, hasYear = y.isDefined))
+            .getOrElse(Seq(Day(m, d, isMain = true, year = y)))
       }
     }
 
-  private def spread(date: LocalDate, around: Int, wordFor: Int => Option[Text]): Seq[Day] =
+  private def spread(date: LocalDate, around: Int, wordFor: Int => Option[Text], hasYear: Boolean): Seq[Day] =
     RangeUtil.around(0, around).map { days =>
       val day = date.plusDays(days)
-      Day(f"${day.getMonthValue}%02d", f"${day.getDayOfMonth}%02d", wordFor(days), isMain = days == 0)
+      Day(f"${day.getMonthValue}%02d", f"${day.getDayOfMonth}%02d", wordFor(days), isMain = days == 0,
+        year = Option.when(hasYear)(f"${day.getYear}%04d"))
     }
 
-  /** What the day so many days after today is called, or before it when that is below 0. */
+  /**
+   * What the day so many days after today is called, or before it when that is below 0.
+   *
+   * In English in title case, by the rule the headings of a page's sections are written by (FrameText,
+   * «The sections a page view adds»): each is the heading of its day. Until 2026-12-29 they were `yesterday`, `today` and
+   * `tomorrow`; the owner would have a capital on the three, and the rest follow them.
+   */
   private def fromToday(days: Int): Option[Text] = Some(days match {
-    case -2 => Text("그저께", "the day before yesterday")
-    case -1 => Text("어제", "yesterday")
-    case 0 => Text("오늘", "today")
-    case 1 => Text("내일", "tomorrow")
-    case 2 => Text("모레", "the day after tomorrow")
-    case _ if days < 0 => Text(s"${-days}일 전", s"${-days} days ago")
-    case _ => Text(s"${days}일 뒤", s"in $days days")
+    case -2 => Text("그저께", "The Day Before Yesterday")
+    case -1 => Text("어제", "Yesterday")
+    case 0 => Text("오늘", "Today")
+    case 1 => Text("내일", "Tomorrow")
+    case 2 => Text("모레", "The Day After Tomorrow")
+    case _ if days < 0 => Text(s"${-days}일 전", s"${-days} Days Ago")
+    case _ => Text(s"${days}일 뒤", s"In $days Days")
   })
 
   /** The same from any other day, which has no word of its own. */
   private def fromADay(days: Int): Option[Text] = days match {
-    case -1 => Some(Text("전날", "the day before"))
+    case -1 => Some(Text("전날", "The Day Before"))
     case 0 => None
-    case 1 => Some(Text("다음 날", "the day after"))
-    case _ if days < 0 => Some(Text(s"${-days}일 전", s"${-days} days before"))
-    case _ => Some(Text(s"${days}일 뒤", s"$days days after"))
+    case 1 => Some(Text("다음 날", "The Day After"))
+    case _ if days < 0 => Some(Text(s"${-days}일 전", s"${-days} Days Before"))
+    case _ => Some(Text(s"${days}일 뒤", s"$days Days After"))
   }
 
   /** The date and the number of days of `--10-23, 3`, of `--10-23`, of `3` or of nothing. */
-  private def parseArgument(argument: String): Option[(Option[(String, String, String)], Int)] =
+  private def parseArgument(argument: String): Option[(Option[(Option[String], String, String)], Int)] =
     argument.orEmpty.split(",", -1).map(_.trim) match {
       case Array("") => Some(None -> AroundByDefault)
       case Array(Around(days)) => Some(None -> days)
@@ -160,15 +169,15 @@ object MacroAroundThisDay extends TraitMacro {
     def unapply(s: String): Option[Int] = Option.when(s.matches("\\d+"))(s.toIntOption.getOrElse(AroundAtMost).min(AroundAtMost))
   }
 
-  /**
-   * A date's year, month and day. The year is for the calendar the days around it are by, so a date without
-   * one has a leap year's, or February 29th would be beside no day.
-   */
-  private def parse(s: String): Option[(String, String, String)] = s match {
-    case DateTimeUtil.regexIsoLocalDate(y, m, d) => Some((y, m, d))
-    case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some(("2000", m, d))
+  /** A date's year, when it has one, its month and its day. */
+  private def parse(s: String): Option[(Option[String], String, String)] = s match {
+    case DateTimeUtil.regexIsoLocalDate(y, m, d) => Some((Some(y), m, d))
+    case DateTimeUtil.regexDashDashMonthDashDay(m, d) => Some((None, m, d))
     case _ => None
   }
+
+  // By whose calendar the days around a date without a year are: February 29th would be beside no day otherwise.
+  private val ALeapYear = "2000"
 
   /**
    * What is on each of the days, in one question for all of them, of the pages the reader may see.
@@ -286,8 +295,6 @@ object MacroAroundThisDay extends TraitMacro {
   // Every entry shares the month and day, so ordering the dates as strings is ordering the years.
   private def fullDate(value: String): Option[String] = Some(value).filter(DateTimeUtil.regexIsoLocalDate.matches(_))
 
-  private def yearOf(date: String): String = date.take(4)
-
   /**
    * What a date says of a page, for the properties the wikis use, in the order one thing goes through
    * them, which is the order an entry of several names them in. Until 2026-12-27 it was the property's
@@ -340,47 +347,53 @@ object MacroAroundThisDay extends TraitMacro {
   /**
    * Which day it is. The month and day go to that day's own page, `--MM-DD`; the word before it, in the
    * reader's language since 2026-12-21, says where the day is, and goes nowhere.
+   *
+   * The year is before them when the day has one, `2026-12-28`, at the owner's word of 2026-12-29: until
+   * then a card said `yesterday 12-28`. It is no part of the link, whose page is that day's of every year.
    */
   private def toCaption(d: Day, language: Language)(implicit wikiContext: ContextWikiPage): String = {
     val said = d.word.map(text => s"<b>${text(language)}</b> ").getOrElse("")
-    s"""<span class="when">$said${AhaMarkLink(s"--${d.monthDay}", d.monthDay, noFollow = true).toHtmlString()}</span>"""
+    val year = d.year.map(y => s"$y-").getOrElse("")
+    s"""<span class="when">$said$year${AhaMarkLink(s"--${d.monthDay}", d.monthDay, noFollow = true).toHtmlString()}</span>"""
   }
 
   /**
-   * When a date was: its year, going to its day page. For a day, 2026-12-27, a card said how long ago,
-   * `9년 전`; the owner would have the year. A day page's name is the year, so there the two were one thing
-   * said twice.
+   * When a date was: all of it, going to its day page. For a day, 2026-12-27, a card said how long ago,
+   * `9년 전`; then, until 2026-12-29, the year, `2017`, the month and day being over the posters. The owner
+   * would have the date whole, under every one.
    *
    * Day pages are as many as there are days, so the link, like every one here, asks a crawler not to follow it.
    */
-  private def toYear(date: String)(implicit wikiContext: ContextWikiPage): String =
-    AhaMarkLink(date, yearOf(date), noFollow = true).toHtmlString()
+  private def toDate(date: String)(implicit wikiContext: ContextWikiPage): String =
+    AhaMarkLink(date, noFollow = true).toHtmlString()
 
   /**
-   * A page's picture, its name, and what the day is to it and in which year.
+   * A page's picture, its name, the date, and what the day is to it.
    *
-   * The name is on one line and so is the rest, cut with an ellipsis where the poster ends, at the owner's
-   * word: names of two lines beside names of one left a day with empty places. The two parts of the second
-   * line are apart for it: the words are what is cut, and the year is always whole.
+   * Each is a line, cut with an ellipsis where the poster ends, at the owner's word: names of two lines
+   * beside names of one left a day with empty places. The date has a line to itself since 2026-12-29, when
+   * it became all of the date: until then it was a year at the end of the words' line, `공개 · 2017`, and a
+   * whole date there left the words no room on a poster 92px wide -- `published` was cut to its first
+   * letter, and on a phone 공개 to nothing, so its link could not be pressed (test/manual/around-this-day).
    *
    * The stylesheet draws the mark of the page's class where the picture goes -- the mark is a link's
    * `::before`, by its class, as on every link to a class -- so it is there for a page that names no
    * picture, and for one whose picture does not come: that one takes itself out.
    */
   def toPoster(e: Entry, picture: Option[String], language: Language)(implicit wikiContext: ContextWikiPage): String = {
-    val year = e.date.map(date => s"""<span class="year">&nbsp;· ${toYear(date)}</span>""").getOrElse("")
+    val date = e.date.map(date => s"""<div class="date">${toDate(date)}</div>""").getOrElse("")
     s"""<div class="poster">${toPicture(e.page, s"picture ${AhaMarkLink.classMark(e.cls)}", picture)}""" +
-      s"""<div class="name">${AhaMarkLink(e.page, noFollow = true).toHtmlString()}</div><div class="what"><span class="props">${toWords(e, language)}</span>$year</div></div>"""
+      s"""<div class="name">${AhaMarkLink(e.page, noFollow = true).toHtmlString()}</div>$date<div class="what">${toWords(e, language)}</div></div>"""
   }
 
   /**
-   * A day page's: its year and what it says -- where the picture goes, when it has none, and in the line
-   * under the year when it has. Few have one: 15 of 59 of the owner's wiki, counted on 2026-12-27, the
+   * A day page's: its date, which is its name, and what it says -- where the picture goes, when it has none,
+   * and in the line under the date when it has. Few have one: 15 of 59 of the owner's wiki, counted on 2026-12-27, the
    * rest speaking only of pages that have no picture.
    */
   def toPoster(page: DayPage)(implicit wikiContext: ContextWikiPage): String = {
     val words = page.words.escapeHtml()
-    val name = s"""<div class="name">${toYear(page.date)}</div>"""
+    val name = s"""<div class="name">${toDate(page.date)}</div>"""
     if (page.picture.isEmpty && words.nonEmpty)
       s"""<div class="poster dayPage"><a class="picture" href="/w/${PageNameUrl.encode(page.date)}" rel="nofollow" tabindex="-1"><span class="words">$words</span></a>$name</div>"""
     else {

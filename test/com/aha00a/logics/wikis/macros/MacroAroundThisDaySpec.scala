@@ -32,24 +32,25 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     def words(argument: String, context: ContextWikiPage, language: Language = Language.Korean) =
       MacroAroundThisDay.days(argument)(context).map(_.map(_.word.map(_(language)).getOrElse("")))
     val march4to6 = Seq(
-      Day("03", "04", Some(Text("전날", "the day before"))),
+      Day("03", "04", Some(Text("전날", "The Day Before"))),
       Day("03", "05", isMain = true),
-      Day("03", "06", Some(Text("다음 날", "the day after"))))
+      Day("03", "06", Some(Text("다음 날", "The Day After"))))
+    def in(year: String) = march4to6.map(_.copy(year = Some(year)))
 
     "no argument on a --MM-DD page is that page's day, with the day before and the day after" in {
       assert(MacroAroundThisDay.days("")(on("--03-05")) === Some(march4to6))
     }
 
-    "a day named in the call is the same wherever it stands, and a full date's year is not asked for" in {
+    "a day named in the call is the same wherever it stands, and a full date's days have its year" in {
       assert(MacroAroundThisDay.days("--03-05")(on("Anything")) === Some(march4to6))
       assert(MacroAroundThisDay.days("--03-05")(on("--10-24")) === Some(march4to6))
-      assert(MacroAroundThisDay.days("1815-03-05")(on("Anything")) === Some(march4to6))
+      assert(MacroAroundThisDay.days("--03-05")(on("2020-10-24")) === Some(march4to6))
+      assert(MacroAroundThisDay.days("1815-03-05")(on("Anything")) === Some(in("1815")))
     }
 
     "no argument on a day page is that page's day, not today" in {
-      assert(MacroAroundThisDay.days("")(on("2020-03-05")) === Some(march4to6))
+      assert(MacroAroundThisDay.days("")(on("2020-03-05")) === Some(in("2020")))
       assert(MacroAroundThisDay.days("2020-03-05")(on("2020-03-05")) === MacroAroundThisDay.days("")(on("2020-03-05")))
-      assert(MacroAroundThisDay.days("--03-05")(on("2020-10-24")) === MacroAroundThisDay.days("")(on("2020-03-05")))
     }
 
     "the days beside a --MM-DD run across the ends of months and years, with February 29th among them" in {
@@ -78,7 +79,7 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "0 is the day by itself" in {
-      assert(MacroAroundThisDay.days("0")(on("2020-01-04")) === Some(Seq(Day("01", "04", isMain = true))))
+      assert(MacroAroundThisDay.days("0")(on("2020-01-04")) === Some(Seq(Day("01", "04", isMain = true, year = Some("2020")))))
       assert(monthDays("0", on("FrontPage")) === Some(Seq("*10-24")))
       assert(monthDays("--10-23, 0", on("Anything")) === Some(Seq("*10-23")))
     }
@@ -92,16 +93,24 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     "each day has its word: from today, and from any other day" in {
       assert(words("4", on("FrontPage")) === Some(Seq("4일 전", "3일 전", "그저께", "어제", "오늘", "내일", "모레", "3일 뒤", "4일 뒤")))
       assert(words("3", on("FrontPage"), Language.English) ===
-        Some(Seq("3 days ago", "the day before yesterday", "yesterday", "today", "tomorrow", "the day after tomorrow", "in 3 days")))
+        Some(Seq("3 Days Ago", "The Day Before Yesterday", "Yesterday", "Today", "Tomorrow", "The Day After Tomorrow", "In 3 Days")))
       assert(words("3", on("--03-05")) === Some(Seq("3일 전", "2일 전", "전날", "", "다음 날", "2일 뒤", "3일 뒤")))
-      assert(words("2", on("--03-05"), Language.English) === Some(Seq("2 days before", "the day before", "", "the day after", "2 days after")))
+      assert(words("2", on("--03-05"), Language.English) === Some(Seq("2 Days Before", "The Day Before", "", "The Day After", "2 Days After")))
     }
 
     "no argument on any other page is today, with the day before and the day after, zero-padded" in {
       assert(MacroAroundThisDay.days("")(on("FrontPage", LocalDate.of(2026, 3, 5))) === Some(Seq(
-        Day("03", "04", Some(Text("어제", "yesterday"))),
-        Day("03", "05", Some(Text("오늘", "today")), isMain = true),
-        Day("03", "06", Some(Text("내일", "tomorrow"))))))
+        Day("03", "04", Some(Text("어제", "Yesterday")), year = Some("2026")),
+        Day("03", "05", Some(Text("오늘", "Today")), isMain = true, year = Some("2026")),
+        Day("03", "06", Some(Text("내일", "Tomorrow")), year = Some("2026")))))
+    }
+
+    "each day has the year it is in, which at a year's end is not today's; a day without a year has none" in {
+      def years(argument: String, context: ContextWikiPage) = MacroAroundThisDay.days(argument)(context).map(_.map(_.year.getOrElse("")))
+      assert(years("", on("FrontPage", LocalDate.of(2026, 12, 31))) === Some(Seq("2026", "2026", "2027")))
+      assert(years("", on("2027-01-01")) === Some(Seq("2026", "2027", "2027")))
+      assert(years("", on("--12-31")) === Some(Seq("", "", "")))
+      assert(years("2026-02-29, 3", on("Anything")) === Some(Seq("2026")))
     }
 
     "the days around today run across a month's end, by the calendar of today's year" in {
@@ -193,23 +202,24 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       val html = poster(film)
 
       assert(html.contains("""<div class="name"><a href="/w/Some%20Film" rel="nofollow">Some Film</a></div>"""))
-      assert(html.contains("""<a href="/w/schema:datePublished" title=""""))
-      assert(html.contains(""">공개</a></span><span class="year">&nbsp;· """))
+      assert(html.contains("""<div class="what"><a href="/w/schema:datePublished" title=""""))
+      assert(html.endsWith(""">공개</a></div></div>"""))
       assert(poster(film.copy(props = Seq("startDate", "datePublished"))).contains(""">시작</a>·<a """))
-      assert(poster(film, language = Language.English).contains(""">published</a></span>"""))
+      assert(poster(film, language = Language.English).contains(""">published</a></div>"""))
     }
 
     "a property schema.org does not know is its name, not a link" in {
-      assert(poster(film.copy(props = Seq("dateOfNothing"))).contains("""<div class="what"><span class="props">dateOfNothing</span><span class="year">"""))
+      assert(poster(film.copy(props = Seq("dateOfNothing"))).endsWith("""<div class="what">dateOfNothing</div></div>"""))
     }
 
-    "an entry without a year says nothing of when" in {
-      assert(poster(Entry(None, Seq("birthDate"), "Me", "Person")).endsWith(""">출생</a></span></div></div>"""))
+    "an entry whose date has no year says nothing of when" in {
+      val html = poster(Entry(None, Seq("birthDate"), "Me", "Person"))
+      assert(html.contains("""Me</a></div><div class="what">""") && html.endsWith(""">출생</a></div></div>"""))
     }
 
-    "the year goes to that date's page; a day page's is its name, and is not said again under it" in {
-      assert(poster(film).endsWith("""<span class="year">&nbsp;· <a href="/w/2017-12-20" rel="nofollow">2017</a></span></div></div>"""))
-      assert(dayPoster(DayPage("2017-12-20", "", None)).endsWith("""<div class="name"><a href="/w/2017-12-20" rel="nofollow">2017</a></div></div>"""))
+    "the date is whole, on a line between the name and the words, and goes to its page; a day page's is its name, and is not said again under it" in {
+      assert(poster(film).contains("""Some Film</a></div><div class="date"><a href="/w/2017-12-20" rel="nofollow">2017-12-20</a></div><div class="what">"""))
+      assert(dayPoster(DayPage("2017-12-20", "", None)).endsWith("""<div class="name"><a href="/w/2017-12-20" rel="nofollow">2017-12-20</a></div></div>"""))
     }
 
     "a picture takes itself out when it does not come, and leaves the mark that is there without one" in {
@@ -221,7 +231,7 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "a day page's words are in the picture's place when it has none, and under the rest when it has" in {
-      val name = """<div class="name"><a href="/w/2017-12-20" rel="nofollow">2017</a></div>"""
+      val name = """<div class="name"><a href="/w/2017-12-20" rel="nofollow">2017-12-20</a></div>"""
 
       assert(dayPoster(DayPage("2017-12-20", "비 <b>가", None)) ===
         s"""<div class="poster dayPage"><a class="picture" href="/w/2017-12-20" rel="nofollow" tabindex="-1"><span class="words">비 &lt;b&gt;가</span></a>$name</div>""")
@@ -231,12 +241,15 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(dayPoster(DayPage("2017-12-20", "", None)).contains("""aria-hidden="true"></a>"""))
     }
 
-    "a day's month and day go to that day's own list; the word beside it, in the reader's language, goes nowhere" in {
-      def day(word: Option[Text], isMain: Boolean = false, language: Language = Language.Korean) = MacroAroundThisDay.toDay(Day("12", "20", word, isMain), "(posters)", language)(on("FrontPage", today))
+    "a day's month and day go to that day's own list; its year before them and the word beside it, in the reader's language, go nowhere" in {
+      def day(word: Option[Text], isMain: Boolean = false, language: Language = Language.Korean, year: Option[String] = None) =
+        MacroAroundThisDay.toDay(Day("12", "20", word, isMain, year), "(posters)", language)(on("FrontPage", today))
 
-      assert(day(Some(Text("어제", "yesterday"))) === """<div class="day"><span class="when"><b>어제</b> <a href="/w/--12-20" rel="nofollow">12-20</a></span>(posters)</div>""")
-      assert(day(Some(Text("어제", "yesterday")), language = Language.English).contains("<b>yesterday</b> "))
+      assert(day(Some(Text("어제", "Yesterday"))) === """<div class="day"><span class="when"><b>어제</b> <a href="/w/--12-20" rel="nofollow">12-20</a></span>(posters)</div>""")
+      assert(day(Some(Text("어제", "Yesterday")), language = Language.English).contains("<b>Yesterday</b> "))
+      assert(day(Some(Text("어제", "Yesterday")), year = Some("2026")).contains("""<b>어제</b> 2026-<a href="/w/--12-20" rel="nofollow">12-20</a></span>"""))
       assert(day(None, isMain = true) === """<div class="day main"><span class="when"><a href="/w/--12-20" rel="nofollow">12-20</a></span>(posters)</div>""")
+      assert(day(None, isMain = true, year = Some("2026")).contains("""<span class="when">2026-<a href="/w/--12-20" rel="nofollow">12-20</a></span>"""))
     }
 
     "a day with nothing on it is not drawn, and no card when there is none" in {
@@ -248,7 +261,7 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
     "the newest is first, day page or not; on one date the day page is last, and what has no year is at the end" in {
       val undated = Entry(None, Seq("birthDate"), "Somebody", "Person")
       val names = """<div class="name"><a [^>]*>([^<]+)</a>""".r.findAllMatchIn(posters(Seq(film, undated), Seq("2021-12-20", "2017-12-20", "2009-12-20").map(DayPage(_, "", None)))).map(_.group(1)).toSeq
-      assert(names === Seq("2021", "Some Film", "2017", "2009", "Somebody"))
+      assert(names === Seq("2021-12-20", "Some Film", "2017-12-20", "2009-12-20", "Somebody"))
     }
 
     "a day page borrows no picture that is on its day already, with a page or with another day page" in {
@@ -260,14 +273,14 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       def dayPage(year: Int, own: Option[String], lent: String*) = DayPage(s"$year-12-20", "words", own, lent)
 
       // The page written on the day it is about, and that day's page.
-      assert(drawn(Seq(film), dayPage(2017, None, "film.png")) === Seq("Some Film" -> "film.png", "2017" -> ""))
-      assert(drawn(Seq(film), dayPage(2017, None, "film.png", "food.png")) === Seq("Some Film" -> "film.png", "2017" -> "food.png"))
+      assert(drawn(Seq(film), dayPage(2017, None, "film.png")) === Seq("Some Film" -> "film.png", "2017-12-20" -> ""))
+      assert(drawn(Seq(film), dayPage(2017, None, "film.png", "food.png")) === Seq("Some Film" -> "film.png", "2017-12-20" -> "food.png"))
       // Between day pages the newest has it, in whatever order they come.
       assert(drawn(Seq(), dayPage(2016, None, "food.png"), dayPage(2021, None, "food.png"), dayPage(2019, None, "food.png", "film.png")) ===
-        Seq("2021" -> "food.png", "2019" -> "film.png", "2016" -> ""))
+        Seq("2021-12-20" -> "food.png", "2019-12-20" -> "film.png", "2016-12-20" -> ""))
       // One of its own is not borrowed, so it stays, and no other day page takes it first.
       assert(drawn(Seq(film), dayPage(2021, None, "own.png"), dayPage(2016, Some("own.png")), dayPage(2015, Some("film.png"))) ===
-        Seq("2021" -> "", "Some Film" -> "film.png", "2016" -> "own.png", "2015" -> "film.png"))
+        Seq("2021-12-20" -> "", "Some Film" -> "film.png", "2016-12-20" -> "own.png", "2015-12-20" -> "film.png"))
     }
 
     "a page's name is text, whatever it is" in {

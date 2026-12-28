@@ -27,8 +27,13 @@ What is checked:
    place; a picture that came covers the mark. A poster fills the place and a logo is whole.
  * **A day page has its words in that place**, as many whole lines as there is room for, or a picture there
    and a line of them under its year, or a mark when nothing is written.
- * **Under a picture are a line for the name and one more at the most**, a longer one cut with an
-   ellipsis; the year is whole, that of `시작·공개·끝 · 1997` too, whose words are what is cut.
+ * **Under a picture are a line for the name, one for the date and one for what the day is to the
+   page**, a longer one cut with an ellipsis; a day page's date is its name, so it has a line fewer.
+   Every date is whole, its year, month and day, and so is the one over each day, `어제 2026-03-23`,
+   of which the month and day are the link. Until 2026-12-29 the day said `어제 03-23` and a poster
+   `공개 · 2018`, on one line; the owner would have the date whole in both places, and on that one line
+   a whole date left the words no room -- run here, a phone's 공개 was cut away and could not be
+   pressed -- so the date has a line of its own.
  * **The page is not to be scrolled sideways**, nothing is past the macro's edge, and every link can be
    pressed where it is drawn, once its row is pushed to it.
 

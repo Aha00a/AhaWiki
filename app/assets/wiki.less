@@ -912,7 +912,7 @@
 
 			// The words around a page's name are grey, the links among them too: the page is what the
 			// line is about. Underlined as a link is, more faintly.
-			.when, .what {
+			.when, .date, .what {
 				color: var(--color-muted);
 				font-variant-numeric: tabular-nums;
 				a {
@@ -927,17 +927,12 @@
 					color: var(--color-text);
 				}
 			}
-			// The year stays whole; what the day is to the page gives way.
-			.what {
-				display: flex;
+			// A page's date and what the day is to it, a line each. They were one line while the date was its
+			// year, `공개 · 2017`, until 2026-12-29: a whole date is 70px of a poster's 92px, and the words beside
+			// it were cut to a letter, or to nothing.
+			.date, .what {
 				font-size: 0.85em;
-				white-space: nowrap;
-				.props {
-					.aLine();
-				}
-				.year {
-					flex: none;
-				}
+				.aLine();
 			}
 			// One line, cut where the poster ends, at the owner's word: a name of two lines, or four lines of
 			// what a day page says, left empty places under every poster beside it.

@@ -63,9 +63,11 @@ object FrameText extends TextTable("FrameText", Map(
   "signedUrl" -> Text("서명된 주소 만들기", "Generate signed URL"),
 
   // The sections a page view adds under the content.
-  // In English their headings are in title case, as See Also is: a preposition and an article small,
-  // every other word with a capital. Two were not until 2026-12-29, «Nearby on the map» and
-  // «12-27 in other years», beside Similar Pages and Adjacent Pages in one list of contents.
+  // In English their headings are in title case, as See Also is: an article and a preposition of two
+  // or three letters small, every other word with a capital, and the first word whatever it is (so
+  // «The Day Before Yesterday» and «In 3 Days», MacroAroundThisDay). Two were not until 2026-12-29,
+  // «Nearby on the map» and «12-27 in other years», beside Similar Pages and Adjacent Pages in one
+  // list of contents.
   // Not 함께 보기: twelve of ahawiki.net's own pages end in a section of that name, and the table
   // of contents showed two of them side by side (2026-11-15). Nothing there is called 이어진 문서.
   "seeAlso" -> Text("이어진 문서", "See Also"),
