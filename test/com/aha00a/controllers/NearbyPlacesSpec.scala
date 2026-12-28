@@ -58,7 +58,8 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
   // Page, class, how many metres north and east of the home it is, and its other values. Every one of them is made up.
   private val places: Seq[(String, String, Int, Int, Seq[(String, String)])] = Seq(
     (home, "Restaurant", 0, 0, Seq("ratingValue" -> "8.5", "servesCuisine" -> "한식")),
-    ("나래 국수", "Restaurant", 35, 20, Seq("ratingValue" -> "9", "servesCuisine" -> "국수")),
+    ("나래 국수", "Restaurant", 35, 20, Seq("ratingValue" -> "9", "servesCuisine" -> "국수", "keywords" -> "밥", "reviewBody" -> "국물이 맑다",
+      "openingHours" -> "Tu-Su 11:00-21:00", "url" -> "https://narae.example/")),
     ("다솜 카페", "CafeOrCoffeeShop", -90, 60, Seq("ratingValue" -> "7")),
     ("라온 이자카야 본점", "BarOrPub", 150, -140, Seq("ratingValue" -> "8", "servesCuisine" -> "일식")),
     ("마루 상사", "Corporation", -260, -180, Seq()),
@@ -205,6 +206,80 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
       withClue(HarnessFixture.writeAgain(this)) {
         written mustBe HarnessFixture.read(Paths.get("test", "manual", "map-layout", "nearby.html"), written)
       }
+    }
+  }
+
+  // One map of a table's rows and of the pages of a class (InterpreterMap.withPages, since 2026-12-29): the owner's restaurants
+  // were a table read from a sheet, with a page beside it for each of those gone to often, and a second map of the pages.
+  "a #!Map that names a class" should {
+    lazy val page = {
+      val table = Seq(
+        Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Video", "Web"),
+        // Yet to be visited, and with no page: a row is all there is of it.
+        Seq("표에만 있는 곳", "9.9", "술", "이자카야", addressOf("마루 상사"), "가 보고 싶다", "매일 17~24", "", "https://a.example/only"),
+        // A row of a place that has a page too, which says other things of it.
+        Seq("나래 국수", "1", "술", "옛 분류", addressOf("차오름 서점"), "옛 글", "", "https://a.example/video", "https://a.example/old"),
+      ).map(_.mkString("\t")).mkString("\n")
+      Jsoup.parse(drawnOn(home, s"[[[#!Map pages=Restaurant\n$table\n]]]\n"))
+    }
+    def listed: Seq[String] = page.select(".mapList > .mapPlace .placeName > :first-child").asScala.map(_.text).toSeq
+    def row(name: String): Seq[String] =
+      page.select(".tableArea tbody tr").asScala.find(_.child(0).text == name).map(_.children.asScala.map(_.text).toSeq).getOrElse(Seq.empty)
+
+    "draw its rows and those pages on one map, each place once, and no page the reader may not read" in {
+      listed.sorted mustBe (Seq("표에만 있는 곳", home, "나래 국수", "바다빛깔고운 돈까스집", "폐업한 식당", "아라 부엌", "소문난 분식", "끝자리 식당", "먼 식당", "외딴 식당")).sorted
+      page.select(".tableArea tbody tr").size mustBe listed.size
+    }
+
+    "draw a place that is both a row and a page by its page, under the table's columns" in {
+      // Name, Score, Tag, Category, Address, Comment, 영업시간, Video, Web.
+      row("나래 국수").take(7) mustBe Seq("나래 국수", "9", "밥", "국수", addressOf("나래 국수"), "국물이 맑다", "화–일 11:00–21:00")
+      val links = page.select(".tableArea tbody tr").asScala.find(_.child(0).text == "나래 국수").get.select("a[href^=http]").asScala.map(_.attr("href")).toSeq
+      links must contain ("https://narae.example/")
+      links must not contain ("https://a.example/old")
+      page.select(".mapList > .mapPlace.score9 .placeName > :first-child").asScala.map(_.text).toSeq must contain ("나래 국수")
+    }
+
+    "read the hours of each as it writes them: a page's as schema.org does, a row's in its shorthand" in {
+      val places = (Json.parse(page.select("script.mapData").first.data) \ "places").as[Seq[play.api.libs.json.JsValue]]
+      def hoursOf(name: String) = (places(page.select(".mapList > .mapPlace").asScala.find(_.select(".placeName > :first-child").text == name).get.attr("data-i").toInt) \ "hours").asOpt[Seq[Seq[Int]]]
+      // Tuesday to Sunday, from eleven to nine.
+      hoursOf("나래 국수").map(_.map(_.head)) mustBe Some(Seq(2, 3, 4, 5, 6, 7))
+      hoursOf("나래 국수").map(_.head.tail) mustBe Some(Seq(660, 1260))
+      hoursOf("표에만 있는 곳").map(_.size) mustBe Some(7)
+      hoursOf(home) mustBe None
+    }
+
+    "keep a row that has no page as it is written: one yet to visit, with its link" in {
+      row("표에만 있는 곳").take(7) mustBe Seq("표에만 있는 곳", "9.9", "술", "이자카야", addressOf("마루 상사"), "가 보고 싶다", "매일 17~24")
+      page.select(".mapList > .mapPlace.wish .placeName > :first-child").asScala.map(_.text).toSeq.sorted mustBe Seq("아라 부엌", "표에만 있는 곳").sorted
+    }
+
+    "say which of the pages has gone out of business, and count the kinds over both" in {
+      page.select(".mapList > .mapPlace.defunct .placeName > :first-child").asScala.map(_.text).toSeq mustBe Seq("폐업한 식당")
+      page.select(".mapKinds > button").asScala.map(_.text).toSeq mustBe Seq("모두 9", "가 본 곳 7", "가 볼 곳 2", "폐업한 곳 1")
+    }
+
+    "draw a row whose page says no address by the row: the page is nowhere on a map" in {
+      // A person's page has an address in the fixture; one with none is made of a page of words.
+      db.withConnection { implicit connection =>
+        SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (97, '글만 있는 문서', 'Restaurant', 'ratingValue', '3')").execute()
+      }
+      try {
+        val text = "[[[#!Map pages=Restaurant\nName\tScore\tAddress\n글만 있는 문서\t8\t" + addressOf("마루 상사") + "\n]]]\n"
+        val drawn = Jsoup.parse(drawnOn(home, text))
+        val row = drawn.select(".tableArea tbody tr").asScala.find(_.child(0).text == "글만 있는 문서").map(_.children.asScala.map(_.text).toSeq.take(3))
+        row mustBe Some(Seq("글만 있는 문서", "8", addressOf("마루 상사")))
+      } finally db.withConnection { implicit connection =>
+        SQL("DELETE FROM CalculatedSchemaOrg WHERE site = 97 AND page = '글만 있는 문서'").execute()
+      }
+    }
+
+    "be the table alone when it names no class, or a class no page is of" in {
+      val alone = Jsoup.parse(drawnOn(home, "[[[#!Map\nName\tScore\tAddress\n표에만 있는 곳\t8\t" + addressOf("마루 상사") + "\n]]]\n"))
+      alone.select(".mapList > .mapPlace .placeName > :first-child").asScala.map(_.text).toSeq mustBe Seq("표에만 있는 곳")
+      val none = Jsoup.parse(drawnOn(home, "[[[#!Map pages=NoSuchClass\nName\tScore\tAddress\n표에만 있는 곳\t8\t" + addressOf("마루 상사") + "\n]]]\n"))
+      none.select(".mapList > .mapPlace .placeName > :first-child").asScala.map(_.text).toSeq mustBe Seq("표에만 있는 곳")
     }
   }
 

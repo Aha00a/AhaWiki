@@ -35,18 +35,21 @@ import java.net.URLEncoder
 object InterpreterMap extends TraitInterpreter {
 
   /**
-   * A map's first line, parsed: `#!Map [the sheet's address] [the sheet's name] [home=a place's name]`.
-   * The map opens round its home, one of its own places (Drawing.home). Of the words with `=` in them
-   * only `home=` is an option, wherever it stands: a sheet's address has one too, `…/edit#gid=0`.
+   * A map's first line, parsed: `#!Map [the sheet's address] [the sheet's name] [home=a place's name]
+   * [pages=a class]`. The map opens round its home, one of its own places (Drawing.home). `pages` are
+   * the classes whose pages are drawn beside the table's rows, with commas between them (`withPages`,
+   * since 2026-12-29). Of the words with `=` in them only these two are options, wherever they stand: a
+   * sheet's address has one too, `…/edit#gid=0`.
    */
-  case class Shebang(url: String = "", sheetName: String = "", home: String = "")
+  case class Shebang(url: String = "", sheetName: String = "", home: String = "", pages: Seq[String] = Seq.empty)
 
   def parseShebang(argument: Seq[String]): Shebang = {
-    val (homes, words) = argument.partitionMap {
-      case s"$key=$name" if key.equalsIgnoreCase("home") => Left(name)
+    val (options, words) = argument.partitionMap {
+      case s"$key=$value" if Seq("home", "pages").exists(key.equalsIgnoreCase) => Left(key.toLowerCase -> value)
       case word => Right(word)
     }
-    Shebang(words.getOrElse(0, ""), words.getOrElse(1, ""), homes.getOrElse(0, ""))
+    def option(key: String): String = options.collectFirst { case (`key`, value) => value }.getOrElse("")
+    Shebang(words.getOrElse(0, ""), words.getOrElse(1, ""), option("home"), option("pages").split(',').toSeq.map(_.trim).filter(_.nonEmpty))
   }
 
   /**
@@ -54,6 +57,10 @@ object InterpreterMap extends TraitInterpreter {
    * whether it says the place has gone out of business: a `#!Map`'s row by its hours (OpeningHours.defunct),
    * a page by its `dissolutionDate` (InterpreterQuery). It was `closed` on its first day, 2026-12-28: what a
    * place is every night, the owner said, and no word for one that is gone (폐업).
+   *
+   * `hours` are its opening hours when they were read where the row was made: a page's are written as
+   * schema.org writes them, and its cell in a `#!Map`'s table holds them as a reader reads them, which
+   * is not the table's shorthand (InterpreterQuery.places). None for a row whose cell the drawing reads.
    */
   case class Location(
     name: String,
@@ -62,6 +69,7 @@ object InterpreterMap extends TraitInterpreter {
     scoreRaw: String,
     raw: Seq[String],
     defunct: Boolean = false,
+    hours: Option[Seq[OpeningHours.Rule]] = None,
   ) {
     val score: Double = scoreRaw.toDoubleOrZero
     val urlMap: String = address.toOption.map(u => s"https://www.google.com/maps/search/${URLEncoder.encode(u, "utf-8")}").getOrElse("")
@@ -289,6 +297,7 @@ object InterpreterMap extends TraitInterpreter {
       val rules =
         // The hours a page still has of a place that has gone out of business are not hours it opens at.
         if (place.defunct) Seq.empty
+        else if (place.location.hours.isDefined) place.location.hours.get
         else if (columns.openingHours.nonEmpty) columns.openingHours.flatMap(column => cell(place, column).split("\t").toSeq.flatMap(OpeningHours.parse))
         else OpeningHours.shorthand(cell(place, columns.shorthandHours))
       OpeningHours.spans(rules)
@@ -377,8 +386,35 @@ object InterpreterMap extends TraitInterpreter {
       return MacroError.toHtmlString("[[[#!Map Error - The first line has to name the columns, and needs at least Name or Address.]]]")
     }
 
-    draw(parseShebang(pageContent.argument), seqHeader, seqLocation, Columns())
+    val shebang = parseShebang(pageContent.argument)
+    val (seqLocationAndPages, rateable) = withPages(shebang.pages, seqHeader, seqLocation)
+    draw(shebang, seqHeader, seqLocationAndPages, Columns(rateable = rateable))
   }
+
+  /**
+   * A table's rows together with the pages of some classes, for one map of both (`pages=Restaurant`, since
+   * 2026-12-29), and the pages among them whose rating the reader may set.
+   *
+   * A place has a page once there is something to say of it, and until then it is a row of a table: the
+   * owner's restaurants were 218 rows read from a sheet, 28 of them with a page of their own that said the
+   * same things again, and the places yet to be visited are to have no page at all. One map of both is
+   * what lets a row be taken out of the table when its page is written, and the table shrink to the places
+   * that have none.
+   *
+   * Where a row and a page have one name the page is drawn and the row is not: the page is where its
+   * rating is set, from this map too, and two dots for one place would be the alternative. A page that
+   * says no address is nowhere on a map, and takes no row's place: three of the owner's restaurant pages
+   * said none, and the row of one of them was all the map had of it.
+   */
+  def withPages(classes: Seq[String], header: Seq[String], rows: Seq[Location])(implicit wikiContext: ContextWikiPage): (Seq[Location], Set[String]) =
+    if (classes.isEmpty) (rows, Set.empty)
+    else {
+      val (pages, rateable) = InterpreterQuery.places(classes, header)
+      val placed = pages.filter(_.address.nonEmpty)
+      RenderLimit.spend(CostOfPlace * placed.size)
+      val paged = placed.map(_.name).toSet
+      (rows.filterNot(row => paged(row.name)) ++ placed, rateable)
+    }
 
   /**
    * The map and its table, for the locations given: each one's point from the stored coordinates of

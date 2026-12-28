@@ -332,6 +332,52 @@ object InterpreterQuery extends TraitInterpreter {
     }
 
   /**
+   * The pages of some classes as rows of a `#!Map`'s table, under the columns its first line names, and
+   * those of them whose rating the reader may set (InterpreterMap.withPages, `pages=Restaurant`, since
+   * 2026-12-29). Of the pages the reader may see, as every query is.
+   *
+   * A column is filled by its name, the names a `#!Map` knows its columns by: `Score` with the page's
+   * `ratingValue`, `Tag` with its `keywords`, `Category` with what it serves, `Address` with its address,
+   * `Comment` with its review's words, `영업시간` with its opening hours as a reader reads them and `Web`
+   * with its `url`. Any other column is empty: a page has no word for it. They are the properties the
+   * owner's restaurants were moved to pages by (wiki page ToDo InterpreterQuery Map), so a place reads the
+   * same on the map whether it is still a row or already a page.
+   */
+  def places(classes: Seq[String], header: Seq[String])(implicit wikiContext: ContextWikiPage): (Seq[InterpreterMap.Location], Set[String]) = {
+    val columns = InterpreterMap.Columns()
+    val cuisine = "servesCuisine"
+    val (review, url) = ("reviewBody", "url")
+    val spec = QueryEngine.Spec(classes, Seq.empty, Seq(PageRating.RatingValue, Keywords, cuisine, QueryEngine.AddressProp, review, OpeningHours.Key, url), None, None, Int.MaxValue, "map")
+    val (rows, rateable) = wikiContext.withConnection { implicit connection =>
+      val rows = answer(spec).rows
+      (rows, rows.map(_.page).filter(page => PageRating.canRate(page)).toSet)
+    }
+    val locations = rows.map { row =>
+      val hours = shown(row, OpeningHours.Key)
+      val cells: Map[String, String] = Map(
+        columns.name -> row.page,
+        columns.score -> row.first(PageRating.RatingValue).getOrElse(""),
+        columns.tag -> shown(row, Keywords).mkString(", "),
+        columns.kind -> shown(row, cuisine).mkString(", "),
+        columns.address -> address(row),
+        columns.note -> shown(row, review).mkString(" "),
+        columns.shorthandHours -> OpeningHours.lines(hours).map(OpeningHours.text).mkString(", "),
+        "Web" -> shown(row, url).mkString(" "),
+      )
+      InterpreterMap.Location(
+        name = row.page,
+        exists = true,
+        address = address(row),
+        scoreRaw = row.first(PageRating.RatingValue).getOrElse(""),
+        raw = header.map(column => cells.getOrElse(column, "")),
+        defunct = defunct(row),
+        hours = Some(hours.flatMap(OpeningHours.parse)),
+      )
+    }
+    (locations, rateable)
+  }
+
+  /**
    * Whether a page says its place has gone out of business: it has a `dissolutionDate`, which is a day or,
    * when nobody wrote the day down, `?` (InterpreterSchema.UnknownDate).
    */
