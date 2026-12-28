@@ -206,8 +206,11 @@ object InterpreterMap extends TraitInterpreter {
   /**
    * What a map's list, its buttons and its script say, worked out from its places: only the buttons there
    * is a use for on this map. Its table is the template's.
+   *
+   * `mini` is the small map under a page that says where it is (InterpreterQuery.nearby, since 2026-12-28):
+   * its home and the few places near it, in the order given, the nearest first, with nothing to ask for.
    */
-  case class Drawing(places: Seq[Place], header: Seq[String], columns: Columns) {
+  case class Drawing(places: Seq[Place], header: Seq[String], columns: Columns, mini: Boolean = false) {
     private def index(column: String): Option[Int] = Some(header.indexOf(column)).filter(_ >= 0 && column.nonEmpty)
     private def cell(place: Place, column: String): String = index(column).map(place.location.raw.getOrElse(_, "")).getOrElse("")
     def kind(place: Place): String = cell(place, columns.kind)
@@ -233,7 +236,7 @@ object InterpreterMap extends TraitInterpreter {
 
     /** Whether the scores tell the places apart: a list of clinics may have a 9 on every one. */
     private val scored: Boolean = places.filterNot(_.home).map(place => (place.wish, place.location.score)).distinct.size > 1
-    private val byScore: Boolean = scored && columns.sorted.forall(_ == (header.indexOf(columns.score) -> true))
+    private val byScore: Boolean = !mini && scored && columns.sorted.forall(_ == (header.indexOf(columns.score) -> true))
 
     /** The orders the list can be put in, the one it comes in first. */
     val sorts: Seq[String] =
@@ -305,6 +308,7 @@ object InterpreterMap extends TraitInterpreter {
       HtmlJson.stringify(Json.obj(
         // Drawing a map costs a load of Google's, and the editor's preview is drawn at every pause in the typing.
         "draw" -> (wikiContext.renderingMode == RenderingMode.Normal),
+        "mini" -> mini,
         "key" -> wikiContext.applicationConf.AhaWiki.google.credentials.api.MapsJavaScriptAPI.key(),
         "header" -> header,
         "columns" -> JsObject(roles.flatMap { case (role, name) => index(name).map(i => role -> Json.toJson(i)) }),
@@ -387,6 +391,7 @@ object InterpreterMap extends TraitInterpreter {
     seqHeader: Seq[String],
     seqLocation: Seq[Location],
     columns: Columns,
+    mini: Boolean = false,
   )(implicit wikiContext: ContextWikiPage): String = {
     val query = seqHeader.filter(_.nonEmpty).flatMap(h => wikiContext.requestWrapper.getQueryString(h).filter(_.nonEmpty).map(h -> _)).toMap
     wikiContext.withConnection { implicit connection =>
@@ -406,7 +411,7 @@ object InterpreterMap extends TraitInterpreter {
           Place(location, at, visited, years = years)
         }
       })
-      views.html.Wiki.map(shebang.url, shebang.sheetName, Drawing(withHome(places, shebang.home), seqHeader, columns), query).toString()
+      views.html.Wiki.map(shebang.url, shebang.sheetName, Drawing(withHome(places, shebang.home), seqHeader, columns, mini), query).toString()
     }
   }
 

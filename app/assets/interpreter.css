@@ -670,6 +670,32 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .placeOpen {
 .AhaWiki .interpreterMap .placeAside > a::before {
   content: none;
 }
+.AhaWiki .interpreterMap.mini > .mapBar,
+.AhaWiki .interpreterMap.mini .mapHead,
+.AhaWiki .interpreterMap.mini > .tableArea {
+  display: none;
+}
+.AhaWiki .interpreterMap.mini .mapPlace.home {
+  display: none;
+}
+.AhaWiki .interpreterMap.mini > .mapBody > .mapSide {
+  min-height: 0;
+}
+@container interpreterMap (min-width: 800px) {
+  .AhaWiki .interpreterMap.mini {
+    --under-bar: var(--navbar-height, 55px);
+    --over-list: var(--navbar-height, 55px);
+  }
+  .AhaWiki .interpreterMap.mini > .mapBody > .mapArea {
+    height: 360px;
+  }
+}
+.AhaWiki .interpreterMap.mini.alone > .mapBody {
+  display: block;
+}
+.AhaWiki .interpreterMap.mini.alone > .mapBody > .mapSide {
+  display: none;
+}
 .AhaWiki .interpreterMap .map .mapOver {
   display: flex;
   margin: 10px 0 0 10px;

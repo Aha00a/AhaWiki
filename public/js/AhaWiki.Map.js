@@ -703,19 +703,24 @@
 
         // ---- where the reader is
 
+        /** How far each place is from a point -- where the reader is, or on a small map the place it is of: said beside its name, and in the table. */
+        function tellFar(from) {
+            for (const place of places) {
+                place.metres = metres(from, place);
+                const aside = place.card.querySelector('.placeAside'), old = aside.querySelector('.placeFar');
+                if (old) old.remove();
+                aside.prepend(make('span', { class: 'placeFar' }, distanceText(place.metres)));
+                place.row.querySelector('td.distance').textContent = Math.round(place.metres).toLocaleString();
+            }
+            // Not updateAll, which has the table forget what is asked of its columns.
+            $table.trigger('update', [true]);
+        }
+
         function askWhere(then, otherwise) {
             if (!navigator.geolocation) { otherwise(); return; }
             navigator.geolocation.getCurrentPosition(({ coords }) => {
                 me = { lat: coords.latitude, lng: coords.longitude };
-                for (const place of places) {
-                    place.metres = metres(me, place);
-                    const aside = place.card.querySelector('.placeAside'), old = aside.querySelector('.placeFar');
-                    if (old) old.remove();
-                    aside.prepend(make('span', { class: 'placeFar' }, distanceText(place.metres)));
-                    place.row.querySelector('td.distance').textContent = Math.round(place.metres).toLocaleString();
-                }
-                // Not updateAll, which has the table forget what is asked of its columns.
-                $table.trigger('update', [true]);
+                tellFar(me);
                 if (pins) pins.again();
                 then();
             }, otherwise, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
@@ -797,7 +802,8 @@
         /** What is asked for goes into the page's address, to be kept, handed on and come back to. */
         let begun = false;
         function remember() {
-            if (!begun || !data.draw) return;
+            // Not a small map's: it is under a page that is about something else, and has nothing to ask for.
+            if (!begun || !data.draw || data.mini) return;
             const url = new URL(window.location.href), now = filtersNow();
             // What says so already is left as it is written: a parameter set or taken out writes all of them anew.
             const put = (name, value) => {
@@ -915,7 +921,7 @@
         // ---- begin: the table, then what the address asks for
 
         const from = new URL(window.location.href).searchParams;
-        if (data.draw) {
+        if (data.draw && !data.mini) {
             asks.find = from.get('mapFind') || '';
             asks.kind = all('.mapKinds > button').map((button) => button.dataset.kind).find((kind) => kind === from.get('mapKind')) || '';
             asks.year = (yearSelect ? Array.from(yearSelect.options, (option) => option.value) : []).find((year) => year && year === from.get('mapYear')) || '';
@@ -935,6 +941,8 @@
         }).on('filterEnd', () => { readTable(); changed(); });
         // A #!Query map comes sorted by the server; its column is marked so, as a #!Query table's is.
         window.AhaWiki.Tablesorter.markServerSort(table);
+        // A small map is of one place and those near it, which come the nearest first: each says how far it is from there.
+        if (data.mini && home) tellFar(home);
 
         const bar = $('.mapBar');
         const watch = (element, does) => { if (window.ResizeObserver) new ResizeObserver(does).observe(element); };
@@ -1076,7 +1084,9 @@
                     goTo(kept.view);
                     return;
                 }
-                if (home) {
+                // A small map holds all of its few places, which are near one another.
+                if (data.mini) fit(places);
+                else if (home) {
                     goTo(viewRound(home, places, size(), room()));
                     follow();
                 } else fit(passing.length && passing.length < places.length ? passing : crowd(places));

@@ -7,6 +7,9 @@ scripts a page has, and measures and presses what is in it.
 - `places.html` is what `app/views/Wiki/map.scala.html` writes, written by `InterpreterMapSpec`,
   which fails when the template writes something else. `AHAWIKI_WRITE_FIXTURES=1` before
   `sbt "testOnly *InterpreterMapSpec"` writes it again.
+- `nearby.html` is the small map under a page that says where it is (`MacroNearbyPlaces`): the page's
+  own place and the ten places near it, written by `NearbyPlacesSpec` the same way. `page.html` draws
+  it with `?map=nearby.html&home=yes`.
 - `page.html` is the page around it. It takes what a wiki page's address does (`?Score=>=8`,
   `?mapView=table`), and `?theme=dark`, `?width=960`, `?in=cell` (a cell of a
   `#!WikiSyntaxPreview`), `?in=contents` (after contents that float), `?google=no` and `?scripts=no`
@@ -52,6 +55,10 @@ It checks:
 - a year: the years the places were gone to, each with how many places; one chosen, the places gone to
   in it in the list, on the map and in the table, each row saying how often in that year, the most
   visited first by that year's visits, and the year in the page's address; an address that asks for one;
+- the small map: no bar, no heading over the list and no table; its list of the ten places near the
+  page's own, the nearest first, each saying how far it is; the map holding them all, with the page's
+  own place a house; beside the list and 360px high, or over it on a phone; a place pressed opened;
+  and with no map the list still there;
 - the places that have closed for good: a kind of their own to choose, counted apart from those been
   to; the last of the list before the home; a crossed-out shop for a score and the name crossed out,
   in the list, on the map and in the window; never open, and never the one the button picks; in the

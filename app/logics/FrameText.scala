@@ -68,6 +68,8 @@ object FrameText extends TextTable("FrameText", Map(
   "seeAlso" -> Text("이어진 문서", "See Also"),
   // A day page's: the same day in other years (MacroAroundThisDay). {day} is filled in with `12-27`.
   "otherYears" -> Text("다른 해의 {day}", "{day} in other years"),
+  // A page of a place: the small map of it and of the places near it (MacroNearbyPlaces).
+  "nearbyPlaces" -> Text("주변 지도", "Nearby on the map"),
   "backlinks" -> Text("이 문서를 가리키는 문서", "Backlinks"),
   "twinPages" -> Text("다른 위키의 같은 이름", "Twin Pages"),
   "similarPages" -> Text("비슷한 문서", "Similar Pages"),
@@ -119,6 +121,7 @@ object FrameText extends TextTable("FrameText", Map(
   "map.closed" -> Text("문 닫은 곳", "Closed for good"),
   "map.shut" -> Text("문 닫음", "Closed for good"),
   "map.home" -> Text("첫 화면의 기준", "Where the map opens"),
+  "map.thisPlace" -> Text("이 페이지의 장소", "This page's place"),
   "map.year" -> Text("간 해", "Year visited"),
   "map.least" -> Text("{n}점 이상", "{n} or more"),
   "map.open" -> Text("지금 여는 곳", "Open now"),

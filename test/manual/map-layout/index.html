@@ -707,6 +707,46 @@ async function aYear() {
     check(linked.$('.mapYears').value === year && same(linked.rows(), expected) && same(linked.listed(), linked.dots()), `${linked.name}: the map opens on that year's places`, `${linked.rows().length} of ${expected.length}`);
 }
 
+/**
+ * The small map under a page that says where it is (MacroNearbyPlaces, since 2026-12-28): nearby.html, which NearbyPlacesSpec
+ * writes -- the page's own place and the ten places near it, the nearest first.
+ */
+async function aSmallMap() {
+    const metres = (text) => (text.endsWith('km') ? parseFloat(text) * 1000 : parseFloat(text));
+    for (const [width, height, beside] of [[1280, 860, true], [360, 740, false], [320, 568, false]]) {
+        const w = await open(width, height, 'map=nearby.html&home=yes');
+        const shown = (selector) => w.$$(selector).filter((element) => element.getClientRects().length);
+        check(w.$('.interpreterMap').classList.contains('mini') && !shown('.mapBar, .mapHead, .tableArea').length, `${w.name}: a small map has no bar, no heading over its list and no table`, shown('.mapBar, .mapHead, .tableArea').map((e) => e.className).join());
+        const cards = shown('.mapList > .mapPlace'), far = cards.map((card) => metres(card.querySelector('.placeFar').textContent));
+        const home = nameOf(w.$('.mapPlace.home'));
+        check(cards.length === 10 && !cards.map(nameOf).includes(home) && far.every((m, i) => m > 0 && m <= 1000 && (!i || m >= far[i - 1])),
+            `${w.name}: its list is of the ten places near the page's own, the nearest first, each saying how far it is`, `${cards.length}: ${far.join(' ')}`);
+        const dots = w.dots();
+        check(dots.length === 11 && dots.includes(home) && same(dots.filter((name) => name !== home), cards.map(nameOf)), `${w.name}: the map holds them all, and the page's own place, a house`, `${dots.length} dots`);
+        check(!!w.$$('.mapPin.home')[0].querySelector('.fa-house'), `${w.name}: and that place is the house`);
+        const map = w.box('.mapArea'), side = w.box('.mapSide');
+        if (beside) check(near(map.height, 360) && map.left >= side.right && near(map.top, side.top, 12), `${w.name}: the map is beside the list and 360px high`, `${px(map.height)} high, at ${px(map.left)}, the list ends at ${px(side.right)}`);
+        else check(map.bottom <= side.top + 1 && near(map.width, w.box('.interpreterMapBox').width), `${w.name}: the map is over the list, as wide as the page`, `${px(map.bottom)} then ${px(side.top)}`);
+        check(w.doc.documentElement.scrollWidth <= width, `${w.name}: the page is no wider than the window`, px(w.doc.documentElement.scrollWidth));
+        // A place of it is opened as any map's is.
+        await w.press(cards[0]);
+        check(!!w.$('.popupBox') && w.$('.popupBox').getAttribute('aria-label') === nameOf(cards[0]), `${w.name}: a place pressed opens over its dot`);
+        await w.press('.popupClose');
+    }
+    // The page is about something else: what its address asks for is not the small map's, and the map writes nothing there.
+    const asked = await open(1280, 860, 'map=nearby.html&home=yes&mapFind=' + encodeURIComponent('없는 식당') + '&mapKind=wish');
+    const before = asked.win.location.search, all = asked.$$('.mapList > .mapPlace').filter((card) => card.getClientRects().length).length;
+    asked.win.where = { latitude: 37.549, longitude: 126.913 };
+    await asked.press('.mapNear');
+    await wait(200);
+    check(all === 10 && asked.win.location.search === before, 'what the page\'s address asks for is not asked of a small map, and the map writes nothing into it', `${all} places, ${asked.win.location.search}`);
+    {
+        const none = await open(1280, 860, 'map=nearby.html&home=yes&google=no');
+        const listed = none.$$('.mapList > .mapPlace').filter((card) => card.getClientRects().length);
+        check(listed.length === 10 && listed.every((card) => card.querySelector('.placeFar')), 'with no map, the list is still of the ten, with how far each is', String(listed.length));
+    }
+}
+
 /** A place that has closed for good (since 2026-12-28): said so wherever it is drawn, the last of the list, never open and never chosen. */
 async function closedForGood() {
     const w = await open(1280, 860);
@@ -856,7 +896,7 @@ async function otherPlaces() {
         run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap, anyOfThem, closedForGood),
         run(roundIt([3840, 2040], [1920, 945], [1280, 860], [768, 1024], [390, 844], [360, 740], [320, 568], [844, 390])),
         // The third, a narrow column of a high screen, has its easternmost places by the buttons at the map's right.
-        run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs, aYear),
+        run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs, aYear, aSmallMap),
         run(underIt([320, 568, false], [844, 390, false]), aLowWindow, whatIsAskedFor, otherPlaces, inTheCorners([1280, 860], [768, 1024])),
     ]);
     document.getElementById('windows').replaceChildren();

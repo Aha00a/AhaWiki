@@ -70,6 +70,7 @@
  1. [MacroPageCount] - 전체 페이지 수
  1. [MacroPageMap] - 위키 전체의 지도. 서로 많이 이어진 페이지끼리 무리 지어 그립니다
  1. [MacroAdjacentPages] - 현재 페이지 연결 그래프
+ 1. [MacroNearbyPlaces] - 장소 페이지의 작은 지도. 그 장소와 가까운 다른 장소 페이지. 쓰지 않아도 장소 페이지 아래에 나옵니다
 
 == 역링크/연관 페이지
  1. [MacroBacklinks] - 현재 페이지로의 역링크

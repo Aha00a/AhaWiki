@@ -23,6 +23,17 @@ case class LatLng(lat: Double, lng: Double) {
   def nudged(seed: String): LatLng =
     LatLng(lat + offset(s"$seed\u0000lat"), lng + offset(s"$seed\u0000lng"))
 
+  /**
+   * Metres from here to there, as the crow flies. The map's script reckons the same for what it draws
+   * (`metres` of public/js/AhaWiki.Map.js); this is for the server to say which places are near one.
+   * https://www.movable-type.co.uk/scripts/latlong.html
+   */
+  def metresTo(that: LatLng): Double = {
+    val rad = math.Pi / 180
+    val h = math.pow(math.sin((that.lat - lat) * rad / 2), 2) + math.cos(lat * rad) * math.cos(that.lat * rad) * math.pow(math.sin((that.lng - lng) * rad / 2), 2)
+    6371000 * 2 * math.atan2(math.sqrt(h), math.sqrt(1 - h))
+  }
+
   private def offset(key: String): Double =
     ((MurmurHash3.stringHash(key) & 0xFFFF) / 65535.0 - 0.5) * 2 * LatLng.NudgeMax
 }

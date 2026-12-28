@@ -258,12 +258,12 @@ object InterpreterQuery extends TraitInterpreter {
    * `servesCuisine` -- for a place's kind, and the first column of text -- `reviewBody` -- for the note
    * under its name (since 2026-12-26).
    */
-  private def renderMap(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String])(implicit wikiContext: ContextWikiPage): String =
+  private def renderMap(spec: QueryEngine.Spec, rows: Seq[Row], rateable: Set[String], shebang: InterpreterMap.Shebang = InterpreterMap.Shebang(), mini: Boolean = false)(
+    implicit wikiContext: ContextWikiPage): String =
     InterpreterMap.missingKeys match {
       case Some(why) => MacroError.toHtmlString(s"Query - $why")
       case None =>
         val header = "Name" +: spec.show
-        def address(row: Row): String = shown(row, QueryEngine.AddressProp).maxByOption(_.length).getOrElse("")
         def text(row: Row, prop: String): String = prop match {
           case QueryEngine.AddressProp => address(row)
           case OpeningHours.Key => shown(row, prop).mkString("\t")
@@ -283,7 +283,7 @@ object InterpreterQuery extends TraitInterpreter {
           .map(prop => prop -> rows.flatMap(row => shown(row, prop))).filter(_._2.nonEmpty)
         val (short, long) = others.partition { case (prop, values) => !Notes.contains(prop) && values.forall(v => v.length <= 20 && !WebAddress.matches(v)) }
         val dropDowns = short.map { case (prop, values) => prop -> values.distinct.sorted }
-        InterpreterMap.draw(InterpreterMap.Shebang(), header, locations, InterpreterMap.Columns(
+        InterpreterMap.draw(shebang, header, locations, InterpreterMap.Columns(
           name = "Name",
           score = PageRating.RatingValue,
           address = QueryEngine.AddressProp,
@@ -297,8 +297,63 @@ object InterpreterQuery extends TraitInterpreter {
           openingHours = spec.show.filter(_ == OpeningHours.Key),
           rateable = rateable,
           sorted = spec.sortedColumn,
-        ))
+        ), mini)
     }
+
+  /** Where a page is: of the values of its `address`, the longest. InterpreterSchema keeps a Korean address with each of its beginnings. */
+  private def address(row: Row): String = shown(row, QueryEngine.AddressProp).maxByOption(_.length).getOrElse("")
+
+  /**
+   * The classes of a page that is somewhere: a place, or an organization, which a shop is too. Not a
+   * person: a person's `address` is a home, and no map is drawn of one.
+   */
+  private val Placed = Seq("Place", "Organization")
+  /** How far from a page's place another is «near» it: a quarter of an hour's walk. */
+  val NearbyMetres = 1000
+  /** How many of the places near a page its small map has: to see at a glance what is around, not a directory. */
+  val NearbyAtMost = 10
+
+  /**
+   * Where a page says it is, when the map knows the point: of a page of a place or an organization that
+   * has an `address` whose coordinates have been found. Asked twice a view, as MacroTwinPages' question
+   * is: by the view, whether to write the section at all, and by MacroNearbyPlaces, to draw it.
+   */
+  def placeOf(name: String)(implicit wikiContext: ContextWikiPage, connection: java.sql.Connection): Option[models.LatLng] =
+    if (InterpreterMap.missingKeys.isDefined) None else {
+      implicit val site: Site = wikiContext.site
+      val placed = logics.CalculatedSchemaOrg.classAndBelow(Placed: _*).toSet
+      CalculatedSchemaOrg.selectWherePage(name).filter(row => row.prop == QueryEngine.AddressProp && placed(row.cls)).map(_.value).maxByOption(_.length).flatMap { address =>
+        val known = models.tables.GeocodeCache.select(Seq(address)).headOption
+        // An address nobody has asked the point of is asked for now, as a map does with its places': the
+        // page has its map from the view after. ServiceGeocode does not ask at once again for one Google does not know.
+        if (known.isEmpty) wikiContext.geocodeActor ! actors.ActorGeocode.Geocode(address)
+        known.map(_.latLng).filterNot(_.lat.isNaN)
+      }
+    }
+
+  /**
+   * A small map of the place a page is of and of the places near it, for under the page (MacroNearbyPlaces,
+   * since 2026-12-28): the pages of places and organizations the reader may see whose address is within
+   * NearbyMetres of this one's, the nearest first and NearbyAtMost of them, drawn as a `#!Query` is drawn
+   * as a map, which opens round the page's own place. "" for a page that is nowhere the map knows.
+   */
+  def nearby(name: String)(implicit wikiContext: ContextWikiPage): String = {
+    val spec = QueryEngine.Spec(Placed, Seq.empty, Seq(PageRating.RatingValue, "servesCuisine", QueryEngine.AddressProp), None, None, Int.MaxValue, "map")
+    val found = wikiContext.withConnection { implicit connection =>
+      placeOf(name).flatMap { here =>
+        val rows = answer(spec).rows
+        rows.find(_.page == name).map { own =>
+          val at = models.tables.GeocodeCache.select(rows.map(address).filter(_.nonEmpty).distinct).map(point => point.address -> point.latLng).toMap
+          val near = rows.filter(_.page != name)
+            .flatMap(row => at.get(address(row)).filterNot(_.lat.isNaN).map(point => row -> here.metresTo(point)))
+            .filter(_._2 <= NearbyMetres).sortBy(_._2).take(NearbyAtMost).map(_._1)
+          val those = own +: near
+          (those, those.map(_.page).filter(page => PageRating.canRate(page)).toSet)
+        }
+      }
+    }
+    found.map { case (rows, rateable) => renderMap(spec, rows, rateable, InterpreterMap.Shebang(home = name.filterNot(_.isWhitespace)), mini = true) }.getOrElse("")
+  }
 
   override def toSeqLink(content: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] = Seq()
 }

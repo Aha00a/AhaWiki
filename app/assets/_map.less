@@ -500,6 +500,29 @@ td .interpreterMapBox {
 		}
 	}
 
+	// ---- a small one: under a page that says where it is, its place and the places near it (MacroNearbyPlaces)
+
+	&.mini {
+		// Of a handful of places, the nearest first, there is nothing to ask for: no bar, no heading over
+		// the list and no table. They are written, for the script that reads them, and not drawn.
+		> .mapBar, .mapHead, > .tableArea { display: none; }
+		// The place the page is of is on the map; the list is of the others.
+		.mapPlace.home { display: none; }
+		> .mapBody > .mapSide { min-height: 0; }
+		@container interpreterMap @beside {
+			// No bar of its own stays over it.
+			--under-bar: @bar;
+			--over-list: @bar;
+			// As high as the lowest map beside its list is.
+			> .mapBody > .mapArea { height: 360px; }
+		}
+		// A page that has no place near it: the map alone, as wide as the page.
+		&.alone > .mapBody {
+			display: block;
+			> .mapSide { display: none; }
+		}
+	}
+
 	// ---- on the map: the wiki's buttons among Google's
 
 	.map .mapOver {

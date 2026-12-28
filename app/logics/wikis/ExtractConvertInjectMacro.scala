@@ -41,6 +41,7 @@ object ExtractConvertInjectMacro extends Logging {
 
     MacroAdjacentPages,
     MacroPageMap,
+    MacroNearbyPlaces,
     MacroTwinPages,
     MacroSimilarPages,
     MacroBacklinks,

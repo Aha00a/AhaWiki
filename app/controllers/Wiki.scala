@@ -21,6 +21,7 @@ import logics.wikis.WikiPermission
 import logics.wikis.WikiPermissionDetail
 import logics.wikis.WikiSnippet
 import logics.wikis.SignedReadUrlLogic
+import logics.wikis.interpreters.InterpreterQuery
 import logics.wikis.interpreters.Interpreters
 import logics.wikis.macros.MacroAroundThisDay
 import logics.wikis.macros.MacroBacklinks
@@ -458,7 +459,7 @@ controllerComponents: ControllerComponents,
   private def ofRevisions(title: String)(made: => Result)(implicit contextWikiPage: ContextWikiPage): Result =
     Interpreters.limited(made)(reason => Ok(views.html.Wiki.notDrawn(title, reason))).withHeaderRobotNoIndexNoFollow
 
-  private case class MarkupContext(otherYears: Option[String], schema: String, backlinks: Boolean, twinPages: Boolean, similarPages: Boolean, adjacentPages: Int)
+  private case class MarkupContext(otherYears: Option[String], nearbyPlaces: Boolean, schema: String, backlinks: Boolean, twinPages: Boolean, similarPages: Boolean, adjacentPages: Int)
 
   def getAhaMarkAdditionalInfo(name: String)(implicit wikiContext: ContextWikiPage, connection: Connection, site: Site): String = {
     val schemaMarkup = getMarkupSchema(name)
@@ -469,6 +470,7 @@ controllerComponents: ControllerComponents,
 
     val context = MarkupContext(
       otherYears = MacroAroundThisDay.monthDayOfOtherYears,
+      nearbyPlaces = InterpreterQuery.placeOf(name).isDefined,
       schema = schemaMarkup.toOption.map(generateSchemaMarkup).getOrElse(""),
       backlinks = hasBacklinks,
       twinPages = hasTwinPages(name),
@@ -477,7 +479,7 @@ controllerComponents: ControllerComponents,
     )
 
     // The titles in the reader's language (FrameText); the ids stay, so links to them hold.
-    if (context.otherYears.isEmpty && isEmptyMarkup(context)) "" else generateFullMarkup(context, logics.ScreenLanguage.Language.current)
+    if (context.otherYears.isEmpty && !context.nearbyPlaces && isEmptyMarkup(context)) "" else generateFullMarkup(context, logics.ScreenLanguage.Language.current)
   }
 
   /**
@@ -486,6 +488,13 @@ controllerComponents: ControllerComponents,
    */
   private def generateOtherYearsMarkup(t: String => String, monthDay: String): String =
     s"=== ${t("otherYears").replace("{day}", monthDay)} === #Other-Years-Generated.generated\n[[AroundThisDay(0)]]\n\n"
+
+  /**
+   * The small map of a page that says where it is, with the places near it. With the blank line after it,
+   * as the section above has it: a page without this one is drawn as if there were no such section.
+   */
+  private def generateNearbyPlacesMarkup(t: String => String): String =
+    s"=== ${t("nearbyPlaces")} === #Nearby-Places-Generated.generated\n[[NearbyPlaces]]\n\n"
 
   private def generateSchemaMarkup(schema: String): String =
     s"=== [schema:Schema Schema] === #Schema-Generated.generated\n$schema"
@@ -512,6 +521,7 @@ controllerComponents: ControllerComponents,
   private def generateFullMarkup(context: MarkupContext, language: logics.ScreenLanguage.Language): String = {
     val t: String => String = key => logics.FrameText(key, language)
     val otherYearsMarkup = context.otherYears.map(generateOtherYearsMarkup(t, _)).getOrElse("")
+    val nearbyPlacesMarkup = if (context.nearbyPlaces) generateNearbyPlacesMarkup(t) else ""
     val backlinksMarkup = if (context.backlinks) generateBacklinksMarkup(t) else ""
     val twinPagesMarkup = if (context.twinPages) generateTwinPagesMarkup(t) else ""
     val similarPagesMarkup = if (context.similarPages) generateSimilarPagesMarkup(t) else ""
@@ -519,7 +529,7 @@ controllerComponents: ControllerComponents,
 
     sm"""
        |== ${t("seeAlso")} == #See-Also-Generated.generated
-       |$otherYearsMarkup${context.schema}
+       |$otherYearsMarkup$nearbyPlacesMarkup${context.schema}
        |
        |$backlinksMarkup
        |

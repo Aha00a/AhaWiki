@@ -18,7 +18,7 @@
 @defining(drawing.columns) { columns =>
     @* The box is what the stylesheet asks for the block's width: whether the map and its list stand side
        by side (_map.less). *@
-    <div class="interpreterMapBox"><div class="interpreterMap" style="--places: @drawing.places.size;">
+    <div class="interpreterMapBox"><div class="interpreterMap@if(drawing.mini) { mini}@if(drawing.mini && drawing.places.size < 2) { alone}" style="--places: @drawing.places.size;">
         <div class="mapBar" data-nosnippet>
             <label class="mapFind"><i class="fas fa-search"></i><input type="search" placeholder="@f("map.find")" aria-label="@f("map.find")" autocomplete="off"></label>
             <div class="mapSwitch mapViews">
@@ -97,7 +97,7 @@
                 <div class="mapList" role="list">
                     @for(i <- drawing.order; place = drawing.places(i)) {
                         <div class="mapPlace @place.look" role="listitem" data-i="@i">
-                            <button type="button" class="mapBadge" data-nosnippet title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.home) f("map.home") else if(place.closed) f("map.shut") else if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@for(sign <- place.sign) {<i class="fas @sign"></i>}@place.mark</button>
+                            <button type="button" class="mapBadge" data-nosnippet title="@f("map.show")" aria-label="@Seq(place.location.name, if(place.home) f(if(drawing.mini) "map.thisPlace" else "map.home") else if(place.closed) f("map.shut") else if(place.wish) f("map.wish") else place.mark).filter(_.nonEmpty).mkString(" "), @f("map.show")">@for(sign <- place.sign) {<i class="fas @sign"></i>}@place.mark</button>
                             <div class="placeText">
                                 <div class="placeName">@if(place.location.exists) {<a href="/w/@logics.wikis.PageNameUrl.encode(place.location.name)">@place.location.name</a>} else {<span>@place.location.name</span>}@if(drawing.kind(place).nonEmpty) { <small>@drawing.kind(place)</small>}</div>
                                 @if(drawing.note(place).nonEmpty) {<div class="placeNote">@drawing.note(place)</div>}
