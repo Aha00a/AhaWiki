@@ -190,7 +190,39 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
         const lines = rawText.split('\n');
         document.getElementById('page').innerHTML = '<p>A page with a board on it, and <a href="#elsewhere" id="linkOutside">a link in its text</a>.</p>'
             + '<div class="InterpreterRenderMetaWrapper Kanban" style="position: relative;" data-line-start="' + (lines.indexOf('[[[#!Kanban') + 1)
-            + '" data-line-end="' + (lines.indexOf(']]]') + 2) + '"><div class="InterpreterRenderContent">' + written + '</div></div>';
+            + '" data-line-end="' + (lines.indexOf(']]]') + 2) + '"><div class="InterpreterRenderContent">' + written + '</div></div>'
+            + '<p id="afterBoard">And a line of the page\'s text after it.</p>';
+
+        // Before the board's script has come, which is how a page is first drawn. The page says on
+        // <html> that boards are to come (_base.scala.html), and the stylesheet then draws a board's
+        // place and not its source text. Until 2026-12-28 the text was drawn, and went when the board
+        // came: 2,027px of it on this wiki's InterpreterKanban, where the board is 635px.
+        const toCome = (await read('../../../app/views/_base.scala.html')).match(/^.*'boardsToCome'.*$/gm) || [];
+        const says = toCome.find(line => !line.includes('addEventListener')), unsays = toCome.find(line => line.includes('addEventListener'));
+        say(!!says && !!unsays, 'the page says that boards are to come, and what becomes of that if their script never does');
+        const sourceText = document.querySelector('.InterpreterKanban pre[data-shebang]'), place = document.querySelector('.InterpreterKanban .kanban-board');
+        const under = () => box(document.getElementById('afterBoard')).top;
+        const textShown = () => css(sourceText).display !== 'none' && box(sourceText).height > 0;
+        say(textShown(), 'to a reader without scripts a board is its text, as it was');
+        if (says) new Function(says)();
+        const before = { text: textShown(), place: box(place), lowest: parseFloat(css(place).minHeight), ground: css(place).backgroundImage, under: under() };
+        say(!before.text, 'before its script has come, a board\'s text is not shown');
+        // A phone's board is one list and as high as that list, so its place there has no height.
+        if (!phone) say(before.lowest > 0 && near(before.place.height, before.lowest) && before.ground !== 'none',
+            'and the board has its place, as high as the lowest board is and on a board\'s ground -- ' + Math.round(before.place.height) + 'px of ' + before.lowest + 'px, ' + before.ground.slice(0, 24));
+        // AhaWiki.KanbanLoader.js takes the word away (test/kanban.loader.test.mjs). If that file
+        // never comes either, the page does once it has loaded: the text is then all there is.
+        if (unsays) {
+            const atLoad = [];
+            const windowOf = loader => ({ addEventListener: (name, then) => { if (name === 'load') atLoad.push(then); }, AhaWiki: loader ? { Kanban: {} } : undefined });
+            new Function('window', unsays)(windowOf(true));
+            atLoad.pop()();
+            const leftToTheLoader = !textShown();
+            new Function('window', unsays)(windowOf(false));
+            atLoad.pop()();
+            say(leftToTheLoader && textShown(), 'a page whose loader never came shows the text once it has loaded, and one whose loader came leaves that to it');
+            if (says) new Function(says)();
+        }
         // What a page loads before the board's script, and the board needs: the id a save is sent
         // with, and the spelling of the address it saves to.
         await load('../../../public/js/AhaWiki.SenderId.js');
@@ -205,6 +237,18 @@ document.documentElement.classList.add(params.get('theme') === 'dark' ? 'theme-a
         const cardOf = id => root.querySelector('.kanban-card[data-card-id="' + id + '"]:not(.kanban-card-drag-origin)');
         const titleOf = column => column.querySelector('.kanban-column-title').textContent;
         say(columns().length === 3 && root.querySelectorAll('.kanban-card').length === 5, 'the board drew its 3 lists and 5 cards');
+        // The board is drawn where its place was, and what is under it is no higher than it was.
+        // On a phone the lists' tabs come over the board, so it is lower than its place by them.
+        {
+            const drawn = box(board), wrong = [];
+            if (!near(drawn.left, before.place.left) || !(phone ? drawn.top >= before.place.top - 0.5 : near(drawn.top, before.place.top)) || !near(drawn.width, before.place.width)) wrong.push('it is at ' + [drawn.left, drawn.top, drawn.width].map(Math.round).join(', ') + ', its place was at ' + [before.place.left, before.place.top, before.place.width].map(Math.round).join(', '));
+            if (drawn.height < before.place.height - 0.5) wrong.push('it is ' + Math.round(drawn.height) + 'px high, its place was ' + Math.round(before.place.height) + 'px');
+            if (under() < before.under - 0.5) wrong.push('the text under it went up ' + Math.round(before.under - under()) + 'px');
+            say(!wrong.length, 'the board is drawn where its place was, and nothing under it goes up' + (wrong.length ? ' -- ' + wrong.join('; ') : ''));
+            // From here on the board hides its own text, as on a page whose loader has taken the word away.
+            document.documentElement.classList.remove('boardsToCome');
+            say(!textShown(), 'a board that is drawn hides its own text');
+        }
 
         // An assignee's picture. It is an <img> in a card, and a card has a rule for every <img>
         // in it -- on the board, and again in each of the two copies that follow the pointer.

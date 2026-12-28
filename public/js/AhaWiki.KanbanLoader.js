@@ -26,5 +26,10 @@
     };
     window.AhaWiki.Kanban = loader;
 
-    document.addEventListener("DOMContentLoaded", () => loader.initAll(document));
+    // While boards are to come the stylesheet shows a board's place and not its source text
+    // (kanban.less, boardsToCome). From here on each board hides its own; and when the board script
+    // does not come, the text is all there is to read. If this file does not come either, the page
+    // takes the word away itself once it has loaded (_base.scala.html).
+    const settled = () => document.documentElement.classList.remove("boardsToCome");
+    document.addEventListener("DOMContentLoaded", () => loader.initAll(document).then(settled, settled));
 })();

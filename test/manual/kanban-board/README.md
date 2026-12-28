@@ -9,6 +9,15 @@ one list at a time under a row of tabs, and a dialog that comes up from the bott
 
 What it checks:
 
+ * **Before the board's script has come**, which is how a page is first drawn: the board's source
+   text is not shown, and the board has its place -- in a window as high as the lowest board is,
+   on a board's ground. To a reader without scripts the board is its text, as it was, and so it is
+   on a page whose loader never came, once the page has loaded. When the board is drawn it is where
+   its place was, and nothing under it goes up. The page says that boards are to come with lines
+   of `_base.scala.html`, which the harness reads and runs. Until 2026-12-28 the text was drawn
+   until the script came: 2,027px of it on ahawiki.net's InterpreterKanban, where the board is
+   635px. What takes the word away on a page, `AhaWiki.KanbanLoader.js`, is checked by
+   `test/kanban.loader.test.mjs`.
  * **The board.** Its lists and cards are drawn. An assignee's picture fills its circle -- on the
    board, and in the copies of a dragged card and a dragged list. A card shows four assignees and
    counts the rest. The card assigned to whoever is looking has a ring.
@@ -156,15 +165,29 @@ git show d030da95:app/assets/kanban.css | sed 's/ !important//g' > test/manual/k
 npm run harnesses -- "kanban-board?css=_old/three-copies.css" "kanban-board?css=_old/stripped.css" --lines
 ```
 
-`587c87b7` is the last commit with the look written three times: `FAIL — 5 of 99`, the two copies
-and the ring, and the two checks of a card's footer, which did not wrap before 2026-12-01.
-`d030da95` is the last with the sixty `!important`, and its stylesheet with every one of them
-deleted gives `FAIL — 20 of 99`: those five, and the six kinds above with their repeats on the
-phones. These counts were 3 and 18 of 89 until the footer checks came, and nobody changed them
-here then; they were found stale and set right on 2026-12-02. `?script=` and `?template=` load
-another `AhaWiki.Kanban.js` and another template the same way -- the script of `f9c7bea1`, the
-last before due dates were coloured, gives `FAIL — 1 of 95`, no card drawing its date as
-`.kanban-card-due-date` -- and `?theme=dark` draws the dark theme. Delete `_old` afterwards.
+`587c87b7` is the last commit with the look written three times: `FAIL — 18 of 129`, the two
+copies and the ring, the two checks of a card's footer, which did not wrap before 2026-12-01, and
+the thirteen of a board before its script has come, which every stylesheet before 2026-12-28
+fails. `d030da95` is the last with the sixty `!important`, and its stylesheet with every one of
+them deleted gives `FAIL — 33 of 129`: those eighteen, and the six kinds above with their repeats
+on the phones. The counts go stale whenever a check is added, and twice nobody changed them here
+then: they were set right on 2026-12-02 and again on 2026-12-28, by running these lines.
+`?script=` and `?template=` load another `AhaWiki.Kanban.js` and another template the same way --
+the script of `f9c7bea1`, the last before due dates were coloured, gives `FAIL — 1 of 125`, no
+card drawing its date as `.kanban-card-due-date` -- and `?theme=dark` draws the dark theme. Delete
+`_old` afterwards.
+
+For the board before its script has come, the stylesheet of the commit before it was given its
+place:
+
+```bash
+git show 91f31f01:app/assets/kanban.css > test/manual/kanban-board/_old/text-until-drawn.css
+npm run harnesses -- "kanban-board?css=_old/text-until-drawn.css" --lines
+```
+
+`FAIL — 13 of 129`, the checks of a board before its script, in the window and on each phone: the
+text is shown, and when the board is drawn what is under it goes up 1,441px in the window and
+2,082px on a phone.
 
 ## A picture of a drag half way
 

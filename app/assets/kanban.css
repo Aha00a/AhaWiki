@@ -9,7 +9,11 @@
   --kanban-shadow: var(--color-kanban-shadow);
   --kanban-radius: 10px;
 }
-.InterpreterKanban .kanban-board-ready {
+html.boardsToCome .InterpreterKanban pre[data-shebang] {
+  display: none;
+}
+.InterpreterKanban .kanban-board-ready,
+html.boardsToCome .InterpreterKanban .kanban-board {
   display: flex;
   gap: 16px;
   align-items: flex-start;
@@ -431,7 +435,8 @@
   cursor: grabbing;
 }
 @media (max-width: 767px) {
-  .InterpreterKanban .kanban-board-ready {
+  .InterpreterKanban .kanban-board-ready,
+  html.boardsToCome .InterpreterKanban .kanban-board {
     overflow: hidden;
     gap: 0;
     padding: 0;

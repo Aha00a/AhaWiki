@@ -78,6 +78,8 @@
         try { AhaWikiLook.applyHue(localStorage.getItem(AhaWikiLook.hueKey)); } catch (e) { AhaWikiLook.applyHue(null); }
         document.documentElement.classList.add('foldsToCome');
         window.addEventListener('load', function () { document.documentElement.classList.remove('foldsToCome'); });
+        document.documentElement.classList.add('boardsToCome');
+        window.addEventListener('load', function () { if (!(window.AhaWiki && window.AhaWiki.Kanban)) document.documentElement.classList.remove('boardsToCome'); });
     </script>
     <a class="skipToContent" href="#mainContent">@f("skipToContent")</a>
     <nav class="topNavbar">

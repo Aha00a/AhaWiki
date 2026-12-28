@@ -237,7 +237,16 @@
 	.kanbanColours();
 	--kanban-radius: 10px;
 
-	.kanban-board-ready {
+	// A page is drawn before the board's script has come, and until 2026-12-28 a board was its source
+	// text until then: 2,027px of it on this wiki's InterpreterKanban, where the board is 635px. While
+	// <html> says boards are to come (_base.scala.html) the text is not shown and the board has its
+	// place, as high as the lowest board is. AhaWiki.KanbanLoader.js takes the word away when the
+	// boards are drawn, and when they cannot be: the text is then all there is to read. A reader
+	// without scripts never has the word. test/manual/kanban-board/ looks before the script and after.
+	html.boardsToCome & pre[data-shebang] { display: none; }
+
+	.kanban-board-ready,
+	html.boardsToCome & .kanban-board {
 		display: flex;
 		gap: 16px;
 		align-items: flex-start;
@@ -359,7 +368,8 @@
 
 	@media (max-width: 767px) {
 		// Trello-style: 탭 바 + 단일 컬럼 뷰 (JS로 활성 컬럼만 표시)
-		.kanban-board-ready { overflow:hidden; gap:0; padding:0; min-height:0; background:transparent; border-radius:0; }
+		.kanban-board-ready,
+		html.boardsToCome & .kanban-board { overflow:hidden; gap:0; padding:0; min-height:0; background:transparent; border-radius:0; }
 		.kanban-add-list-wrapper { display:none; }
 		.kanban-add-list-wrapper.kanban-mobile-add-open { display:block; }
 		.kanban-column { width:100%; max-width:100%; min-width:0; border-radius:0; }
