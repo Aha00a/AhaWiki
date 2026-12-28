@@ -72,8 +72,11 @@ object InterpreterMap extends TraitInterpreter {
   /** The classes a place is drawn by for its score, each from a score up: the badge in the list, the dot on the map, the mark in the table (_map.less). */
   val Looks: Seq[(Double, String)] = Seq(9.0 -> "score9", 8.0 -> "score8", 7.0 -> "score7", 6.0 -> "score6", 0.1 -> "score5")
 
-  /** A place on the map: its row, its point, the day pages that link to its name, and whether the map opens round it. */
-  case class Place(location: Location, latLng: LatLng, visited: Option[DstMaxMinCount] = None, home: Boolean = false) {
+  /**
+   * A place on the map: its row, its point, the day pages that link to its name -- the last, the first and
+   * how many, and how many in each year, the first year first -- and whether the map opens round it.
+   */
+  case class Place(location: Location, latLng: LatLng, visited: Option[DstMaxMinCount] = None, home: Boolean = false, years: Seq[(String, Int)] = Seq.empty) {
     val visits: Long = visited.map(_.count).getOrElse(0)
     /** Yet to be visited. */
     val wish: Boolean = location.score == WishScore && visits == 0 && !home
@@ -90,6 +93,19 @@ object InterpreterMap extends TraitInterpreter {
   }
 
   private val Month = """\d{4}-(?:0[1-9]|1[012])""".limited
+  private val Day = """\d{4}-(?:0[1-9]|1[012])-(?:[012]\d|3[01])""".limited
+
+  /**
+   * A place's visits, from the names of the day pages that link to it: what the table says of them, and the
+   * years of them, each with how many. A day page is known as the query knows it, by a date in its name;
+   * its year is that date's.
+   */
+  def visits(name: String, days: Seq[String]): (Option[DstMaxMinCount], Seq[(String, Int)]) =
+    if (days.isEmpty) (None, Seq.empty)
+    else (
+      Some(DstMaxMinCount(name, days.max, days.min, days.size)),
+      days.flatMap(Day.findFirstIn(_)).map(_.take(4)).groupBy(identity).map { case (year, all) => year -> all.size }.toSeq.sortBy(_._1),
+    )
 
   /**
    * The places, the first of the name a map's first line gives its home marked so: the name without its
@@ -233,6 +249,16 @@ object InterpreterMap extends TraitInterpreter {
 
     val wishes: Int = places.count(_.wish)
 
+    /**
+     * The years any of the places was gone to, the last first, each with how many of them: to choose from,
+     * when there are two years and more (since 2026-12-28). A year's own map is what no other map has --
+     * the day pages are the record of it.
+     */
+    val years: Seq[(String, Int)] = {
+      val counted = places.flatMap(_.years.map(_._1)).groupBy(identity).map { case (year, all) => year -> all.size }.toSeq.sortBy(_._1).reverse
+      if (counted.size > 1) counted else Seq.empty
+    }
+
     private val hoursOf: Seq[Seq[(Int, Int, Int)]] = places.map { place =>
       val rules =
         if (columns.openingHours.nonEmpty) columns.openingHours.flatMap(column => cell(place, column).split("\t").toSeq.flatMap(OpeningHours.parse))
@@ -274,6 +300,7 @@ object InterpreterMap extends TraitInterpreter {
           Json.obj("lat" -> at.lat, "lng" -> at.lng, "score" -> place.location.score, "visits" -> place.visits) ++
             JsObject(Seq(
               place.visited.map(v => "last" -> Json.toJson(v.max)),
+              Some(place.years).filter(_.nonEmpty).map(all => "years" -> JsObject(all.map { case (year, times) => year -> Json.toJson(times) })),
               KoreanAddress.read(place.location.address).map(_ => "korean" -> Json.toJson(true)),
               Some(hours).filter(_.nonEmpty).map(all => "hours" -> Json.toJson(all.map { case (day, from, to) => Seq(day, from, to) })),
             ).flatten)
@@ -341,8 +368,7 @@ object InterpreterMap extends TraitInterpreter {
     wikiContext.withConnection { implicit connection =>
       implicit val site: Site = wikiContext.site
 
-      val seqDstMaxMinCount: Seq[DstMaxMinCount] = CalculatedLink.selectDstMaxMinCountWhereSrcIsDatePage(seqLocation.map(_.name))
-      val mapDstMaxMinCount: Map[String, DstMaxMinCount] = seqDstMaxMinCount.map(_.dst).zip(seqDstMaxMinCount).toMap
+      val daysOf: Map[String, Seq[String]] = CalculatedLink.selectDstSrcWhereSrcIsDatePage(seqLocation.map(_.name)).groupMap(_._1)(_._2)
 
       val seqGeocodeCache: Seq[GeocodeCache] = GeocodeCache.select(seqLocation.map(_.address))
       val mapAddressLatLng: Map[String, LatLng] = seqGeocodeCache.map(geocodeCache => (geocodeCache.address, geocodeCache.latLng)).toMap
@@ -351,7 +377,10 @@ object InterpreterMap extends TraitInterpreter {
         if (latLng.isEmpty && location.address.isNotNullOrEmpty)
           wikiContext.geocodeActor ! Geocode(location.address)
         // One whose address has no point yet, or one Google does not know, is on the map from the view after.
-        latLng.filterNot(_.lat.isNaN).map(at => Place(location, at, mapDstMaxMinCount.get(location.name)))
+        latLng.filterNot(_.lat.isNaN).map { at =>
+          val (visited, years) = visits(location.name, daysOf.getOrElse(location.name, Seq.empty))
+          Place(location, at, visited, years = years)
+        }
       })
       views.html.Wiki.map(shebang.url, shebang.sheetName, Drawing(withHome(places, shebang.home), seqHeader, columns), query).toString()
     }

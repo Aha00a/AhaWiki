@@ -33,6 +33,13 @@
                         <button type="button" data-kind="wish" aria-pressed="false"><i class="fas fa-bookmark"></i> @f("map.wish") <small>@drawing.wishes</small></button>
                     </div>
                 }
+                @if(drawing.years.nonEmpty) {
+                    @* A year, to see where one went in it: by the day pages that link to the places. *@
+                    <select class="mapYears" aria-label="@f("map.year")" autocomplete="off">
+                        <option value="">@f("map.year")</option>
+                        @for((year, n) <- drawing.years) { <option value="@year">@year (@n)</option> }
+                    </select>
+                }
                 @* Eight are a row of buttons; more would be a wall of them. *@
                 @if(drawing.tags.size > 8) {
                     <select class="mapTags" aria-label="@columns.tag" autocomplete="off">

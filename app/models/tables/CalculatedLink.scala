@@ -40,22 +40,25 @@ object CalculatedLink {
   private val rowParser = (str("src") ~ str("dst") ~ str("alias")).map(flatten).map(tables.CalculatedLink.tupled)
 
   case class DstMaxMinCount(dst: String, max: String, min: String, count: Long)
+  /**
+   * The day pages -- pages with a date in their name -- that link to each of these pages, as (dst, src),
+   * the first day first: a place's visits (InterpreterMap). Until 2026-12-28 the query gave the first,
+   * the last and how many, and no map could say in which years a place was gone to.
+   */
   // `IN ()` is a syntax error, not an empty match -- see the same guard in GeocodeCache.select.
-  def selectDstMaxMinCountWhereSrcIsDatePage(seqName: Seq[String])(implicit connection: Connection, site: Site): Seq[DstMaxMinCount] = {
+  def selectDstSrcWhereSrcIsDatePage(seqName: Seq[String])(implicit connection: Connection, site: Site): Seq[(String, String)] = {
     if (seqName.isEmpty) return Seq.empty
 
     SQL"""
-        SELECT dst, MAX(src) max, MIN(src) min, COUNT(*) count
+        SELECT dst, src
             FROM CalculatedLink
             WHERE
                 site = ${site.seq} AND
                 dst IN ($seqName) AND
                 src REGEXP '[0-9]{4}-(0[1-9]|1[012])-([012][0-9]|3[01])'
-            GROUP BY dst
-            ORDER BY dst
+            ORDER BY dst, src
       """
-      .as(str("dst") ~ str("max") ~ str("min") ~ long("count") *).map(flatten)
-      .map(DstMaxMinCount.tupled)
+      .as(str("dst") ~ str("src") *).map(flatten)
   }
 
   def select(name: String)(implicit connection: Connection, site: Site): List[CalculatedLink] = {

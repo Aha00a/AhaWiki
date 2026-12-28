@@ -170,15 +170,18 @@ td .interpreterMapBox {
 			> * { flex: none; }
 			@container interpreterMap @beside { display: contents; }
 		}
-		select.mapTags {
+		// A year is a field of its own in the bar, as the tags are when they are many.
+		select.mapTags, select.mapYears {
 			.mapButton();
 			max-width: 14em;
+			// What is asked for of one is to be seen at a glance, as a button pressed is.
+			&.asked { border-color: var(--color-link); color: var(--color-link); font-weight: 600; }
 			// As every field on a phone (wiki.less).
 			@container interpreterMap (max-width: 799.98px) { font-size: 16px; }
 		}
 		// A finger's button is a little higher.
 		@container interpreterMap (max-width: 799.98px) {
-			button, a, select.mapTags { height: 38px; border-radius: 19px; }
+			button, a, select.mapTags, select.mapYears { height: 38px; border-radius: 19px; }
 		}
 		.mapChips {
 			display: flex;
@@ -225,7 +228,7 @@ td .interpreterMapBox {
 		// round them, in as few rows as it takes: the bar stays in the window.
 		@container interpreterMap @beside {
 			> .mapViews { float: right; }
-			> .mapFind, > .mapAsks > *, > .mapAsks > select.mapTags {
+			> .mapFind, > .mapAsks > *, > .mapAsks > select.mapTags, > .mapAsks > select.mapYears {
 				display: inline-flex;
 				margin: 0 12px 8px 0;
 				vertical-align: top;

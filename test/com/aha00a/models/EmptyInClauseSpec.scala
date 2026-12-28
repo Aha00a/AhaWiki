@@ -50,7 +50,7 @@ class EmptyInClauseSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
       db.withConnection { implicit connection =>
         GeocodeCache.select(Seq.empty) mustBe Seq.empty
         PictureSize.select(Seq.empty) mustBe Map.empty
-        CalculatedLink.selectDstMaxMinCountWhereSrcIsDatePage(Seq.empty) mustBe Seq.empty
+        CalculatedLink.selectDstSrcWhereSrcIsDatePage(Seq.empty) mustBe Seq.empty
         Page.selectLastRevision(Seq.empty) mustBe Seq.empty
       }
     }
@@ -59,7 +59,7 @@ class EmptyInClauseSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAnd
       db.withConnection { implicit connection =>
         GeocodeCache.select(Seq("nowhere")) mustBe Seq.empty
         PictureSize.select(Seq("https://pictures.test/none.jpg")) mustBe Map.empty
-        CalculatedLink.selectDstMaxMinCountWhereSrcIsDatePage(Seq("Nothing")) mustBe Seq.empty
+        CalculatedLink.selectDstSrcWhereSrcIsDatePage(Seq("Nothing")) mustBe Seq.empty
         Page.selectLastRevision(Seq("NoSuchPage")) mustBe Seq.empty
       }
     }

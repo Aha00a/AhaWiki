@@ -324,14 +324,20 @@
         const table = $('.tableArea table'), $table = window.jQuery(table);
         // The button that opens any one place of the list: on a map of two places and more.
         const any = $('.mapAny');
+        // The year to see the places of: on a map whose places were gone to in two years and more.
+        const yearSelect = $('.mapYears');
 
         // ---- the places: what the script was told of each, its card in the list and its row of the table
 
-        const places = data.places.map((place) => ({ ...place, world: worldOf(place), hours: place.hours || [], out: false, until: 0 }));
+        const places = data.places.map((place) => ({ ...place, world: worldOf(place), hours: place.hours || [], years: place.years || {}, out: false, until: 0 }));
         const written = Array.from(list.children, (card) => places[card.dataset.i]);
         for (const card of list.children) {
             const place = places[card.dataset.i];
             place.card = card;
+            // How often it was gone to and when last, as the server wrote them: a year asked for has its own.
+            place.times = card.querySelector('.placeVisits > b');
+            place.when = card.querySelector('.placeVisits + span');
+            place.said = [place.times, place.when].map((element) => (element ? element.textContent : ''));
             place.sign = card.querySelector('.mapBadge');
             place.name = card.querySelector('.placeName').firstElementChild.textContent;
             place.look = Object.keys(dotSizes).find((look) => card.classList.contains(look));
@@ -353,19 +359,22 @@
         // ---- what is asked for
 
         const sortSelect = $('.mapSort'), find = $('.mapFind > input');
-        const asks = { find: '', kind: '', open: false, sort: sortSelect.options[0].value };
+        const asks = { find: '', kind: '', year: '', open: false, sort: sortSelect.options[0].value };
         const holds = (place, text) => words(text).every((word) => place.text.includes(word));
         const passes = (place) => !place.out
             && (!asks.kind || (asks.kind === 'wish') === (place.look === 'wish'))
+            && (!asks.year || place.years[asks.year] > 0)
             && (!asks.open || place.until > 0)
             && holds(place, asks.find);
+        /** How often a place was gone to: in the year asked for, when one is. */
+        const gone = (place) => (asks.year ? place.years[asks.year] || 0 : place.visits);
         /** The places that answer all of it. */
         let passing = places;
 
         const orders = {
             score: (a, b) => a.rank - b.rank,
             near: (a, b) => a.metres - b.metres,
-            often: (a, b) => b.visits - a.visits || a.rank - b.rank,
+            often: (a, b) => gone(b) - gone(a) || a.rank - b.rank,
             lately: (a, b) => (b.last || '').localeCompare(a.last || '') || a.rank - b.rank,
         };
         const inOrder = () => {
@@ -753,8 +762,10 @@
             const now = filtersNow();
             for (const [group, i] of groups) {
                 const held = choices(group).find((choice) => valueOf(choice) === now[i]);
-                if (group.tagName === 'SELECT') group.value = held ? now[i] : '';
-                else for (const button of group.children) press(button, button === held);
+                if (group.tagName === 'SELECT') {
+                    group.value = held ? now[i] : '';
+                    group.classList.toggle('asked', !!held);
+                } else for (const button of group.children) press(button, button === held);
                 if (held) now[i] = '';
             }
             $('.mapOthers').replaceChildren(...now.flatMap((value, i) => {
@@ -765,7 +776,20 @@
                 return [button];
             }));
             for (const button of all('.mapKinds > button')) press(button, button.dataset.kind === asks.kind);
+            if (yearSelect) {
+                yearSelect.value = asks.year;
+                yearSelect.classList.toggle('asked', !!asks.year);
+            }
             if ($('.mapOpen')) press($('.mapOpen'), asks.open);
+        }
+
+        /** Each row says how often its place was gone to and when last: in the year asked for, how often in that year. */
+        function tellYear() {
+            for (const place of places) {
+                const [times, when] = asks.year ? [say('times', { n: gone(place) }), asks.year] : place.said;
+                if (place.times) place.times.textContent = times;
+                if (place.when) place.when.textContent = when;
+            }
         }
 
         /** What is asked for goes into the page's address, to be kept, handed on and come back to. */
@@ -781,6 +805,7 @@
             header.forEach((name, i) => { if (name) put(name, now[i] || ''); });
             put('mapFind', asks.find.trim());
             put('mapKind', asks.kind);
+            put('mapYear', asks.year);
             put('mapOpen', asks.open ? 'now' : '');
             put('mapSort', asks.sort === sortSelect.options[0].value ? '' : asks.sort);
             put('mapView', body.hidden ? 'table' : '');
@@ -821,6 +846,15 @@
             typing = setTimeout(() => { asks.find = find.value; changed(); }, half ? 900 : 150);
         });
         pressed($('.mapKinds'), (button) => { asks.kind = button.dataset.kind; changed(); });
+        if (yearSelect) {
+            yearSelect.addEventListener('change', () => {
+                asks.year = yearSelect.value;
+                tellYear();
+                changed();
+                // The same places may be in another order: the ones gone to most often in that year first.
+                showList();
+            });
+        }
         pressed(around('.mapOpen'), () => { asks.open = !asks.open; changed(); });
         for (const [group, i] of groups) {
             if (group.tagName === 'SELECT') group.addEventListener('change', () => filterBy(i, group.value));
@@ -882,11 +916,13 @@
         if (data.draw) {
             asks.find = from.get('mapFind') || '';
             asks.kind = all('.mapKinds > button').map((button) => button.dataset.kind).find((kind) => kind === from.get('mapKind')) || '';
+            asks.year = (yearSelect ? Array.from(yearSelect.options, (option) => option.value) : []).find((year) => year && year === from.get('mapYear')) || '';
             asks.open = !!$('.mapOpen') && from.get('mapOpen') === 'now';
             const sort = Array.from(sortSelect.options, (option) => option.value).find((value) => value === from.get('mapSort'));
             if (sort && sort !== 'near') asks.sort = sort;
         }
         find.value = asks.find;
+        tellYear();
         sortBy(asks.sort);
 
         // The table is set up when the page is, as the other sortable tables are. Until 2026-12-21 it was

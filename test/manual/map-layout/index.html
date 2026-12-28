@@ -662,6 +662,48 @@ async function whereTheReaderIs() {
     check(written.length === both.length && written.every((m, i) => m > 0 && (i === 0 || m >= written[i - 1])), 'and the table sorts by how far they are', written.join(', '));
 }
 
+/** A year, and where one went in it (.mapYears, since 2026-12-28): by the day pages that link to the places, which the script is told of. */
+async function aYear() {
+    const w = await open(1280, 860);
+    const told = JSON.parse(w.$('script.mapData').textContent).places, names = w.$$('.tableArea tbody tr').map((row) => row.cells[0].textContent.trim());
+    const times = (name, year) => (told[names.indexOf(name)].years || {})[year] || 0;
+    const wentIn = (year) => names.filter((name) => times(name, year));
+    const field = w.$('.mapYears'), options = [...field.options].slice(1), years = options.map((option) => option.value);
+    check(years.length > 1 && years.every((year, i) => !i || year < years[i - 1]) && options.every((option) => option.textContent.trim() === `${option.value} (${wentIn(option.value).length})`),
+        'the years the places were gone to are there to choose from, the last first, each with how many places', options.map((option) => option.textContent.trim()).join(', '));
+    const choose = async (year) => { field.value = year; field.dispatchEvent(new w.win.Event('change', { bubbles: true })); await wait(120); await w.atRest(); };
+    const said = (card) => card.querySelector('.placeFacts').textContent;
+    const before = Object.fromEntries(w.$$('.mapPlace').map((card) => [nameOf(card), said(card)])), first = w.view();
+
+    const year = years.at(-1), expected = wentIn(year);
+    await choose(year);
+    const listed = w.listed();
+    check(expected.length > 0 && expected.length < names.length && same(w.rows(), expected) && listed.length > 0 && listed.every((name) => expected.includes(name)) && same(listed, w.dots()),
+        `${year}: in the list, on the map and in the table are the places gone to in that year`, `${expected.length} were, the list has ${listed.length}, the map ${w.dots().length}, the table ${w.rows().length}`);
+    check(w.address().get('mapYear') === year && field.classList.contains('asked'), 'the address has the year, and its field shows that one is asked for', w.win.location.search);
+    const rows = w.$$('.mapPlace').map((card) => [nameOf(card), `${card.querySelector('.placeVisits').textContent} ${card.querySelector('.placeVisits + span').textContent}`]);
+    check(rows.every(([name, text]) => text === `${times(name, year)}번 ${year}`), 'each row says how often its place was gone to in that year, and not when last', rows.slice(0, 3).map((row) => row.join(': ')).join('; '));
+
+    // The order «most visited first» is by that year's visits: of a year in which some were gone to more often than others.
+    const uneven = years.find((y) => new Set(wentIn(y).map((name) => times(name, y))).size > 1);
+    await choose(uneven);
+    w.$('.mapSort').value = 'often';
+    w.$('.mapSort').dispatchEvent(new w.win.Event('change', { bubbles: true }));
+    await wait(120);
+    await w.atRest();
+    const often = w.listed().map((name) => times(name, uneven));
+    check(often.length > 1 && often.every((n, i) => n > 0 && (!i || n <= often[i - 1])), `${uneven}, the most visited first: by the visits of that year`, often.join(' '));
+
+    w.$('.mapSort').value = w.$('.mapSort').options[0].value;
+    w.$('.mapSort').dispatchEvent(new w.win.Event('change', { bubbles: true }));
+    await choose('');
+    check(w.rows().length === names.length && !w.address().has('mapYear') && !field.classList.contains('asked') && sameView(w.view(), first)
+        && w.$$('.mapPlace').every((card) => said(card) === before[nameOf(card)]), 'with no year asked for, every place is back, and each row says what it said', w.win.location.search);
+
+    const linked = await open(1280, 860, 'mapYear=' + year);
+    check(linked.$('.mapYears').value === year && same(linked.rows(), expected) && same(linked.listed(), linked.dots()), `${linked.name}: the map opens on that year's places`, `${linked.rows().length} of ${expected.length}`);
+}
+
 /** Any one of the list's places, opened for a reader who cannot choose (.mapAny, since 2026-12-28). */
 async function anyOfThem() {
     const w = await open(1280, 860, 'home=yes');
@@ -768,7 +810,7 @@ async function otherPlaces() {
         run(besideIt([3840, 2040], [2560, 1340], [1920, 945], [1280, 860], [1024, 768]), theMapIsMoved, noMap, anyOfThem),
         run(roundIt([3840, 2040], [1920, 945], [1280, 860], [768, 1024], [390, 844], [360, 740], [320, 568], [844, 390])),
         // The third, a narrow column of a high screen, has its easternmost places by the buttons at the map's right.
-        run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs),
+        run(underIt([768, 1024, true], [390, 844, true], [360, 1300, true], [360, 740, true]), theTable, whereTheReaderIs, aYear),
         run(underIt([320, 568, false], [844, 390, false]), aLowWindow, whatIsAskedFor, otherPlaces, inTheCorners([1280, 860], [768, 1024])),
     ]);
     document.getElementById('windows').replaceChildren();

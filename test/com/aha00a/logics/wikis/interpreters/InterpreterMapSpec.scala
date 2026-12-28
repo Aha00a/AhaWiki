@@ -39,9 +39,9 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
   private val header = Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Web")
 
   private def place(name: String, score: String = "", tag: String = "", kind: String = "", address: String = "", note: String = "", hours: String = "", web: String = "",
-    visits: Long = 0, last: String = "2026-12-26", exists: Boolean = false, home: Boolean = false): Place =
+    visits: Long = 0, last: String = "2026-12-26", exists: Boolean = false, home: Boolean = false, years: Seq[(String, Int)] = Seq.empty): Place =
     Place(Location(name, exists, address, score, Seq(name, score, tag, kind, address, note, hours, web)), LatLng(37.5, 127),
-      if (visits == 0) None else Some(DstMaxMinCount(name, last, "2020-01-01", visits)), home)
+      if (visits == 0) None else Some(DstMaxMinCount(name, last, "2020-01-01", visits)), home, years)
 
   private def drawing(places: Place*): Drawing = Drawing(places, header, Columns())
 
@@ -303,6 +303,26 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
   }
 
+  // Asked for by the owner on 2026-12-28: where one went in a year, which the day pages are the record of.
+  "a place's visits" - {
+    "are the day pages that link to it: the last, the first and how many, and how many in each year" in {
+      val (visited, years) = InterpreterMap.visits("a", Seq("2019-05-02", "2019-11-30", "2021-01-01", "2021-03-04 부산"))
+      assert(visited === Some(DstMaxMinCount("a", "2021-03-04 부산", "2019-05-02", 4)))
+      assert(years === Seq("2019" -> 2, "2021" -> 2), "a day page is one with a date in its name, and its year is that date's")
+      assert(InterpreterMap.visits("a", Seq.empty) === ((None, Seq.empty)))
+    }
+
+    "give the map its years to choose from, the last first, each with how many places; none when there is but one" in {
+      val d = drawing(place("a", years = Seq("2019" -> 2, "2021" -> 1)), place("b", years = Seq("2021" -> 5)), place("c"))
+      assert(d.years === Seq("2021" -> 2, "2019" -> 1))
+      val page = draw(d)
+      assert(page.select("select.mapYears option").asScala.map(o => o.attr("value") -> o.text).toSeq === Seq("" -> "간 해", "2021" -> "2021 (2)", "2019" -> "2019 (1)"))
+      assert((data(page) \ "places").as[Seq[JsValue]].map(p => (p \ "years").asOpt[Map[String, Int]]) === Seq(Some(Map("2019" -> 2, "2021" -> 1)), Some(Map("2021" -> 5)), None))
+      val oneYear = drawing(place("a", years = Seq("2021" -> 3)), place("b", years = Seq("2021" -> 1)))
+      assert(oneYear.years === Seq.empty && draw(oneYear).select("select.mapYears").size === 0)
+    }
+  }
+
   // Asked for by the owner on 2026-12-28: one of the places the list has, for a reader who cannot choose.
   "a map of two places and more has a button that opens any one of them, which is not there behind its table" in {
     def any(page: Document) = page.select(".mapAsks .mapAny")
@@ -358,9 +378,14 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       val row = Seq(name, score, cycle(Seq("밥", "밥", "술"), i), cycle(Seq("한식", "국수", "일식", "돈까스", "양고기(중식)"), i), address, cycle(notes, i),
         cycle(Seq("월화수목금토일 11.5~15, 17~21", "", "월화수목금 17~26", ""), i),
         cycle(Seq("", "https://www.youtube.com/watch?v=1"), i), cycle(Seq("https://a.example/1 https://a.example/2", "", "https://a.example/3"), i))
-      val visits = if (score == "9.9") 0 else i % 7
-      Place(Location(name, i % 3 == 0, address, score, row), at,
-        Some(DstMaxMinCount(name, f"2026-${i % 12 + 1}%02d-14", "2019-05-02", visits)).filter(_.count > 0))
+      // The day pages that link to it: the last of them in 2026, the first in 2019, the others two to a year in the years between.
+      val days = (0 until (if (score == "9.9") 0 else i % 7)).map {
+        case 0 => f"2026-${i % 12 + 1}%02d-14"
+        case 1 => "2019-05-02"
+        case k => f"${2020 + (i + k / 2) % 6}%d-03-${10 + k}%02d"
+      }
+      val (visited, years) = InterpreterMap.visits(name, days)
+      Place(Location(name, i % 3 == 0, address, score, row), at, visited, years = years)
     }
     Drawing(InterpreterMap.withHome(places, "자람식당"), Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Video", "Web"),
       Columns(rateable = places.map(_.location).filter(_.exists).map(_.name).toSet))

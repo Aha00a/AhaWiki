@@ -49,6 +49,9 @@ It checks:
   as the streets have names, or as three of them have room; the home a house, with its name, over all
   the other dots and the last in the list, whatever is rated; what is asked for looked for there first,
   and elsewhere when it is not there, and from there back;
+- a year: the years the places were gone to, each with how many places; one chosen, the places gone to
+  in it in the list, on the map and in the table, each row saying how often in that year, the most
+  visited first by that year's visits, and the year in the page's address; an address that asks for one;
 - the button that picks one, with the dice held: it opens a place of the list, another when pressed
   again and never the home, and brings its row to where it can be seen, beside the map and under one
   on a phone, where the button is the first of its row; of what is asked for it opens the one place
