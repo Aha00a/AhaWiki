@@ -7,6 +7,7 @@ import logics.ScreenLanguage.Language
 import logics.ScreenLanguage.Text
 import logics.wikis.PageImageUrl
 import logics.wikis.PageNameUrl
+import logics.wikis.QueryEngine
 import logics.wikis.interpreters.InterpreterSchema
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
 import models.ContextWikiPage
@@ -314,6 +315,16 @@ object MacroAroundThisDay extends TraitMacro {
     "deathDate" -> Text("사망", "died"),
   )
   private val propText: Map[String, Text] = propWords.toMap
+
+  /**
+   * What a `dissolutionDate` says of a shop: it went out of business, 폐업, which is the owner's word for
+   * it and the map's (FrameText `map.isDefunct`; in a line of words here, so without the capital). A
+   * company or a band is dissolved, 해산; a restaurant is not, and until 2026-12-29 its page said so.
+   */
+  private val wentOutOfBusiness = Text("폐업", "out of business")
+  private lazy val shops: Set[String] = logics.CalculatedSchemaOrg.classAndBelow("LocalBusiness").toSet
+  private def wordOf(prop: String, cls: String): Option[Text] =
+    if (prop == QueryEngine.DissolutionDateProp && shops(cls)) Some(wentOutOfBusiness) else propText.get(prop)
   private val propOrder: Map[String, Int] = propWords.map(_._1).zipWithIndex.toMap
 
   /** The days of a card that have something on them, or nothing when none has. */
@@ -414,7 +425,7 @@ object MacroAroundThisDay extends TraitMacro {
    * property. They have been links since 2026-12-21, at the owner's word.
    */
   private def toWords(e: Entry, language: Language): String = e.props.map { prop =>
-    val word = propText.get(prop).map(_(language)).getOrElse(prop)
+    val word = wordOf(prop, e.cls).map(_(language)).getOrElse(prop)
     logics.CalculatedSchemaOrg.mapProperty.get(prop).map(_.toXmlSpan(text = Some(word)).toString).getOrElse(word.escapeHtml())
   }.mkString("·")
 }

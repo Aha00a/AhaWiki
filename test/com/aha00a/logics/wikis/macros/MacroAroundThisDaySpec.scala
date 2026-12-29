@@ -208,6 +208,18 @@ class MacroAroundThisDaySpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert(poster(film, language = Language.English).contains(""">published</a></div>"""))
     }
 
+    "a shop went out of business on the day a company was dissolved on" in {
+      val gone = Entry(Some("2024-12-30"), Seq("dissolutionDate"), "Some Place", "Restaurant")
+
+      assert(poster(gone).endsWith(""">폐업</a></div></div>"""))
+      assert(poster(gone, language = Language.English).endsWith(""">out of business</a></div></div>"""))
+      assert(poster(gone).contains("""<div class="what"><a href="/w/schema:dissolutionDate" title=""""))
+      assert(poster(gone.copy(cls = "LocalBusiness")).endsWith(""">폐업</a></div></div>"""))
+      assert(poster(gone.copy(cls = "Corporation")).endsWith(""">해산</a></div></div>"""))
+      assert(poster(gone.copy(cls = "MusicGroup"), language = Language.English).endsWith(""">dissolved</a></div></div>"""))
+      assert(poster(gone.copy(props = Seq("foundingDate", "dissolutionDate"))).contains(""">설립</a>·<a """))
+    }
+
     "a property schema.org does not know is its name, not a link" in {
       assert(poster(film.copy(props = Seq("dateOfNothing"))).endsWith("""<div class="what">dateOfNothing</div></div>"""))
     }
