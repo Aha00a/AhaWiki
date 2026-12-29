@@ -575,6 +575,8 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       insertPage("TitledOld", 3, "#!read all\n= TitledOld\r\nwords about TitledOld\n== TitledOld\n")
       insertPage("TitledOther", 1, "= Something Else\n= TitledOther\n")
       insertPage("TitledMarkup", 1, "= TitledMarkup\n")
+      // As most headings are written: a link to the page above, where the two names share their words.
+      insertPage("Titled Sub", 1, "= [Titled] Sub\nwords\n")
       def rename(name: String, newName: String, revision: Int) = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey)
         .withJsonBody(Json.obj("name" -> name, "newName" -> newName, "revision" -> revision))).get
 
@@ -585,6 +587,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       (contentAsJson(rename("TitledOther", "TitledOtherMoved", 1)) \ "revision").as[Long] mustBe 1
       // And a name that would be read as markup in a heading is not written into one.
       (contentAsJson(rename("TitledMarkup", "Titled [[Br]] Markup", 1)) \ "revision").as[Long] mustBe 1
+      (contentAsJson(rename("Titled Sub", "Titled Sub Moved", 1)) \ "revision").as[Long] mustBe 2
 
       db.withConnection { implicit connection =>
         val page = Page.selectLastRevision("Titled New").get
@@ -594,6 +597,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
         page.comment mustBe "rename: TitledOld → Titled New"
         Page.selectLastRevision("TitledOtherMoved").get.content mustBe "= Something Else\n= TitledOther\n"
         Page.selectLastRevision("Titled [[Br]] Markup").get.content mustBe "= TitledMarkup\n"
+        Page.selectLastRevision("Titled Sub Moved").get.content mustBe "= [Titled] Sub Moved\nwords\n"
       }
     }
 
@@ -774,7 +778,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       )
       page.select(".renameLinks").text must include("Some stay as they are, so a redirect is left under the old name for them.")
       // The heading goes with the page, box or no box.
-      page.select(".renameTitle").text mustBe "Its heading, = FormMe, becomes the new name too."
+      page.select(".renameTitle").text mustBe "Its heading, = FormMe, is written for the new name too."
     }
 
     "say that no redirect is left, when every link can be rewritten" in {

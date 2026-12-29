@@ -170,7 +170,7 @@ export function wikiTools({ call, write, read = readFile }) {
     // day; Dev Mcp says what they still cost. Both need the revision just read, as a save does.
     tools.push({
       name: "ahawiki_rename_page",
-      description: "Rename a page. The old name keeps a redirect to the new one, so links to it still arrive. The heading the page begins with becomes the new name too, when it was the old one. With `rewriteLinks` the pages that link to it, or have it as a value of a #!Schema block, are saved with those written to the new name, and when nothing names the old name any more there is no redirect either; the answer says which pages still name it. `revision` must be the one ahawiki_read_page returned; if the page changed since, nothing is renamed. Refused if a page already has the new name. Renaming back later is refused too, by that redirect, until it is deleted.",
+      description: "Rename a page. The old name keeps a redirect to the new one, so links to it still arrive. The heading the page begins with is written for the new name too, when it read as the old one, with a link to a parent page kept. With `rewriteLinks` the pages that link to it, or have it as a value of a #!Schema block, are saved with those written to the new name, and when nothing names the old name any more there is no redirect either; the answer says which pages still name it. `revision` must be the one ahawiki_read_page returned; if the page changed since, nothing is renamed. Refused if a page already has the new name. Renaming back later is refused too, by that redirect, until it is deleted.",
       inputSchema: {
         type: "object",
         properties: {

@@ -10,6 +10,54 @@ import models.ContextWikiPage
  * way a link is written, and what is no link and stays as it is written.
  */
 object LinkRenameUnit {
+  /**
+   * The heading a page begins with, written for the name its page is moved to (PageLogic.withTitle):
+   * the name alone, or with a link to the page above where the two share their words, as most
+   * headings of a wiki with a hierarchy are written.
+   */
+  private def testHeadings()(implicit contextWikiPage: ContextWikiPage): Unit = {
+    def moved(text: String, name: String, newName: String): String = logics.wikis.PageLogic.withTitle(text, name, newName)
+    def same(actual: String, expected: String): Unit = if (actual != expected) throw new AssertionError(s"\n  actual: $actual\nexpected: $expected")
+
+    // The name alone, under the `#!` lines, with its line's end kept.
+    same(moved("= 을밀대\n냉면\n", "을밀대", "을밀대(마포본점)"), "= 을밀대(마포본점)\n냉면\n")
+    same(moved("#!read all\n= Old\r\nwords about Old\n== Old\n", "Old", "New Name"), "#!read all\n= New Name\r\nwords about Old\n== Old\n")
+
+    // A link to the page above stays where the new name still has its words standing as they stood.
+    same(moved("= [Dev] Api\n", "Dev Api", "Dev Api Keys"), "= [Dev] Api Keys\n")
+    same(moved("= [본죽](합정역점)\n", "본죽(합정역점)", "본죽(합정점)"), "= [본죽](합정점)\n")
+    same(moved("= [Macro]PageList\n", "MacroPageList", "MacroPageIndex"), "= [Macro]PageIndex\n")
+    same(moved("= [\"Dev\"] Api\n", "Dev Api", "Dev Web Api"), "= [\"Dev\"] Web Api\n")
+    same(moved("= [Development|Dev] Api\n", "Dev Api", "Dev Rest"), "= [Development|Dev] Rest\n")
+    // Two of them, and one that is not at the heading's start.
+    same(moved("= [AWS] [EC2] Keys\n", "AWS EC2 Keys", "AWS EC2 Key Pairs"), "= [AWS] [EC2] Key Pairs\n")
+    same(moved("= Using [Redis]\n", "Using Redis", "Caching with Redis"), "= Caching with [Redis]\n")
+
+    // Where the new name has not got them so, the page has left what the link named: the name alone.
+    same(moved("= [Dev] Api\n", "Dev Api", "Developer Api"), "= Developer Api\n")
+    same(moved("= [Dev] Api\n", "Dev Api", "Api Reference"), "= Api Reference\n")
+    same(moved("= [본죽](합정역점)\n", "본죽(합정역점)", "죽이야기(합정점)"), "= 죽이야기(합정점)\n")
+    same(moved("= [본죽](합정역점)\n", "본죽(합정역점)", "본죽집(합정점)"), "= 본죽집(합정점)\n")
+    same(moved("= [AWS] [EC2] Keys\n", "AWS EC2 Keys", "EC2 on AWS"), "= EC2 on AWS\n")
+    // A link to the page itself, which names the old name: the new one alone.
+    same(moved("= [Old]\n", "Old", "New"), "= New\n")
+
+    // The author's own words stay: a heading that reads as something else, one that is not the first
+    // line, one of another level, and one that is folded or has an id.
+    for ((text, name) <- Seq(
+      "= Access Control 접근 제어\n" -> "AccessControl",
+      "= [Dev] WebSocket 구현 정리\n" -> "Dev WebSocket",
+      "words\n= Old\n" -> "Old",
+      "== Old\n" -> "Old",
+      "==> Old\n" -> "Old",
+      "= Old = #old\n" -> "Old",
+      "= `Old`\n" -> "Old",
+    )) same(moved(text, name, "New"), text)
+    // And every one, when the new name would not be read in a heading as itself.
+    for (newName <- Seq("New [[Br]] Name", "New `x`", "New =", "New\nName"))
+      same(moved("= [Dev] Api\n", "Dev Api", newName), "= [Dev] Api\n")
+  }
+
   def run(testUtil: TestUtil)(implicit contextWikiPage: ContextWikiPage): Unit = {
     import testUtil.assertEquals
 
@@ -82,6 +130,7 @@ object LinkRenameUnit {
     // happens to follow the link would end a macro, and the page would run what the name says.
     for (name <- Seq("x[[Html(<b>y</b>)", "a`b`c", "{{d}}", "e]f", "g\nh"))
       assertEquals(LinkRename.rewrite("[C]] 와 [D]", "C", name), Result("[C]] 와 [D]", 0, 1))
+    testHeadings()
     // Nothing to do, and a rename to the same name.
     assertEquals(rewritten("[을밀대] 갔다."), Result("[을밀대] 갔다.", 0, 0))
     assertEquals(LinkRename.rewrite("[라멘트럭]", from, from), Result("[라멘트럭]", 0, 1))

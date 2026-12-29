@@ -159,7 +159,7 @@ object PageLogic {
    * nothing that lists pages off that table sees it -- the PageList macro and the script that mirrors the
    * wiki into docs/ among them.
    *
-   * The heading the page begins with moves with it, when it is the page's name (`withTitle`): since
+   * The heading the page begins with moves with it, when it reads as the page's name (`withTitle`): since
    * 2026-12-30, by the owner's word that of course it does. Until then a renamed page went on calling
    * itself what it had been called, until somebody edited the line.
    *
@@ -212,23 +212,78 @@ object PageLogic {
   }
 
   /**
-   * `text` with the heading it begins with written as `newName`, when that heading is `name` and
-   * nothing else: `= Name` on the first line under the `#!` lines. Any other first line is the
-   * author's own words and stays. So does every one when the new name could not stand in a heading
-   * as itself -- a mark of markup in it, or an end that a heading reads as its own.
+   * `text` with the heading it begins with written for `newName`, when that heading reads as `name`
+   * and nothing else: the first line under the `#!` lines, `= Name` or, as most pages of a wiki
+   * with a hierarchy have it, `= [Parent] Name` -- a link to the page above in the place of the words
+   * it shares with it. A heading is read as a reader reads it, each link as its words.
+   *
+   * A link in the heading stays where the new name still has its words standing as they stood, a
+   * word of their own or not: `= [Dev] Api` moved to `Dev Api Keys` is `= [Dev] Api Keys`, and
+   * `= [Shop](Branch)` moved to `Shop(Other)` is `= [Shop](Other)`. Where it does not, the page has
+   * left what the link named, and the heading is the new name alone: moved to `Developer Api` it is
+   * `= Developer Api`, not `= [Dev]eloper Api`.
+   *
+   * Any other first line is the author's own words and stays. So does every one when the new name
+   * could not stand in a heading as itself -- a mark of markup in it, or an end that a heading reads
+   * as its own.
+   *
+   * For a few hours of 2026-12-30 only `= Name` was rewritten. The owner pointed out how many headings
+   * have a link: on the wiki this repository mirrors, 90 pages of 139, and 32 with the name alone.
    */
-  private[wikis] def withTitle(text: String, name: String, newName: String): String = {
+  def withTitle(text: String, name: String, newName: String)(implicit wikiContext: ContextWikiPage): String = {
+    import logics.wikis.interpreters.InterpreterWiki
     val lines = text.split("\n", -1)
     val first = PageContent(text).linesBeforeContent
-    def heading(of: String): String = s"= $of"
-    val Heading = logics.wikis.interpreters.InterpreterWiki.regexHeading
-    val readsAsItself = WikiSnippet.holdsNoMarkup(newName) && (heading(newName) match {
-      case Heading("=", null, title, null, null) => title == newName
-      case _ => false
-    })
-    lines.lift(first).map(line => (line.stripSuffix("\r"), if (line.endsWith("\r")) "\r" else "")) match {
-      case Some((words, lineEnd)) if readsAsItself && words == heading(name) => lines.updated(first, heading(newName) + lineEnd).mkString("\n")
-      case _ => text
+    val Heading = InterpreterWiki.regexHeading
+    def titleOf(line: String): Option[String] = line match {
+      case Heading("=", null, title, null, null) => Some(title)
+      case _ => None
+    }
+    val written = for {
+      line <- lines.lift(first)
+      lineEnd = if (line.endsWith("\r")) "\r" else ""
+      title <- titleOf(line.stripSuffix("\r"))
+      if WikiSnippet.holdsNoMarkup(newName) && InterpreterWiki.linksAsText(title) == name
+      newTitle = titleWithItsLinks(title, name, newName).getOrElse(newName)
+      newLine = s"= $newTitle"
+      // Read back: the line is a heading of these words, and they read as the new name.
+      if titleOf(newLine).contains(newTitle) && InterpreterWiki.linksAsText(newTitle) == newName
+    } yield lines.updated(first, newLine + lineEnd).mkString("\n")
+    written.getOrElse(text)
+  }
+
+  /**
+   * A heading that reads as `name`, written for `newName` with its links kept: each where its words
+   * stand in the new name, after the one before it, with what is between them taken from the new
+   * name. None when it has no link, or one whose words the new name has not got standing as they
+   * did: beside a letter or a digit only where they stood beside one.
+   */
+  private def titleWithItsLinks(title: String, name: String, newName: String)(implicit wikiContext: ContextWikiPage): Option[String] = {
+    import logics.wikis.interpreters.InterpreterWiki
+    import logics.wikis.interpreters.ahaMark.AhaMarkLink
+    val links = InterpreterWiki.regexLink.findAllMatchIn(title).filter(_.group(1) == null).toSeq
+    val words = links.map(link => InterpreterWiki.uriAndAlias(link).map { case (uri, alias) => AhaMarkLink(uri, alias).aliasWithDefault }.getOrElse(""))
+    def inAWord(c: Option[Char]): Boolean = c.exists(_.isLetterOrDigit)
+    // Where each link's words begin in the old name: the heading's own text up to it, read as the name is.
+    val oldStarts = links.map(link => InterpreterWiki.linksAsText(title.substring(0, link.start)).length)
+    if (links.isEmpty || words.exists(_.isEmpty) || links.exists(_.group(2) != null)) None
+    else {
+      val starts = scala.collection.mutable.ArrayBuffer[Int]()
+      var from = 0
+      val placed = links.indices.forall { index =>
+        val word = words(index)
+        val (besideBefore, besideAfter) = (inAWord(name.lift(oldStarts(index) - 1)), inAWord(name.lift(oldStarts(index) + word.length)))
+        Iterator.iterate(newName.indexOf(word, from))(at => newName.indexOf(word, at + 1)).takeWhile(_ >= 0)
+          .find(at => (besideBefore || !inAWord(newName.lift(at - 1))) && (besideAfter || !inAWord(newName.lift(at + word.length)))) match {
+            case Some(at) => starts += at; from = at + word.length; true
+            case None => false
+          }
+      }
+      Option.when(placed) {
+        val ends = starts.zip(words).map { case (at, word) => at + word.length }
+        val between = (0 +: ends.toSeq).zip(starts.toSeq :+ newName.length).map { case (from, until) => newName.substring(from, until) }
+        between.head + links.zip(between.tail).map { case (link, after) => link.matched + after }.mkString
+      }
     }
   }
 
@@ -274,11 +329,11 @@ object PageLogic {
     pagesLinkingTo(name).size > LinkRename.MaxPages
 
   /**
-   * What the rename form says before a page is renamed: whether its heading moves with it, how many
+   * What the rename form says before a page is renamed: the heading that moves with it, if one does, how many
    * pages link to it or have it as a value, and of each the renamer may read, what a rename would do
    * to it. Of more than one rename rewrites, their number alone.
    */
-  final case class RenameLinks(count: Int, pages: Seq[LinkingPage], unnamed: Int, title: Boolean) {
+  final case class RenameLinks(count: Int, pages: Seq[LinkingPage], unnamed: Int, title: Option[String]) {
     def tooMany: Boolean = count > LinkRename.MaxPages
     def someStay: Boolean = unnamed > 0 || pages.exists(_.left)
   }
@@ -286,7 +341,10 @@ object PageLogic {
   def renameLinks(page: Page)(implicit wikiContext: ContextWikiPage, connection: Connection): RenameLinks = {
     implicit val site: Site = wikiContext.site
     val name = page.name
-    val title = withTitle(page.content, name, name + StandInSuffix) != page.content
+    // The heading as it is written, when a rename would write it anew.
+    val title = Option.when(withTitle(page.content, name, name + StandInSuffix) != page.content) {
+      page.content.split("\n", -1).lift(PageContent(page.content).linesBeforeContent).fold("")(_.stripSuffix("\r"))
+    }
     val count = pagesLinkingTo(name).size
     if (count > LinkRename.MaxPages) RenameLinks(count, Seq.empty, 0, title)
     else {

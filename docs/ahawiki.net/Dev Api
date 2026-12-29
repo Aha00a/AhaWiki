@@ -160,7 +160,7 @@ AhaWikiDoc sync를 위해 AhaWiki API를 보강했다.
  * `afterRevision`은 페이지별 revision이므로 `name`으로 단일 페이지를 지정한 경우에만 허용한다.
  * 이름변경 API는 revision 확인 후 기존 페이지를 rename하고, 기존 이름에는 `viaApi = true` redirect page를 만든다.
   * `rewriteLinks` 를 받으면 링크를 걸었거나 값으로 그 이름을 적은 페이지도 `viaApi = true` 로 고쳐 쓰고, 옛 이름을 가리키는 것이 남지 않으면 redirect page를 만들지 않는다([Dev Page] «이름 바꾸기와 링크»).
-  * 페이지의 첫 줄이 `= 옛이름` 이면 그 줄도 새 이름으로 쓴다. 응답의 `revision` 은 그 뒤의 번호다.
+  * 페이지의 첫 줄이 그 이름으로 읽히는 제목이면(`= 옛이름`, `= [상위] 나머지`) 그 줄도 새 이름에 맞춰 쓴다. 응답의 `revision` 은 그 뒤의 번호다.
  * 삭제 API는 revision과 `confirm: true`를 요구하며, 웹 삭제와 같은 정책으로 첨부파일도 삭제 처리한다.
  * sync state는 서버에 저장하지 않고 local manifest에 `lastSyncedAt`, page별 `revision`, `dateTime`, `contentHash`를 기록하는 방식을 권장한다.
  * 문서 rename sync는 delete+create가 아니라 `POST /api/v1/rename`으로 기존 page history를 보존한다.
