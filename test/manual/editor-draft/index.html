@@ -33,7 +33,7 @@ const win = () => screen.contentWindow;
 const isUp = () => win().isReady && win().document.readyState === 'complete';
 async function open(page) {
     const was = win().document;
-    screen.src = 'frame.html?' + new URLSearchParams(page);
+    screen.src = '../lib/edit-screen.html?' + new URLSearchParams(page);
     await until(() => win().document !== was && isUp());
 }
 // With nothing kept from before. The storage is emptied from an empty page: the one that is left

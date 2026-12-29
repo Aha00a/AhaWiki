@@ -9,10 +9,11 @@
 <link rel="stylesheet" href="/app/assets/wiki.css"/>
 <link rel="stylesheet" href="/app/assets/edit.css"/>
 <script>
-// The page index.html asks for: what the server would have written into the form.
+// An edit screen, for a harness that opens one in a frame: what the server would have written,
+// as the address asks for it. editor-draft's own until 2026-12-29, when editor-grid needed one too.
 //   text      the text it opens with
 //   revision  the page's revision
-//   lines     3-10 for a section opened by its Edit link
+//   lines     3-10 for a section or a block opened by its Edit link
 //   put       text the browser itself puts back into the box, as Firefox does on a reload
 //   storage   `none` for a browser that has no sessionStorage to give
 const asked = new URLSearchParams(location.search);
@@ -20,6 +21,7 @@ window.AhaWikiEditConfig = {
     pageName: 'Harness Page',
     api: Object.fromEntries(['macroNames', 'interpreterNames', 'schemaClassNames', 'schemaPropertyNames', 'schemaPropertyValues', 'pageNames']
         .map((name) => [name, '../editor-keys/empty.json'])),
+    // A word that is not here is shown as its key (editText of Wiki/edit.page.js).
     text: {
         'draft.found': 'Text you typed until {time} was not saved.',
         'draft.changed': 'The text here has changed since. Saving what you put back would overwrite it.',
@@ -39,12 +41,12 @@ window.addEventListener('error', (e) => { window.errors.push(e.message); });
 </head>
 <body class="AhaWiki">
 <!-- What edit.page.js looks up, from app/views/Wiki/edit.scala.html. -->
-<div class="wikiContent"><div class="limitWidth"><div class="edit"><div class="ui">
+<div class="wikiContent"><div class="limitWidth" id="overTheEditor"></div><div class="limitWidth"><div class="edit"><div class="ui">
     <form class="form" action="/save" method="post">
         <input type="hidden" name="revision"/>
         <input type="hidden" name="saveSenderId"/>
         <div class="left">
-            <div class="toolbar"><div class="toolbarLeft"><a href="#" class="toggleTableEditor">Table</a></div></div>
+            <div class="toolbar"><div class="toolbarLeft"></div></div>
             <select name="pagePermissionMode"><option value="keep" selected>Keep</option><option value="privateRead">Only me</option></select>
             <div class="editorBody">
                 <div id="tableInlineEditor" class="tableInlineEditor">
@@ -72,12 +74,27 @@ form.elements.revision.value = asked.get('revision') || '1';
 (asked.get('lines') || '').split('-').filter(Boolean).forEach((line, i) => {
     form.insertAdjacentHTML('afterbegin', `<input type="hidden" name="${['lineStart', 'lineEnd'][i]}" value="${line}"/>`);
 });
+// Over a section or a block, the line that says so, with its link between the text and a grid: read
+// from the template that writes it, so that it is here as a page has it.
+if (asked.get('lines')) {
+    const template = new XMLHttpRequest();
+    template.open('GET', '/app/views/Wiki/edit.scala.html', false);
+    template.send();
+    const written = /@partialRange\.map \{[^\n]*\n\s*(<div class="flashMessage warning">[\s\S]*?<\/div>)/.exec(template.responseText);
+    if (!written) throw new Error('the template no longer writes <div class="flashMessage warning"> for a partial edit');
+    const line = written[1]
+        .replace(/@\*[\s\S]*?\*@/g, '')
+        .replace(/@logics\.wikis\.PartialEdit\.range\([^()]*\)/, 'L' + asked.get('lines').replace('-', '-L'))
+        .replace(/@t\("([^"]+)"\)/g, '$1');
+    if (line.includes('@')) throw new Error('the line over a partial edit has more in it than this fills in: ' + line);
+    document.getElementById('overTheEditor').innerHTML = line;
+}
 form.elements.text.defaultValue = asked.get('text') || 'The page itself.';
 if (asked.has('put')) form.elements.text.value = asked.get('put');
 </script>
-<script src="../lib/edit-page.js"></script>
+<script src="edit-page.js"></script>
 <script>
-// The server: a save answers what index.html has put in `saveAnswers`, a page has no attachments,
+// The server: a save answers what the harness has put in `saveAnswers`, a page has no attachments,
 // and the preview does not come.
 window.saveAnswers = [];
 window.saves = [];

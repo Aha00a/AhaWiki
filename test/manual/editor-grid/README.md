@@ -19,6 +19,15 @@ picked, the row the cursor is on and the text written; and takes one move back. 
 their own copy of how a row goes past another until 2026-12-27, when they became one function
 (`putGanttRowsAfter` of `Wiki/edit.page.js`); these checks were written first, against the two.
 
+Then it opens a section, a `#!Table` block and a `#!gantt` block each as its Edit link does, in an
+edit screen of its own (`../lib/edit-screen.html`, which has the stylesheets and reads the line over
+a partial edit from the template), and looks at the link in that line, which goes between the text
+and a grid: none over a section, the link to the grid over a block, the link back over a grid, and
+a press goes where the link says. Written into a block or out of one, the text gains the link or
+loses it. From 2026-05-11, the day the link came, to 2026-12-29 the template wrote «Switch to Table
+Editor» over every section opened by its heading's Edit link, where a press did nothing. With the
+script and the template of before, three FAILs.
+
 ## Running it
 
 ```bash

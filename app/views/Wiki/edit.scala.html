@@ -64,7 +64,8 @@
             @partialRange.map { case (lineStart, lineEnd) =>
                 <div class="flashMessage warning">
                     @t("partialEdit") (@logics.wikis.PartialEdit.range(lineStart - linesBeforeContent, lineEnd - linesBeforeContent))
-                    <a href="#" class="toggleTableEditor" rel="nofollow">@t("switchToTable")</a>
+                    @* Shown, and given its words, by showGridSwitch of Wiki/edit.page.js, where the text is a block a grid opens. *@
+                    <a href="#" class="toggleTableEditor" rel="nofollow" hidden></a>
                 </div>
             }
         </div>

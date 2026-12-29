@@ -21,8 +21,9 @@ saved, without a server or a login:
  * **Text the browser put back by itself**, as Firefox does on a reload, and **a browser that gives
    no `sessionStorage`**.
 
-`frame.html` is the edit screen: what `Wiki/edit.page.js` looks up, laid out by hand, with the text,
-the revision and the lines its address asks for. It answers a save itself.
+`../lib/edit-screen.html` is the edit screen: what `Wiki/edit.page.js` looks up, laid out by hand, with
+the text, the revision and the lines its address asks for. It answers a save itself. It was this
+harness's own `frame.html` until 2026-12-29, when `../editor-grid/` needed an edit screen too.
 
 It exists because until 2026-12-27 a reload or a click on a link took what was typed without a word.
 With `editDraft.saved()` taken out of `edit.page.js` it says `FAIL — 3 of 36`; with the text the page

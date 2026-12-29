@@ -361,6 +361,27 @@ function editText(key) {
                 $textarea.trigger('input').trigger('change');
             }
 
+            // The link over a section or a block opened by its Edit link, which goes between the text
+            // and a grid. It is there only where a press does something: over a grid, back to its
+            // text, and over text a grid opens, to that grid. The template writes it hidden and
+            // without words. From 2026-05-11, the day it came, to 2026-12-29 the template wrote it
+            // over every such screen as «Switch to Table Editor», and over a section of plain text
+            // a press did nothing; each grid wrote the link's words as it opened and closed.
+            const $gridSwitch = $('.toggleTableEditor');
+            function showGridSwitch() {
+                if (!$gridSwitch.length)
+                    return;
+                const isGridOpen = $tableInlineEditor.hasClass('visible') || $ganttInlineEditor.hasClass('visible');
+                const src = isGridOpen ? '' : readSource();
+                const words = isGridOpen ? editText('switchToRaw')
+                    : detectGanttBlock(src) ? editText('switchToGantt')
+                    : detectTableBlock(src) ? editText('switchToTable')
+                    : null;
+                if (words)
+                    $gridSwitch.text(words);
+                $gridSwitch.prop('hidden', !words);
+            }
+
             // A block is edited in the grid of its kind. Text that is neither stays as it is.
             function openGrid() {
                 return openInlineGanttEditor() || openInlineTableEditor();
@@ -386,7 +407,7 @@ function editText(key) {
                 $tableInlineEditor.addClass('visible');
                 hideStandardEditor();
                 $('.toolbarTableOnly').hide();
-                $('.toggleTableEditor').text(editText('switchToRaw'));
+                showGridSwitch();
                 return true;
             }
             function closeInlineTableEditor() {
@@ -399,7 +420,7 @@ function editText(key) {
                 $tableInlineEditor.removeClass('visible');
                 showStandardEditor();
                 $('.toolbarTableOnly').show();
-                $('.toggleTableEditor').text(editText('switchToTable'));
+                showGridSwitch();
             }
 
             function parseGanttSource(src) {
@@ -953,7 +974,7 @@ function editText(key) {
                 $ganttInlineEditor.addClass('visible');
                 hideStandardEditor();
                 $('.toolbarTableOnly').hide();
-                $('.toggleTableEditor').text(editText('switchToRaw'));
+                showGridSwitch();
                 $('.editHelp').hide();
                 focusAndSelectGanttRow(0, 0, true);
                 return true;
@@ -967,9 +988,9 @@ function editText(key) {
                 $ganttInlineEditor.removeClass('visible');
                 showStandardEditor();
                 $('.toolbarTableOnly').show();
-                $('.toggleTableEditor').text(editText('switchToGantt'));
                 $('.editHelp').show();
                 $('#ganttEditorBar').show();
+                showGridSwitch();
             }
 
             function applyTableBlockEditor() {
@@ -1002,11 +1023,13 @@ function editText(key) {
                 }
                 tableInlineAutoApplyTimer = setTimeout(function () { applyTableBlockEditor(); }, 120);
             }
-            $('.toggleTableEditor').on('click', function () {
+            $gridSwitch.on('click', function () {
                 if (!closeGrid())
                     openGrid();
                 return false;
             });
+            // What is written may become a block a grid opens, or stop being one.
+            $textarea.on('input change', showGridSwitch);
             function tryApplyRefSubstitution($input) {
                 const val = ($input.val() || '').trim();
                 const match = val.match(/^#(\d+)$/);
@@ -2458,6 +2481,7 @@ function editText(key) {
             });
             preview();
             openGrid();
+            showGridSwitch();
             const editDraft = window.AhaWiki.EditDraft.watch({
                 form: $form.get(0),
                 pageName: AhaWikiEditConfig.pageName,

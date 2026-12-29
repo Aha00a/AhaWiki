@@ -171,6 +171,55 @@ function type(input, value) { input.value = value; input.dispatchEvent(new Event
     await sleep(300);
     check('a move is one step to undo', shown().startsWith('ABC') && source().includes('A\t2026-12-27\t1\nB'), shown() + ' ' + JSON.stringify(source()));
 
+    // The link over a section or a block opened by its Edit link, which goes between the text and a
+    // grid: there only where a press does something. In an edit screen of its own, with the
+    // stylesheets, since what is asked is whether it is seen. Until 2026-12-29 it was over every
+    // such screen, and over a section of plain text a press did nothing.
+    const screen = document.body.appendChild(document.createElement('iframe'));
+    screen.width = 1100; screen.height = 520;
+    const inScreen = (selector) => screen.contentDocument.querySelector(selector);
+    async function openScreen(text) {
+        const loaded = new Promise(done => screen.addEventListener('load', done, { once: true }));
+        screen.src = '../lib/edit-screen.html?' + new URLSearchParams({ text, lines: '3-' + (2 + text.split('\n').length) });
+        await loaded;
+        for (let i = 0; i < 100 && !screen.contentWindow.isReady; i++) await sleep(50);
+        await sleep(300);
+    }
+    const isSeen = (element) => !!element && element.getClientRects().length > 0;
+    // What the link says, or nothing when it is not to be seen; its words are their keys here.
+    const link = () => isSeen(inScreen('.toggleTableEditor')) ? inScreen('.toggleTableEditor').textContent.trim() : '(none)';
+    const press = async () => { inScreen('.toggleTableEditor').click(); await sleep(200); };
+    const write = async (text) => { screen.contentWindow.AhaWikiCodeMirrorEditor.setValue(text); await sleep(200); };
+    const open = () => ['tableInlineEditor', 'ganttInlineEditor'].filter(id => isSeen(inScreen('#' + id))).join() || 'text';
+
+    await openScreen('== A section\nIts text.\n * and a list');
+    check('a section opened by its Edit link says which lines it is', /L3-L5/.test(inScreen('.flashMessage').textContent), inScreen('.flashMessage').textContent);
+    check('and has no link to a grid', link() === '(none)' && open() === 'text', link() + ', ' + open());
+    await write(TABLE);
+    check('written into a table block, it has one', link() === 'switchToTable', link());
+    await press();
+    check('which opens the grid', open() === 'tableInlineEditor' && link() === 'switchToRaw', open() + ', ' + link());
+
+    await openScreen(TABLE);
+    check('a table block opens in the grid, with the link back to its text', open() === 'tableInlineEditor' && link() === 'switchToRaw', open() + ', ' + link());
+    await press();
+    check('pressed, the text is there, with the link to the grid', open() === 'text' && isSeen(inScreen('.CodeMirror')) && link() === 'switchToTable', open() + ', ' + link());
+    await press();
+    check('pressed again, the grid is', open() === 'tableInlineEditor' && screen.contentDocument.querySelectorAll('#tableInlineEditorGrid input').length === 8, open());
+    await press();
+    await write('No table any more.');
+    check('text that is no table any more has no link', link() === '(none)', link());
+    await write(GANTT);
+    check('a gantt block has the link to its grid', link() === 'switchToGantt', link());
+
+    await openScreen(GANTT);
+    check('a gantt block opens in its grid, with the link back to its text', open() === 'ganttInlineEditor' && link() === 'switchToRaw', open() + ', ' + link());
+    await press();
+    check('pressed, the text is there, with the link to the gantt grid', open() === 'text' && link() === 'switchToGantt', open() + ', ' + link());
+    await press();
+    check('pressed again, the gantt grid is', open() === 'ganttInlineEditor', open());
+    check('nothing threw in the screens', screen.contentWindow.errors.length === 0, screen.contentWindow.errors.join(' | '));
+
     say(bad === 0 ? 'PASS' : 'FAIL — ' + bad);
     document.title = 'done';
 })();
