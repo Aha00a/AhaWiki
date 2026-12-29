@@ -209,6 +209,21 @@ function editText(key) {
             const GANTT_COL_NAME = 0, GANTT_COL_START = 1, GANTT_COL_EST = 2, GANTT_COL_PROGRESS = 3, GANTT_COL_COUNT = 4;
             const GANTT_HISTORY_LIMIT = 100;
 
+            // Where the rows end of a table block whose first row is line `from`: at the line that
+            // closes it, or at the text's end while nothing closes it yet. Nowhere (-1) when text
+            // goes on after the closing line: that is more than a table, and is edited as text.
+            // Until 2026-12-30 only the text's last line was asked whether it closes the block, so
+            // with anything after it -- an empty line too -- the closing line and the rest were
+            // rows, and an edit in the grid wrote them back as rows. #!gantt keeps what follows its
+            // block and opens its grid all the same (detectGanttBlock): a page of one has sections
+            // after it.
+            function tableRowsEnd(lines, from) {
+                const closing = lines.findIndex((line, i) => i >= from && line.trim() === ']]]');
+                if (closing === -1)
+                    return lines.length;
+                return lines.slice(closing + 1).every(line => !line.trim()) ? closing : -1;
+            }
+
             function detectTableBlock(value) {
                 const lines = value.split('\n');
                 if (!lines.length)
@@ -221,12 +236,14 @@ function editText(key) {
                     // cell edited here turned `bar=Revenue` into `bar=revenue`.
                     const optionInline = (inlineWrappedMatch[1] || 'tsv').trim();
                     const delimiterInline = optionInline.toLowerCase().startsWith('csv') ? ',' : '\t';
-                    const hasClosingWrapperInline = (lines[lines.length - 1] || '').trim() === ']]]';
+                    const rowsEndInline = tableRowsEnd(lines, 1);
+                    if (rowsEndInline === -1)
+                        return null;
                     return {
                         delimiter: delimiterInline,
                         option: optionInline,
                         dataStartLineIndex: 1,
-                        dataEndExclusiveLineIndex: hasClosingWrapperInline ? lines.length - 1 : lines.length
+                        dataEndExclusiveLineIndex: rowsEndInline
                     };
                 }
                 const hasBlockWrapper = /^\[\[\[$/.test(firstLine);
@@ -237,12 +254,15 @@ function editText(key) {
                     return null;
                 const option = (match[1] || 'tsv').trim();
                 const delimiter = option.toLowerCase().startsWith('csv') ? ',' : '\t';
-                const hasClosingWrapper = hasBlockWrapper && (lines[lines.length - 1] || '').trim() === ']]]';
+                // A page that is a table, `#!table` on its first line, is rows to its end.
+                const rowsEnd = hasBlockWrapper ? tableRowsEnd(lines, shebangLineIndex + 1) : lines.length;
+                if (rowsEnd === -1)
+                    return null;
                 return {
                     delimiter,
                     option,
                     dataStartLineIndex: shebangLineIndex + 1,
-                    dataEndExclusiveLineIndex: hasClosingWrapper ? lines.length - 1 : lines.length
+                    dataEndExclusiveLineIndex: rowsEnd
                 };
             }
 
@@ -361,12 +381,16 @@ function editText(key) {
                 $textarea.trigger('input').trigger('change');
             }
 
-            // The link over a section or a block opened by its Edit link, which goes between the text
-            // and a grid. It is there only where a press does something: over a grid, back to its
-            // text, and over text a grid opens, to that grid. The template writes it hidden and
-            // without words. From 2026-05-11, the day it came, to 2026-12-29 the template wrote it
-            // over every such screen as «Switch to Table Editor», and over a section of plain text
-            // a press did nothing; each grid wrote the link's words as it opened and closed.
+            // What goes between the text and a grid: a link in the line over a section or a block
+            // opened by its Edit link, a button over the editor where a whole page is. It is there
+            // only where a press does something: over a grid, back to its text, and over text a
+            // grid opens, to that grid. The template writes it hidden and without words. From
+            // 2026-05-11, the day it came, to 2026-12-29 the template wrote the link over every
+            // section as «Switch to Table Editor», and over plain text a press did nothing; each
+            // grid wrote the link's words as it opened and closed. A whole page had none until
+            // 2026-12-30: a page that is a table opened in the grid with no way to its text, and a
+            // #!gantt page had a button of its own for the way back, which stayed over text that
+            // was a gantt block no more.
             const $gridSwitch = $('.toggleTableEditor');
             function showGridSwitch() {
                 if (!$gridSwitch.length)
@@ -970,7 +994,6 @@ function editText(key) {
                 ganttLastClickedRow = -1;
                 clearGanttDragState();
                 renderGanttGrid(parseGanttSource(src));
-                $('#ganttEditorBar').hide();
                 $ganttInlineEditor.addClass('visible');
                 hideStandardEditor();
                 $('.toolbarTableOnly').hide();
@@ -989,7 +1012,6 @@ function editText(key) {
                 showStandardEditor();
                 $('.toolbarTableOnly').show();
                 $('.editHelp').show();
-                $('#ganttEditorBar').show();
                 showGridSwitch();
             }
 
@@ -1215,11 +1237,6 @@ function editText(key) {
             });
             $('#ganttToggleRaw').on('click', function () {
                 closeInlineGanttEditor();
-                return false;
-            });
-            $('#openGanttEditor').on('click', function () {
-                $('#ganttEditorBar').hide();
-                openInlineGanttEditor();
                 return false;
             });
             $tableInlineEditor.on('input', 'input', scheduleInlineAutoApply);

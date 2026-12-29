@@ -179,6 +179,10 @@
                             }
                             }
                             <div class="editorBody">
+                                @* Between the text and a grid, where a whole page is edited; over a section the line above has it as a link. Shown, and given its words, by showGridSwitch of Wiki/edit.page.js. *@
+                                @if(partialRange.isEmpty) {
+                                    <button type="button" class="toggleTableEditor" hidden></button>
+                                }
                                 <div id="tableInlineEditor" class="tableInlineEditor">
                                     <div class="tableInlineEditorHeader">
                                         <strong>@t("table")</strong>
@@ -191,9 +195,6 @@
                                     <div class="tableInlineEditorBody">
                                         <table class="tableBlockEditorGrid"><tbody id="tableInlineEditorGrid"></tbody></table>
                                     </div>
-                                </div>
-                                <div id="ganttEditorBar">
-                                    <button id="openGanttEditor" class="tableInlineEditorButton" type="button">@t("switchToGantt")</button>
                                 </div>
                                 <div id="ganttInlineEditor" class="ganttInlineEditor">
                                     <div class="tableInlineEditorHeader">

@@ -53,7 +53,6 @@ window.addEventListener('error', (e) => { window.errors.push(e.message); });
                     <input type="text" id="tableInlineOption" value="tsv"/>
                     <table class="tableBlockEditorGrid"><tbody id="tableInlineEditorGrid"></tbody></table>
                 </div>
-                <div id="ganttEditorBar"><button id="openGanttEditor" type="button">Gantt</button></div>
                 <div id="ganttInlineEditor" class="ganttInlineEditor">
                     <button id="ganttUndo" type="button" disabled>u</button><button id="ganttRedo" type="button" disabled>r</button>
                     <table class="ganttEditorGrid"><tbody id="ganttInlineEditorGrid"></tbody></table>
@@ -74,12 +73,13 @@ form.elements.revision.value = asked.get('revision') || '1';
 (asked.get('lines') || '').split('-').filter(Boolean).forEach((line, i) => {
     form.insertAdjacentHTML('afterbegin', `<input type="hidden" name="${['lineStart', 'lineEnd'][i]}" value="${line}"/>`);
 });
-// Over a section or a block, the line that says so, with its link between the text and a grid: read
-// from the template that writes it, so that it is here as a page has it.
+// What goes between the text and a grid, read from the template that writes it, so that it is here
+// as a page has it: over a section or a block, the line that says which lines it is, with a link; in
+// the editor of a whole page, a button.
+const template = new XMLHttpRequest();
+template.open('GET', '/app/views/Wiki/edit.scala.html', false);
+template.send();
 if (asked.get('lines')) {
-    const template = new XMLHttpRequest();
-    template.open('GET', '/app/views/Wiki/edit.scala.html', false);
-    template.send();
     const written = /@partialRange\.map \{[^\n]*\n\s*(<div class="flashMessage warning">[\s\S]*?<\/div>)/.exec(template.responseText);
     if (!written) throw new Error('the template no longer writes <div class="flashMessage warning"> for a partial edit');
     const line = written[1]
@@ -88,6 +88,10 @@ if (asked.get('lines')) {
         .replace(/@t\("([^"]+)"\)/g, '$1');
     if (line.includes('@')) throw new Error('the line over a partial edit has more in it than this fills in: ' + line);
     document.getElementById('overTheEditor').innerHTML = line;
+} else {
+    const written = /@if\(partialRange\.isEmpty\) \{\s*(<button[^>]*class="toggleTableEditor"[^>]*><\/button>)\s*\}/.exec(template.responseText);
+    if (!written) throw new Error('the template no longer writes <button class="toggleTableEditor"> for a whole page');
+    document.querySelector('.editorBody').insertAdjacentHTML('afterbegin', written[1]);
 }
 form.elements.text.defaultValue = asked.get('text') || 'The page itself.';
 if (asked.has('put')) form.elements.text.value = asked.get('put');

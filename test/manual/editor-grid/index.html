@@ -28,7 +28,6 @@ window.AhaWikiEditConfig = {
                 <input type="text" id="tableInlineOption" value="tsv"/>
                 <table class="tableBlockEditorGrid"><tbody id="tableInlineEditorGrid"></tbody></table>
             </div>
-            <div id="ganttEditorBar"><button id="openGanttEditor" type="button">Gantt</button></div>
             <div id="ganttInlineEditor" class="ganttInlineEditor">
                 <button id="ganttUndo" type="button" disabled>u</button><button id="ganttRedo" type="button" disabled>r</button>
                 <table class="ganttEditorGrid"><tbody id="ganttInlineEditorGrid"></tbody></table>
@@ -178,17 +177,20 @@ function type(input, value) { input.value = value; input.dispatchEvent(new Event
     const screen = document.body.appendChild(document.createElement('iframe'));
     screen.width = 1100; screen.height = 520;
     const inScreen = (selector) => screen.contentDocument.querySelector(selector);
-    async function openScreen(text) {
+    // A section or a block, as its Edit link opens it, or the whole page.
+    async function openScreen(text, isWholePage) {
         const loaded = new Promise(done => screen.addEventListener('load', done, { once: true }));
-        screen.src = '../lib/edit-screen.html?' + new URLSearchParams({ text, lines: '3-' + (2 + text.split('\n').length) });
+        screen.src = '../lib/edit-screen.html?' + new URLSearchParams(isWholePage ? { text } : { text, lines: '3-' + (2 + text.split('\n').length) });
         await loaded;
         for (let i = 0; i < 100 && !screen.contentWindow.isReady; i++) await sleep(50);
         await sleep(300);
     }
     const isSeen = (element) => !!element && element.getClientRects().length > 0;
     // What the link says, or nothing when it is not to be seen; its words are their keys here.
-    const link = () => isSeen(inScreen('.toggleTableEditor')) ? inScreen('.toggleTableEditor').textContent.trim() : '(none)';
-    const press = async () => { inScreen('.toggleTableEditor').click(); await sleep(200); };
+    // Two to be seen would be both said.
+    const links = () => [...screen.contentDocument.querySelectorAll('.toggleTableEditor')].filter(isSeen);
+    const link = () => links().map(a => a.textContent.trim()).join(' + ') || '(none)';
+    const press = async () => { if (links().length) links()[0].click(); await sleep(200); };
     const write = async (text) => { screen.contentWindow.AhaWikiCodeMirrorEditor.setValue(text); await sleep(200); };
     const open = () => ['tableInlineEditor', 'ganttInlineEditor'].filter(id => isSeen(inScreen('#' + id))).join() || 'text';
 
@@ -219,6 +221,38 @@ function type(input, value) { input.value = value; input.dispatchEvent(new Event
     await press();
     check('pressed again, the gantt grid is', open() === 'ganttInlineEditor', open());
     check('nothing threw in the screens', screen.contentWindow.errors.length === 0, screen.contentWindow.errors.join(' | '));
+
+    // A table block and more: that is text, and not rows. Until 2026-12-30 a text that began with
+    // a table block opened in the grid whatever came after it, with the block's closing line and
+    // the rest as rows; and the screen of a whole page had no way from the grid to the text.
+    const textInScreen = () => screen.contentWindow.AhaWikiCodeMirrorEditor.getValue();
+    const cellsInScreen = () => [...screen.contentDocument.querySelectorAll('#tableInlineEditorGrid input')];
+    for (const [where, isWholePage] of [['a section', false], ['a whole page', true]]) {
+        await openScreen(TABLE + '\nText after the table.', isWholePage);
+        check('a table block with text after it, in ' + where + ', is edited as text', open() === 'text' && link() === '(none)' && textInScreen() === TABLE + '\nText after the table.',
+            open() + ', ' + link() + ', ' + cellsInScreen().length + ' cells');
+    }
+    await openScreen(TABLE + '\n\n');
+    check('a table block with empty lines after it opens in the grid, its closing line no row', open() === 'tableInlineEditor' && cellsInScreen().length === 8, open() + ', ' + cellsInScreen().length + ' cells');
+    if (cellsInScreen().length > 1) type(cellsInScreen()[1], 'Remark');
+    await sleep(400);
+    check('and an edit keeps them', textInScreen() === TABLE.replace('Name\tNote', 'Name\tRemark') + '\n\n', JSON.stringify(textInScreen()));
+
+    await openScreen(TABLE, true);
+    check('a whole page that is a table block opens in the grid, with the way back to its text', open() === 'tableInlineEditor' && link() === 'switchToRaw', open() + ', ' + link());
+    await press();
+    check('pressed, the text is there, with the way to the grid', open() === 'text' && link() === 'switchToTable', open() + ', ' + link());
+    await press();
+    check('pressed again, the grid is', open() === 'tableInlineEditor' && cellsInScreen().length === 8, open());
+    await openScreen(GANTT, true);
+    check('a whole page that is a gantt block opens in its grid, with one way back to its text', open() === 'ganttInlineEditor' && link() === 'switchToRaw', open() + ', ' + link());
+    await press();
+    check('pressed, the text is there, with one way to the gantt grid', open() === 'text' && link() === 'switchToGantt', open() + ', ' + link());
+    await press();
+    check('pressed again, the gantt grid is', open() === 'ganttInlineEditor', open());
+    await openScreen('A page of text.', true);
+    check('a whole page of text has neither', open() === 'text' && link() === '(none)', open() + ', ' + link());
+    check('nothing threw in these either', screen.contentWindow.errors.length === 0, screen.contentWindow.errors.join(' | '));
 
     say(bad === 0 ? 'PASS' : 'FAIL — ' + bad);
     document.title = 'done';

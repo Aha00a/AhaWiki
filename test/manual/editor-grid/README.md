@@ -28,6 +28,14 @@ loses it. From 2026-05-11, the day the link came, to 2026-12-29 the template wro
 Editor» over every section opened by its heading's Edit link, where a press did nothing. With the
 script and the template of before, three FAILs.
 
+And, since 2026-12-30, a table block with text after it, which is edited as text, in a section and
+in a whole page; one with only empty lines after it, which opens in the grid and keeps its closing
+line and those lines when a cell is edited; and the screen of a whole page that is a table block or
+a gantt block, which has one button between the grid and the text, and none over plain text. Until
+that day a text that began with a table block opened in the grid whatever followed, the closing line
+and the rest as rows, which the next edit of a cell wrote back as rows; and a whole page had no way
+from the table's grid to its text. With the script of the day before, eight FAILs.
+
 ## Running it
 
 ```bash

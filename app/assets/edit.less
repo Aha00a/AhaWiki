@@ -176,8 +176,11 @@
 	max-width: 40ch;
 }
 
-#ganttEditorBar {
-	display: none;
+// The button between the text and a grid, over the editor of a whole page (showGridSwitch of
+// Wiki/edit.page.js). No `display` here: it is shown and not by its `hidden`, which a rule for
+// `display` would outrank.
+button.toggleTableEditor {
+	.gridButton();
 	margin-bottom: 8px;
 }
 
@@ -573,17 +576,22 @@
 	flex-wrap: wrap;
 
 	.tableInlineEditorButton {
-		border: 1px solid var(--color-input-border);
-		background: var(--color-surface);
-		color: var(--color-text);
-		border-radius: 4px;
-		padding: 4px 8px;
-		cursor: pointer;
-		font-size: 12px;
+		.gridButton();
+	}
+}
 
-		&:hover {
-			background: var(--color-link-hover-bg);
-		}
+// A button of the grids: those in a grid's header, and the one that leads to a grid.
+.gridButton() {
+	border: 1px solid var(--color-input-border);
+	background: var(--color-surface);
+	color: var(--color-text);
+	border-radius: 4px;
+	padding: 4px 8px;
+	cursor: pointer;
+	font-size: 12px;
+
+	&:hover {
+		background: var(--color-link-hover-bg);
 	}
 }
 

@@ -151,7 +151,7 @@ GanttEditor는 원문 CodeMirror history와 별도로 Gantt 전용 Undo/Redo 스
  * `detectGanttBlock()`은 `[[[#!gantt ...]]]`, `[[[` + `#!gantt`, plain `#!gantt` 문서를 모두 처리
  * plain `#!gantt` 문서는 다음 섹션 헤더(`=`, `==` 등)를 데이터 끝으로 본다
  * 초기 로드 시 `#!gantt` 감지되면 GanttEditor 자동 열기 (TableEditor보다 우선)
- * `.toggleTableEditor` 버튼 클릭 시 블록 종류에 따라 분기
+ * `.toggleTableEditor` 를 누르면 블록 종류에 따라 그 격자를 열거나 닫는다. 글이 블록일 때만 보인다 — [Dev Editor] «격자와 글을 오가는 링크». 2026-12-30 전에는 격자를 닫으면 편집기 위에 «Switch to Gantt Editor» 단추(`#ganttEditorBar`)가 따로 나왔다.
 
 == 미리보기 동기화
 
@@ -162,6 +162,6 @@ Gantt 미리보기 렌더링 후에는 `window.AhaWiki.Gantt.initAll()`을 호�
 == 구현 파일
 
  * `public/js/Wiki/edit.page.js` — GanttEditor 로직 전체 (`detectGanttBlock`, 직렬화, 키보드, 드래그, 행 선택, Undo/Redo, 자동 동기화)
- * `app/views/Wiki/edit.scala.html` — `#ganttInlineEditor` / `#ganttEditorBar` UI 마크업, Undo/Redo 버튼
+ * `app/views/Wiki/edit.scala.html` — `#ganttInlineEditor` UI 마크업, Undo/Redo 버튼
  * `app/assets/edit.less` — `.ganttEditorGrid`, `.ganttRowNum`, `.ganttRowCurrent`, `.ganttRowSelected`, `.ganttRowDragOver`, 드래그 커서 스타일
  * `app/assets/edit.css` — 컴파일된 CSS

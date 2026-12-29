@@ -350,11 +350,12 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
       }
     }
 
-    // The link over a section opened by its Edit link, between the text and a grid: the script
-    // shows it, with its words, where the text is a block a grid opens (showGridSwitch of
-    // Wiki/edit.page.js; test/manual/editor-grid/ presses it). Until 2026-12-29 the page wrote it
-    // there to see, as «Switch to Table Editor», over text no grid opens.
-    "write a partial edit's link to a grid hidden, for the script to show" in {
+    // What goes between the text and a grid, a link over a section opened by its Edit link and a
+    // button in the editor of a whole page: the script shows it, with its words, where the text
+    // is a block a grid opens (showGridSwitch of Wiki/edit.page.js; test/manual/editor-grid/
+    // presses it). Until 2026-12-29 the page wrote the link there to see, as «Switch to Table
+    // Editor», over text no grid opens; a whole page had none until the day after.
+    "write the way to a grid hidden, one to a screen, for the script to show" in {
       val korean = contentAsString(get("/w/Pool?action=edit&lineStart=1&lineEnd=3", loggedIn = true, acceptLanguage = "ko-KR,ko;q=0.9"))
       korean must include("부분 편집 (L")
       korean must include("""<a href="#" class="toggleTableEditor" rel="nofollow" hidden></a>""")
@@ -362,7 +363,10 @@ class SingleConnectionRenderSpec extends PlaySpec with GuiceOneAppPerSuite with 
       val english = contentAsString(get("/w/Pool?action=edit&lineStart=1&lineEnd=3", loggedIn = true, acceptLanguage = "en-US,en;q=0.9"))
       english must include("Partial edit mode (L")
       english must include(""""switchToTable":"Switch to Table Editor"""")
-      contentAsString(get("/w/Pool?action=edit", loggedIn = true)) must not include """class="toggleTableEditor""""
+      "class=\"toggleTableEditor\"".r.findAllIn(korean).size mustBe 1
+      val whole = contentAsString(get("/w/Pool?action=edit", loggedIn = true))
+      whole must include("""<button type="button" class="toggleTableEditor" hidden></button>""")
+      "class=\"toggleTableEditor\"".r.findAllIn(whole).size mustBe 1
     }
   }
 
