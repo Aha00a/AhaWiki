@@ -343,7 +343,6 @@ object PageLogic {
         CalculatedLink.delete(name)
         CalculatedLink.insert(seqLink)
 
-        val seqSchemaOrg: Seq[CalculatedSchemaOrg] = Interpreters.toSeqSchemaOrg(pageContent)
         CalculatedSchemaOrg.delete(name)
         CalculatedSchemaOrg.insert(seqSchemaOrg)
 
@@ -396,3 +395,7 @@ SELECT
     }
   }
 }
+        // Read before the page's words are counted and compared, which may take seconds: where the page
+        // says it is gets looked up from here, and whoever views the page next is to find it known.
+        val seqSchemaOrg: Seq[CalculatedSchemaOrg] = Interpreters.toSeqSchemaOrg(pageContent)
+        logics.wikis.interpreters.InterpreterQuery.placeOf(seqSchemaOrg)

@@ -318,14 +318,24 @@ object InterpreterQuery extends TraitInterpreter {
    * has an `address` whose coordinates have been found. Asked twice a view, as MacroTwinPages' question
    * is: by the view, whether to write the section at all, and by MacroNearbyPlaces, to draw it.
    */
-  def placeOf(name: String)(implicit wikiContext: ContextWikiPage, connection: java.sql.Connection): Option[models.LatLng] =
+  def placeOf(name: String)(implicit wikiContext: ContextWikiPage, connection: java.sql.Connection): Option[models.LatLng] = {
+    implicit val site: Site = wikiContext.site
+    placeOf(CalculatedSchemaOrg.selectWherePage(name))
+  }
+
+  /**
+   * The same of a page's schema.org rows, whether they are stored yet or not: the page's calculation asks
+   * with the rows it has just read off a new revision (PageLogic.calculate), so that an address written
+   * in it is being looked up before anybody views the page. Until 2026-12-30 only a view asked, and a
+   * page with a new address had its map from the view after that one.
+   */
+  def placeOf(rows: Seq[CalculatedSchemaOrg])(implicit wikiContext: ContextWikiPage, connection: java.sql.Connection): Option[models.LatLng] =
     if (InterpreterMap.missingKeys.isDefined) None else {
-      implicit val site: Site = wikiContext.site
       val placed = logics.CalculatedSchemaOrg.classAndBelow(Placed: _*).toSet
-      CalculatedSchemaOrg.selectWherePage(name).filter(row => row.prop == QueryEngine.AddressProp && placed(row.cls)).map(_.value).maxByOption(_.length).flatMap { address =>
+      rows.filter(row => row.prop == QueryEngine.AddressProp && placed(row.cls)).map(_.value).maxByOption(_.length).flatMap { address =>
         val known = models.tables.GeocodeCache.select(Seq(address)).headOption
-        // An address nobody has asked the point of is asked for now, as a map does with its places': the
-        // page has its map from the view after. ServiceGeocode does not ask at once again for one Google does not know.
+        // An address nobody has asked the point of is asked for now, as a map does with its places'.
+        // ServiceGeocode does not ask at once again for one Google does not know.
         if (known.isEmpty) wikiContext.geocodeActor ! actors.ActorGeocode.Geocode(address)
         known.map(_.latLng).filterNot(_.lat.isNaN)
       }

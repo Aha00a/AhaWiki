@@ -299,4 +299,36 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
       macroOn("글만 있는 문서") must not include "interpreterMap"
     }
   }
+
+  // Until 2026-12-30 only a view asked where a page is, so a page with a new address had its map from the
+  // view after that one: of ten pages whose address was put right that day, each was opened twice to see it.
+  "a page's calculation" should {
+    val asked = new java.util.concurrent.LinkedBlockingQueue[Any]()
+    lazy val geocode = app.actorSystem.actorOf(org.apache.pekko.actor.Props(new org.apache.pekko.actor.Actor {
+      override def receive: Receive = { case message => asked.add(message) }
+    }))
+
+    def calculate(name: String, text: String): Unit = db.withConnection { implicit connection =>
+      SQL("INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (97, {name}, 1, NOW(), 97, '127.0.0.1', '', {text})")
+        .on("name" -> name, "text" -> text).execute()
+      try logics.wikis.PageLogic.calculate(name)(
+        db, connection, app.injector.instanceOf[ApplicationConf], app.injector.instanceOf[AhaWikiCache], WikiActors(null, geocode),
+        RequestWrapper()(request(s"/w/$name", "ko")), play.api.Logger(getClass), site)
+      finally Seq("PageMeta" -> "name", "CalculatedSchemaOrg" -> "page", "CalculatedLink" -> "src", "Page" -> "name").foreach { case (table, column) =>
+        SQL(s"DELETE FROM $table WHERE site = 97 AND $column = {name}").on("name" -> name).execute()
+      }
+    }
+
+    "ask where the page says it is, when nobody knows yet" in {
+      calculate("새로 생긴 식당", "[[[#!Schema Restaurant\naddress\t서울특별시 마포구 새로난길 1\n]]]\n")
+      Option(asked.poll(5, java.util.concurrent.TimeUnit.SECONDS)) mustBe Some(actors.ActorGeocode.Geocode("서울특별시 마포구 새로난길 1"))
+    }
+
+    "ask nothing for an address that is known, for a person's, or for a page that says none" in {
+      calculate("아는 곳의 식당", s"[[[#!Schema Restaurant\naddress\t${addressOf(home)}\n]]]\n")
+      calculate("새로 온 사람", "[[[#!Schema Person\naddress\t서울특별시 마포구 새로난길 2\n]]]\n")
+      calculate("글뿐인 새 문서", "words\n")
+      Option(asked.poll(1, java.util.concurrent.TimeUnit.SECONDS)) mustBe None
+    }
+  }
 }
