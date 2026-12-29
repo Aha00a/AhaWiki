@@ -26,6 +26,23 @@ const contentTypes = {
 const contentTypeOf = (file) => contentTypes[path.extname(file).slice(1).toLowerCase()] ?? "application/octet-stream";
 
 /**
+ * What a rename did, in words: whether the old name redirects, and with rewriteLinks which pages had
+ * their links rewritten and which still link to the old name.
+ */
+export function renameReport(renamed) {
+  const moved = `Renamed ${renamed.name} to ${renamed.newName}`;
+  if (renamed.redirect === undefined) return `${moved}; ${renamed.name} now redirects there.`;
+  const rewritten = renamed.rewritten ?? [];
+  const left = [...(renamed.left ?? []), ...(renamed.leftUnnamed ? [`${renamed.leftUnnamed} you may not read`] : [])];
+  const links = rewritten.length
+    ? ` Rewrote the links on ${rewritten.map(page => `${page.name} (${page.links}, now revision ${page.revision})`).join(", ")}.`
+    : " No page had a link to rewrite.";
+  return renamed.redirect
+    ? `${moved}.${links} Links to the old name stay on ${left.join(", ")}, so ${renamed.name} redirects to the new name.`
+    : `${moved}.${links} No link to ${renamed.name} is left, and no redirect was left there.`;
+}
+
+/**
  * The wiki's tools, over `call(method, path, body) -> parsed JSON`; a `FormData` body is sent as
  * multipart. `read` reads a local file for the upload tool. Exported so a test can feed fakes.
  */
@@ -152,7 +169,7 @@ export function wikiTools({ call, write, read = readFile }) {
     // day; Dev Mcp says what they still cost. Both need the revision just read, as a save does.
     tools.push({
       name: "ahawiki_rename_page",
-      description: "Rename a page. The old name keeps a redirect to the new one, so links to it still arrive. `revision` must be the one ahawiki_read_page returned; if the page changed since, nothing is renamed. Refused if a page already has the new name. Renaming back later is refused too, by that redirect, until it is deleted.",
+      description: "Rename a page. The old name keeps a redirect to the new one, so links to it still arrive. With `rewriteLinks` the pages that link to it are saved with their links written to the new name, and when no link to the old name is left there is no redirect either; the answer says which pages still link to the old name. `revision` must be the one ahawiki_read_page returned; if the page changed since, nothing is renamed. Refused if a page already has the new name. Renaming back later is refused too, by that redirect, until it is deleted.",
       inputSchema: {
         type: "object",
         properties: {
@@ -160,15 +177,16 @@ export function wikiTools({ call, write, read = readFile }) {
           newName: { type: "string", description: "The name it should have." },
           revision: { type: "number", description: "The revision you read." },
           comment: { type: "string", description: "Why, for the page history." },
+          rewriteLinks: { type: "boolean", description: "Also write the links to the page, on the pages that link to it, to the new name. Refused for a page more than 50 pages link to. Default false." },
         },
         required: ["name", "newName", "revision", "comment"],
       },
-      async run({ name, newName, revision, comment }) {
+      async run({ name, newName, revision, comment, rewriteLinks }) {
         if (!Number.isInteger(revision)) throw new Error("revision is required: read the page first, and pass the revision it reported.");
         if (!comment || !String(comment).trim()) throw new Error("comment is required: say why.");
         if (!newName || !String(newName).trim()) throw new Error("newName is required.");
-        const renamed = await call("POST", "/api/v1/rename", { name, newName, revision, comment });
-        return `Renamed ${renamed.name} to ${renamed.newName}; ${renamed.name} now redirects there.`;
+        const renamed = await call("POST", "/api/v1/rename", { name, newName, revision, comment, ...(rewriteLinks ? { rewriteLinks: true } : {}) });
+        return renameReport(renamed);
       },
     });
     tools.push({

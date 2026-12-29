@@ -22,6 +22,11 @@ const written = [
   ['app/logics/wikis/macros/MacroInlineDays.scala', 's"== [${p.name}] $weekday"'], // the pages of a month's days
   ['app/logics/wikis/macros/MacroNavigation.scala', '.map(name => s"[$name]")'], // the author's own words in the macro
   ['app/logics/wikis/OpeningHours.scala', '[$ShortDays]+'], // the letters of the days, in a pattern
+  // A link an author wrote, written again to the name its page was moved to: the name has no mark of
+  // markup in it (WikiSnippet.holdsNoMarkup), and what comes of it is read back before it is kept.
+  ['app/logics/wikis/LinkRename.scala', 'private def plain('],
+  ['app/logics/wikis/LinkRename.scala', 'private def barred('],
+  ['app/logics/wikis/LinkRename.scala', 'private def quoted('],
 ];
 
 test('only WikiSnippet writes a link around a name', () => {

@@ -1,5 +1,6 @@
-@(page: models.tables.Page)(implicit wikiContext: models.ContextWikiPage, request: play.api.mvc.Request[Any])
+@(page: models.tables.Page, links: logics.wikis.PageLogic.RenameLinks)(implicit wikiContext: models.ContextWikiPage, request: play.api.mvc.Request[Any])
 @import helper._
+@plural(count: Int, one: String, many: String) = @{ if (count == 1) s"1 $one" else s"$count $many" }
 @_base(page.name, "") {
     <script defer src="@logics.PublicAsset.url("vendor/jquery-form/jquery.form.min.js")"></script>
     <script type="text/javascript">
@@ -7,13 +8,19 @@
         $(function(){
             var $form = $(".form");
             $form.ajaxForm({
+                @* What was renamed says where to go: the old name while a redirect answers there, the new
+                   one when the links were rewritten and none was left. And which pages kept a link. *@
                 success: function(result) {
+                    var left = (result.left || []).slice();
+                    if (result.leftUnnamed) left.push(result.leftUnnamed + " you may not read");
+                    if (left.length) alert("Links to the old name stay on: " + left.join(", ") + ". A redirect was left under the old name for them.");
                     @* A string literal, not HTML escaping (HtmlJson): a name ending in `\` made this a
                        syntax error until 2026-12-01. *@
-                    location.href = @Html(logics.HtmlJson.string("/w/" + logics.wikis.PageNameUrl.encode(page.name)))
+                    if (result.url) location.href = result.url;
+                    else location.href = @Html(logics.HtmlJson.string("/w/" + logics.wikis.PageNameUrl.encode(page.name)))
                 },
                 error: function (jqXHR) {
-                    alert(jqXHR.statusText);
+                    alert(jqXHR.responseText || jqXHR.statusText);
                 }
             });
         });
@@ -32,6 +39,49 @@
                 <input type="hidden" name="name" value="@(page.name)"/>
                 <input type="text" name="newName" value="@(page.name)" autofocus="autofocus"/>
                 <input type="submit" value="Rename" style="margin-bottom: 20px;"/>
+                @* The pages that link here, and what a rename can do to each (PageLogic.renameLinks). Off unless asked for. *@
+                @if(links.count > 0) {
+                    <div class="renameLinks">
+                    @if(links.tooMany) {
+                        <p>
+                            @plural(links.count, "page links", "pages link") to this page, more than the @logics.wikis.LinkRename.MaxPages one rename rewrites.
+                            Their links stay as they are, and a redirect under the old name carries them.
+                        </p>
+                    } else {
+                        <p>
+                            <label><input type="checkbox" name="rewriteLinks" value="true"/>
+                            Also write the links to this page to the new name, on @plural(links.count, "page", "pages")</label>
+                        </p>
+                        <p>
+                            Each is saved as a minor edit of yours.
+                            @if(links.someStay) {
+                                Some links stay as they are, so a redirect is left under the old name for them.
+                            } else {
+                                No link to the old name is left then, and no redirect under it.
+                            }
+                        </p>
+                        <ul>
+                            @for(linking <- links.pages) {
+                                <li>
+                                    <a href="/w/@logics.wikis.PageNameUrl.encode(linking.name)">@linking.name</a>:
+                                    @if(!linking.editable) {
+                                        you may not edit it, so its links stay
+                                    } else if(linking.links == 0) {
+                                        not rewritten, since it names this page in a macro, a block or a value
+                                    } else if(linking.left) {
+                                        @plural(linking.links, "link", "links"), and another that stays as it is written
+                                    } else {
+                                        @plural(linking.links, "link", "links")
+                                    }
+                                </li>
+                            }
+                            @if(links.unnamed > 0) {
+                                <li>@plural(links.unnamed, "page", "pages") you may not read: their links stay</li>
+                            }
+                        </ul>
+                    }
+                    </div>
+                }
             }
         </div>
     </div>

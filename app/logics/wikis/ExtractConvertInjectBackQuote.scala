@@ -120,7 +120,7 @@ class ExtractConvertInjectBackQuote(said: mutable.Map[String, String] = mutable.
 object ExtractConvertInjectBackQuote {
   // The reading of literal blocks below is the companion's, not the extractor's, so that
   // redactShortSecrets reads a page the way the extractor renders it: one partition for both.
-  private val regexSpan = """``.+?``|`.+?`""".limited
+  private[wikis] val regexSpan = """``.+?``|`.+?`""".limited
   private val literalInterpreters = Set(
     "text", "vim", "wikisyntaxpreview", // shown verbatim
     "kanban", "gantt", "mermaid", "math", "html", "map", "graph", // handed on as source

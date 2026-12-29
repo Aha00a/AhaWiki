@@ -12,6 +12,7 @@ import com.aha00a.play.Implicits._
 import com.github.difflib.UnifiedDiffUtils
 import logics._
 import logics.wikis.LineDiff
+import logics.wikis.LinkRename
 import logics.wikis.PageLogic
 import logics.wikis.PageRating
 import logics.wikis.PageTemplate
@@ -315,7 +316,7 @@ controllerComponents: ControllerComponents,
             isRenamable = isRenamable,
             isDeletable = isDeletable,
           )).withHeaderRobotNoIndexNoFollow
-        case (Some(page), "rename", _, _) if isRenamable => Ok(views.html.Wiki.rename(page)).withHeaderRobotNoIndexNoFollow
+        case (Some(page), "rename", _, _) if isRenamable => Ok(views.html.Wiki.rename(page, PageLogic.renameLinks(name))).withHeaderRobotNoIndexNoFollow
         case (Some(page), "delete", _, _) if isDeletable => Ok(views.html.Wiki.delete(page)).withHeaderRobotNoIndexNoFollow
         case _ => Forbidden(views.html.Wiki.error(name)).withHeaderRobotNoIndexNoFollow
       }
@@ -851,7 +852,8 @@ controllerComponents: ControllerComponents,
     }
   }}
 
-  def rename(): Action[AnyContent] = Action { implicit request => withForm(Form(tuple("name" -> text, "newName" -> text))) { case (name, newName) =>
+  def rename(): Action[AnyContent] = Action { implicit request => withForm(Form(tuple("name" -> text, "newName" -> text, "rewriteLinks" -> optional(boolean)))) { case (name, newName, rewriteLinksAsked) =>
+    val rewriteLinks = rewriteLinksAsked.contains(true)
     AfterCommit.withTransaction(database) { implicit after => implicit connection =>
       implicit val site: Site = SiteLogic.get(request.host)
       implicit val contextWikiPage: ContextWikiPage = ContextWikiPage(name).holding(connection)
@@ -862,13 +864,22 @@ controllerComponents: ControllerComponents,
       // mover may not read -- no answer to that would keep the name's page a secret.
       if (!permission.isReadable(name) || !permission.isReadable(newName)) Forbidden("") else (Page.selectLastRevision(name), Page.selectLastRevision(newName)) match {
         case (Some(_), None) =>
-          if (permission.isRenamable(name)) {
-            PageLogic.rename(name, newName, "redirect", viaApi = false, userApiKey = None)
+          if (!permission.isRenamable(name)) {
+            Forbidden("")
+          } else if (rewriteLinks && PageLogic.tooManyLinkTo(name)) {
+            // The form does not offer it for such a page; this is for a form opened before the links came.
+            BadRequest(s"More than ${LinkRename.MaxPages} pages link to this page: their links cannot be rewritten in one rename.")
+          } else {
+            val renamed = PageLogic.rename(name, newName, "redirect", viaApi = false, userApiKey = None, rewriteLinks = rewriteLinks)
             val chatId = Config.Query.Telegram.chatId()
             after(telegramLogic.notifyPageRenamed(request.host, name, newName, provider.getUser.map(_.nickname).getOrElse("Guest"), chatId))
-            Ok("")
-          } else {
-            Forbidden("")
+            // Where the form goes next: the old name while a redirect answers there, as it always did, and
+            // the new one when none was left. And the pages whose links stayed, for it to say so.
+            Ok(Json.obj(
+              "url" -> s"/w/${PageNameUrl.encode(if (renamed.redirect) name else newName)}",
+              "left" -> renamed.left,
+              "leftUnnamed" -> renamed.leftUnnamed,
+            ))
           }
         case (Some(_), Some(_)) => Conflict("")
         case _ => Forbidden("")

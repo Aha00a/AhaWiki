@@ -536,6 +536,11 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
   }
 
   "POST /api/v1/rename" should {
+    // A link as the page calculation stores it, which is where a rename learns who links to a page.
+    def insertLink(src: String, dst: String): Unit = db.withConnection { implicit connection =>
+      SQL"INSERT INTO CalculatedLink (site, src, dst, alias) VALUES (1, $src, $dst, '')".executeUpdate()
+    }
+
     "rename a page and create an API-marked redirect at the old name" in {
       val created = createApiKey()
       insertPage("ApiRename", 1, "= ApiRename\nold")
@@ -560,6 +565,104 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
         redirect.content mustBe "#!redirect ApiRenamed"
         redirect.comment mustBe "api rename"
         redirect.viaApi mustBe true
+      }
+    }
+
+    // Since 2026-12-30 (LinkRename). Until then the links were written to a moved page's new name by hand,
+    // a page at a time, and the redirect deleted after them.
+    "with rewriteLinks, write the links of the pages that link to it to the new name and leave no redirect" in {
+      val created = createApiKey()
+      insertPage("RewriteMe", 1, "= RewriteMe\nwords, and [RewriteMe] itself")
+      insertPage("2019-12-28", 1, " * [RewriteMe] 갔다.\n * `[RewriteMe]` 는 그대로\n")
+      insertPage("RewriteList", 3, "[[[#!Table tsv 1\nName\tNote\n[RewriteMe|거기]\t맛있다\n]]]\n")
+      insertPage("RewriteOld", 1, "#!redirect RewriteMe")
+      for (src <- Seq("RewriteMe", "2019-12-28", "RewriteList", "RewriteOld")) insertLink(src, "RewriteMe")
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj(
+        "name" -> "RewriteMe", "newName" -> "RewriteMe (Seoul)", "revision" -> 1, "rewriteLinks" -> true,
+      ))).get
+
+      status(result) mustBe OK
+      val json = contentAsJson(result)
+      (json \ "redirect").as[Boolean] mustBe false
+      (json \ "redirectRevision").toOption mustBe None
+      (json \ "left").as[Seq[String]] mustBe Seq.empty
+      (json \ "rewritten").as[Seq[play.api.libs.json.JsObject]].map(page => ((page \ "name").as[String], (page \ "revision").as[Long], (page \ "links").as[Int])) mustBe
+        Seq(("2019-12-28", 2L, 1), ("RewriteList", 4L, 1), ("RewriteMe (Seoul)", 2L, 1), ("RewriteOld", 2L, 1))
+      // The page's own revision is the one its link to itself was written in.
+      (json \ "revision").as[Long] mustBe 2
+
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("RewriteMe") mustBe None
+        Page.selectLastRevision("RewriteMe (Seoul)").get.content mustBe "= RewriteMe\nwords, and [RewriteMe (Seoul)] itself"
+        val day = Page.selectLastRevision("2019-12-28").get
+        day.content mustBe " * [RewriteMe (Seoul)] 갔다.\n * `[RewriteMe]` 는 그대로\n"
+        day.isMinorEdit mustBe true
+        day.viaApi mustBe true
+        day.comment mustBe "rename: RewriteMe → RewriteMe (Seoul)"
+        Page.selectLastRevision("RewriteList").get.content mustBe "[[[#!Table tsv 1\nName\tNote\n[RewriteMe (Seoul)|거기]\t맛있다\n]]]\n"
+        Page.selectLastRevision("RewriteOld").get.content mustBe "#!redirect RewriteMe (Seoul)"
+      }
+    }
+
+    "leave the redirect when a link stays, in a macro or as a value of a #!Schema block, and say on which pages" in {
+      val created = createApiKey()
+      insertPage("StayMe", 1, "= StayMe\nwords")
+      insertPage("StayIncluder", 1, "[StayMe] and [[Embed(StayMe)]]")
+      insertPage("StayBranch", 1, "[[[#!Schema Restaurant\nparentOrganization\tStayMe\n]]]\n")
+      insertPage("StayLinker", 1, "[StayMe]")
+      for (src <- Seq("StayIncluder", "StayLinker")) insertLink(src, "StayMe")
+      db.withConnection { implicit connection =>
+        SQL"INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (1, 'StayBranch', 'Restaurant', 'parentOrganization', 'StayMe')".executeUpdate()
+      }
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj(
+        "name" -> "StayMe", "newName" -> "StayMoved", "revision" -> 1, "rewriteLinks" -> true,
+      ))).get
+
+      status(result) mustBe OK
+      val json = contentAsJson(result)
+      (json \ "redirect").as[Boolean] mustBe true
+      (json \ "redirectRevision").as[Long] mustBe 1
+      (json \ "left").as[Seq[String]] mustBe Seq("StayBranch", "StayIncluder")
+      (json \ "rewritten").as[Seq[play.api.libs.json.JsObject]].map(page => (page \ "name").as[String]) mustBe Seq("StayIncluder", "StayLinker")
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("StayMe").get.content mustBe "#!redirect StayMoved"
+        Page.selectLastRevision("StayIncluder").get.content mustBe "[StayMoved] and [[Embed(StayMe)]]"
+        Page.selectLastRevision("StayBranch").get.revision mustBe 1
+        Page.selectLastRevision("StayLinker").get.content mustBe "[StayMoved]"
+      }
+    }
+
+    "without rewriteLinks, leave every link as it was and the redirect to carry them, as before" in {
+      val created = createApiKey()
+      insertPage("KeepMe", 1, "= KeepMe")
+      insertPage("KeepLinker", 1, "[KeepMe]")
+      insertLink("KeepLinker", "KeepMe")
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj("name" -> "KeepMe", "newName" -> "KeptMoved", "revision" -> 1))).get
+
+      status(result) mustBe OK
+      (contentAsJson(result) \ "rewritten").toOption mustBe None
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("KeepLinker").get.content mustBe "[KeepMe]"
+        Page.selectLastRevision("KeepMe").get.content mustBe "#!redirect KeptMoved"
+      }
+    }
+
+    "refuse to rewrite the links of more pages than one rename does, and rename nothing" in {
+      val created = createApiKey()
+      insertPage("ManyLinked", 1, "= ManyLinked")
+      for (n <- 1 to logics.wikis.LinkRename.MaxPages + 1) insertLink(s"ManyLinker$n", "ManyLinked")
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj(
+        "name" -> "ManyLinked", "newName" -> "ManyMoved", "revision" -> 1, "rewriteLinks" -> true,
+      ))).get
+
+      status(result) mustBe BAD_REQUEST
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("ManyLinked").get.content mustBe "= ManyLinked"
+        Page.selectLastRevision("ManyMoved") mustBe None
       }
     }
 
@@ -597,6 +700,109 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
         // One redirect, of the run that was committed: the victim's run left nothing.
         Page.selectLastRevision("ApiRenameVictim").get.revision mustBe 1
       }
+    }
+  }
+
+  // The same rename from the screen (Wiki.rename), whose form says beforehand what it would do.
+  "the rename form" should {
+    import play.api.test.CSRFTokenHelper._
+    def insertLink(src: String, dst: String): Unit = db.withConnection { implicit connection =>
+      SQL"INSERT INTO CalculatedLink (site, src, dst, alias) VALUES (1, $src, $dst, '')".executeUpdate()
+    }
+    // The form wants the token the CSRF filter would have added. Specs run without filters.
+    def form(name: String) = {
+      val html = contentAsString(route(app, loginRequest(GET, s"/w/$name?action=rename").withCSRFToken).get)
+      // AHAWIKI_RENDER_DUMP writes the form of the page it names there, to look at it without a server.
+      for (path <- Option(System.getenv("AHAWIKI_RENDER_DUMP")).filter(_.nonEmpty) if Option(System.getenv("AHAWIKI_RENDER_DUMP_PAGE")).contains(name))
+        java.nio.file.Files.writeString(java.nio.file.Paths.get(path), html)
+      org.jsoup.Jsoup.parse(html)
+    }
+    def rename(fields: (String, String)*) = route(app, loginRequest(POST, "/actions/rename").withFormUrlEncodedBody(fields: _*)).get
+
+    "offer to rewrite the links, with the pages that link to the page and what becomes of each" in {
+      insertPage("FormMe", 1, "= FormMe")
+      insertPage("FormLinker", 1, "[FormMe] 와 [FormMe|거기]")
+      insertPage("FormEmbed", 1, "[[Embed(FormMe)]]")
+      for (src <- Seq("FormLinker", "FormEmbed")) insertLink(src, "FormMe")
+
+      val page = form("FormMe")
+      val box = page.select("input[type=checkbox][name=rewriteLinks][value=true]")
+      box.size mustBe 1
+      // Off unless asked for: a rename without it is the rename there always was.
+      box.hasAttr("checked") mustBe false
+      page.select(".renameLinks label").text must endWith("on 2 pages")
+      val lines = page.select(".renameLinks li")
+      lines.size mustBe 2
+      lines.get(0).text mustBe "FormEmbed: not rewritten, since it names this page in a macro, a block or a value"
+      lines.get(1).text mustBe "FormLinker: 2 links"
+      page.select(".renameLinks").text must include("Some links stay as they are, so a redirect is left under the old name for them.")
+    }
+
+    "say that no redirect is left, when every link can be rewritten" in {
+      insertPage("FormWhole", 1, "= FormWhole")
+      insertPage("FormWholeLinker", 1, "[FormWhole]")
+      insertLink("FormWholeLinker", "FormWhole")
+
+      val page = form("FormWhole")
+      page.select(".renameLinks label").text must endWith("on 1 page")
+      page.select(".renameLinks li").text mustBe "FormWholeLinker: 1 link"
+      page.select(".renameLinks").text must include("No link to the old name is left then, and no redirect under it.")
+    }
+
+    "not offer it for a page nothing links to, and say why not for one too many link to" in {
+      insertPage("FormAlone", 1, "= FormAlone")
+      form("FormAlone").select(".renameLinks").size mustBe 0
+
+      insertPage("FormMany", 1, "= FormMany")
+      for (n <- 1 to logics.wikis.LinkRename.MaxPages + 1) insertLink(s"FormManyLinker$n", "FormMany")
+      val page = form("FormMany")
+      page.select("input[name=rewriteLinks]").size mustBe 0
+      page.select(".renameLinks").text must startWith("51 pages link to this page, more than the 50 one rename rewrites.")
+    }
+
+    "rename with the links rewritten, and answer where to go: the new name when no redirect was left" in {
+      insertPage("FormGo", 1, "= FormGo")
+      insertPage("FormGoLinker", 1, "[FormGo]")
+      insertLink("FormGoLinker", "FormGo")
+
+      val result = rename("name" -> "FormGo", "newName" -> "Form Gone", "rewriteLinks" -> "true")
+
+      status(result) mustBe OK
+      (contentAsJson(result) \ "url").as[String] mustBe "/w/Form%20Gone"
+      (contentAsJson(result) \ "left").as[Seq[String]] mustBe Seq.empty
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("FormGo") mustBe None
+        val linker = Page.selectLastRevision("FormGoLinker").get
+        linker.content mustBe "[Form Gone]"
+        linker.isMinorEdit mustBe true
+        linker.viaApi mustBe false
+      }
+    }
+
+    "and the old name, as it always did, when the box was not ticked" in {
+      insertPage("FormStay", 1, "= FormStay")
+      insertPage("FormStayLinker", 1, "[FormStay]")
+      insertLink("FormStayLinker", "FormStay")
+
+      val result = rename("name" -> "FormStay", "newName" -> "FormStayed")
+
+      status(result) mustBe OK
+      (contentAsJson(result) \ "url").as[String] mustBe "/w/FormStay"
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("FormStay").get.content mustBe "#!redirect FormStayed"
+        Page.selectLastRevision("FormStayLinker").get.content mustBe "[FormStay]"
+      }
+    }
+
+    "refuse a ticked box for a page too many link to, with the reason, and rename nothing" in {
+      insertPage("FormTooMany", 1, "= FormTooMany")
+      for (n <- 1 to logics.wikis.LinkRename.MaxPages + 1) insertLink(s"FormTooManyLinker$n", "FormTooMany")
+
+      val result = rename("name" -> "FormTooMany", "newName" -> "FormTooManyMoved", "rewriteLinks" -> "true")
+
+      status(result) mustBe BAD_REQUEST
+      contentAsString(result) must startWith("More than 50 pages link to this page")
+      db.withConnection { implicit connection => Page.selectLastRevision("FormTooManyMoved") mustBe None }
     }
   }
 

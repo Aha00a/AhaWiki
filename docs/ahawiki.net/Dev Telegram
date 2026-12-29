@@ -5,7 +5,7 @@
  * 페이지 수정·삭제·rename·파일 첨부처럼 콘텐츠를 바꾼 일
  * 관리자가 답해야 하는 신청(위키 개설, 닉네임 변경)이 들어온 것과, 그 신청이 승인되거나 거절된 것
 
-콘텐츠 알림에는 예외가 셋 있다. minor edit 저장, 본문이 안 바뀐 저장(권한만 바꾼 경우), 그리고 API 키로 하는 `ApiV1` 의 저장·rename·삭제는 알리지 않는다(`Wiki.shouldNotifyTelegramForPageSave`, `WikiNotificationPolicySpec`).
+콘텐츠 알림에는 예외가 셋 있다. minor edit 저장, 본문이 안 바뀐 저장(권한만 바꾼 경우), 그리고 API 키로 하는 `ApiV1` 의 저장·rename·삭제는 알리지 않는다(`Wiki.shouldNotifyTelegramForPageSave`, `WikiNotificationPolicySpec`). 이름을 바꾸며 링크를 고쳐 쓴 페이지들도 따로 알리지 않는다. minor edit 로 저장되고, 이름 바꾸기 알림 하나가 그 일을 말한다.
 
 == 설정
 

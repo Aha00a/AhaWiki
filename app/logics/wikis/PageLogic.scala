@@ -158,17 +158,129 @@ object PageLogic {
    * The old name is calculated too: it is a page now, the redirect, and without a PageMeta row
    * nothing that lists pages off that table sees it -- the PageList macro and the script that mirrors the
    * wiki into docs/ among them.
+   *
+   * With `rewriteLinks` the pages that link to the old name are written to link to the new one
+   * (LinkRename), each as a minor edit of whoever renames, and when no link to the old name is left
+   * there is no redirect either: the owner's rule of 2026-12-30 for a page that moves, until then
+   * followed by hand, a page at a time. A link stays where it cannot be rewritten -- on a page the
+   * renamer may not edit, in a macro or a block that reads its text its own way, or as a value of a
+   * `#!Schema` block, which names a thing and may not mean this page -- and then the redirect stays
+   * with it. What is rewritten goes with the rename: the transaction rolls back as one.
    */
-  def rename(name: String, newName: String, comment: String, viaApi: Boolean, userApiKey: Option[Long])(implicit wikiContext: ContextWikiPage, connection: Connection, after: logics.AfterCommit, database: Database, ahaWikiCache: AhaWikiCache): Unit = {
+  def rename(name: String, newName: String, comment: String, viaApi: Boolean, userApiKey: Option[Long], rewriteLinks: Boolean = false)(
+    implicit wikiContext: ContextWikiPage, connection: Connection, after: logics.AfterCommit, database: Database, ahaWikiCache: AhaWikiCache, crossInstanceBus: logics.CrossInstanceBus,
+  ): Renamed = {
     implicit val site: models.tables.Site = wikiContext.site
+    val now = LocalDateTime.now()
+    val links = if (rewriteLinks) linksTo(name, Some(newName)) else Seq.empty
+    val rewritten = links.collect { case LinkingPage(page, revision, linkCount, _, Some(text), _) if linkCount > 0 =>
+      insertRow(page, revision + 1, now, s"rename: $name → $newName", isMinorEdit = true, text, viaApi, userApiKey)
+      // The page itself is among them when it links to itself, and moves with the revision just written.
+      RewrittenPage(if (page == name) newName else page, revision + 1, linkCount)
+    }
+    val left = links.filter(_.left).map(_.name).filterNot(_ == name)
     Page.rename(name, newName)
-    insertRow(name, 1, LocalDateTime.now(), comment, isMinorEdit = false, s"#!redirect $newName", viaApi, userApiKey)
+    val redirect = !rewriteLinks || left.nonEmpty
+    if (redirect) insertRow(name, 1, now, comment, isMinorEdit = false, s"#!redirect $newName", viaApi, userApiKey)
     after.always(ahaWikiCache.PageMeta.SeqPageLatestSummary.invalidate()((database, site)))
+    val editor = wikiContext.requestWrapper.getUser.map(_.nickname).getOrElse("Guest")
     after {
       wikiContext.pageCalculationActor ! Calculate(site, newName)
+      // The old name too, redirect or none: without one the calculation finds no page and does nothing.
       wikiContext.pageCalculationActor ! Calculate(site, name)
+      for (page <- rewritten if page.name != newName) {
+        wikiContext.pageCalculationActor ! Calculate(site, page.name)
+        crossInstanceBus.publishPageUpdated(site.seq, page.name, page.revision, editor, now, None)
+      }
+    }
+    val readable = wikiContext.wikiPermission
+    Renamed(rewritten, left.filter(readable.isReadable), left.filterNot(readable.isReadable).size, redirect)
+  }
+
+  /** A page whose links a rename wrote to the new name, with the revision that holds them. */
+  final case class RewrittenPage(name: String, revision: Long, links: Int)
+
+  /**
+   * What a rename did beside moving the page: the pages it rewrote, the pages that still link to the
+   * old name -- those the renamer may read by name, the others counted -- and whether a redirect was left.
+   */
+  final case class Renamed(rewritten: Seq[RewrittenPage], left: Seq[String], leftUnnamed: Int, redirect: Boolean)
+
+  /**
+   * A page that links to another, as a rename of that other finds it.
+   *
+   * @param links how many of its links can be written to a new name
+   * @param left  whether it links to the page in a way that stays: a link that cannot be rewritten, a
+   *              value of a `#!Schema` block, or any at all on a page the renamer may not edit
+   * @param text  its text with those links rewritten, when it has any
+   * @param editable whether the renamer may read and edit it: nothing of a page that is not is rewritten
+   */
+  final case class LinkingPage(name: String, revision: Long, links: Int, left: Boolean, text: Option[String], editable: Boolean = true)
+
+  /** The pages that link to `name` or name it as a value of a `#!Schema` block, the page itself left out. */
+  def pagesLinkingTo(name: String)(implicit connection: Connection, site: Site): Seq[String] =
+    (linkingTo(name) ++ namingAsValue(name)).distinct.filterNot(_ == name).sorted
+
+  private def linkingTo(name: String)(implicit connection: Connection, site: Site): Seq[String] =
+    CalculatedLink.selectDst(name).map(_.src).distinct
+
+  // A value is a name, drawn as a link to the page of that name; the page's own values name it and move with it.
+  private def namingAsValue(name: String)(implicit connection: Connection, site: Site): Seq[String] =
+    CalculatedSchemaOrg.selectWhereValue(name).map(_.page).distinct.filterNot(_ == name)
+
+  /** Whether more pages link to `name` than one rename rewrites (LinkRename.MaxPages): asked before one is begun. */
+  def tooManyLinkTo(name: String)(implicit connection: Connection, site: Site): Boolean =
+    pagesLinkingTo(name).size > LinkRename.MaxPages
+
+  /**
+   * What the rename form says of the pages that link to a page, before it is renamed: how many there
+   * are, and of each the renamer may read, what a rename would do to it. Of more than one rename
+   * rewrites, their number alone.
+   */
+  final case class RenameLinks(count: Int, pages: Seq[LinkingPage], unnamed: Int) {
+    def tooMany: Boolean = count > LinkRename.MaxPages
+    def someStay: Boolean = unnamed > 0 || pages.exists(_.left)
+  }
+
+  def renameLinks(name: String)(implicit wikiContext: ContextWikiPage, connection: Connection): RenameLinks = {
+    implicit val site: Site = wikiContext.site
+    val count = pagesLinkingTo(name).size
+    if (count > LinkRename.MaxPages) RenameLinks(count, Seq.empty, 0)
+    else {
+      val (named, unnamed) = linksTo(name, None).filterNot(_.name == name).partition(page => wikiContext.wikiPermission.isReadable(page.name))
+      RenameLinks(count, named, unnamed.size)
     }
   }
+
+  /**
+   * The pages that link to `name`, by name, with what a rename of it could do to each: its links
+   * written to `newName`, or to a name that stands in for one while none is chosen, as the rename
+   * form asks before it. A page the renamer may not read is among them, for the rename to count; the
+   * form and the answers leave its name out.
+   */
+  def linksTo(name: String, newName: Option[String])(implicit wikiContext: ContextWikiPage, connection: Connection): Seq[LinkingPage] = {
+    implicit val site: models.tables.Site = wikiContext.site
+    val permission = wikiContext.wikiPermission
+    val naming = namingAsValue(name).toSet
+    // The page itself too, when it links to itself: its text moves with it.
+    (linkingTo(name) ++ naming).distinct.sorted.flatMap { page =>
+      Page.selectLastRevision(page).map { latest =>
+        if (!permission.isReadable(page) || !permission.isWritable(page, pageExists = true)) LinkingPage(page, latest.revision, 0, left = true, None, editable = false)
+        else {
+          val context = wikiContext.contextForPage(Seq(page), RenderingMode.Normal, wikiContext.localDateNow).holding(connection)
+          val rewritten = LinkRename.rewrite(latest.content, name, newName.getOrElse(name + StandInSuffix))(context)
+          // What every save is asked (RawHtml): a text that would put new HTML on the page, from someone
+          // who may not, is not saved. A link written to another name adds none; this is for the day one does.
+          val refused = rewritten.rewritten > 0 && RawHtml.refusal(page, Some(latest.content), rewritten.text)(context, connection).isDefined
+          val result = if (refused) LinkRename.Result(latest.content, 0, rewritten.left + rewritten.rewritten) else rewritten
+          LinkingPage(page, latest.revision, result.rewritten, result.left > 0 || naming(page), Some(result.text).filter(_ => result.rewritten > 0))
+        }
+      }
+    }
+  }
+
+  // What a name not chosen yet is taken to end with: letters every form of link holds.
+  private val StandInSuffix = " (renamed)"
 
   def getListPageByPermission()(implicit provider: RequestWrapper, connection: Connection, contextSite: ContextSite, ahaWikiCache: AhaWikiCache): Seq[PageLatestSummary] = {
     implicit val site: Site = contextSite.site
@@ -302,6 +414,10 @@ object PageLogic {
         ahaWikiCache.PageMeta.invalidateLists()((database, site))
         // Split once; the text, the links and the schema.org rows are all read from this.
         val pageContent = PageContent(page.content)
+        // Read before the page's words are counted and compared, which may take seconds: where the page
+        // says it is gets looked up from here, and whoever views the page next is to find it known.
+        val seqSchemaOrg: Seq[CalculatedSchemaOrg] = Interpreters.toSeqSchemaOrg(pageContent)
+        logics.wikis.interpreters.InterpreterQuery.placeOf(seqSchemaOrg)
         val text = Interpreters.toText(pageContent)
         if (!text.isNullOrEmpty) {
           val seqWord = decodePercentEncodedText(text)
@@ -395,7 +511,3 @@ SELECT
     }
   }
 }
-        // Read before the page's words are counted and compared, which may take seconds: where the page
-        // says it is gets looked up from here, and whoever views the page next is to find it known.
-        val seqSchemaOrg: Seq[CalculatedSchemaOrg] = Interpreters.toSeqSchemaOrg(pageContent)
-        logics.wikis.interpreters.InterpreterQuery.placeOf(seqSchemaOrg)

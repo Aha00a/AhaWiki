@@ -28,6 +28,9 @@ object WikiSnippet {
   private def isLineBreak(c: Char): Boolean = Character.isISOControl(c) || c == '\u2028' || c == '\u2029'
   private def isMarkup(c: Char): Boolean = "[]`{".indexOf(c) >= 0 || isLineBreak(c)
 
+  /** Whether `name` has none of those in it: what a rename may write into a link of a page's text (LinkRename). */
+  def holdsNoMarkup(name: String): Boolean = !name.exists(isMarkup)
+
   /**
    * Text made safe to drop into a line of wiki markup as literal text.
    *

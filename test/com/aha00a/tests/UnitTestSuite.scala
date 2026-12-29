@@ -1,6 +1,6 @@
 package com.aha00a.tests
 
-import com.aha00a.tests.unit.{BackQuoteBlockUnit, BlameUnit, CrawlerUnit, CrossInstanceBusUnit, EditHelpUnit, HeadingNumberUnit, InterpreterBlockUnit, InterpreterMarkdownUnit, InterpreterSchemaUnit, InterpreterVimUnit, InterpreterWikiUnit, JsonUnit, MacroPeriodUnit, PageContentUnit, PermissionLogicUnit, PermissionUnit, SchemaOrgUnit, SignedReadUrlLogicUnit, SlideUnit, TabListUnit, TraitInterpreterUnit, UrlDetectorUnit, UserNicknamePolicyUnit, WikiMacrosUnit, WikiPermissionUnit}
+import com.aha00a.tests.unit.{BackQuoteBlockUnit, BlameUnit, CrawlerUnit, CrossInstanceBusUnit, EditHelpUnit, HeadingNumberUnit, InterpreterBlockUnit, InterpreterMarkdownUnit, InterpreterSchemaUnit, InterpreterVimUnit, InterpreterWikiUnit, JsonUnit, LinkRenameUnit, MacroPeriodUnit, PageContentUnit, PermissionLogicUnit, PermissionUnit, SchemaOrgUnit, SignedReadUrlLogicUnit, SlideUnit, TabListUnit, TraitInterpreterUnit, UrlDetectorUnit, UserNicknamePolicyUnit, WikiMacrosUnit, WikiPermissionUnit}
 import models.ContextWikiPage
 import play.api.mvc.{AnyContent, Request}
 
@@ -37,6 +37,7 @@ object UnitTestSuite {
     UnitTestCase("WikiPermissionUnit", () => WikiPermissionUnit.run(testUtil)),
     UnitTestCase("InterpreterWikiUnit", () => InterpreterWikiUnit.run(testUtil)),
     UnitTestCase("CrawlerUnit", () => CrawlerUnit.run(testUtil)),
+    UnitTestCase("LinkRenameUnit", () => LinkRenameUnit.run(testUtil)),
   )
 
   def runAll(

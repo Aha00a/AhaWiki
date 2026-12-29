@@ -305,4 +305,56 @@ class ReaderWithoutPermissionSpec extends PlaySpec with GuiceOneAppPerSuite with
       contentAsString(route(app, at(privateHost)(GET, "/w/SecretPage")).get) must not include "renewed-footer-marker"
     }
   }
+
+  // A rename that rewrites links (LinkRename, since 2026-12-30) finds the pages that link to a page, and
+  // one of them may be a page the renamer may not read. It keeps its link, and so the redirect stays;
+  // its name is in neither the form nor the answer, as it is in no list of backlinks.
+  "a rename asked to rewrite the links" should {
+    import play.api.test.CSRFTokenHelper._
+
+    "count a page the renamer may not read, and name it nowhere" in {
+      db.withConnection { implicit connection =>
+        Seq(
+          // `stranger` may do anything on the public site, but for the closed page, whose rows outrank this one.
+          "INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (52, '', 'All', 'stranger@example.com', 'Exact', 255)",
+          "INSERT INTO Page (site, name, revision, dateTime, `user`, remoteAddress, comment, content) VALUES (52, 'LinkedPublic', 1, NOW(), 61, '127.0.0.1', '', 'mixed-linked-marker')",
+          "INSERT INTO PageMeta (site, name, revision) VALUES (52, 'LinkedPublic', 1)",
+          "INSERT INTO CalculatedLink (site, src, dst, alias) VALUES (52, 'PrivatePage', 'LinkedPublic', '')",
+        ).foreach(sql => SQL(sql).execute())
+      }
+      AhaWikiCacheMemoryPermission.clear()
+      TestApplication.resetMemoryCaches()
+      try {
+        status(route(app, as(mixedHost, 62, "stranger")(GET, "/w/PrivatePage")).get) mustBe FORBIDDEN
+
+        val form = route(app, as(mixedHost, 62, "stranger")(GET, "/w/LinkedPublic?action=rename").withCSRFToken).get
+        status(form) mustBe OK
+        val html = contentAsString(form)
+        html must include("1 page you may not read: their links stay")
+        html must include("Some links stay as they are")
+        // Of the form: the footer under it includes the closed page, and says it may not.
+        org.jsoup.Jsoup.parse(html).select("form").outerHtml must not include "PrivatePage"
+
+        val renamed = route(app, withKey(mixedHost, strangerKey)(POST, "/api/v1/rename").withJsonBody(Json.obj(
+          "name" -> "LinkedPublic", "newName" -> "LinkedMoved", "revision" -> 1, "rewriteLinks" -> true,
+        ))).get
+        status(renamed) mustBe OK
+        val json = contentAsJson(renamed)
+        (json \ "redirect").as[Boolean] mustBe true
+        (json \ "left").as[Seq[String]] mustBe Seq.empty
+        (json \ "leftUnnamed").as[Int] mustBe 1
+        contentAsString(renamed) must not include "PrivatePage"
+      } finally {
+        db.withConnection { implicit connection =>
+          // The two pages stay: the calculation the rename queued may be writing their rows, and nothing runs after this.
+          Seq(
+            "DELETE FROM Permission WHERE site = 52 AND actor = 'stranger@example.com'",
+            "DELETE FROM CalculatedLink WHERE site = 52 AND dst = 'LinkedPublic'",
+          ).foreach(sql => SQL(sql).execute())
+        }
+        AhaWikiCacheMemoryPermission.clear()
+        TestApplication.resetMemoryCaches()
+      }
+    }
+  }
 }

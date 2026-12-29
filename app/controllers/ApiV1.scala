@@ -442,6 +442,7 @@ class ApiV1 @Inject()(
           val newName = (body \ "newName").asOpt[String].getOrElse("").trim
           val revisionOpt = (body \ "revision").asOpt[Long]
           val comment = (body \ "comment").asOpt[String].filter(_.trim.nonEmpty).getOrElse(s"rename to $newName")
+          val rewriteLinks = (body \ "rewriteLinks").asOpt[Boolean].getOrElse(false)
 
           if (name.isEmpty || newName.isEmpty) {
             JsonError(BadRequest, "name and newName are required.")
@@ -467,14 +468,28 @@ class ApiV1 @Inject()(
                   JsonError(Conflict, "Target page already exists.")
                 case (Some(page), None, Some(_)) if !permission.isRenamable(name) =>
                   JsonError(Forbidden, "Permission denied.")
+                case (Some(_), None, Some(_)) if rewriteLinks && PageLogic.tooManyLinkTo(name) =>
+                  JsonError(BadRequest, s"More than ${logics.wikis.LinkRename.MaxPages} pages link to this page: their links cannot be rewritten in one rename.")
                 case (Some(page), None, Some(_)) =>
-                  PageLogic.rename(name, newName, comment, viaApi = true, userApiKey = Some(apiKey.seq))
+                  val renamed = PageLogic.rename(name, newName, comment, viaApi = true, userApiKey = Some(apiKey.seq), rewriteLinks = rewriteLinks)
+                  // The page's own revision is the one more its links to itself were written in, when it had any.
+                  val revision = renamed.rewritten.find(_.name == newName).map(_.revision).getOrElse(page.revision)
                   Ok(Json.obj(
                     "name" -> Json.fromString(name),
                     "newName" -> Json.fromString(newName),
-                    "revision" -> Json.fromLong(page.revision),
-                    "redirectRevision" -> Json.fromLong(1),
-                  ))
+                    "revision" -> Json.fromLong(revision),
+                  ).deepMerge(
+                    if (renamed.redirect) Json.obj("redirectRevision" -> Json.fromLong(1)) else Json.obj()
+                  ).deepMerge(if (!rewriteLinks) Json.obj() else Json.obj(
+                    "redirect" -> Json.fromBoolean(renamed.redirect),
+                    "rewritten" -> Json.fromValues(renamed.rewritten.map(page => Json.obj(
+                      "name" -> Json.fromString(page.name),
+                      "revision" -> Json.fromLong(page.revision),
+                      "links" -> Json.fromInt(page.links),
+                    ))),
+                    "left" -> Json.fromValues(renamed.left.map(Json.fromString)),
+                    "leftUnnamed" -> Json.fromInt(renamed.leftUnnamed),
+                  )))
               }
             }
           }
