@@ -291,6 +291,8 @@ curl -X POST https://ahawiki.net/api/v1/rename \
 성공하면 기존 페이지 이름을 `newName`으로 바꾸고, 기존 이름에는 redirect page를 생성합니다.
 redirect revision은 `viaApi = true`로 기록됩니다.
 
+이름변경과 삭제는 그 페이지의 계산된 행(링크, 비슷한 페이지 등)을 함께 지웁니다. 비슷한 페이지를 막 저장해 그 계산이 도는 중이면 둘이 같은 행을 두고 엇갈릴 수 있는데, 그때는 서버가 요청을 세 번까지 스스로 다시 합니다(2026-12-30 부터. 그 전에는 한 번 엇갈리면 `500` 이었습니다). 세 번 다 엇갈리면 `500` 이고 바뀐 것은 없으니, 페이지를 다시 읽고 같은 요청을 보내면 됩니다. 까닭은 [Dev Database] «교착의 희생자가 된 요청은 다시 돈다».
+
 == 페이지 삭제
 
 [[[#!Vim sh
@@ -394,7 +396,7 @@ AI 에이전트(Claude·Codex·Gemini 등)가 이 API 로 위키를 읽고 고�
 `403 Forbidden`	API Key 소유자에게 그 작업의 권한 없음. 새로 넣을 수 없는 HTML 이 들었거나 그리기에 너무 큰 글의 저장([AccessControl]). 읽을 수 없는 이름이면 페이지가 있든 없든 `404`·`409` 보다 먼저 이것
 `404 Not Found`	읽을 수 있는 이름인데 읽기·이름변경·삭제 대상 페이지가 없음
 `409 Conflict`	요청 revision이 최신 revision과 다름(응답에 `latestRevision` 포함), 또는 이름변경 대상 이름이 이미 있음
-`500 Internal Server Error`	삭제 중 첨부파일 삭제 실패
+`500 Internal Server Error`	삭제 중 첨부파일 삭제 실패. 이름변경·삭제가 다른 쓰기와 세 번 잇달아 엇갈림(위 «페이지 이름변경»)
 ]]]
 
 == 관련

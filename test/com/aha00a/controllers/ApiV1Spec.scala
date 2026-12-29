@@ -1,6 +1,7 @@
 package com.aha00a.controllers
 
 import anorm.SQL
+import com.aha00a.tests.DeadlockVictim
 import com.aha00a.tests.TestApplication
 import com.aha00a.tests.TestSchema
 import anorm.SqlStringInterpolation
@@ -559,6 +560,42 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
         redirect.content mustBe "#!redirect ApiRenamed"
         redirect.comment mustBe "api rename"
         redirect.viaApi mustBe true
+      }
+    }
+
+    // 2026-12-30, aha00a.com: the rename's DELETE of the page's similarities and the calculation of
+    // a page like it, saved a second before, each held what the other wanted, and the rename was
+    // the one rolled back. It answered 500 with nothing changed, and 200 when sent again.
+    "run again a rename the database picked as a deadlock victim, and answer for the run that went through" in {
+      val created = createApiKey()
+      insertPage("ApiRenameVictim", 1, "= ApiRenameVictim\nold")
+
+      var victimAt = Seq.empty[String]
+      val victimOnce = DeadlockVictim.database(db) { sql =>
+        val hit = victimAt.isEmpty && sql.contains("DELETE FROM CalculatedCosineSimilarity") && sql.contains("name2")
+        if (hit) victimAt :+= sql
+        hit
+      }
+      val injector = app.injector
+      val controller = new controllers.ApiV1()(
+        injector.instanceOf[play.api.mvc.ControllerComponents],
+        victimOnce,
+        injector.instanceOf[WikiActors],
+        injector.instanceOf[logics.ApplicationConf],
+        injector.instanceOf[logics.AhaWikiCache],
+        injector.instanceOf[logics.CrossInstanceBus],
+      )
+
+      val result = controller.renamePage()(apiV1Request(POST, "/api/v1/rename", created.rawKey)
+        .withJsonBody(Json.obj("name" -> "ApiRenameVictim", "newName" -> "ApiRenamedVictim", "revision" -> 1)))
+
+      status(result) mustBe OK
+      victimAt must have size 1
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("ApiRenamedVictim").get.content must include("old")
+        Page.selectLastRevision("ApiRenameVictim").get.content mustBe "#!redirect ApiRenamedVictim"
+        // One redirect, of the run that was committed: the victim's run left nothing.
+        Page.selectLastRevision("ApiRenameVictim").get.revision mustBe 1
       }
     }
   }

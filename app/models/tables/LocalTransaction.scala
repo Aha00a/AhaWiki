@@ -5,6 +5,7 @@ import play.api.Logging
 import java.sql.Connection
 import java.sql.SQLTransactionRollbackException
 import java.sql.Savepoint
+import scala.util.control.NonFatal
 
 /**
  * Runs a block atomically on a connection that may or may not already be in a transaction.
@@ -39,12 +40,24 @@ object LocalTransaction extends Logging {
    * Each retry leaves one INFO line, "deadlock victim, running again". A retry that succeeds is
    * otherwise invisible, and that line is the only way to tell how often this happens.
    */
-  def retryingDeadlock[T](f: => T)(implicit connection: Connection): T = {
+  def retryingDeadlock[T](f: => T)(implicit connection: Connection): T =
+    againWhenDeadlockVictim("LocalTransaction", connection.getAutoCommit)(apply(f))
+
+  /**
+   * `attempt`, and `attempt` again when the database picked it as a deadlock victim and
+   * `mayRunAgain` -- three runs at the most, and then the deadlock goes through. `attempt` has to be
+   * a whole transaction, begun and rolled back inside it: the database has undone all of the
+   * victim's, so there is nothing left of the failed run to add to.
+   *
+   * The one place that says how often and what it logs, for the two that run a transaction again:
+   * [[retryingDeadlock]], and [[logics.AfterCommit.withTransaction]] for a request's.
+   */
+  def againWhenDeadlockVictim[T](who: String, mayRunAgain: => Boolean = true)(attempt: => T): T = {
     def run(runsLeft: Int): T =
-      try apply(f)
+      try attempt
       catch {
-        case e: SQLTransactionRollbackException if runsLeft > 1 && connection.getAutoCommit =>
-          logger.info(s"LocalTransaction: deadlock victim, running again (${runsLeft - 1} more at most): ${e.getMessage}")
+        case e: SQLTransactionRollbackException if runsLeft > 1 && mayRunAgain =>
+          logger.info(s"$who: deadlock victim, running again (${runsLeft - 1} more at most): ${e.getMessage}")
           run(runsLeft - 1)
       }
     run(3)
@@ -58,21 +71,30 @@ object LocalTransaction extends Logging {
         connection.commit()
         result
       } catch {
-        case e: Throwable =>
-          connection.rollback()
-          throw e
+        case e: Throwable => undoing(e)(connection.rollback())
       } finally {
         connection.setAutoCommit(true)
       }
     } else {
       val savepoint: Savepoint = connection.setSavepoint()
-      try {
-        f
-      } catch {
-        case e: Throwable =>
-          connection.rollback(savepoint)
-          throw e
-      }
+      try f
+      catch { case e: Throwable => undoing(e)(connection.rollback(savepoint)) }
     }
+  }
+
+  /**
+   * Undoes the block's writes and throws what the block threw. An undo that fails too is attached
+   * to that (`getSuppressed`) and not thrown in its place.
+   *
+   * It was thrown in its place until 2026-12-30, and after a deadlock the way back to a savepoint
+   * always fails: the database rolls back all of the victim's transaction, its savepoints with it,
+   * and going back to one answers «SAVEPOINT ... does not exist». That was the 500 of a rename that day, a
+   * SQLSyntaxErrorException with no word of a deadlock in the log, and nothing that looks for a
+   * deadlock could have seen one.
+   */
+  private def undoing(failure: Throwable)(undo: => Unit): Nothing = {
+    try undo
+    catch { case NonFatal(undoFailure) => failure.addSuppressed(undoFailure) }
+    throw failure
   }
 }

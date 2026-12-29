@@ -1,5 +1,7 @@
 package com.aha00a.models.tables
 
+import com.aha00a.tests.DeadlockVictim
+import com.aha00a.tests.DeadlockVictim.deadlock
 import com.aha00a.tests.TestApplication
 import models.tables.LocalTransaction
 import org.scalatest.freespec.AnyFreeSpec
@@ -7,6 +9,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.SQLException
+import java.sql.SQLSyntaxErrorException
 import java.sql.SQLTransactionRollbackException
 
 /** Two instances recalculate overlapping derived rows, and since each recalculation became one
@@ -16,8 +19,6 @@ import java.sql.SQLTransactionRollbackException
   * that fails the way a victim does.
   */
 class LocalTransactionSpec extends AnyFreeSpec {
-  private def deadlock = new SQLTransactionRollbackException("Deadlock found when trying to get lock; try restarting transaction", "40001", 1213)
-
   "retryingDeadlock" - {
     "runs the block again when it was the deadlock victim, and returns the second result" in {
       withConnection { implicit connection =>
@@ -58,6 +59,38 @@ class LocalTransactionSpec extends AnyFreeSpec {
         var runs = 0
         assertThrows[SQLTransactionRollbackException](LocalTransaction.retryingDeadlock { runs += 1; throw deadlock })
         assert(runs === 1)
+      }
+    }
+  }
+
+  // The 500 of 2026-12-30: a rename inside a request's transaction was the victim, and what the
+  // log had was «SAVEPOINT ... does not exist», thrown by the way back to a savepoint the
+  // database had already taken away.
+  "inside a transaction the caller opened" - {
+    "lets a deadlock through as a deadlock, though the savepoint to go back to went with it" in {
+      withConnection { h2 =>
+        h2.setAutoCommit(false)
+        implicit val connection: Connection = DeadlockVictim.connection(h2)(_.startsWith("DELETE"))
+        val thrown = intercept[SQLTransactionRollbackException](LocalTransaction {
+          connection.prepareStatement("DELETE FROM Anything").executeUpdate()
+        })
+        assert(thrown.getErrorCode === 1213)
+        assert(thrown.getSuppressed.map(_.getClass).toSeq === Seq(classOf[SQLSyntaxErrorException]))
+      }
+    }
+
+    "goes back to the savepoint for any other failure, and keeps what the caller wrote before" in {
+      withConnection { implicit connection =>
+        connection.createStatement().execute("CREATE TABLE T (v INT)")
+        connection.setAutoCommit(false)
+        connection.createStatement().execute("INSERT INTO T VALUES (1)")
+        assertThrows[IllegalStateException](LocalTransaction {
+          connection.createStatement().execute("INSERT INTO T VALUES (2)")
+          throw new IllegalStateException("something else")
+        })
+        connection.commit()
+        val rows = connection.createStatement().executeQuery("SELECT v FROM T")
+        assert(Iterator.continually(rows).takeWhile(_.next()).map(_.getInt(1)).toSeq === Seq(1))
       }
     }
   }

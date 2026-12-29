@@ -1,5 +1,6 @@
 package logics
 
+import models.tables.LocalTransaction
 import play.api.Logging
 import play.api.db.Database
 
@@ -23,6 +24,16 @@ import scala.util.control.NonFatal
  * a cache, which a rolled-back block may have filled with rows that were never committed. One task
  * that throws is logged and does not stop the others: the change is committed by then, and an
  * answer of 500 would say it was not.
+ *
+ * A block whose transaction the database picks as a deadlock victim is run again, as a new
+ * transaction with a new AfterCommit: up to three runs
+ * ([[models.tables.LocalTransaction.againWhenDeadlockVictim]]). So a block has to be one that can
+ * run twice: it reads what it decides by inside itself, and what it does outside the database it
+ * registers here. A rename and a delete take out the page's derived rows, which the calculation of
+ * a page like it is writing at that moment, and of the two the request is the lighter transaction
+ * and the one rolled back: a rename through the API answered 500 for that on 2026-12-30, a second
+ * after five pages like it were saved. What a failed run registered with [[always]] runs after
+ * that run; what it registered with [[apply]] is dropped with it.
  */
 final class AfterCommit private () {
   private val onCommit = ListBuffer[() => Unit]()
@@ -35,10 +46,11 @@ final class AfterCommit private () {
 
 object AfterCommit extends Logging {
   def withTransaction[A](database: Database)(block: AfterCommit => Connection => A): A = {
-    val after = new AfterCommit
-    val result =
-      try database.withTransaction(block(after))
+    val (after, result) = LocalTransaction.againWhenDeadlockVictim("AfterCommit") {
+      val after = new AfterCommit
+      try (after, database.withTransaction(block(after)))
       finally run(after.onEnd)
+    }
     run(after.onCommit)
     result
   }
