@@ -36,6 +36,12 @@ that day a text that began with a table block opened in the grid whatever follow
 and the rest as rows, which the next edit of a cell wrote back as rows; and a whole page had no way
 from the table's grid to its text. With the script of the day before, eight FAILs.
 
+And the same day, that button and the link of a block in a screen 360px and 320px wide: in the
+screen, on one line, the page no wider than the screen, the link pressed, the button taking a press
+11px above and below its middle. With the button's padding taken away, which leaves it 16px high,
+four FAILs. The first run failed for the edit screen's sake and not the button's: its grids were laid
+out without the body the template scrolls a wide grid in, and the page came out 460px wide.
+
 ## Running it
 
 ```bash

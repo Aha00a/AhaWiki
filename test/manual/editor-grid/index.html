@@ -254,6 +254,37 @@ function type(input, value) { input.value = value; input.dispatchEvent(new Event
     check('a whole page of text has neither', open() === 'text' && link() === '(none)', open() + ', ' + link());
     check('nothing threw in these either', screen.contentWindow.errors.length === 0, screen.contentWindow.errors.join(' | '));
 
+    // The same in a screen as wide as a phone -- a frame is a window to the stylesheet. The button
+    // of a whole page is in the screen, on one line, and takes a press 24px high, as a phone's
+    // buttons are to (wiki page Dev Less, «휴대폰에서 지키는 것»); the link over a block is in the
+    // screen and can be pressed; neither makes the page wider than the screen.
+    for (const width of [360, 320]) {
+        screen.width = width;
+        const at = width + 'px: ';
+        const inside = () => screen.contentWindow.innerWidth;
+        const fits = (element) => { const box = element.getBoundingClientRect(); return box.left >= 0 && box.right <= inside() && box.height < 30; };
+        const isNoWider = () => screen.contentDocument.documentElement.scrollWidth <= inside();
+        const measured = (element) => {
+            if (!element) return 'not there';
+            const box = element.getBoundingClientRect();
+            return [box.left, box.right].map(Math.round).join('-') + ', ' + Math.round(box.height) + ' high, in ' + inside() + ', the page ' + screen.contentDocument.documentElement.scrollWidth;
+        };
+        const pressedAt = (element, dy) => { element.scrollIntoView({ block: 'center' }); return screen.contentWindow.pressedAt(element, dy); };
+
+        await openScreen(TABLE, true);
+        for (const [where, words] of [['over the grid', 'switchToRaw'], ['over the text', 'switchToTable']]) {
+            const button = links()[0];
+            check(at + 'the button ' + where + ' is in the screen, on one line', link() === words && fits(button) && isNoWider(), link() + ', ' + measured(button));
+            check(at + 'and takes a press 11px above and below its middle', !!button && pressedAt(button, -11) && pressedAt(button, 11), measured(button));
+            await press();
+        }
+        await openScreen(TABLE);
+        const linkOverABlock = links()[0];
+        check(at + 'the link over a block is in the screen and can be pressed', link() === 'switchToRaw' && fits(linkOverABlock) && isNoWider() && pressedAt(linkOverABlock, 0),
+            link() + ', ' + measured(linkOverABlock));
+    }
+    screen.width = 1100;
+
     say(bad === 0 ? 'PASS' : 'FAIL — ' + bad);
     document.title = 'done';
 })();

@@ -49,13 +49,16 @@ window.addEventListener('error', (e) => { window.errors.push(e.message); });
             <div class="toolbar"><div class="toolbarLeft"></div></div>
             <select name="pagePermissionMode"><option value="keep" selected>Keep</option><option value="privateRead">Only me</option></select>
             <div class="editorBody">
+                <!-- Each grid in its header and its body, as the template has them: the body is the
+                     box a wide grid scrolls in. Without it a grid made the page as wide as itself,
+                     which a screen as wide as a phone showed (2026-12-30). -->
                 <div id="tableInlineEditor" class="tableInlineEditor">
-                    <input type="text" id="tableInlineOption" value="tsv"/>
-                    <table class="tableBlockEditorGrid"><tbody id="tableInlineEditorGrid"></tbody></table>
+                    <div class="tableInlineEditorHeader"><strong>Table</strong><input type="text" id="tableInlineOption" value="tsv"/></div>
+                    <div class="tableInlineEditorBody"><table class="tableBlockEditorGrid"><tbody id="tableInlineEditorGrid"></tbody></table></div>
                 </div>
                 <div id="ganttInlineEditor" class="ganttInlineEditor">
-                    <button id="ganttUndo" type="button" disabled>u</button><button id="ganttRedo" type="button" disabled>r</button>
-                    <table class="ganttEditorGrid"><tbody id="ganttInlineEditorGrid"></tbody></table>
+                    <div class="tableInlineEditorHeader"><strong>Gantt</strong><button id="ganttUndo" class="tableInlineEditorButton" type="button" disabled>u</button><button id="ganttRedo" class="tableInlineEditorButton" type="button" disabled>r</button></div>
+                    <div class="tableInlineEditorBody"><table class="ganttEditorGrid"><tbody id="ganttInlineEditorGrid"></tbody></table></div>
                 </div>
                 <textarea name="text"></textarea>
             </div>
@@ -97,6 +100,8 @@ form.elements.text.defaultValue = asked.get('text') || 'The page itself.';
 if (asked.has('put')) form.elements.text.value = asked.get('put');
 </script>
 <script src="edit-page.js"></script>
+<!-- pressedAt, for a harness that asks whether something here takes a press. -->
+<script src="floating-box.js"></script>
 <script>
 // The server: a save answers what the harness has put in `saveAnswers`, a page has no attachments,
 // and the preview does not come.
