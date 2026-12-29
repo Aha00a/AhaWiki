@@ -61,6 +61,10 @@ object InterpreterMap extends TraitInterpreter {
    * `hours` are its opening hours when they were read where the row was made: a page's are written as
    * schema.org writes them, and its cell in a `#!Map`'s table holds them as a reader reads them, which
    * is not the table's shorthand (InterpreterQuery.places). None for a row whose cell the drawing reads.
+   *
+   * `wishable` is whether it may be a place nobody has been to yet (Place.wish): a row of a `#!Map` whose
+   * table has a column of scores, and no page -- a page's place has no score for want of anyone to give it
+   * one, and a table without the column has none to leave out.
    */
   case class Location(
     name: String,
@@ -70,18 +74,11 @@ object InterpreterMap extends TraitInterpreter {
     raw: Seq[String],
     defunct: Boolean = false,
     hours: Option[Seq[OpeningHours.Rule]] = None,
+    wishable: Boolean = false,
   ) {
     val score: Double = scoreRaw.toDoubleOrZero
     val urlMap: String = address.toOption.map(u => s"https://www.google.com/maps/search/${URLEncoder.encode(u, "utf-8")}").getOrElse("")
   }
-
-  /**
-   * The score of a place nobody has been to yet, when no day page links to it: a mark rather than a
-   * score. The owner's sheet has had it on 61 of its 213 restaurants, and a map of a city to visit on
-   * all ten of its places (2026-12-26). Among the scores they were the best there is -- the reddest
-   * dots, first in the table -- for no more reason than that nothing is known of them.
-   */
-  val WishScore = 9.9
 
   /** The classes a place is drawn by for its score, each from a score up: the badge in the list, the dot on the map, the mark in the table (_map.less). */
   val Looks: Seq[(Double, String)] = Seq(9.0 -> "score9", 8.0 -> "score8", 7.0 -> "score7", 6.0 -> "score6", 0.1 -> "score5")
@@ -94,13 +91,18 @@ object InterpreterMap extends TraitInterpreter {
     val visits: Long = visited.map(_.count).getOrElse(0)
     /** Out of business: no place to go to any more, whatever its score was, and one that cannot be visited yet. */
     val defunct: Boolean = location.defunct && !home
-    /** Yet to be visited. */
-    val wish: Boolean = location.score == WishScore && visits == 0 && !home && !defunct
+    private val scoreLook: Option[String] = Looks.collectFirst { case (from, look) if location.score >= from => look }
+    /**
+     * Yet to be visited: a row of a table with scores that has none, and that no day page links to. Until
+     * 2026-12-29 it was a row with the score 9.9, the owner's sheet's mark for it: a mark that read as a
+     * score, the best there is, and that left no way to write a place been to and not scored yet.
+     */
+    val wish: Boolean = location.wishable && scoreLook.isEmpty && visits == 0 && !home && !defunct
     val look: String =
       if (home) "home"
       else if (defunct) "defunct"
       else if (wish) "wish"
-      else Looks.collectFirst { case (from, look) if location.score >= from => look }.getOrElse("unscored")
+      else scoreLook.getOrElse("unscored")
     /** What its badge and its dot say: `9`, `8.4`; nothing with no score. */
     val mark: String = if (look.startsWith("score")) f"${location.score}%.1f".stripSuffix(".0") else ""
     /** The sign there in a score's stead. */
@@ -167,7 +169,7 @@ object InterpreterMap extends TraitInterpreter {
       val row = head.indices.map(i => cells.lift(i).flatMap(Option(_)).getOrElse(""))
       val name = row.getOrElse(indexName, "")
       Location(name, exists(name), row.getOrElse(indexAddress, ""), row.getOrElse(indexScore, ""), row,
-        defunct = OpeningHours.defunct(row.getOrElse(indexHours, "")))
+        defunct = OpeningHours.defunct(row.getOrElse(indexHours, "")), wishable = indexScore >= 0)
     })
   }
 

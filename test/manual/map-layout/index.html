@@ -484,8 +484,8 @@ async function whatIsAskedFor() {
 
     // An address with something asked for, as a page's links have.
     const linked = await open(1280, 860, 'Score=' + encodeURIComponent('>=8') + '&Address=' + encodeURIComponent('종로'));
-    // The one to visit too, whose 9.9 is a score to the table: that is what such links have always shown.
-    check(same(linked.listed(), ['아라 식당', '가람 이자카야 본점', '자람 국수']) && same(linked.rows(), linked.listed()) && same(linked.dots(), linked.listed()),
+    // Not the one to visit there, which has no score. Until 2026-12-29 it was among them: its mark was a 9.9, a score to the table.
+    check(same(linked.listed(), ['아라 식당', '가람 이자카야 본점']) && same(linked.rows(), linked.listed()) && same(linked.dots(), linked.listed()),
         `${linked.name}: the map opens on those places`, linked.listed().join(', '));
     check(linked.button('.mapScores', '8점').getAttribute('aria-pressed') === 'true' && linked.$('.mapOthers').textContent === 'Address: 종로', 'and the bar says what is asked for');
 }

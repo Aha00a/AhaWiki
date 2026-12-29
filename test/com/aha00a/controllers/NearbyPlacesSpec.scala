@@ -174,13 +174,14 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
     "be drawn as out of business on a map of pages, where it is one of them: by its dissolutionDate, a day or none known" in {
       val page = Jsoup.parse(drawnOn(home, "[[[#!Query Restaurant\nview\tmap\n]]]\n"))
       page.select(".mapPlace.defunct .placeName > :first-child").asScala.map(_.text).toSeq mustBe Seq("폐업한 식당")
-      page.select(".mapKinds > button").asScala.map(_.text).toSeq mustBe Seq("모두 8", "가 본 곳 7", "가 볼 곳 1", "폐업한 곳 1")
+      // None is a place to visit yet: these are pages, and 아라 부엌's 9.9 is its rating.
+      page.select(".mapKinds > button").asScala.map(_.text).toSeq mustBe Seq("모두 8", "가 본 곳 8", "폐업한 곳 1")
     }
 
-    "draw each as a map draws it: by its rating, one yet to visit, an organization with no rating" in {
+    "draw each as a map draws it: by its rating, 9.9 too, and an organization with no rating as a place with none" in {
       val looks = view(home).select(".mapPlace").asScala.map(card => card.select(".placeName > :first-child").text -> card.className.stripPrefix("mapPlace ")).toMap
       looks("나래 국수") mustBe "score9"
-      looks("아라 부엌") mustBe "wish"
+      looks("아라 부엌") mustBe "score9"
       looks("마루 상사") mustBe "unscored"
     }
 
@@ -216,7 +217,7 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
       val table = Seq(
         Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Video", "Web"),
         // Yet to be visited, and with no page: a row is all there is of it.
-        Seq("표에만 있는 곳", "9.9", "술", "이자카야", addressOf("마루 상사"), "가 보고 싶다", "매일 17~24", "", "https://a.example/only"),
+        Seq("표에만 있는 곳", "", "술", "이자카야", addressOf("마루 상사"), "가 보고 싶다", "매일 17~24", "", "https://a.example/only"),
         // A row of a place that has a page too, which says other things of it.
         Seq("나래 국수", "1", "술", "옛 분류", addressOf("차오름 서점"), "옛 글", "", "https://a.example/video", "https://a.example/old"),
       ).map(_.mkString("\t")).mkString("\n")
@@ -251,13 +252,15 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
     }
 
     "keep a row that has no page as it is written: one yet to visit, with its link" in {
-      row("표에만 있는 곳").take(7) mustBe Seq("표에만 있는 곳", "9.9", "술", "이자카야", addressOf("마루 상사"), "가 보고 싶다", "매일 17~24")
-      page.select(".mapList > .mapPlace.wish .placeName > :first-child").asScala.map(_.text).toSeq.sorted mustBe Seq("아라 부엌", "표에만 있는 곳").sorted
+      row("표에만 있는 곳").take(7) mustBe Seq("표에만 있는 곳", "", "술", "이자카야", addressOf("마루 상사"), "가 보고 싶다", "매일 17~24")
+      // The row alone: a page with no rating and no visit is not one, and neither is 아라 부엌 with its 9.9.
+      page.select(".mapList > .mapPlace.wish .placeName > :first-child").asScala.map(_.text).toSeq mustBe Seq("표에만 있는 곳")
+      page.select(".tableArea tbody tr .circle.wish").size mustBe 1
     }
 
     "say which of the pages has gone out of business, and count the kinds over both" in {
       page.select(".mapList > .mapPlace.defunct .placeName > :first-child").asScala.map(_.text).toSeq mustBe Seq("폐업한 식당")
-      page.select(".mapKinds > button").asScala.map(_.text).toSeq mustBe Seq("모두 9", "가 본 곳 7", "가 볼 곳 2", "폐업한 곳 1")
+      page.select(".mapKinds > button").asScala.map(_.text).toSeq mustBe Seq("모두 9", "가 본 곳 8", "가 볼 곳 1", "폐업한 곳 1")
     }
 
     "draw a row whose page says no address by the row: the page is nowhere on a map" in {

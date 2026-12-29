@@ -40,8 +40,9 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
   private val header = Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Web")
 
   private def place(name: String, score: String = "", tag: String = "", kind: String = "", address: String = "", note: String = "", hours: String = "", web: String = "",
-    visits: Long = 0, last: String = "2026-12-26", exists: Boolean = false, home: Boolean = false, years: Seq[(String, Int)] = Seq.empty, defunct: Boolean = false): Place =
-    Place(Location(name, exists, address, score, Seq(name, score, tag, kind, address, note, hours, web), defunct), LatLng(37.5, 127),
+    visits: Long = 0, last: String = "2026-12-26", exists: Boolean = false, home: Boolean = false, years: Seq[(String, Int)] = Seq.empty, defunct: Boolean = false,
+    wishable: Boolean = false): Place =
+    Place(Location(name, exists, address, score, Seq(name, score, tag, kind, address, note, hours, web), defunct, wishable = wishable), LatLng(37.5, 127),
       if (visits == 0) None else Some(DstMaxMinCount(name, last, "2020-01-01", visits)), home, years)
 
   private def drawing(places: Place*): Drawing = Drawing(places, header, Columns())
@@ -107,20 +108,33 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       for (none <- Seq("", "0", "?")) assert((place("a", none).look, place("a", none).mark) === (("unscored", "")), none)
     }
 
-    // 61 of the owner's 213 restaurants, 2026-12-26: 9.9 and no day page that links to them.
-    "with 9.9 and no visit is one to visit, and with a visit one scored 9.9" in {
-      assert(place("a", "9.9").look === "wish")
-      assert(place("a", "9.9", visits = 1).look === "score9")
-      assert(place("a", "9.8").look === "score9")
+    // Chosen by the owner on 2026-12-29. Until then the mark of it was the score 9.9, the owner's sheet's: on
+    // 61 of its 213 restaurants, and on none of the ten of 187 brought in that day that had been gone to.
+    "that is a table's row with no score and no visit is one to visit, and with a visit one with no score" in {
+      for (none <- Seq("", "0", "?")) assert(place("a", none, wishable = true).look === "wish", none)
+      assert(place("a", wishable = true, visits = 1).look === "unscored")
+      assert(place("a", "7", wishable = true).look === "score7")
     }
 
-    // With 9.9 in its row and no day page that links to it, it was the first of the places to visit.
+    "with 9.9 has that score, been to or not" in {
+      for (visits <- Seq(0, 3)) assert((place("a", "9.9", visits = visits, wishable = true).look, place("a", "9.9", visits = visits, wishable = true).mark) === (("score9", "9.9")), visits)
+    }
+
+    // A page's place has no score for want of anyone to give it one, and a table with no column of scores
+    // has none to leave out: a map of offices, or of a city's sights, is not one of places to go to.
+    "may be one to visit when it is a row of a #!Map with a column of scores, and not otherwise" in {
+      assert(InterpreterMap.locations(Seq("Name", "Score"), Seq(Seq("a", ""), Seq("b", "7")), _ => true).map(_.wishable) === Seq(true, true))
+      assert(InterpreterMap.locations(Seq("Name", "Address"), Seq(Seq("a", "")), _ => false).map(_.wishable) === Seq(false))
+      assert(place("a").look === "unscored" && !place("a").wish)
+    }
+
+    // With no score in its row and no day page that links to it, it would be the first of the places to visit.
     "that is the home has a look of its own, whatever its score, and is not one to visit" in {
       for (score <- Seq("9.9", "9", "")) {
-        val home = place("a", score, home = true)
+        val home = place("a", score, home = true, wishable = true)
         assert((home.look, home.mark, home.sign, home.wish) === (("home", "", Some("fa-house"), false)), score)
       }
-      assert(Seq(place("a", "9.9"), place("a", "9"), place("a")).map(_.sign) === Seq(Some("fa-bookmark"), None, None))
+      assert(Seq(place("a", wishable = true), place("a", "9"), place("a")).map(_.sign) === Seq(Some("fa-bookmark"), None, None))
     }
 
     "is in its neighbourhood, or at its address when that is not read" in {
@@ -150,27 +164,27 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
 
   "the best place first" - {
     "is by score, of those with the same one by visits, and the ones to visit last" in {
-      val d = drawing(place("unrated"), place("wish", "9.9"), place("seven", "7"), place("nine", "9"), place("nine, visited", "9", visits = 3), place("nine, often", "9", visits = 12))
+      val d = drawing(place("unrated"), place("wish", wishable = true), place("seven", "7"), place("nine", "9"), place("nine, visited", "9", visits = 3), place("nine, often", "9", visits = 12))
       assert(d.best.map(d.places(_).location.name) === Seq("nine, often", "nine, visited", "nine", "seven", "unrated", "wish"))
       assert(d.order === d.best)
       assert(d.sorts === Seq("score", "near", "often", "lately"))
     }
 
     "is as written when the scores tell nothing apart" in {
-      val d = drawing(place("b", "9.9"), place("a", "9.9"), place("c", "9.9"))
+      val d = drawing(place("b", wishable = true), place("a", wishable = true), place("c", wishable = true))
       assert(d.order === Seq(0, 1, 2))
       assert(d.sorts === Seq("written", "near"))
     }
 
     "puts the ones to visit after the others, whatever the others have" in {
-      val d = drawing(place("wish", "9.9"), place("a", "9"), place("b", "9"))
+      val d = drawing(place("wish", wishable = true), place("a", "9"), place("b", "9"))
       assert(d.order === Seq(1, 2, 0))
       assert(d.sorts === Seq("score", "near"))
     }
 
     "puts the home after all of them, and does not take its score for one of theirs" in {
       val home = place("home", "9.9", visits = 3, home = true)
-      assert(drawing(home, place("wish", "9.9"), place("a", "9")).order === Seq(2, 1, 0))
+      assert(drawing(home, place("wish", wishable = true), place("a", "9")).order === Seq(2, 1, 0))
       val clinics = drawing(home, place("b", "9"), place("a", "9"))
       assert(clinics.order === Seq(0, 1, 2), "with the others all alike: as written")
       assert(clinics.steps === Seq.empty)
@@ -198,7 +212,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "the four highest scores that tell the places apart" in {
-      assert(drawing(Seq("9", "8", "7", "6", "5", "9.9").map(place("a", _)): _*).steps === Seq(6, 7, 8, 9))
+      assert(drawing(Seq("9", "8", "7", "6", "5", "").map(place("a", _, wishable = true)): _*).steps === Seq(6, 7, 8, 9))
       assert(drawing(Seq("7", "7.5", "5").map(place("a", _)): _*).steps === Seq(6, 7))
       assert(drawing(Seq("9", "9").map(place("a", _)): _*).steps === Seq.empty)
     }
@@ -214,7 +228,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
 
   "the page" - {
     val nine = place("Nine \"'\\ <b>", "9", "술", "이자카야", "서울 마포구 서교동 1", "<i>good</i>", "월화수목금 17~26", "https://youtu.be/1 https://a.example", visits = 2, exists = true)
-    val wish = place("Wish", "9.9", "밥", address = "부산 해운대구 우동 1")
+    val wish = place("Wish", "", "밥", address = "부산 해운대구 우동 1", wishable = true)
     val page = draw(drawing(wish, nine))
 
     "lists the places in their order, each with what is known of it" in {
@@ -251,7 +265,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       assert((told \ "columns").as[Map[String, Int]] === Map("name" -> 0, "score" -> 1, "tag" -> 2, "kind" -> 3, "address" -> 4, "note" -> 5, "hours" -> 6))
       assert((told \ "best").as[Seq[Int]] === Seq(1, 0))
       val places = (told \ "places").as[Seq[JsValue]]
-      assert(places.map(p => (p \ "score").as[Double]) === Seq(9.9, 9))
+      assert(places.map(p => (p \ "score").as[Double]) === Seq(0.0, 9.0))
       assert(places.map(p => (p \ "visits").as[Int]) === Seq(0, 2))
       assert(places.map(p => (p \ "last").asOpt[String]) === Seq(None, Some("2026-12-26")))
       assert(places.map(p => (p \ "korean").asOpt[Boolean]) === Seq(Some(true), Some(true)))
@@ -309,7 +323,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
   "a place that has gone out of business" - {
     "is drawn so whatever its score, and is not one to visit; the home is the home" in {
       for (score <- Seq("9.9", "9", "")) {
-        val shut = place("a", score, defunct = true)
+        val shut = place("a", score, defunct = true, wishable = true)
         assert((shut.look, shut.mark, shut.sign, shut.wish, shut.defunct) === (("defunct", "", Some("fa-store-slash"), false, true)), score)
       }
       assert(place("a", "9", defunct = true, visits = 3).look === "defunct")
@@ -325,7 +339,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
 
     "is after all the others, the ones to visit too, and before the home" in {
-      val d = drawing(place("shut", "9.5", defunct = true), place("wish", "9.9"), place("home", home = true), place("six", "6"))
+      val d = drawing(place("shut", "9.5", defunct = true), place("wish", wishable = true), place("home", home = true), place("six", "6"))
       assert(d.best.map(d.places(_).location.name) === Seq("six", "wish", "shut", "home"))
     }
 
@@ -333,7 +347,7 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
       val shut = place("shut", "8", defunct = true, visits = 2)
       val both = drawing(place("a", "9"), shut)
       assert(both.kinds === Seq("been" -> 1, "defunct" -> 1))
-      assert(drawing(place("a", "9"), place("b", "9.9"), shut).kinds === Seq("been" -> 1, "wish" -> 1, "defunct" -> 1))
+      assert(drawing(place("a", "9"), place("b", wishable = true), shut).kinds === Seq("been" -> 1, "wish" -> 1, "defunct" -> 1))
       assert(drawing(shut, place("gone", defunct = true)).kinds === Seq.empty && drawing(place("a", "9")).kinds === Seq.empty)
       val page = draw(both)
       assert(page.select(".mapKinds button").asScala.map(b => (b.attr("data-kind"), b.text, b.select("i").attr("class"))).toSeq ===
@@ -423,20 +437,24 @@ class InterpreterMapSpec extends AnyFreeSpec with EmptyContextWikiPage {
     }
     val places = points.zipWithIndex.map { case ((address, at), i) =>
       val name = if (i == 4) "<b>굵은</b> 국수 & \"따옴표\"" else s"${cycle(first, i)} ${cycle(second, i)}"
-      val score = cycle(Seq("9", "9.9", "8.5", "8", "7", "9.9", "6.5", "6", "5", ""), i)
+      // Two of each ten are yet to be visited: rows with no score, no day page and no page of their own.
+      val toVisit = Set(1, 5)(i % 10)
+      val score = cycle(Seq("9", "", "8.5", "8", "7", "", "6.5", "6", "5", ""), i)
       // Two have gone out of business, one of them in the part of the city the map opens on.
       val hours = if (i == 22) "폐업 2023-05" else if (i == 38) "폐업" else cycle(Seq("월화수목금토일 11.5~15, 17~21", "", "월화수목금 17~26", ""), i)
       val row = Seq(name, score, cycle(Seq("밥", "밥", "술"), i), cycle(Seq("한식", "국수", "일식", "돈까스", "양고기(중식)"), i), address, cycle(notes, i),
         hours,
         cycle(Seq("", "https://www.youtube.com/watch?v=1"), i), cycle(Seq("https://a.example/1 https://a.example/2", "", "https://a.example/3"), i))
       // The day pages that link to it: the last of them in 2026, the first in 2019, the others two to a year in the years between.
-      val days = (0 until (if (score == "9.9") 0 else i % 7)).map {
+      val days = (0 until (if (toVisit) 0 else i % 7)).map {
         case 0 => f"2026-${i % 12 + 1}%02d-14"
         case 1 => "2019-05-02"
         case k => f"${2020 + (i + k / 2) % 6}%d-03-${10 + k}%02d"
       }
       val (visited, years) = InterpreterMap.visits(name, days)
-      Place(Location(name, i % 3 == 0, address, score, row, OpeningHours.defunct(hours)), at, visited, years = years)
+      // Every third is a page's place, whose rating can be set from the table: no place to visit yet (Location.wishable).
+      val ofPage = i % 3 == 0 && !toVisit
+      Place(Location(name, ofPage, address, score, row, OpeningHours.defunct(hours), wishable = !ofPage), at, visited, years = years)
     }
     Drawing(InterpreterMap.withHome(places, "자람식당"), Seq("Name", "Score", "Tag", "Category", "Address", "Comment", "영업시간", "Video", "Web"),
       Columns(rateable = places.map(_.location).filter(_.exists).map(_.name).toSet))

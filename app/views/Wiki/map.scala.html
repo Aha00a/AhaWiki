@@ -172,6 +172,9 @@
                                             {if (s.isNotNullOrEmpty) circle else NodeSeq.Empty}
                                             {scala.xml.Unparsed(logics.wikis.PageRating.control(place.location.name, Option(s).filter(_.isNotNullOrEmpty)))}
                                         </td>
+                                    } else if(headerName == columns.score && place.wish) {
+                                        // No score, and nobody has been there: the mark of that in its stead.
+                                        <td>{circle}</td>
                                     } else if(s.isNullOrEmpty) {
                                         <td></td>
                                     } else if(columns.openingHours.contains(headerName)) {
