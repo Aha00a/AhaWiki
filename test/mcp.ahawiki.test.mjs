@@ -139,16 +139,16 @@ test('a rename sends the revision and a comment, and refuses without either', as
 
 // Since 2026-12-30 a rename may write the links to the page, on the pages that have them, to the new name.
 test('a rename asked to rewrite the links says so, and reports which pages it rewrote and whether a redirect was left', async () => {
-    const whole = { name: 'Old', newName: 'New', revision: 3, redirect: false, rewritten: [{ name: '2019-12-28', revision: 5, links: 2 }], left: [], leftUnnamed: 0 };
+    const whole = { name: 'Old', newName: 'New', revision: 3, redirect: false, rewritten: [{ name: '2019-12-28', revision: 5, links: 2, values: 0 }, { name: 'Branch', revision: 2, links: 1, values: 1 }], left: [], leftUnnamed: 0 };
     const { rpc, calls } = serverWith({ write: true, answers: { 'POST /api/v1/rename': whole } });
     const { result } = await rpc('tools/call', { name: 'ahawiki_rename_page', arguments: { name: 'Old', newName: 'New', revision: 3, comment: 'moved', rewriteLinks: true } });
     assert.deepEqual(calls[0].body, { name: 'Old', newName: 'New', revision: 3, comment: 'moved', rewriteLinks: true });
-    assert.equal(result.content[0].text, 'Renamed Old to New. Rewrote the links on 2019-12-28 (2, now revision 5). No link to Old is left, and no redirect was left there.');
+    assert.equal(result.content[0].text, 'Renamed Old to New. Rewrote 2019-12-28 (2 links, now revision 5), Branch (1 link, 1 value, now revision 2). Nothing names Old any more, and no redirect was left there.');
 
     // A link that stays keeps the redirect, and the report says where it is: a page the caller may not read by its number.
     assert.equal(
         renameReport({ ...whole, redirect: true, rewritten: [], left: ['Branch'], leftUnnamed: 2 }),
-        'Renamed Old to New. No page had a link to rewrite. Links to the old name stay on Branch, 2 you may not read, so Old redirects to the new name.',
+        'Renamed Old to New. No page had a link or a value to rewrite. The old name is still named on Branch, 2 you may not read, so Old redirects to the new name.',
     );
     // Without the option the answer has none of this, and the report is the one there always was.
     assert.equal(renameReport({ name: 'Old', newName: 'New', revision: 3 }), 'Renamed Old to New; Old now redirects there.');

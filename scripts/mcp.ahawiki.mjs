@@ -30,16 +30,17 @@ const contentTypeOf = (file) => contentTypes[path.extname(file).slice(1).toLower
  * their links rewritten and which still link to the old name.
  */
 export function renameReport(renamed) {
+  const count = (n, what) => n ? `${n} ${what}${n === 1 ? "" : "s"}` : "";
   const moved = `Renamed ${renamed.name} to ${renamed.newName}`;
   if (renamed.redirect === undefined) return `${moved}; ${renamed.name} now redirects there.`;
   const rewritten = renamed.rewritten ?? [];
   const left = [...(renamed.left ?? []), ...(renamed.leftUnnamed ? [`${renamed.leftUnnamed} you may not read`] : [])];
   const links = rewritten.length
-    ? ` Rewrote the links on ${rewritten.map(page => `${page.name} (${page.links}, now revision ${page.revision})`).join(", ")}.`
-    : " No page had a link to rewrite.";
+    ? ` Rewrote ${rewritten.map(page => `${page.name} (${[count(page.links, "link"), count(page.values, "value")].filter(Boolean).join(", ")}, now revision ${page.revision})`).join(", ")}.`
+    : " No page had a link or a value to rewrite.";
   return renamed.redirect
-    ? `${moved}.${links} Links to the old name stay on ${left.join(", ")}, so ${renamed.name} redirects to the new name.`
-    : `${moved}.${links} No link to ${renamed.name} is left, and no redirect was left there.`;
+    ? `${moved}.${links} The old name is still named on ${left.join(", ")}, so ${renamed.name} redirects to the new name.`
+    : `${moved}.${links} Nothing names ${renamed.name} any more, and no redirect was left there.`;
 }
 
 /**
@@ -169,7 +170,7 @@ export function wikiTools({ call, write, read = readFile }) {
     // day; Dev Mcp says what they still cost. Both need the revision just read, as a save does.
     tools.push({
       name: "ahawiki_rename_page",
-      description: "Rename a page. The old name keeps a redirect to the new one, so links to it still arrive. With `rewriteLinks` the pages that link to it are saved with their links written to the new name, and when no link to the old name is left there is no redirect either; the answer says which pages still link to the old name. `revision` must be the one ahawiki_read_page returned; if the page changed since, nothing is renamed. Refused if a page already has the new name. Renaming back later is refused too, by that redirect, until it is deleted.",
+      description: "Rename a page. The old name keeps a redirect to the new one, so links to it still arrive. The heading the page begins with becomes the new name too, when it was the old one. With `rewriteLinks` the pages that link to it, or have it as a value of a #!Schema block, are saved with those written to the new name, and when nothing names the old name any more there is no redirect either; the answer says which pages still name it. `revision` must be the one ahawiki_read_page returned; if the page changed since, nothing is renamed. Refused if a page already has the new name. Renaming back later is refused too, by that redirect, until it is deleted.",
       inputSchema: {
         type: "object",
         properties: {
@@ -177,7 +178,7 @@ export function wikiTools({ call, write, read = readFile }) {
           newName: { type: "string", description: "The name it should have." },
           revision: { type: "number", description: "The revision you read." },
           comment: { type: "string", description: "Why, for the page history." },
-          rewriteLinks: { type: "boolean", description: "Also write the links to the page, on the pages that link to it, to the new name. Refused for a page more than 50 pages link to. Default false." },
+          rewriteLinks: { type: "boolean", description: "Also write the links to the page, and the #!Schema values that are its name, to the new name, on the pages that have them. Refused for a page more than 50 pages name. Default false." },
         },
         required: ["name", "newName", "revision", "comment"],
       },

@@ -331,7 +331,7 @@ class ReaderWithoutPermissionSpec extends PlaySpec with GuiceOneAppPerSuite with
         status(form) mustBe OK
         val html = contentAsString(form)
         html must include("1 page you may not read: their links stay")
-        html must include("Some links stay as they are")
+        html must include("Some stay as they are")
         // Of the form: the footer under it includes the closed page, and says it may not.
         org.jsoup.Jsoup.parse(html).select("form").outerHtml must not include "PrivatePage"
 

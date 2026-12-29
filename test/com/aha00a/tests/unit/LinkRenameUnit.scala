@@ -62,6 +62,20 @@ object LinkRenameUnit {
     assertEquals(rewritten("`[라멘트럭]` 이라고 쓰면 [라멘트럭] 이 된다."), Result("`[라멘트럭]` 이라고 쓰면 [라멘트럭(상수본점)] 이 된다.", 1, 0))
     assertEquals(rewritten("[[[#!Vim\n[라멘트럭]\n]]]\n[라멘트럭]\n"), Result("[[[#!Vim\n[라멘트럭]\n]]]\n[라멘트럭(상수본점)]\n", 1, 0))
 
+    // A value of a #!Schema block that is the old name is drawn as a link to the page, and goes with it:
+    // the whole cell, in any place after the property, and no cell that only begins with the name.
+    val branch = "= 라멘트럭(홍대점)\n[[[#!Schema Restaurant\nname\t라멘트럭(홍대점)\nparentOrganization\t라멘트럭\nkeywords\t라멘트럭 2호점\t라멘트럭\n# parentOrganization\t라멘트럭\n]]]\n[라멘트럭] 의 지점.\n"
+    assertEquals(rewritten(branch), Result(
+      "= 라멘트럭(홍대점)\n[[[#!Schema Restaurant\nname\t라멘트럭(홍대점)\nparentOrganization\t라멘트럭(상수본점)\nkeywords\t라멘트럭 2호점\t라멘트럭(상수본점)\n# parentOrganization\t라멘트럭\n]]]\n[라멘트럭(상수본점)] 의 지점.\n",
+      1, 0, values = 2, valuesLeft = 0))
+    // The page that moves keeps its own: they say what the thing is called.
+    assertEquals(LinkRename.rewrite(branch, from, to, values = false), Result(branch.replace("[라멘트럭]", "[라멘트럭(상수본점)]"), 1, 0))
+    // With no link beside it, with a line's `\r`, and in a block that only shows how one is written.
+    assertEquals(rewritten("[[[#!Schema Movie\r\ndirector\t라멘트럭\r\n]]]\r\n"), Result("[[[#!Schema Movie\r\ndirector\t라멘트럭(상수본점)\r\n]]]\r\n", 0, 0, values = 1))
+    assertEquals(rewritten("[[[#!Vim\n[[[#!Schema Movie\ndirector\t라멘트럭\n]]]\n"), Result("[[[#!Vim\n[[[#!Schema Movie\ndirector\t라멘트럭\n]]]\n", 0, 0))
+    // A name with a mark of markup in it is put into no value either, and the value is counted as left.
+    assertEquals(LinkRename.rewrite("[[[#!Schema Movie\ndirector\tC\n]]]\n", "C", "x[[Html(<b>y</b>)"), Result("[[[#!Schema Movie\ndirector\tC\n]]]\n", 0, 0, values = 0, valuesLeft = 1))
+
     // A name no link can be written to -- a `#` in a name begins an anchor -- is left, and counted.
     assertEquals(LinkRename.rewrite("[C] 와 [D]", "C", "C# Programming"), Result("[C] 와 [D]", 0, 1))
     // Nor is a name with a mark of markup in it put into a text. After the first of these a `]]` that

@@ -316,7 +316,7 @@ controllerComponents: ControllerComponents,
             isRenamable = isRenamable,
             isDeletable = isDeletable,
           )).withHeaderRobotNoIndexNoFollow
-        case (Some(page), "rename", _, _) if isRenamable => Ok(views.html.Wiki.rename(page, PageLogic.renameLinks(name))).withHeaderRobotNoIndexNoFollow
+        case (Some(page), "rename", _, _) if isRenamable => Ok(views.html.Wiki.rename(page, PageLogic.renameLinks(page))).withHeaderRobotNoIndexNoFollow
         case (Some(page), "delete", _, _) if isDeletable => Ok(views.html.Wiki.delete(page)).withHeaderRobotNoIndexNoFollow
         case _ => Forbidden(views.html.Wiki.error(name)).withHeaderRobotNoIndexNoFollow
       }

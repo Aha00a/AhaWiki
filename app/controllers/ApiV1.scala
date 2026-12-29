@@ -470,14 +470,13 @@ class ApiV1 @Inject()(
                   JsonError(Forbidden, "Permission denied.")
                 case (Some(_), None, Some(_)) if rewriteLinks && PageLogic.tooManyLinkTo(name) =>
                   JsonError(BadRequest, s"More than ${logics.wikis.LinkRename.MaxPages} pages link to this page: their links cannot be rewritten in one rename.")
-                case (Some(page), None, Some(_)) =>
+                case (Some(_), None, Some(_)) =>
                   val renamed = PageLogic.rename(name, newName, comment, viaApi = true, userApiKey = Some(apiKey.seq), rewriteLinks = rewriteLinks)
-                  // The page's own revision is the one more its links to itself were written in, when it had any.
-                  val revision = renamed.rewritten.find(_.name == newName).map(_.revision).getOrElse(page.revision)
                   Ok(Json.obj(
                     "name" -> Json.fromString(name),
                     "newName" -> Json.fromString(newName),
-                    "revision" -> Json.fromLong(revision),
+                    // The page's revision now: one more when its heading or its links to itself were rewritten.
+                    "revision" -> Json.fromLong(renamed.revision),
                   ).deepMerge(
                     if (renamed.redirect) Json.obj("redirectRevision" -> Json.fromLong(1)) else Json.obj()
                   ).deepMerge(if (!rewriteLinks) Json.obj() else Json.obj(
@@ -486,6 +485,7 @@ class ApiV1 @Inject()(
                       "name" -> Json.fromString(page.name),
                       "revision" -> Json.fromLong(page.revision),
                       "links" -> Json.fromInt(page.links),
+                      "values" -> Json.fromInt(page.values),
                     ))),
                     "left" -> Json.fromValues(renamed.left.map(Json.fromString)),
                     "leftUnnamed" -> Json.fromInt(renamed.leftUnnamed),

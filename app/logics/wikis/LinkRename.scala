@@ -37,16 +37,18 @@ object LinkRename {
   val MaxPages: Int = 50
 
   /**
-   * @param text      the text, rewritten or as it was
-   * @param rewritten how many links were written to the new name
-   * @param left      how many links to the old name the text still has
+   * @param text       the text, rewritten or as it was
+   * @param rewritten  how many links were written to the new name
+   * @param left       how many links to the old name the text still has
+   * @param values     how many values of its `#!Schema` blocks were written to the new name
+   * @param valuesLeft how many values of them still are the old name
    */
-  final case class Result(text: String, rewritten: Int, left: Int)
+  final case class Result(text: String, rewritten: Int, left: Int, values: Int = 0, valuesLeft: Int = 0)
 
   /**
    * The blocks whose lines are wiki text, a line at a time: a link in one is written as a link in
    * the page is. The others either show their text as it is (#!Vim, #!Text), hand it to something
-   * that reads it its own way (#!Markdown, #!Map, #!Schema), or have no links.
+   * that reads it its own way (#!Markdown, #!Map), or have no links. A #!Schema block has values.
    */
   private val blocksOfWikiLines = Set("wiki", "table", "fold", "quote", "kanban", "paper", "slide")
 
@@ -56,7 +58,37 @@ object LinkRename {
 
   private val regexMacro: Regex = new ExtractConvertInjectMacro().regex
 
-  def rewrite(text: String, from: String, to: String)(implicit wikiContext: ContextWikiPage): Result = {
+  /**
+   * `text` with its links to `from` written to `to`, and with `values` the values of its `#!Schema`
+   * blocks that are `from` too.
+   *
+   * A value that is a page's name is drawn as a link to that page, so it follows the page as a link
+   * does: left as it was, it would lead where nothing is. For a day of 2026-12-30 values were left,
+   * for fear that one names another thing of the same name. It would have gone to this page all the
+   * same, before the rename, and the owner pointed out that the pages that hold one are as easily
+   * found as those that link. The page that moves keeps its own values (`values = false`): they say
+   * what the thing is called, which a new name of its page does not change.
+   */
+  def rewrite(text: String, from: String, to: String, values: Boolean = true)(implicit wikiContext: ContextWikiPage): Result = {
+    val links = linksRewritten(text, from, to)
+    if (!values) links
+    else {
+      val before = valuesOf(links.text)
+      val naming = before.count(_.value == from)
+      if (naming == 0 || from == to || !WikiSnippet.holdsNoMarkup(to)) links.copy(valuesLeft = naming)
+      else {
+        val (written, count) = valuesWrittenOver(links.text, from, to)
+        // Every value that was the old name is the new one, nothing else of the blocks is otherwise,
+        // and no link came or went.
+        val asMeant = count > 0 &&
+          valuesOf(written) == before.map(row => if (row.value == from) row.copy(value = to) else row) &&
+          linksOf(written) == linksOf(links.text)
+        if (asMeant) links.copy(text = written, values = count) else links.copy(valuesLeft = naming)
+      }
+    }
+  }
+
+  private def linksRewritten(text: String, from: String, to: String)(implicit wikiContext: ContextWikiPage): Result = {
     val before = linksOf(text)
     val toFrom = before.count(_.dst == from)
     // A name with a mark of markup in it is put into no text: `x[[Html(...)` before a `]]` that
@@ -78,12 +110,39 @@ object LinkRename {
   private def linksOf(text: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] =
     Interpreters.toSeqLink(PageContent(text)).filterNot(_.isDstExternal)
 
+  /** The values a page's text is stored with, as PageLogic.calculate reads them. */
+  private def valuesOf(text: String)(implicit wikiContext: ContextWikiPage): Seq[models.tables.CalculatedSchemaOrg] =
+    Interpreters.toSeqSchemaOrg(PageContent(text))
+
+  /**
+   * `text` with the cells of its `#!Schema` blocks that are `from` written as `to`, and how many were.
+   * A line of such a block is a property and its values, with tabs between; a line that begins with
+   * `#` is a comment.
+   */
+  private def valuesWrittenOver(text: String, from: String, to: String)(implicit wikiContext: ContextWikiPage): (String, Int) =
+    RenderLimit.within {
+      val lines = text.split("\n", -1)
+      val kinds = kindsOfLines(text, lines.length)
+      var count = 0
+      val written = lines.zipWithIndex.map { case (line, index) =>
+        if (kinds(index) != OfValues || line.startsWith("#")) line
+        else {
+          val (words, lineEnd) = if (line.endsWith("\r")) (line.dropRight(1), "\r") else (line, "")
+          val cells = words.split("\t", -1)
+          // The first is the property. A value is the whole cell: a name inside a longer one is another name.
+          val rewritten = cells.zipWithIndex.map { case (cell, at) => if (at > 0 && cell == from) { count += 1; to } else cell }
+          rewritten.mkString("\t") + lineEnd
+        }
+      }
+      (written.mkString("\n"), count)
+    }(_ => (text, 0))
+
   /** `text` with what looks like a link to `from` written to `to`, and how many were. */
   private def writtenOver(text: String, from: String, to: String)(implicit wikiContext: ContextWikiPage): (String, Int) =
     RenderLimit.within {
       // Each line with its `\r`, if it has one: what is not a link comes back as it was.
       val lines = text.split("\n", -1)
-      val readable = linesOfWikiText(text, lines.length)
+      val readable = kindsOfLines(text, lines.length).map(_ == OfWikiText)
       // The line that sends the page on, if it is one that does: the first of the `#!` lines it begins with.
       val redirect = lines.indices.take(PageContent(text).linesBeforeContent).find(index => lines(index).startsWith("#!redirect"))
       var count = 0
@@ -98,24 +157,35 @@ object LinkRename {
       (written.mkString("\n"), count)
     }(_ => (text, 0))
 
+  // What a line of a text is read as here: wiki text, a line of a `#!Schema` block, or neither.
+  private val OfWikiText = 'w'
+  private val OfValues = 's'
+  private val OfNeither = '-'
+
+  private def kindOf(interpreter: String): Char = interpreter.toLowerCase match {
+    case name if blocksOfWikiLines(name) => OfWikiText
+    case "schema" => OfValues
+    case _ => OfNeither
+  }
+
   /**
-   * Which lines of the text are wiki text, counted from 0: not the `#!` lines it begins with, not a
-   * block that is none of `blocksOfWikiLines`, and not the lines a block opens and closes on. The
-   * blocks are found as the renderer finds them (PageRating.schemaBlocks does the same).
+   * What each line of the text is, counted from 0. Wiki text is not the `#!` lines the text begins
+   * with, not a block that is none of `blocksOfWikiLines`, and not the lines a block opens and closes
+   * on; the lines between those of a `#!Schema` block are its values. The blocks are found as the
+   * renderer finds them (PageRating.schemaBlocks does the same).
    */
-  private def linesOfWikiText(text: String, lineCount: Int)(implicit wikiContext: ContextWikiPage): Array[Boolean] = {
+  private def kindsOfLines(text: String, lineCount: Int)(implicit wikiContext: ContextWikiPage): Array[Char] = {
     val pageContent = PageContent(text)
-    val whole = pageContent.interpreter.forall(name => blocksOfWikiLines(name.toLowerCase))
-    val readable = Array.fill(lineCount)(whole)
-    for (index <- 0 until math.min(pageContent.linesBeforeContent, lineCount)) readable(index) = false
+    val kinds = Array.fill(lineCount)(pageContent.interpreter.fold(OfWikiText)(kindOf))
+    for (index <- 0 until math.min(pageContent.linesBeforeContent, lineCount)) kinds(index) = OfNeither
     val interpreter = new ExtractConvertInjectInterpreter()
     interpreter.extract(new ExtractConvertInjectBackQuote().extract(text))
     for ((block, lineStart, lineEnd) <- interpreter.blocksWithLines) {
-      val ofWikiLines = Interpreters.getInterpreter(block).exists(found => blocksOfWikiLines(found.name.toLowerCase))
+      val kind = Interpreters.getInterpreter(block).fold(OfNeither)(found => kindOf(found.name))
       for (line <- lineStart to lineEnd if line >= 1 && line <= lineCount)
-        if (!ofWikiLines || line == lineStart || line == lineEnd) readable(line - 1) = false
+        kinds(line - 1) = if (line == lineStart || line == lineEnd) OfNeither else kind
     }
-    readable
+    kinds
   }
 
   /** A page's `#!redirect` line, sent on to `to` when it goes to `from`. */

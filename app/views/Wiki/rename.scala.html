@@ -1,6 +1,13 @@
 @(page: models.tables.Page, links: logics.wikis.PageLogic.RenameLinks)(implicit wikiContext: models.ContextWikiPage, request: play.api.mvc.Request[Any])
 @import helper._
 @plural(count: Int, one: String, many: String) = @{ if (count == 1) s"1 $one" else s"$count $many" }
+@* «2 links, 1 value (parentOrganization)»: what of a page would be written to the new name. *@
+@rewritable(linking: logics.wikis.PageLogic.LinkingPage) = @{
+    Seq(
+        Option.when(linking.links > 0)(plural(linking.links, "link", "links")),
+        Option.when(linking.values > 0)(plural(linking.values, "value", "values") + linking.props.mkString(" (", ", ", ")")),
+    ).flatten.mkString(", ")
+}
 @_base(page.name, "") {
     <script defer src="@logics.PublicAsset.url("vendor/jquery-form/jquery.form.min.js")"></script>
     <script type="text/javascript">
@@ -13,7 +20,7 @@
                 success: function(result) {
                     var left = (result.left || []).slice();
                     if (result.leftUnnamed) left.push(result.leftUnnamed + " you may not read");
-                    if (left.length) alert("Links to the old name stay on: " + left.join(", ") + ". A redirect was left under the old name for them.");
+                    if (left.length) alert("The old name is still named on: " + left.join(", ") + ". A redirect was left under it for them.");
                     @* A string literal, not HTML escaping (HtmlJson): a name ending in `\` made this a
                        syntax error until 2026-12-01. *@
                     if (result.url) location.href = result.url;
@@ -32,6 +39,9 @@
             <p>
                 Renaming the page will rename all existing versions of the page in place.
                 The complete history of the page will be moved to the new location.
+                @if(links.title) {
+                    <span class="renameTitle">Its heading, <code>= @page.name</code>, becomes the new name too.</span>
+                }
             </p>
 
             @form(routes.Wiki.rename(), Symbol("class") -> "form") {
@@ -39,7 +49,7 @@
                 <input type="hidden" name="name" value="@(page.name)"/>
                 <input type="text" name="newName" value="@(page.name)" autofocus="autofocus"/>
                 <input type="submit" value="Rename" style="margin-bottom: 20px;"/>
-                @* The pages that link here, and what a rename can do to each (PageLogic.renameLinks). Off unless asked for. *@
+                @* The pages that link here or have the name as a value, and what a rename can do to each (PageLogic.renameLinks). Off unless asked for. *@
                 @if(links.count > 0) {
                     <div class="renameLinks">
                     @if(links.tooMany) {
@@ -50,14 +60,14 @@
                     } else {
                         <p>
                             <label><input type="checkbox" name="rewriteLinks" value="true"/>
-                            Also write the links to this page to the new name, on @plural(links.count, "page", "pages")</label>
+                            Also write the links to this page, and the values that name it, to the new name, on @plural(links.count, "page", "pages")</label>
                         </p>
                         <p>
                             Each is saved as a minor edit of yours.
                             @if(links.someStay) {
-                                Some links stay as they are, so a redirect is left under the old name for them.
+                                Some stay as they are, so a redirect is left under the old name for them.
                             } else {
-                                No link to the old name is left then, and no redirect under it.
+                                Nothing names the old name then, and no redirect is left under it.
                             }
                         </p>
                         <ul>
@@ -66,12 +76,10 @@
                                     <a href="/w/@logics.wikis.PageNameUrl.encode(linking.name)">@linking.name</a>:
                                     @if(!linking.editable) {
                                         you may not edit it, so its links stay
-                                    } else if(linking.links == 0) {
-                                        not rewritten, since it names this page in a macro, a block or a value
-                                    } else if(linking.left) {
-                                        @plural(linking.links, "link", "links"), and another that stays as it is written
+                                    } else if(linking.links + linking.values == 0) {
+                                        not rewritten, since it names this page in a macro or a block
                                     } else {
-                                        @plural(linking.links, "link", "links")
+                                        @rewritable(linking)@if(linking.left) {, and another that stays as it is written}
                                     }
                                 </li>
                             }

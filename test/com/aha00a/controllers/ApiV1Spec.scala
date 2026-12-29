@@ -568,6 +568,35 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       }
     }
 
+    // Since 2026-12-30, by the owner's word that of course it does. Until then a renamed page went on
+    // calling itself what it had been called.
+    "write the heading the page begins with as the new name, when it was the old one, in a revision of its own" in {
+      val created = createApiKey()
+      insertPage("TitledOld", 3, "#!read all\n= TitledOld\r\nwords about TitledOld\n== TitledOld\n")
+      insertPage("TitledOther", 1, "= Something Else\n= TitledOther\n")
+      insertPage("TitledMarkup", 1, "= TitledMarkup\n")
+      def rename(name: String, newName: String, revision: Int) = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey)
+        .withJsonBody(Json.obj("name" -> name, "newName" -> newName, "revision" -> revision))).get
+
+      val titled = rename("TitledOld", "Titled New", 3)
+      status(titled) mustBe OK
+      (contentAsJson(titled) \ "revision").as[Long] mustBe 4
+      // A heading that is not the page's first line, or not its name alone, is the author's own words.
+      (contentAsJson(rename("TitledOther", "TitledOtherMoved", 1)) \ "revision").as[Long] mustBe 1
+      // And a name that would be read as markup in a heading is not written into one.
+      (contentAsJson(rename("TitledMarkup", "Titled [[Br]] Markup", 1)) \ "revision").as[Long] mustBe 1
+
+      db.withConnection { implicit connection =>
+        val page = Page.selectLastRevision("Titled New").get
+        page.content mustBe "#!read all\n= Titled New\r\nwords about TitledOld\n== TitledOld\n"
+        page.revision mustBe 4
+        page.isMinorEdit mustBe true
+        page.comment mustBe "rename: TitledOld → Titled New"
+        Page.selectLastRevision("TitledOtherMoved").get.content mustBe "= Something Else\n= TitledOther\n"
+        Page.selectLastRevision("Titled [[Br]] Markup").get.content mustBe "= TitledMarkup\n"
+      }
+    }
+
     // Since 2026-12-30 (LinkRename). Until then the links were written to a moved page's new name by hand,
     // a page at a time, and the redirect deleted after them.
     "with rewriteLinks, write the links of the pages that link to it to the new name and leave no redirect" in {
@@ -587,14 +616,14 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       (json \ "redirect").as[Boolean] mustBe false
       (json \ "redirectRevision").toOption mustBe None
       (json \ "left").as[Seq[String]] mustBe Seq.empty
-      (json \ "rewritten").as[Seq[play.api.libs.json.JsObject]].map(page => ((page \ "name").as[String], (page \ "revision").as[Long], (page \ "links").as[Int])) mustBe
-        Seq(("2019-12-28", 2L, 1), ("RewriteList", 4L, 1), ("RewriteMe (Seoul)", 2L, 1), ("RewriteOld", 2L, 1))
-      // The page's own revision is the one its link to itself was written in.
+      (json \ "rewritten").as[Seq[play.api.libs.json.JsObject]].map(page => ((page \ "name").as[String], (page \ "revision").as[Long], (page \ "links").as[Int], (page \ "values").as[Int])) mustBe
+        Seq(("2019-12-28", 2L, 1, 0), ("RewriteList", 4L, 1, 0), ("RewriteMe (Seoul)", 2L, 1, 0), ("RewriteOld", 2L, 1, 0))
+      // The page's own revision is the one its heading and its link to itself were written in.
       (json \ "revision").as[Long] mustBe 2
 
       db.withConnection { implicit connection =>
         Page.selectLastRevision("RewriteMe") mustBe None
-        Page.selectLastRevision("RewriteMe (Seoul)").get.content mustBe "= RewriteMe\nwords, and [RewriteMe (Seoul)] itself"
+        Page.selectLastRevision("RewriteMe (Seoul)").get.content mustBe "= RewriteMe (Seoul)\nwords, and [RewriteMe (Seoul)] itself"
         val day = Page.selectLastRevision("2019-12-28").get
         day.content mustBe " * [RewriteMe (Seoul)] 갔다.\n * `[RewriteMe]` 는 그대로\n"
         day.isMinorEdit mustBe true
@@ -605,7 +634,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       }
     }
 
-    "leave the redirect when a link stays, in a macro or as a value of a #!Schema block, and say on which pages" in {
+    "write a value of a #!Schema block that is the old name too, and leave the redirect when a link stays in a macro, saying on which page" in {
       val created = createApiKey()
       insertPage("StayMe", 1, "= StayMe\nwords")
       insertPage("StayIncluder", 1, "[StayMe] and [[Embed(StayMe)]]")
@@ -624,20 +653,21 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       val json = contentAsJson(result)
       (json \ "redirect").as[Boolean] mustBe true
       (json \ "redirectRevision").as[Long] mustBe 1
-      (json \ "left").as[Seq[String]] mustBe Seq("StayBranch", "StayIncluder")
-      (json \ "rewritten").as[Seq[play.api.libs.json.JsObject]].map(page => (page \ "name").as[String]) mustBe Seq("StayIncluder", "StayLinker")
+      (json \ "left").as[Seq[String]] mustBe Seq("StayIncluder")
+      (json \ "rewritten").as[Seq[play.api.libs.json.JsObject]].map(page => ((page \ "name").as[String], (page \ "links").as[Int], (page \ "values").as[Int])) mustBe
+        Seq(("StayBranch", 0, 1), ("StayIncluder", 1, 0), ("StayLinker", 1, 0))
       db.withConnection { implicit connection =>
         Page.selectLastRevision("StayMe").get.content mustBe "#!redirect StayMoved"
         Page.selectLastRevision("StayIncluder").get.content mustBe "[StayMoved] and [[Embed(StayMe)]]"
-        Page.selectLastRevision("StayBranch").get.revision mustBe 1
+        Page.selectLastRevision("StayBranch").get.content mustBe "[[[#!Schema Restaurant\nparentOrganization\tStayMoved\n]]]\n"
         Page.selectLastRevision("StayLinker").get.content mustBe "[StayMoved]"
       }
     }
 
-    "without rewriteLinks, leave every link as it was and the redirect to carry them, as before" in {
+    "without rewriteLinks, leave every link and value as it was and the redirect to carry them, as before" in {
       val created = createApiKey()
       insertPage("KeepMe", 1, "= KeepMe")
-      insertPage("KeepLinker", 1, "[KeepMe]")
+      insertPage("KeepLinker", 1, "[KeepMe]\n[[[#!Schema Thing\nabout\tKeepMe\n]]]\n")
       insertLink("KeepLinker", "KeepMe")
 
       val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj("name" -> "KeepMe", "newName" -> "KeptMoved", "revision" -> 1))).get
@@ -645,8 +675,10 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       status(result) mustBe OK
       (contentAsJson(result) \ "rewritten").toOption mustBe None
       db.withConnection { implicit connection =>
-        Page.selectLastRevision("KeepLinker").get.content mustBe "[KeepMe]"
+        Page.selectLastRevision("KeepLinker").get.revision mustBe 1
         Page.selectLastRevision("KeepMe").get.content mustBe "#!redirect KeptMoved"
+        // The heading is the page's own, and moves with it whatever is asked of the others.
+        Page.selectLastRevision("KeptMoved").get.content mustBe "= KeptMoved"
       }
     }
 
@@ -723,19 +755,26 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       insertPage("FormMe", 1, "= FormMe")
       insertPage("FormLinker", 1, "[FormMe] 와 [FormMe|거기]")
       insertPage("FormEmbed", 1, "[[Embed(FormMe)]]")
-      for (src <- Seq("FormLinker", "FormEmbed")) insertLink(src, "FormMe")
+      insertPage("FormBranch", 1, "[FormMe] 의 지점\n[[[#!Schema Restaurant\nparentOrganization\tFormMe\n]]]\n")
+      for (src <- Seq("FormLinker", "FormEmbed", "FormBranch")) insertLink(src, "FormMe")
+      db.withConnection { implicit connection =>
+        SQL"INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (1, 'FormBranch', 'Restaurant', 'parentOrganization', 'FormMe')".executeUpdate()
+      }
 
       val page = form("FormMe")
       val box = page.select("input[type=checkbox][name=rewriteLinks][value=true]")
       box.size mustBe 1
       // Off unless asked for: a rename without it is the rename there always was.
       box.hasAttr("checked") mustBe false
-      page.select(".renameLinks label").text must endWith("on 2 pages")
-      val lines = page.select(".renameLinks li")
-      lines.size mustBe 2
-      lines.get(0).text mustBe "FormEmbed: not rewritten, since it names this page in a macro, a block or a value"
-      lines.get(1).text mustBe "FormLinker: 2 links"
-      page.select(".renameLinks").text must include("Some links stay as they are, so a redirect is left under the old name for them.")
+      page.select(".renameLinks label").text must endWith("on 3 pages")
+      page.select(".renameLinks li").eachText.toArray.toSeq mustBe Seq(
+        "FormBranch: 1 link, 1 value (parentOrganization)",
+        "FormEmbed: not rewritten, since it names this page in a macro or a block",
+        "FormLinker: 2 links",
+      )
+      page.select(".renameLinks").text must include("Some stay as they are, so a redirect is left under the old name for them.")
+      // The heading goes with the page, box or no box.
+      page.select(".renameTitle").text mustBe "Its heading, = FormMe, becomes the new name too."
     }
 
     "say that no redirect is left, when every link can be rewritten" in {
@@ -746,12 +785,12 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       val page = form("FormWhole")
       page.select(".renameLinks label").text must endWith("on 1 page")
       page.select(".renameLinks li").text mustBe "FormWholeLinker: 1 link"
-      page.select(".renameLinks").text must include("No link to the old name is left then, and no redirect under it.")
+      page.select(".renameLinks").text must include("Nothing names the old name then, and no redirect is left under it.")
     }
 
     "not offer it for a page nothing links to, and say why not for one too many link to" in {
-      insertPage("FormAlone", 1, "= FormAlone")
-      form("FormAlone").select(".renameLinks").size mustBe 0
+      insertPage("FormAlone", 1, "words, and no heading that is its name")
+      form("FormAlone").select(".renameLinks, .renameTitle").size mustBe 0
 
       insertPage("FormMany", 1, "= FormMany")
       for (n <- 1 to logics.wikis.LinkRename.MaxPages + 1) insertLink(s"FormManyLinker$n", "FormMany")
@@ -772,6 +811,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       (contentAsJson(result) \ "left").as[Seq[String]] mustBe Seq.empty
       db.withConnection { implicit connection =>
         Page.selectLastRevision("FormGo") mustBe None
+        Page.selectLastRevision("Form Gone").get.content mustBe "= Form Gone"
         val linker = Page.selectLastRevision("FormGoLinker").get
         linker.content mustBe "[Form Gone]"
         linker.isMinorEdit mustBe true
