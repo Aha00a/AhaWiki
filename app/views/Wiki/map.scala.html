@@ -167,9 +167,10 @@
                                     if(headerName == columns.score && columns.rateable(place.location.name)) {
                                         // A page's rating, set from here as from a #!Query table (PageRating.control);
                                         // with none yet, the button is empty and the stylesheet draws a `+`.
-                                        // ratingCell keeps it on its circle's line (_map.less).
+                                        // ratingCell keeps it on its circle's line (_map.less). A page yet to be
+                                        // visited has the mark of that before the button (InterpreterMap.withPages).
                                         <td class="ratingCell">
-                                            {if (s.isNotNullOrEmpty) circle else NodeSeq.Empty}
+                                            {if (s.isNotNullOrEmpty || place.wish) circle else NodeSeq.Empty}
                                             {scala.xml.Unparsed(logics.wikis.PageRating.control(place.location.name, Option(s).filter(_.isNotNullOrEmpty)))}
                                         </td>
                                     } else if(headerName == columns.score && place.wish) {

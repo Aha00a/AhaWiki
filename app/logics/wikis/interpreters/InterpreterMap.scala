@@ -64,7 +64,8 @@ object InterpreterMap extends TraitInterpreter {
    *
    * `wishable` is whether it may be a place nobody has been to yet (Place.wish): a row of a `#!Map` whose
    * table has a column of scores, and no page -- a page's place has no score for want of anyone to give it
-   * one, and a table without the column has none to leave out.
+   * one, and a table without the column has none to leave out. A page is one too when the table has a row
+   * of its name with no score (withPages).
    */
   case class Location(
     name: String,
@@ -77,6 +78,8 @@ object InterpreterMap extends TraitInterpreter {
     wishable: Boolean = false,
   ) {
     val score: Double = scoreRaw.toDoubleOrZero
+    /** Whether it has a score: `0` and `?` are none, as an empty cell is. */
+    def scored: Boolean = Looks.exists { case (from, _) => score >= from }
     val urlMap: String = address.toOption.map(u => s"https://www.google.com/maps/search/${URLEncoder.encode(u, "utf-8")}").getOrElse("")
   }
 
@@ -93,11 +96,12 @@ object InterpreterMap extends TraitInterpreter {
     val defunct: Boolean = location.defunct && !home
     private val scoreLook: Option[String] = Looks.collectFirst { case (from, look) if location.score >= from => look }
     /**
-     * Yet to be visited: a row of a table with scores that has none, and that no day page links to. Until
+     * Yet to be visited: a row of a table with scores that has none, and that no day page links to -- or
+     * the page such a row names, when the page has no rating either (withPages). Until
      * 2026-12-29 it was a row with the score 9.9, the owner's sheet's mark for it: a mark that read as a
      * score, the best there is, and that left no way to write a place been to and not scored yet.
      */
-    val wish: Boolean = location.wishable && scoreLook.isEmpty && visits == 0 && !home && !defunct
+    val wish: Boolean = location.wishable && !location.scored && visits == 0 && !home && !defunct
     val look: String =
       if (home) "home"
       else if (defunct) "defunct"
@@ -407,6 +411,13 @@ object InterpreterMap extends TraitInterpreter {
    * rating is set, from this map too, and two dots for one place would be the alternative. A page that
    * says no address is nowhere on a map, and takes no row's place: three of the owner's restaurant pages
    * said none, and the row of one of them was all the map had of it.
+   *
+   * One thing the row still says of the page drawn in its place, since 2026-12-30: that the place is yet to
+   * be visited. A row with no score is how a table says so (Location.wishable), and a page could not: the
+   * owner had a page written for a bar not been to yet, and the map drew it as a place been to and not
+   * scored. So the page of a row that has no score may be one yet to visit, and is while it has no rating
+   * and no day page links to it (Place.wish). The row is taken out when the place has been visited, and is
+   * the mark until then; a page no row names is as it was, whatever it lacks.
    */
   def withPages(classes: Seq[String], header: Seq[String], rows: Seq[Location])(implicit wikiContext: ContextWikiPage): (Seq[Location], Set[String]) =
     if (classes.isEmpty) (rows, Set.empty)
@@ -415,7 +426,8 @@ object InterpreterMap extends TraitInterpreter {
       val placed = pages.filter(_.address.nonEmpty)
       RenderLimit.spend(CostOfPlace * placed.size)
       val paged = placed.map(_.name).toSet
-      (rows.filterNot(row => paged(row.name)) ++ placed, rateable)
+      val wished = rows.filter(row => row.wishable && !row.scored && !row.defunct).map(_.name).toSet
+      (rows.filterNot(row => paged(row.name)) ++ placed.map(page => if (wished(page.name)) page.copy(wishable = true) else page), rateable)
     }
 
   /**

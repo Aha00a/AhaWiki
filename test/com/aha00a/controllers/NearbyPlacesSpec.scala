@@ -253,7 +253,7 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
 
     "keep a row that has no page as it is written: one yet to visit, with its link" in {
       row("표에만 있는 곳").take(7) mustBe Seq("표에만 있는 곳", "", "술", "이자카야", addressOf("마루 상사"), "가 보고 싶다", "매일 17~24")
-      // The row alone: a page with no rating and no visit is not one, and neither is 아라 부엌 with its 9.9.
+      // The row alone: a page with no rating and no visit that no row names is not one, and neither is 아라 부엌 with its 9.9.
       page.select(".mapList > .mapPlace.wish .placeName > :first-child").asScala.map(_.text).toSeq mustBe Seq("표에만 있는 곳")
       page.select(".tableArea tbody tr .circle.wish").size mustBe 1
     }
@@ -275,6 +275,43 @@ class NearbyPlacesSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndA
         row mustBe Some(Seq("글만 있는 문서", "8", addressOf("마루 상사")))
       } finally db.withConnection { implicit connection =>
         SQL("DELETE FROM CalculatedSchemaOrg WHERE site = 97 AND page = '글만 있는 문서'").execute()
+      }
+    }
+
+    // Since 2026-12-30: the owner had a page written for a bar not been to yet, and the map drew it as one been to.
+    "draw a page yet to be visited as one, when the table has a row of its name with no score" in {
+      val (name, address) = ("글만 있는 문서", addressOf("마루 상사"))
+      def page(values: (String, String)*): Unit = db.withConnection { implicit connection =>
+        SQL("DELETE FROM CalculatedSchemaOrg WHERE site = 97 AND page = {page}").on("page" -> name).execute()
+        for ((prop, value) <- ("address" -> address) +: values)
+          SQL("INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (97, {page}, 'Restaurant', {prop}, {value})")
+            .on("page" -> name, "prop" -> prop, "value" -> value).execute()
+      }
+      def drawn(rows: String*): Document =
+        Jsoup.parse(drawnOn(home, "[[[#!Map pages=Restaurant\n" + ("Name\tScore\tAddress" +: rows).mkString("\n") + "\n]]]\n"))
+      def look(rows: String*): Seq[String] = {
+        val map = drawn(rows: _*)
+        // Once, by its page: the row's own address is another, which the page's place is not drawn at.
+        map.select(".tableArea tbody tr").asScala.filter(_.child(0).text == name).map(_.child(2).text).toSeq mustBe Seq(address)
+        map.select(".mapList > .mapPlace").asScala.filter(_.select(".placeName > :first-child").text == name).map(_.className).toSeq
+      }
+      val unscoredRow = name + "\t\t" + addressOf("차오름 서점")
+      try {
+        page()
+        look(unscoredRow) mustBe Seq("mapPlace wish")
+        // The mark of it in the table too, where the page's rating is set.
+        drawn(unscoredRow).select(".tableArea tbody tr").asScala.find(_.child(0).text == name).map(_.select(".circle.wish").size) mustBe Some(1)
+        // No row, or a row with a score: the page is as it was, one nobody has scored.
+        look() mustBe Seq("mapPlace unscored")
+        look(name + "\t8\t" + address) mustBe Seq("mapPlace unscored")
+        // A rating on the page, and it has been visited.
+        page("ratingValue" -> "7")
+        look(unscoredRow) mustBe Seq("mapPlace score7")
+        // Gone out of business: no place to go to.
+        page("dissolutionDate" -> "?")
+        look(unscoredRow) mustBe Seq("mapPlace defunct")
+      } finally db.withConnection { implicit connection =>
+        SQL("DELETE FROM CalculatedSchemaOrg WHERE site = 97 AND page = {page}").on("page" -> name).execute()
       }
     }
 
