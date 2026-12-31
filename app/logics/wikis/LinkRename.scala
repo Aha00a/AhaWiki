@@ -31,10 +31,15 @@ object LinkRename {
   /**
    * How many pages one rename rewrites the links of. Each is read twice for its links and saved,
    * in the request that renames, and each is a line in the list of changes: a page that more link
-   * to keeps its redirect, as every renamed page did until 2026-12-30. Fifty was the number put to
-   * the owner with the plan, and taken.
+   * to keeps its redirect, as every renamed page did until 2026-12-30.
+   *
+   * Fifty for its first day, a guess. The owner, 2026-12-31: too few -- a restaurant of their wiki had
+   * 93 day pages linking to it. Five hundred is from what the rename form took in production that
+   * day, which reads every such page as the rename does: 1 to 3ms a page over a form with none
+   * (28 pages 33ms, 38 pages 46ms, 46 pages 134ms; medians of twelve). So some 1.5s for the form
+   * of a page 500 link to, and that and the saves for its rename.
    */
-  val MaxPages: Int = 50
+  val MaxPages: Int = 500
 
   /**
    * @param text       the text, rewritten or as it was

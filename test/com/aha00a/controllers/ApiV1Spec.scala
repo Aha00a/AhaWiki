@@ -686,6 +686,25 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       }
     }
 
+    // More than the fifty of the first day (LinkRename.MaxPages), and no redirect after them.
+    "rewrite the links of sixty pages in one rename" in {
+      val created = createApiKey()
+      insertPage("SixtyLinked", 1, "= SixtyLinked")
+      for (n <- 1 to 60) { insertPage(s"SixtyLinker$n", 1, s"day $n: [SixtyLinked]"); insertLink(s"SixtyLinker$n", "SixtyLinked") }
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj(
+        "name" -> "SixtyLinked", "newName" -> "SixtyMoved", "revision" -> 1, "rewriteLinks" -> true,
+      ))).get
+
+      status(result) mustBe OK
+      (contentAsJson(result) \ "rewritten").as[Seq[play.api.libs.json.JsValue]].size mustBe 60
+      (contentAsJson(result) \ "redirect").as[Boolean] mustBe false
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("SixtyLinker60").get.content mustBe "day 60: [SixtyMoved]"
+        Page.selectLastRevision("SixtyLinked") mustBe None
+      }
+    }
+
     "refuse to rewrite the links of more pages than one rename does, and rename nothing" in {
       val created = createApiKey()
       insertPage("ManyLinked", 1, "= ManyLinked")
@@ -800,7 +819,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       for (n <- 1 to logics.wikis.LinkRename.MaxPages + 1) insertLink(s"FormManyLinker$n", "FormMany")
       val page = form("FormMany")
       page.select("input[name=rewriteLinks]").size mustBe 0
-      page.select(".renameLinks").text must startWith("51 pages link to this page, more than the 50 one rename rewrites.")
+      page.select(".renameLinks").text must startWith(s"${logics.wikis.LinkRename.MaxPages + 1} pages link to this page, more than the ${logics.wikis.LinkRename.MaxPages} one rename rewrites.")
     }
 
     "rename with the links rewritten, and answer where to go: the new name when no redirect was left" in {
@@ -845,7 +864,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       val result = rename("name" -> "FormTooMany", "newName" -> "FormTooManyMoved", "rewriteLinks" -> "true")
 
       status(result) mustBe BAD_REQUEST
-      contentAsString(result) must startWith("More than 50 pages link to this page")
+      contentAsString(result) must startWith(s"More than ${logics.wikis.LinkRename.MaxPages} pages link to this page")
       db.withConnection { implicit connection => Page.selectLastRevision("FormTooManyMoved") mustBe None }
     }
   }

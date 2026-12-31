@@ -178,7 +178,7 @@ export function wikiTools({ call, write, read = readFile }) {
           newName: { type: "string", description: "The name it should have." },
           revision: { type: "number", description: "The revision you read." },
           comment: { type: "string", description: "Why, for the page history." },
-          rewriteLinks: { type: "boolean", description: "Also write the links to the page, and the #!Schema values that are its name, to the new name, on the pages that have them. Refused for a page more than 50 pages name. Default false." },
+          rewriteLinks: { type: "boolean", description: "Also write the links to the page, and the #!Schema values that are its name, to the new name, on the pages that have them. Refused for a page more than 500 pages name. Default false." },
         },
         required: ["name", "newName", "revision", "comment"],
       },
