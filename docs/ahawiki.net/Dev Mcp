@@ -22,7 +22,7 @@ Claude Code 에서는 이 명령을 MCP 서버로 등록합니다(`claude mcp ad
 `ahawiki_list_pages`	이름 접두사로 목록	아니오
 `ahawiki_recent_changes`	최근 변경	아니오
 `ahawiki_save_page`	페이지 전체를 바꿔 저장	예 — `AHAWIKI_MCP_WRITE=1` 일 때만 보입니다
-`ahawiki_rename_page`	이름 바꾸기. 옛 이름에 redirect 가 남는다. `rewriteLinks` 를 주면 링크와 `#!Schema` 값도 새 이름으로 고쳐 쓰고, 다 고쳐지면 redirect 가 없다	예 — 같은 스위치
+`ahawiki_rename_page`	이름 바꾸기. 옛 이름에 redirect 가 남는다. `rewriteLinks` 를 주면 링크와 `#!Schema` 값, `#!Map` 의 줄도 새 이름으로 고쳐 쓰고, 다 고쳐지면 redirect 가 없다	예 — 같은 스위치
 `ahawiki_delete_page`	삭제. 보관되고 사이트 관리자가 되살린다	예 — 같은 스위치
 `ahawiki_upload_attachment`	로컬 파일을 페이지에 첨부하고 넣을 `[[Attachment(...)]]` 줄을 돌려준다. 페이지는 바꾸지 않는다	예 — 같은 스위치
 ]]]

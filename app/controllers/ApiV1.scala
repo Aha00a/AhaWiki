@@ -486,6 +486,7 @@ class ApiV1 @Inject()(
                       "revision" -> Json.fromLong(page.revision),
                       "links" -> Json.fromInt(page.links),
                       "values" -> Json.fromInt(page.values),
+                      "rows" -> Json.fromInt(page.rows),
                     ))),
                     "left" -> Json.fromValues(renamed.left.map(Json.fromString)),
                     "leftUnnamed" -> Json.fromInt(renamed.leftUnnamed),

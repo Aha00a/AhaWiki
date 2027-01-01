@@ -1,5 +1,6 @@
 package logics.wikis
 
+import logics.wikis.interpreters.InterpreterMap
 import logics.wikis.interpreters.InterpreterWiki
 import logics.wikis.interpreters.Interpreters
 import logics.wikis.interpreters.ahaMark.AhaMarkLink
@@ -47,13 +48,15 @@ object LinkRename {
    * @param left       how many links to the old name the text still has
    * @param values     how many values of its `#!Schema` blocks were written to the new name
    * @param valuesLeft how many values of them still are the old name
+   * @param rows       how many rows of its `#!Map` blocks were written to the new name
    */
-  final case class Result(text: String, rewritten: Int, left: Int, values: Int = 0, valuesLeft: Int = 0)
+  final case class Result(text: String, rewritten: Int, left: Int, values: Int = 0, valuesLeft: Int = 0, rows: Int = 0)
 
   /**
    * The blocks whose lines are wiki text, a line at a time: a link in one is written as a link in
    * the page is. The others either show their text as it is (#!Vim, #!Text), hand it to something
-   * that reads it its own way (#!Markdown, #!Map), or have no links. A #!Schema block has values.
+   * that reads it its own way (#!Markdown), or have no links. A #!Schema block has values, and a
+   * #!Map rows with a name each (`mapRowsRewritten`).
    */
   private val blocksOfWikiLines = Set("wiki", "table", "fold", "quote", "kanban", "paper", "slide")
 
@@ -75,7 +78,7 @@ object LinkRename {
    * what the thing is called, which a new name of its page does not change.
    */
   def rewrite(text: String, from: String, to: String, values: Boolean = true)(implicit wikiContext: ContextWikiPage): Result = {
-    val links = linksRewritten(text, from, to)
+    val links = mapRowsRewritten(linksRewritten(text, from, to), from, to)
     if (!values) links
     else {
       val before = valuesOf(links.text)
@@ -110,6 +113,85 @@ object LinkRename {
       if (asMeant) Result(written, count, toFrom - count) else Result(text, 0, toFrom)
     }
   }
+
+  /**
+   * `links` with the rows of its text's `#!Map` blocks that are named `from` named `to`.
+   *
+   * A row whose name is a page's is drawn as that page's, and stored as a link to it: under
+   * `pages=` the page is drawn in the row's place, and a row with a name and nothing else says that
+   * the page is of a place yet to visit. Until 2027-01-02 a rename left the rows: the page lost its
+   * row, and the row kept a redirect under the old name, with nothing said. The day before, that is
+   * what one did on the owner's wiki.
+   *
+   * The name is the whole cell under `Name`, as a value is the whole cell of a `#!Schema` block. A
+   * row of another thing of the same name goes along: it was drawn as this page before the rename
+   * too, and the form that asks shows its page among those to be written. A map that is a copy of a
+   * sheet is left as it is, with its link: the sheet would write the old name back.
+   *
+   * Kept only if the maps then read as they did with those names changed and nothing else, and no
+   * other link or value came or went. A table is read as CSV, and this writes it a line at a time.
+   */
+  private def mapRowsRewritten(links: Result, from: String, to: String)(implicit wikiContext: ContextWikiPage): Result =
+    if (from == to || !WikiSnippet.holdsNoMarkup(to)) links
+    else {
+      val before = mapTables(links.text)
+      def named(table: (Seq[String], Seq[Seq[String]])): (Seq[String], Seq[Seq[String]]) = {
+        val (head, rows) = table
+        val at = head.indexOf("Name")
+        (head, rows.map(row => if (at >= 0 && row.lift(at).contains(from)) row.updated(at, to) else row))
+      }
+      if (before.map(named) == before) links
+      else {
+        val (written, count) = mapRowsWrittenOver(links.text, from, to)
+        lazy val linksAfter = linksOf(written)
+        def others(all: Seq[CalculatedLink]): Seq[CalculatedLink] = all.filterNot(link => link.dst == from || link.dst == to)
+        val asMeant = count > 0 &&
+          mapTables(written) == before.map(named) &&
+          others(linksAfter) == others(linksOf(links.text)) &&
+          valuesOf(written) == valuesOf(links.text)
+        // What is left is counted anew: a row of a page is one of the links the text had to it.
+        if (asMeant) links.copy(text = written, rows = count, left = linksAfter.count(_.dst == from)) else links
+      }
+    }
+
+  /** The `#!Map` blocks of the text that hold their own table, each with the lines it opens and closes on, counted from 1. */
+  private def mapBlocks(text: String)(implicit wikiContext: ContextWikiPage): Seq[(String, Int, Int)] = {
+    val interpreter = new ExtractConvertInjectInterpreter()
+    interpreter.extract(new ExtractConvertInjectBackQuote().extract(text))
+    interpreter.blocksWithLines.filter { case (block, _, _) =>
+      Interpreters.getInterpreter(block).exists(_.name.equalsIgnoreCase("map")) &&
+        InterpreterMap.parseShebang(PageContent(block).argument).url.isEmpty
+    }
+  }
+
+  /** The tables of those blocks, as a map reads them. */
+  private def mapTables(text: String)(implicit wikiContext: ContextWikiPage): Seq[(Seq[String], Seq[Seq[String]])] =
+    mapBlocks(text).map { case (block, _, _) => InterpreterMap.table(PageContent(block)) }
+
+  /**
+   * `text` with the cells under `Name` that are `from` written as `to`, in the rows of those blocks,
+   * and how many were. A block's first line under its `#!` lines names its columns, with tabs between.
+   */
+  private def mapRowsWrittenOver(text: String, from: String, to: String)(implicit wikiContext: ContextWikiPage): (String, Int) =
+    RenderLimit.within {
+      val lines = text.split("\n", -1)
+      var count = 0
+      for ((_, lineStart, lineEnd) <- mapBlocks(text)) {
+        // Between the lines the block opens and closes on; those are counted from 1, these from 0.
+        val inside = (lineStart until lineEnd - 1).filter(index => index < lines.length && !lines(index).startsWith("#!"))
+        val at = inside.headOption.fold(-1)(header => lines(header).stripSuffix("\r").split("\t", -1).indexOf("Name"))
+        if (at >= 0) for (index <- inside.tail) {
+          val line = lines(index)
+          val (words, end) = if (line.endsWith("\r")) (line.dropRight(1), "\r") else (line, "")
+          val cells = words.split("\t", -1)
+          if (cells.lift(at).contains(from)) {
+            count += 1
+            lines(index) = cells.updated(at, to).mkString("\t") + end
+          }
+        }
+      }
+      (lines.mkString("\n"), count)
+    }(_ => (text, 0))
 
   /** The links a page's text is stored with, as PageLogic.calculate reads them. */
   private def linksOf(text: String)(implicit wikiContext: ContextWikiPage): Seq[CalculatedLink] =

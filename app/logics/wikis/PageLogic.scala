@@ -179,9 +179,9 @@ object PageLogic {
     val note = s"rename: $name → $newName"
     val links = if (rewriteLinks) linksTo(name, Some(newName)) else Seq.empty
     val (own, others) = links.partition(_.name == name)
-    val rewrittenOthers = others.collect { case LinkingPage(page, revision, linkCount, valueCount, _, _, Some(text), _) =>
+    val rewrittenOthers = others.collect { case LinkingPage(page, revision, linkCount, valueCount, _, _, Some(text), _, rowCount) =>
       insertRow(page, revision + 1, now, note, isMinorEdit = true, text, viaApi, userApiKey)
-      RewrittenPage(page, revision + 1, linkCount, valueCount)
+      RewrittenPage(page, revision + 1, linkCount, valueCount, rowCount)
     }
     // The page itself: its links to itself, when they were asked for, and the heading it begins with.
     // One revision for the two, under the old name, which moves with the others a line below.
@@ -191,7 +191,7 @@ object PageLogic {
       insertRow(name, page.revision + 1, now, note, isMinorEdit = true, text, viaApi, userApiKey)
       page.revision + 1
     }).orElse(latest.map(_.revision)).getOrElse(0L)
-    val rewrittenOwn = own.collect { case linking if linking.links > 0 => RewrittenPage(newName, ownRevision, linking.links, 0) }
+    val rewrittenOwn = own.collect { case linking if linking.links + linking.rows > 0 => RewrittenPage(newName, ownRevision, linking.links, 0, linking.rows) }
     val left = others.filter(_.left).map(_.name)
     Page.rename(name, newName)
     val redirect = !rewriteLinks || left.nonEmpty
@@ -287,8 +287,8 @@ object PageLogic {
     }
   }
 
-  /** A page whose links and values a rename wrote to the new name, with the revision that holds them. */
-  final case class RewrittenPage(name: String, revision: Long, links: Int, values: Int)
+  /** A page whose links, values and rows of a map a rename wrote to the new name, with the revision that holds them. */
+  final case class RewrittenPage(name: String, revision: Long, links: Int, values: Int, rows: Int = 0)
 
   /**
    * What a rename did beside moving the page: the pages it rewrote, the pages that still name the
@@ -303,13 +303,14 @@ object PageLogic {
    *
    * @param links  how many of its links can be written to a new name
    * @param values how many values of its `#!Schema` blocks can
+   * @param rows   how many rows of its `#!Map` blocks can: those named as the page is
    * @param props  the properties it has the name as a value of, as they are stored
    * @param left   whether it names the page in a way that stays: a link or a value that cannot be
    *               rewritten, or any at all on a page the renamer may not edit
    * @param text   its text with those rewritten, when it has any
    * @param editable whether the renamer may read and edit it: nothing of a page that is not is rewritten
    */
-  final case class LinkingPage(name: String, revision: Long, links: Int, values: Int, props: Seq[String], left: Boolean, text: Option[String], editable: Boolean = true)
+  final case class LinkingPage(name: String, revision: Long, links: Int, values: Int, props: Seq[String], left: Boolean, text: Option[String], editable: Boolean = true, rows: Int = 0)
 
   /** The pages that link to `name` or name it as a value of a `#!Schema` block, the page itself left out. */
   def pagesLinkingTo(name: String)(implicit connection: Connection, site: Site): Seq[String] =
@@ -371,14 +372,14 @@ object PageLogic {
         else {
           val context = wikiContext.contextForPage(Seq(page), RenderingMode.Normal, wikiContext.localDateNow).holding(connection)
           val rewritten = LinkRename.rewrite(latest.content, name, newName.getOrElse(name + StandInSuffix), values = page != name)(context)
-          val changed = rewritten.rewritten > 0 || rewritten.values > 0
+          val changed = rewritten.rewritten > 0 || rewritten.values > 0 || rewritten.rows > 0
           // What every save is asked (RawHtml): a text that would put new HTML on the page, from someone
           // who may not, is not saved. A name written in another's place adds none; this is for the day one does.
           val refused = changed && RawHtml.refusal(page, Some(latest.content), rewritten.text)(context, connection).isDefined
           val result =
-            if (refused) LinkRename.Result(latest.content, 0, rewritten.left + rewritten.rewritten, 0, rewritten.valuesLeft + rewritten.values)
+            if (refused) LinkRename.Result(latest.content, 0, rewritten.left + rewritten.rewritten + rewritten.rows, 0, rewritten.valuesLeft + rewritten.values)
             else rewritten
-          LinkingPage(page, latest.revision, result.rewritten, result.values, props, result.left > 0 || result.valuesLeft > 0, Some(result.text).filter(_ => changed && !refused))
+          LinkingPage(page, latest.revision, result.rewritten, result.values, props, result.left > 0 || result.valuesLeft > 0, Some(result.text).filter(_ => changed && !refused), rows = result.rows)
         }
       }
     }

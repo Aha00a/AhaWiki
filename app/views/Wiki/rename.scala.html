@@ -1,11 +1,12 @@
 @(page: models.tables.Page, links: logics.wikis.PageLogic.RenameLinks)(implicit wikiContext: models.ContextWikiPage, request: play.api.mvc.Request[Any])
 @import helper._
 @plural(count: Int, one: String, many: String) = @{ if (count == 1) s"1 $one" else s"$count $many" }
-@* «2 links, 1 value (parentOrganization)»: what of a page would be written to the new name. *@
+@* «2 links, 1 value (parentOrganization), 1 row of a map»: what of a page would be written to the new name. *@
 @rewritable(linking: logics.wikis.PageLogic.LinkingPage) = @{
     Seq(
         Option.when(linking.links > 0)(plural(linking.links, "link", "links")),
         Option.when(linking.values > 0)(plural(linking.values, "value", "values") + linking.props.mkString(" (", ", ", ")")),
+        Option.when(linking.rows > 0)(plural(linking.rows, "row", "rows") + " of a map"),
     ).flatten.mkString(", ")
 }
 @_base(page.name, "") {
@@ -60,7 +61,7 @@
                     } else {
                         <p>
                             <label><input type="checkbox" name="rewriteLinks" value="true"/>
-                            Also write the links to this page, and the values that name it, to the new name, on @plural(links.count, "page", "pages")</label>
+                            Also write the links to this page, and the values and the rows of a map that name it, to the new name, on @plural(links.count, "page", "pages")</label>
                         </p>
                         <p>
                             Each is saved as a minor edit of yours.
@@ -76,7 +77,7 @@
                                     <a href="/w/@logics.wikis.PageNameUrl.encode(linking.name)">@linking.name</a>:
                                     @if(!linking.editable) {
                                         you may not edit it, so its links stay
-                                    } else if(linking.links + linking.values == 0) {
+                                    } else if(linking.links + linking.values + linking.rows == 0) {
                                         not rewritten, since it names this page in a macro or a block
                                     } else {
                                         @rewritable(linking)@if(linking.left) {, and another that stays as it is written}

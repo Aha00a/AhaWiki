@@ -149,16 +149,24 @@ object InterpreterMap extends TraitInterpreter {
 
   def parse(pageContent: PageContent)(implicit wikiContext: ContextWikiPage): (Seq[String], Seq[Location]) = {
     val setPageName: Set[String] = wikiContext.setPageNameByPermission
+    val (head, tail) = table(pageContent)
+    RenderLimit.spend(CostOfPlace * tail.size)
+    (head, locations(head, tail, setPageName.contains))
+  }
+
+  /**
+   * A `#!Map`'s table as it is written: the names of its columns, and its rows with "" for a cell
+   * that has nothing. Apart from `parse` for what reads the table and draws no map: a rename, which
+   * writes a row's name and asks here whether that is all it did (LinkRename).
+   */
+  def table(pageContent: PageContent): (Seq[String], Seq[Seq[String]]) =
     Using(new CsvListReader(new StringReader(pageContent.content), CsvPreference.TAB_PREFERENCE)) { listReader =>
       val rowColumnData: Seq[Seq[String]] = convert(listReader)
       // An empty block has no header row to read. `.head` threw here, which the page answered as
       // a 500; now an empty block parses to nothing and toHtmlString says what is missing.
       val head: Seq[String] = rowColumnData.headOption.getOrElse(Seq.empty).map(Option(_).getOrElse(""))
-      val tail: Seq[Seq[String]] = rowColumnData.drop(1)
-      RenderLimit.spend(CostOfPlace * tail.size)
-      (head, locations(head, tail, setPageName.contains))
+      (head, rowColumnData.drop(1).map(_.map(Option(_).getOrElse(""))))
     }
-  }
 
   /** The places a `#!Map`'s rows say, under the columns its first line names. `exists` says whether a name is a page's. */
   def locations(head: Seq[String], rows: Seq[Seq[String]], exists: String => Boolean): Seq[Location] = {

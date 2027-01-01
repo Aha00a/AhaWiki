@@ -668,6 +668,35 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       }
     }
 
+    // A page of a place yet to visit has a row of its name alone in the map's table (since 2026-12-30):
+    // until 2027-01-02 a rename left the row, which kept a redirect and took the page's mark from it.
+    "write the row of a #!Map that is named as the page, and leave the one of a map that is a sheet's copy" in {
+      val created = createApiKey()
+      insertPage("RowMe", 1, "= RowMe\n[[[#!Schema Restaurant\nname\tRowMe\n]]]\n")
+      insertPage("RowList", 1, "[[[#!Map pages=Restaurant\nName\tScore\tAddress\nRowMe\t\t\nRowMe Too\t7\tSeoul\n]]]\n")
+      insertPage("RowSheet", 1, "[[[#!Map https://docs.google.com/spreadsheets/d/x/edit#gid=0 All\nName\tScore\nRowMe\t7\n]]]\n")
+      for (src <- Seq("RowList", "RowSheet")) insertLink(src, "RowMe")
+      // A map's row is a link only while its name is a page's, and the list of pages is read from
+      // PageMeta, which a save's calculation writes and this writes by hand.
+      db.withConnection { implicit connection => models.tables.PageMeta.upsert("RowMe", 1, None, None, 0) }
+      app.injector.instanceOf[SyncCacheApi].asInstanceOf[TestApplication.TestSyncCacheApi].clear()
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj(
+        "name" -> "RowMe", "newName" -> "RowMoved", "revision" -> 1, "rewriteLinks" -> true,
+      ))).get
+
+      status(result) mustBe OK
+      val json = contentAsJson(result)
+      (json \ "rewritten").as[Seq[play.api.libs.json.JsObject]].map(page => ((page \ "name").as[String], (page \ "links").as[Int], (page \ "values").as[Int], (page \ "rows").as[Int])) mustBe
+        Seq(("RowList", 0, 0, 1))
+      (json \ "left").as[Seq[String]] mustBe Seq("RowSheet")
+      (json \ "redirect").as[Boolean] mustBe true
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("RowList").get.content mustBe "[[[#!Map pages=Restaurant\nName\tScore\tAddress\nRowMoved\t\t\nRowMe Too\t7\tSeoul\n]]]\n"
+        Page.selectLastRevision("RowSheet").get.content must include("\nRowMe\t7\n")
+      }
+    }
+
     "without rewriteLinks, leave every link and value as it was and the redirect to carry them, as before" in {
       val created = createApiKey()
       insertPage("KeepMe", 1, "= KeepMe")
@@ -779,7 +808,8 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       insertPage("FormLinker", 1, "[FormMe] 와 [FormMe|거기]")
       insertPage("FormEmbed", 1, "[[Embed(FormMe)]]")
       insertPage("FormBranch", 1, "[FormMe] 의 지점\n[[[#!Schema Restaurant\nparentOrganization\tFormMe\n]]]\n")
-      for (src <- Seq("FormLinker", "FormEmbed", "FormBranch")) insertLink(src, "FormMe")
+      insertPage("FormPlaces", 1, "[[[#!Map\nName\tScore\nFormMe\t\nFormMe Too\t7\n]]]\n")
+      for (src <- Seq("FormLinker", "FormEmbed", "FormBranch", "FormPlaces")) insertLink(src, "FormMe")
       db.withConnection { implicit connection =>
         SQL"INSERT INTO CalculatedSchemaOrg (site, page, cls, prop, value) VALUES (1, 'FormBranch', 'Restaurant', 'parentOrganization', 'FormMe')".executeUpdate()
       }
@@ -789,11 +819,12 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       box.size mustBe 1
       // Off unless asked for: a rename without it is the rename there always was.
       box.hasAttr("checked") mustBe false
-      page.select(".renameLinks label").text must endWith("on 3 pages")
+      page.select(".renameLinks label").text must endWith("on 4 pages")
       page.select(".renameLinks li").eachText.toArray.toSeq mustBe Seq(
         "FormBranch: 1 link, 1 value (parentOrganization)",
         "FormEmbed: not rewritten, since it names this page in a macro or a block",
         "FormLinker: 2 links",
+        "FormPlaces: 1 row of a map",
       )
       page.select(".renameLinks").text must include("Some stay as they are, so a redirect is left under the old name for them.")
       // The heading goes with the page, box or no box.

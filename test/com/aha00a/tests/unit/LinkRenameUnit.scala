@@ -124,6 +124,25 @@ object LinkRenameUnit {
     // A name with a mark of markup in it is put into no value either, and the value is counted as left.
     assertEquals(LinkRename.rewrite("[[[#!Schema Movie\ndirector\tC\n]]]\n", "C", "x[[Html(<b>y</b>)"), Result("[[[#!Schema Movie\ndirector\tC\n]]]\n", 0, 0, values = 0, valuesLeft = 1))
 
+    // A row of a #!Map that is named as the page is drawn as the page, and goes with it: the whole cell
+    // under Name, in a table read as tabs, with a line's `\r` kept.
+    def rows(text: String): (String, Int) = { val result = rewritten(text); (result.text, result.rows) }
+    val places = "[[[#!Map home=집 pages=Restaurant\nName\tScore\tAddress\n라멘트럭\t\t\n라멘트럭 2호점\t7\t서울\n다른 곳\t\t라멘트럭\n]]]\n"
+    assertEquals(rows(places), (places.replace("\n라멘트럭\t\t\n", "\n라멘트럭(상수본점)\t\t\n"), 1))
+    assertEquals(rows("[[[#!Map\r\nAddress\tName\r\n서울\t라멘트럭\r\n]]]\r\n"), ("[[[#!Map\r\nAddress\tName\r\n서울\t라멘트럭(상수본점)\r\n]]]\r\n", 1))
+    // With a link beside the map, both.
+    assertEquals(rewritten("[라멘트럭]\n[[[#!Map\nName\n라멘트럭\n]]]\n").copy(left = 0), Result("[라멘트럭(상수본점)]\n[[[#!Map\nName\n라멘트럭(상수본점)\n]]]\n", 1, 0, rows = 1))
+    // Not in a map that is a copy of a sheet, which would write the old name back; not under another
+    // column; not the line that names the columns; and not in a block that only shows how one is written.
+    for (text <- Seq(
+      "[[[#!Map https://docs.google.com/spreadsheets/d/x/edit#gid=0 All\nName\tScore\n라멘트럭\t7\n]]]\n",
+      "[[[#!Map\nPlace\tAddress\n라멘트럭\t서울\n]]]\n",
+      "[[[#!Map\n라멘트럭\tName\n서울\t다른 곳\n]]]\n",
+      "[[[#!Vim\n[[[#!Map\nName\n라멘트럭\n]]]\n",
+    )) assertEquals(rows(text), (text, 0))
+    // A name with a mark of markup in it is put into no row either.
+    assertEquals(LinkRename.rewrite("[[[#!Map\nName\nC\n]]]\n", "C", "x[[Html(<b>y</b>)").rows, 0)
+
     // A name no link can be written to -- a `#` in a name begins an anchor -- is left, and counted.
     assertEquals(LinkRename.rewrite("[C] 와 [D]", "C", "C# Programming"), Result("[C] 와 [D]", 0, 1))
     // Nor is a name with a mark of markup in it put into a text. After the first of these a `]]` that

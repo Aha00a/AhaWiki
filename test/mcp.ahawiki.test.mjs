@@ -145,6 +145,12 @@ test('a rename asked to rewrite the links says so, and reports which pages it re
     assert.deepEqual(calls[0].body, { name: 'Old', newName: 'New', revision: 3, comment: 'moved', rewriteLinks: true });
     assert.equal(result.content[0].text, 'Renamed Old to New. Rewrote 2019-12-28 (2 links, now revision 5), Branch (1 link, 1 value, now revision 2). Nothing names Old any more, and no redirect was left there.');
 
+    // A row of a #!Map named as the page is written too (since 2027-01-02), and said apart from a link.
+    assert.equal(
+        renameReport({ ...whole, rewritten: [{ name: 'Places', revision: 4, links: 0, values: 0, rows: 1 }] }),
+        'Renamed Old to New. Rewrote Places (1 map row, now revision 4). Nothing names Old any more, and no redirect was left there.',
+    );
+
     // A link that stays keeps the redirect, and the report says where it is: a page the caller may not read by its number.
     assert.equal(
         renameReport({ ...whole, redirect: true, rewritten: [], left: ['Branch'], leftUnnamed: 2 }),

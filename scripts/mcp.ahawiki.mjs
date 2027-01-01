@@ -36,7 +36,7 @@ export function renameReport(renamed) {
   const rewritten = renamed.rewritten ?? [];
   const left = [...(renamed.left ?? []), ...(renamed.leftUnnamed ? [`${renamed.leftUnnamed} you may not read`] : [])];
   const links = rewritten.length
-    ? ` Rewrote ${rewritten.map(page => `${page.name} (${[count(page.links, "link"), count(page.values, "value")].filter(Boolean).join(", ")}, now revision ${page.revision})`).join(", ")}.`
+    ? ` Rewrote ${rewritten.map(page => `${page.name} (${[count(page.links, "link"), count(page.values, "value"), count(page.rows, "map row")].filter(Boolean).join(", ")}, now revision ${page.revision})`).join(", ")}.`
     : " No page had a link or a value to rewrite.";
   return renamed.redirect
     ? `${moved}.${links} The old name is still named on ${left.join(", ")}, so ${renamed.name} redirects to the new name.`
@@ -178,7 +178,7 @@ export function wikiTools({ call, write, read = readFile }) {
           newName: { type: "string", description: "The name it should have." },
           revision: { type: "number", description: "The revision you read." },
           comment: { type: "string", description: "Why, for the page history." },
-          rewriteLinks: { type: "boolean", description: "Also write the links to the page, and the #!Schema values that are its name, to the new name, on the pages that have them. Refused for a page more than 500 pages name. Default false." },
+          rewriteLinks: { type: "boolean", description: "Also write the links to the page, and the #!Schema values and the #!Map rows that are its name, to the new name, on the pages that have them. Refused for a page more than 500 pages name. Default false." },
         },
         required: ["name", "newName", "revision", "comment"],
       },
