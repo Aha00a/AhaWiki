@@ -3486,7 +3486,7 @@
 .AhaWiki .revisionFlagColumn {
   width: 34px;
   min-width: 34px;
-  text-align: center !important;
+  text-align: center;
   white-space: nowrap;
 }
 .AhaWiki .revisionFlagIcon {
@@ -3785,7 +3785,7 @@ html.foldsToCome .AhaWiki .sectionUnderCollapsed:not(.slideDeck *, .paperContent
   .AhaWiki .flash,
   .AhaWiki .generatedSection,
   .AhaWiki button.tocToggle {
-    display: none !important;
+    display: none;
   }
 }
 .AhaWiki .percentTotal {
@@ -3904,7 +3904,6 @@ html.foldsToCome .AhaWiki .sectionUnderCollapsed:not(.slideDeck *, .paperContent
 }
 .AhaWiki .wikiContent div.toc button.tocToggle {
   float: left;
-  display: inline-block;
   margin: 4px 8px 0 0;
   padding: 0;
   font-size: 0.75em;
@@ -3944,7 +3943,7 @@ html.foldsToCome .AhaWiki .sectionUnderCollapsed:not(.slideDeck *, .paperContent
 .AhaWiki .wikiContent div.toc .tocToggleLabel {
   display: none;
 }
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .AhaWiki .wikiContent div.toc.collapsed,
   .AhaWiki .wikiContent div.toc:not(.tocReady) {
     float: right;

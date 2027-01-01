@@ -1052,6 +1052,15 @@ body.AhaWiki a.skipToContent, body.AhaWiki a.skipToContent:visited, body.AhaWiki
 	align-items: center;
 	justify-content: center;
 	z-index: 200;
+
+	// Shown once the page is scrolled down (_base.scala.html), and on a screen only: paper has no
+	// top to go to. Until 2027-01-02 the script wrote `display` on the button itself, which only an
+	// `!important` under `@media print` could outrank.
+	@media screen {
+		&.shown {
+			display: flex;
+		}
+	}
 	transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 
 	&:hover {
@@ -1062,9 +1071,5 @@ body.AhaWiki a.skipToContent, body.AhaWiki a.skipToContent:visited, body.AhaWiki
 
 	i.fas {
 		font-size: 14px;
-	}
-
-	@media print {
-		display: none !important;
 	}
 }

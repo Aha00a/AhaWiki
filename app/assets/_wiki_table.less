@@ -197,7 +197,9 @@
 .revisionFlagColumn {
 	width: 34px;
 	min-width: 34px;
-	text-align: center !important;
+	// RecentChanges sets every cell of its table to the left, from six classes deep, and says there
+	// that these are centred (interpreter.less). Until 2027-01-02 this said `!important` instead.
+	text-align: center;
 	white-space: nowrap;
 }
 .revisionFlagIcon {

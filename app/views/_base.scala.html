@@ -372,7 +372,7 @@
                     const scrollTop = $(window).scrollTop();
                     const docHeight = $(document).height() - $(window).height();
                     $bar.css('width', docHeight > 0 ? ((scrollTop / docHeight) * 100) + '%' : '0%');
-                    $btn.css('display', scrollTop > 300 ? 'flex' : 'none');
+                    $btn.toggleClass('shown', scrollTop > 300);
                 });
                 $btn.on('click', function () {
                     $('html, body').animate({ scrollTop: 0 }, 300);

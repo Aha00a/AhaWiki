@@ -959,6 +959,11 @@ body.AhaWiki a.skipToContent:hover:focus {
   z-index: 200;
   transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
+@media screen {
+  #backToTop.shown {
+    display: flex;
+  }
+}
 #backToTop:hover {
   background: var(--color-link-hover-bg);
   transform: translateY(-2px);
@@ -966,10 +971,5 @@ body.AhaWiki a.skipToContent:hover:focus {
 }
 #backToTop i.fas {
   font-size: 14px;
-}
-@media print {
-  #backToTop {
-    display: none !important;
-  }
 }
 /*# sourceMappingURL=less.css.map */

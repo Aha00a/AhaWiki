@@ -1276,6 +1276,10 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .popupBox {
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table td {
   text-align: left;
 }
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table th.revisionFlagColumn,
+.AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table td.revisionFlagColumn {
+  text-align: center;
+}
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedPage a,
 .AhaWiki .Macro.RecentChanges .macroRecentChanges .macro-recent-changes .macro-recent-changes-table .changedBy a {
   display: inline-block;

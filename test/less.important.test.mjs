@@ -3,7 +3,8 @@
 // on a page cannot know how specific the next one written will be. Anything else is an argument
 // between two rules, and the more specific one is meant to win it -- kanban.less carried sixty
 // of them until 2026-11-26, and seven had a reason (wiki page Dev Less, «!important 는 선택자로
-// 이길 수 없는 것에만»).
+// 이길 수 없는 것에만»). The five in other files were looked into on 2027-01-02: three went, and
+// the two of the gantt grid have the reason the board's cursor has.
 //
 // This reads every .less and fails, by name, for an `!important` that is not listed below. To
 // add one is to add its line here, with what it outranks.
@@ -21,15 +22,10 @@ const outranksWhatNoSelectorCan = [
         outranks: 'the `opacity: 0.8` Sortable writes on the copy of a card or a list that it drags; one rule for the two copies' },
     { file: 'kanban.less', declaration: 'cursor: grabbing', times: 1,
         outranks: 'every rule on the page that gives something a cursor, while a card or a list is dragged over it' },
-];
-// The ones written before this test and not looked into since. Whether a selector would do in
-// their place is not known; one that is looked into moves to the list above or goes.
-const notLookedInto = [
-    { file: '_wiki_table.less', declaration: 'text-align: center', times: 1 },
-    { file: 'edit.less', declaration: 'cursor: cell', times: 1 },
-    { file: 'edit.less', declaration: 'cursor: grabbing', times: 1 },
-    { file: 'less.less', declaration: 'display: none', times: 1 },
-    { file: 'wiki.less', declaration: 'display: none', times: 1 },
+    { file: 'edit.less', declaration: 'cursor: cell', times: 1,
+        outranks: 'every rule that gives something in the gantt grid a cursor, and the browser\'s own for a field, while rows are picked by dragging over them; the one for a picked row\'s number is two elements more specific than «everything in the grid»' },
+    { file: 'edit.less', declaration: 'cursor: grabbing', times: 1,
+        outranks: 'the same rules, while the picked rows are moved' },
 ];
 
 // The declarations in a stylesheet's text that carry the flag, each with how often it is there.
@@ -56,7 +52,7 @@ test('a comment that says !important is not one, and a declaration is', () => {
 
 test('every !important in a stylesheet is one this file lists, with what it outranks', () => {
     const listed = new Map();
-    for (const { file, declaration, times } of [...outranksWhatNoSelectorCan, ...notLookedInto]) listed.set(`${file}: ${declaration}`, times);
+    for (const { file, declaration, times } of outranksWhatNoSelectorCan) listed.set(`${file}: ${declaration}`, times);
 
     const written = new Map();
     for (const file of fs.readdirSync(assetsDir).filter(name => name.endsWith('.less')).sort()) {

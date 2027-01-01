@@ -1690,11 +1690,14 @@
 	// can cover a long first line. A band above the code fixed that, on a phone and then on every
 	// screen, and was taken out on 2026-11-24 for its look: see Dev Editor, «블록 단추와 휴대폰».
 
+	// Not on paper. Nothing else says how these are displayed, but for the contents' button: the
+	// rules that show it are for a screen (`div.toc` below). Until 2027-01-02 this said
+	// `!important` to outrank them.
 	.header, .footer, .flash,
 	.generatedSection,
 	button.tocToggle {
 		@media print {
-			display: none !important;
+			display: none;
 		}
 	}
 
@@ -1853,9 +1856,10 @@
 		}
 
 		div.toc {
+			// No `display` here: a button's own is what was written, and a rule this deep would show
+			// the button on paper, where nothing is to be pressed (`@media print`, above).
 			button.tocToggle {
 				float: left;
-				display: inline-block;
 				margin: 4px 8px 0 0;
 				padding: 0;
 				font-size: 0.75em;
@@ -1906,8 +1910,9 @@
 			// A phone, folded: a button at the right end of the row of who changed the page
 			// (.revisionInfo, above), with a list icon and the word for contents; open: the box it
 			// always was, under that row. Before the script has folded it, it is drawn as the
-			// button already, so that the page does not jump.
-			@media @widthTablet {
+			// button already, so that the page does not jump. On a screen: a narrow sheet of paper
+			// has the box, with its list and without the button.
+			@media screen and @widthTablet {
 				// Its margin, padding and gap are as narrow as they are so that «Aha00a · 2026-12-19 ·
 				// 리비전: 22» fits beside it at 320px in Noto Sans: 4px did not, with 12px of padding,
 				// a 6px gap and an 8px margin. Nothing saw it until 2026-12-20 -- the font came from
