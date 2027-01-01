@@ -1,0 +1,860 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE html>
+
+<html lang="ko">
+    <head>
+        <meta charset="UTF-8"/>
+        <meta http-equiv="X-UA-Compatible" content="ie=edge">
+
+        
+        <title>Printed - PrintedPage</title>
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        
+
+        <meta itemprop="name" content="Printed">
+        <meta property="og:title" content="Printed" />
+        <meta name="twitter:title" content="Printed">
+        <meta property="og:type" content="article" />
+        <meta name="twitter:card" content="summary">
+        
+
+        <meta name="description" content="Words before the contents. Rows Name Count 가 1 나 2 Code a line of code Third Words of the third. Fourth Words of the fourth. Fifth Words of the fifth. Sixth Words of the sixth. Sev..." />
+        <meta itemprop="description" content="Words before the contents. Rows Name Count 가 1 나 2 Code a line of code Third Words of the third. Fourth Words of the fourth. Fifth Words of the fifth. Sixth Words of the sixth. Sev...">
+        <meta property="og:description" content="Words before the contents. Rows Name Count 가 1 나 2 Code a line of code Third Words of the third. Fourth Words of the fourth. Fifth Words of the fifth. Sixth Words of the sixth. Sev..." />
+        <meta name="twitter:description" content="Words before the contents. Rows Name Count 가 1 나 2 Code a line of code Third Words of the third. Fourth Words of the fourth. Fifth Words of the fifth. Sixth Words of the sixth. Sev...">
+        
+            <link rel="canonical" href="https://printed-page.test/w/Printed" />
+            <meta property="og:url" content="https://printed-page.test/w/Printed" />
+        
+
+        <link rel="icon" type="image/png" href="/public/favicon.png">
+        
+            
+                <link rel="icon" type="image/svg+xml" href="/public/img/favicon.svg">
+            
+        
+        
+<script>
+    (function () {
+        var key = "ahawiki-theme";
+        var light = "ahawiki-light";
+        var dark = "ahawiki-dark";
+        var root = document.documentElement;
+        var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+        var listeners = [];
+
+        function stored() {
+            try {
+                var value = localStorage.getItem(key);
+                return value === light || value === dark ? value : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function system() {
+            return media && media.matches ? dark : light;
+        }
+
+        function shown() {
+            return root.classList.contains("theme-" + dark) ? dark : light;
+        }
+
+        // cause: "choice" (a toggle on this page), "system" or "storage" (another tab).
+        function show(theme, cause) {
+            var changed = theme !== shown();
+            root.classList.toggle("theme-" + light, theme === light);
+            root.classList.toggle("theme-" + dark, theme === dark);
+            if (changed || cause === "storage") {
+                for (var i = 0; i < listeners.length; i++) listeners[i](theme, cause);
+            }
+        }
+
+        function follow(cause) {
+            show(stored() || system(), cause);
+        }
+
+        // theme: light, dark, or null to follow the system.
+        function choose(theme) {
+            try {
+                if (theme !== light && theme !== dark || theme === system()) localStorage.removeItem(key);
+                else localStorage.setItem(key, theme);
+            } catch (e) {
+                // Blocked storage: the theme still applies to this page.
+            }
+            show(theme === light || theme === dark ? theme : system(), "choice");
+        }
+
+        function onChange(listener) {
+            listeners.push(listener);
+            return function () {
+                var at = listeners.indexOf(listener);
+                if (at >= 0) listeners.splice(at, 1);
+            };
+        }
+
+        if (media && media.addEventListener) {
+            media.addEventListener("change", function () {
+                if (!stored()) follow("system");
+            });
+        }
+        window.addEventListener("storage", function (event) {
+            if (event.key === key || event.key === null) follow("storage");
+        });
+
+        window.AhaWikiTheme = {
+            light: light,
+            dark: dark,
+            stored: stored,
+            system: system,
+            shown: shown,
+            choose: choose,
+            onChange: onChange
+        };
+        follow("load");
+    })();
+</script>
+
+        <link rel="stylesheet" href="/public/vendor/font-awesome/css/all.min.css">
+        
+        <link rel="stylesheet" href="/public/vendor/font-awesome/css/used.css">
+        
+        <link rel="stylesheet" href="/public/vendor/fonts/fonts.css">
+        
+        <link rel="stylesheet" href="/public/less.css">
+        <link rel="stylesheet" href="/public/wiki.css">
+        <link rel="stylesheet" href="/public/search.css">
+        <link rel="stylesheet" href="/public/kanban.css">
+        <link rel="stylesheet" href="/public/gantt.css">
+        <link rel="stylesheet" href="/public/interpreter.css">
+        <link rel="stylesheet" href="/public/adjacent.css">
+
+        
+        <script src="/public/vendor/jquery/jquery.min.js"></script>
+        <script defer src="/public/vendor/devbridge-autocomplete/jquery.autocomplete.min.js"></script>
+        <script defer src="/public/vendor/tablesorter/jquery.tablesorter.min.js"></script>
+        <script defer src="/public/vendor/tablesorter/jquery.tablesorter.widgets.min.js"></script>
+        <script defer src="/public/js/AhaWiki.Tablesorter.js"></script>
+        <script defer src="/public/js/AhaWiki.StickyHeadings.js"></script>
+        
+        <script defer src="/public/js/jquery.hotkeys.js"></script>
+
+        <script defer src="/public/vendor/mark.js/jquery.mark.min.js"></script>
+
+        <script>
+            
+            window.MathJax = {
+                loader: { load: ["ui/safe"], paths: { mathjax: "/public/vendor/mathjax" } },
+                tex: { inlineMath: [['$___$','$___$']] },
+                output: { fontPath: "/public/vendor/mathjax-newcm-font" },
+                options: {
+                    processHtmlClass: "mathjax",
+                    ignoreHtmlClass: "no-mathjax",
+                    
+                    enableEnrichment: false,
+                    enableSpeech: false,
+                    enableBraille: false,
+                    enableExplorer: false,
+                    menuOptions: { settings: { enrich: false, speech: false, braille: false } },
+                },
+            };
+        </script>
+        <script defer src="/public/js/AhaWiki.ScriptLoader.js"></script>
+        <script defer src="/public/js/AhaWiki.Math.js" data-library="/public/vendor/mathjax/tex-chtml.js"></script>
+
+        
+
+        <script defer src="/public/vendor/dayjs/dayjs.min.js"></script>
+
+        <script defer src="/public/js/AhaWiki.Mermaid.js" data-library="/public/vendor/mermaid/mermaid.min.js"></script>
+
+        <script defer src="/public/js/AhaWiki.Color.js"></script>
+        
+        <script defer src="/public/js/AhaWiki.Fold.js"></script>
+        <script defer src="/public/js/js.js"></script>
+        <script defer src="/public/js/AhaWiki.Clipboard.js"></script>
+        <script defer src="/public/js/AhaWiki.ReCaptcha.js"></script>
+        <script defer src="/public/js/AhaWiki.DomUtil.js"></script>
+        
+        <script defer src="/public/js/AhaWiki.PageNameUrl.js"></script>
+        <script defer src="/public/js/AhaWiki.SenderId.js"></script>
+        <script defer src="/public/js/AhaWiki.Rating.js"></script>
+        <script defer src="/public/js/AhaWiki.KanbanLoader.js" data-library="/public/js/AhaWiki.Kanban.js" data-sortable="/public/vendor/sortablejs/Sortable.min.js"></script>
+        <script defer src="/public/js/AhaWiki.Gantt.js"></script>
+        <script defer src="/public/js/AhaWiki.Slide.js"></script>
+        <script defer src="/public/js/AhaWiki.D3CanvasControls.js" data-library="/public/vendor/d3/d3.min.js"></script>
+        <script defer src="/public/js/AhaWiki.GraphGlow.js"></script>
+        
+        <script defer src="/public/js/AhaWiki.Graph.js"></script>
+        <script defer src="/public/js/AhaWiki.PageMap.js"></script>
+        <script defer src="/public/js/AhaWiki.Map.js"></script>
+        <script defer src="/public/js/AhaWiki.Loader.js"></script>
+
+        
+    <script type="text/javascript">
+    function showToast(message, type) {
+        var toast = $('<div></div>')
+            .text(message)
+            .addClass('ahaWikiToast')
+            .addClass(type === 'error' ? 'error' : 'success');
+        $('body').append(toast);
+        toast.animate({ opacity: 1 }, 150);
+        setTimeout(function () {
+            toast.animate({ opacity: 0 }, 250, function () {
+                toast.remove();
+            });
+        }, 1600);
+    }
+
+    function showSearch() {
+        $("body").append($('<div class="searchBg"></div><div class="search"><form action="/search"><input type="text" name="q"/></form></div>'));
+        $('.searchBg').click(function () {
+            hideSearch();
+        });
+        $('[name=q]').keydown(function (e) {
+            if (e.keyCode == 27) {
+                hideSearch();
+            }
+        }).focus();
+        $.get(
+                '/api/pageNames',
+                {},
+                function (data, textStatus, jqXHR) {
+                    $('[name=q]').autocomplete({
+                        lookup: data,
+                        onSelect: function (suggestion) {
+                            hideSearch();
+                            go('/w/' + window.AhaWiki.PageNameUrl.encode(suggestion.value));
+                            return false;
+                        }
+                    }).focus();
+                }
+        ).fail(function (jqXHR, textStatue, httpStatus) {
+            alert(jqXHR.responseJSON.message);
+        });
+        return false;
+    }
+    function hideSearch() {
+        $('.search, .searchBg').remove();
+    }
+
+    // `?` again closes it: each press used to add another on top (2026-11-20).
+    function showHotkeyHelp() {
+        if ($('.hotkeyHelp').length) {
+            hideHotkeyHelp();
+            return false;
+        }
+        var rows = HOTKEYS.map(function (k) {
+            return '<tr><th>' + k.shown + '</th><td>' + k.label + '</td></tr>';
+        }).join('');
+
+        var popup = [
+            '<div class="searchBg hotkeyHelpBg"></div>',
+            '<div class="hotkeyHelp">',
+            '<h2>Hotkeys</h2>',
+            '<p class="description">Press ESC or click outside to close.</p>',
+            '<table>' + rows + '</table>',
+            '</div>'
+        ].join('');
+
+        $('body').append($(popup));
+        $('.hotkeyHelpBg').click(function () {
+            hideHotkeyHelp();
+        });
+        $(document).on('keydown.hotkeyHelp', function (e) {
+            if (e.keyCode == 27) {
+                hideHotkeyHelp();
+            }
+        });
+        return false;
+    }
+
+    function hideHotkeyHelp() {
+        $('.hotkeyHelp, .hotkeyHelpBg').remove();
+        $(document).off('keydown.hotkeyHelp');
+    }
+
+    function showWrite() {
+        $.ajax({
+            url: '/api/csrf',
+            data: {},
+            success: function (data, textStatus, jqXHR) {
+                var csrfName = data.name;
+                var csrfValue = data.value;
+                var popupHtml = '' +
+                    '<div class="searchBg"></div>' +
+                    '<div class="search">' +
+                    '<form action="/diary" method="post">' +
+                    '<input type="hidden" name="' + csrfName + '" value="' + csrfValue + '"/>' +
+                    '<input type="text" name="q"/>' +
+                    '</form>' +
+                    '</div>';
+                $("body").append($(popupHtml));
+                $('.searchBg').click(function () {
+                    hideSearch();
+                });
+                $('[name=q]').keydown(function (e) {
+                    if (e.keyCode == 27) {
+                        hideSearch();
+                    }
+                }).focus();
+            },
+            error: function(jqXHR, textStatus, errorThrown) {
+                debugger;
+            }
+        });
+        return false;
+    }
+
+    function go(s) {
+        location.href = s;
+        return true;
+    }
+
+    function toggleAction(action) {
+        var value = location.params("action");
+        if (value && value === action)
+            return location.params({action: undefined});
+
+        return location.params({action: action});
+    }
+
+    // The wiki's keys, once: the bindings below and the list `?` opens both read this, so the list
+    // cannot name a key that does nothing or leave one out (2026-11-20; they were two lists until
+    // then). `keys` is jquery.hotkeys' spelling, space-separated; one bind() per entry, so a key
+    // that has two spellings -- `?` and `shift+/` -- runs once even where a layout matches both.
+    var HOTKEYS = [
+        { keys: 'f', shown: 'F', label: 'Front page', run: function () { return go('/'); } },
+        { keys: 'a', shown: 'A', label: 'AhaWiki page', run: function () { return go('/w/AhaWiki'); } },
+        { keys: 'c', shown: 'C', label: 'RecentChanges', run: function () { return go('/w/RecentChanges'); } },
+        { keys: 't', shown: 'T', label: 'TitleIndex', run: function () { return go('/w/TitleIndex'); } },
+        { keys: 'l', shown: 'L', label: 'PageList', run: function () { return go('/w/PageList'); } },
+        { keys: 'm', shown: 'M', label: 'PageMap', run: function () { return go('/w/PageMap'); } },
+        { keys: 'r', shown: 'R', label: 'Random page', run: function () { return go('/r'); } },
+
+        { keys: 'e', shown: 'E', label: 'Edit action toggle', run: function () { return toggleAction('edit'); } },
+        { keys: 'h', shown: 'H', label: 'History action toggle', run: function () { return toggleAction('history'); } },
+        { keys: 'b', shown: 'B', label: 'Blame action toggle', run: function () { return toggleAction('blame'); } },
+
+        { keys: 's g /', shown: 'S, G, /', label: 'Open search', run: function () { return showSearch(); } },
+        { keys: 'w', shown: 'W', label: 'Open diary write', run: function () { return showWrite(); } },
+        { keys: '? shift+/', shown: '?', label: 'Hotkey help', run: function () { return showHotkeyHelp(); } }
+    ];
+
+    $(function(){
+        HOTKEYS.forEach(function (k) {
+            $(document).bind('keydown', k.keys, k.run);
+        });
+    });
+</script>
+
+    
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://printed-page.test/#organization","name":"printed-page.test","url":"https://printed-page.test/","logo":{"@type":"ImageObject","url":"https://printed-page.test/public/favicon.png"}},{"@type":"WebSite","@id":"https://printed-page.test/#website","url":"https://printed-page.test/","name":"printed-page.test","inLanguage":"ko","publisher":{"@id":"https://printed-page.test/#organization"},"potentialAction":{"@type":"SearchAction","target":"https://printed-page.test/search?q={search_term_string}","query-input":"required name=search_term_string"}},{"@type":"BreadcrumbList","@id":"https://printed-page.test/w/Printed#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://printed-page.test/"},{"@type":"ListItem","position":2,"name":"Printed","item":"https://printed-page.test/w/Printed"}]},{"@type":"Article","@id":"https://printed-page.test/w/Printed#article","headline":"Printed","description":"Words before the contents. Rows Name Count 가 1 나 2 Code a line of code Third Words of the third. Fourth Words of the fourth. Fifth Words of the fifth. Sixth Words of the sixth. Sev...","mainEntityOfPage":{"@id":"https://printed-page.test/w/Printed#webpage"},"isPartOf":{"@id":"https://printed-page.test/#website"},"author":{"@id":"https://printed-page.test/#organization"},"publisher":{"@id":"https://printed-page.test/#organization"},"inLanguage":"ko","datePublished":"2026-09-01T10:00+09:00","dateModified":"2026-09-02T10:00+09:00"},{"@type":"WebPage","@id":"https://printed-page.test/w/Printed#webpage","url":"https://printed-page.test/w/Printed","name":"Printed","description":"Words before the contents. Rows Name Count 가 1 나 2 Code a line of code Third Words of the third. Fourth Words of the fourth. Fifth Words of the fifth. Sixth Words of the sixth. Sev...","inLanguage":"ko","isPartOf":{"@id":"https://printed-page.test/#website"},"breadcrumb":{"@id":"https://printed-page.test/w/Printed#breadcrumb"},"about":[{"@type":"Thing","name":"Printed"}],"mainEntity":{"@id":"https://printed-page.test/w/Printed#article"},"datePublished":"2026-09-01T10:00+09:00","dateModified":"2026-09-02T10:00+09:00"}]}</script>
+    
+    
+    <script defer src="/public/js/AhaWiki.PageView.js" data-page-name="Printed" data-old-revision="true"></script>
+
+
+    </head>
+    <body class="AhaWiki no-mathjax">
+        
+    
+    <script>
+        window.AhaWikiLook = {
+            widthKey: 'ahawiki-limit-width',
+            widthClasses: [null, 'width-1600', 'width-1280', 'width-960'],
+            storedWidthStep: function () {
+                try {
+                    var step = parseInt(localStorage.getItem(this.widthKey), 10);
+                    return step > 0 && step < this.widthClasses.length ? step : 0;
+                } catch (e) {
+                    return 0;
+                }
+            },
+            applyWidthStep: function (step) {
+                this.widthClasses.forEach(function (name, i) {
+                    if (name) document.body.classList.toggle(name, i === step);
+                });
+            },
+            hueKey: 'ahawiki-hue-oklch',
+            defaultHue: 263,
+            // Anything that is not a hue is the site's own. Answers with the one applied.
+            applyHue: function (hue) {
+                var h = parseInt(hue, 10);
+                var applied = h >= 0 && h <= 360 ? h : this.defaultHue;
+                document.documentElement.style.setProperty('--hue', String(applied));
+                return applied;
+            }
+        };
+        AhaWikiLook.applyWidthStep(AhaWikiLook.storedWidthStep());
+        try { AhaWikiLook.applyHue(localStorage.getItem(AhaWikiLook.hueKey)); } catch (e) { AhaWikiLook.applyHue(null); }
+        document.documentElement.classList.add('foldsToCome');
+        window.addEventListener('load', function () { document.documentElement.classList.remove('foldsToCome'); });
+        document.documentElement.classList.add('boardsToCome');
+        window.addEventListener('load', function () { if (!(window.AhaWiki && window.AhaWiki.Kanban)) document.documentElement.classList.remove('boardsToCome'); });
+    </script>
+    <a class="skipToContent" href="#mainContent">Skip to content</a>
+    <nav class="topNavbar">
+        <div id="scrollProgressBar"></div>
+        <div class="wrap">
+            <a class="homeLink" href="/"><svg class="homeLogo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">
+    <rect x="10" y="8" width="8" height="84" rx="3"/>
+    <rect x="10" y="8" width="22" height="8" rx="3"/>
+    <rect x="10" y="84" width="22" height="8" rx="3"/>
+    <rect x="82" y="8" width="8" height="84" rx="3"/>
+    <rect x="68" y="8" width="22" height="8" rx="3"/>
+    <rect x="68" y="84" width="22" height="8" rx="3"/>
+    <rect x="44" y="12" width="12" height="50" rx="4"/>
+    <rect x="44" y="72" width="12" height="12" rx="3"/>
+</svg>
+PrintedPage <small>AhaWiki</small></a>
+            <button type="button" class="navDrawerToggle" aria-expanded="false" aria-label="Open main menu"><i class="fas fa-bars"></i>Menu</button>
+            <div class="groupMenu actionNavigateMenu">
+                <button type="button" class="groupMenuToggle" aria-expanded="false" aria-label="Open navigation menu"><i class="fas fa-compass"></i>Navigate</button>
+                <ul class="actionNavigate groupMenuList">
+                    <li>
+                        <a href="javascript:showSearch();" rel="nofollow"><i class="fas fa-search"></i>Search
+    <span class="hotkeyHint" title="Open search" data-hotkey-tooltip="Open search" data-hotkey-tooltip-position="bottom">
+        <kbd data-hotkey-alt="S"><kbd>S</kbd></kbd>
+    </span>
+</a>
+                    </li>
+                    <li>
+                        <a href="/r" rel="nofollow"><i class="fas fa-random"></i>Random
+    <span class="hotkeyHint" title="Open random page" data-hotkey-tooltip="Open random page" data-hotkey-tooltip-position="bottom">
+        <kbd data-hotkey-alt="R"><kbd>R</kbd></kbd>
+    </span>
+</a>
+                    </li>
+                    
+                        <li>
+                            <a href="javascript:showWrite();" rel="nofollow"><i class="fas fa-signature"></i>Log
+    <span class="hotkeyHint" title="Open write log" data-hotkey-tooltip="Open write log" data-hotkey-tooltip-position="bottom">
+        <kbd data-hotkey-alt="W"><kbd>W</kbd></kbd>
+    </span>
+</a>
+                        </li>
+                    
+            </ul>
+            </div>
+            
+                <div class="groupMenu actionPageMenu">
+                    <button type="button" class="groupMenuToggle" aria-expanded="false" aria-label="Open page menu"><i class="fas fa-file-alt"></i>Page</button>
+                    <ul class="actionPage groupMenuList">
+                        <li>
+                            <a href="?action=raw" rel="nofollow"><i class="fas fa-file-alt"></i>Raw</a>
+                        </li>
+                        <li>
+                            <a href="?action=history" rel="nofollow"><i class="fas fa-history"></i>History
+    <span class="hotkeyHint" title="Open page history" data-hotkey-tooltip="Open page history" data-hotkey-tooltip-position="bottom">
+        <kbd data-hotkey-alt="H"><kbd>H</kbd></kbd>
+    </span>
+</a>
+                        </li>
+                        <li>
+                            <a href="?action=blame" rel="nofollow"><i class="fas fa-users"></i>Blame
+    <span class="hotkeyHint" title="Open page blame" data-hotkey-tooltip="Open page blame" data-hotkey-tooltip-position="bottom">
+        <kbd data-hotkey-alt="B"><kbd>B</kbd></kbd>
+    </span>
+</a>
+                        </li>
+                        
+                            <li>
+                                <a href="?action=edit" rel="nofollow"><i class="fas fa-edit"></i>Edit
+    <span class="hotkeyHint" title="Open page edit" data-hotkey-tooltip="Open page edit" data-hotkey-tooltip-position="bottom">
+        <kbd data-hotkey-alt="E"><kbd>E</kbd></kbd>
+    </span>
+</a>
+                            </li>
+                        
+                </ul>
+                </div>
+            
+            
+    <div class="themePickerInline" role="group" aria-label="Theme">
+        <button type="button" class="themeOption themeToggle" aria-label="Toggle theme" title="Toggle theme" aria-pressed="false">
+            <i class="fas fa-sun"></i>
+            <span class="themeOptionLabel">Theme</span>
+        </button>
+        <button type="button" class="themeOption widthToggle" aria-label="Limit content width" title="Limit content width" aria-pressed="false">
+            <i class="fas fa-arrows-left-right"></i>
+            <span class="themeOptionLabel">Wide</span>
+        </button>
+    </div>
+
+            <ul class="actionAuth">
+                
+                    
+                        <li class="authMenu">
+                            <button type="button" class="authMenuToggle" aria-expanded="false" aria-label="Open account menu">
+                                
+                                    <i class="fas fa-user-gear"></i>
+                                 editor
+                            </button>
+                            <ul class="authSubmenu">
+                                <li class="authHuePicker">
+                                    <i class="fas fa-palette"></i>
+                                    <span>Color</span>
+                                    <input type="range" class="hueSlider" min="0" max="360" value="263" aria-label="Theme color hue">
+                                    <button type="button" class="hueReset" title="Reset hue to site default" aria-label="Reset hue to site default"><i class="fas fa-rotate-left"></i></button>
+                                </li>
+                                <li>
+                                    <a href="/w/User:editor"><i class="fas fa-user-gear"></i>Profile</a>
+                                </li>
+                                <li>
+                                    <a href="/account" rel="nofollow"><i class="fas fa-user-shield"></i>Account</a>
+                                </li>
+                                
+                                <li>
+                                    <a href="/logout"><i class="fas fa-right-from-bracket"></i>Logout</a>
+                                </li>
+                            </ul>
+                        </li>
+                    
+                
+            </ul>
+            <ul class="mobileFlatMenu">
+                <li><a href="javascript:showSearch();" rel="nofollow"><i class="fas fa-search"></i>Search</a></li>
+                <li><a href="/r" rel="nofollow"><i class="fas fa-random"></i>Random</a></li>
+                
+                    <li><a href="javascript:showWrite();" rel="nofollow"><i class="fas fa-signature"></i>Log</a></li>
+                
+                <li class="menuSplitter" aria-hidden="true"></li>
+                
+                    
+                        <li><a href="/w/User:editor"> <i class="fas fa-user-gear"></i> editor</a></li>
+                        <li><a href="/account" rel="nofollow"><i class="fas fa-user-shield"></i>Account</a></li>
+                        
+                        <li><a href="/logout"><i class="fas fa-right-from-bracket"></i>Logout</a></li>
+                    
+                
+                
+                    <li class="menuSplitter" aria-hidden="true"></li>
+                    <li><a href="?action=raw" rel="nofollow"><i class="fas fa-file-alt"></i>Raw</a></li>
+                    <li><a href="?action=history" rel="nofollow"><i class="fas fa-history"></i>History</a></li>
+                    <li><a href="?action=blame" rel="nofollow"><i class="fas fa-users"></i>Blame</a></li>
+                    
+                        <li><a href="?action=edit" rel="nofollow"><i class="fas fa-edit"></i>Edit</a></li>
+                    
+                
+            </ul>
+        </div>
+    </nav>
+    <script type="text/javascript">
+        window.AhaWikiCurrentUserNickname = "editor";
+        // The words js.js puts on each section, in the reader's language (FrameText).
+        window.AhaWikiFrameText = {"js.edit":"Edit","js.fold":"Fold this section","js.copy":"Copy","js.unfold":"Unfold this section","js.contents":"Contents"};
+        $(function () {
+            const $nav = $('nav.topNavbar');
+            const $drawerToggle = $nav.find('.navDrawerToggle');
+            const $authMenu = $('nav.topNavbar .actionAuth .authMenu');
+            const $authToggle = $authMenu.find('.authMenuToggle').first();
+            // Which theme a page shows, and what a choice does, is _themeClass.scala.html's: the
+            // toggle flips what is shown and hands the choice over. A page that follows the system
+            // can change under it too, so the icon and the event come from the change, not the click.
+            const theme = window.AhaWikiTheme;
+
+            function showThemeToggle(current) {
+                const isDark = current === theme.dark;
+                $nav.find('.themeToggle').each(function () {
+                    $(this).find('i').attr('class', 'fas ' + (isDark ? 'fa-moon' : 'fa-sun'));
+                    $(this).toggleClass('active', isDark).attr('aria-pressed', isDark ? 'true' : 'false');
+                });
+            }
+
+            showThemeToggle(theme.shown());
+            theme.onChange(function (current) {
+                showThemeToggle(current);
+                $(document).trigger('ahawiki:themeChanged', [current]);
+            });
+
+            $nav.find('.themeToggle').on('click', function (event) {
+                event.stopPropagation();
+                theme.choose(theme.shown() === theme.dark ? theme.light : theme.dark);
+            });
+
+            const look = window.AhaWikiLook;
+            const $widthToggle = $nav.find('.widthToggle');
+            const widthSteps = [
+                { label: 'Wide', icon: 'fa-arrows-left-right', maxWidth: Infinity },
+                { label: '1600', icon: 'fa-compress', maxWidth: 1600 },
+                { label: '1280', icon: 'fa-compress', maxWidth: 1280 },
+                { label: '960',  icon: 'fa-compress', maxWidth: 960 },
+            ];
+            let currentWidthStep = look.storedWidthStep();
+
+            function applyWidthStep(idx) {
+                const step = widthSteps[idx];
+                look.applyWidthStep(idx);
+                $widthToggle.toggleClass('active', idx !== 0)
+                    .attr('aria-pressed', idx !== 0 ? 'true' : 'false');
+                $widthToggle.find('i').attr('class', 'fas ' + step.icon);
+                $widthToggle.find('.themeOptionLabel').text(step.label);
+            }
+
+            applyWidthStep(currentWidthStep);
+
+            $widthToggle.on('click', function (event) {
+                event.stopPropagation();
+                const vw = window.innerWidth;
+                let next = (currentWidthStep + 1) % widthSteps.length;
+                while (next !== 0 && widthSteps[next].maxWidth >= vw) {
+                    next = (next + 1) % widthSteps.length;
+                }
+                currentWidthStep = next;
+                try { localStorage.setItem(look.widthKey, String(currentWidthStep)); } catch (e) {}
+                applyWidthStep(currentWidthStep);
+            });
+
+            // An OKLCH hue since 2026-11-16 (less.less has why). Until then the slider stored an HSL
+            // hue under 'ahawiki-hue'; such a value is turned into the OKLCH hue that looks the same,
+            // stored under the new key, and the old one removed -- once, on the first page after.
+            const hslHueStorageKey = 'ahawiki-hue';
+
+            function storedHue() {
+                const hue = localStorage.getItem(look.hueKey);
+                if (hue !== null) {
+                    return hue;
+                }
+                const hslHue = parseInt(localStorage.getItem(hslHueStorageKey), 10);
+                if (isNaN(hslHue) || !(window.AhaWiki && window.AhaWiki.Color)) {
+                    return null;
+                }
+                const converted = String(Math.round(window.AhaWiki.Color.hueFromHsl(hslHue)) % 360);
+                localStorage.setItem(look.hueKey, converted);
+                localStorage.removeItem(hslHueStorageKey);
+                return converted;
+            }
+
+            function applyHue(hue) {
+                const v = look.applyHue(hue);
+                // A page's own colour was fitted to the old background, so it is fitted again.
+                if (window.AhaWiki && window.AhaWiki.Color) {
+                    window.AhaWiki.Color.applyPageColors(document);
+                }
+                $nav.find('.hueSlider').val(v);
+            }
+
+            (function () {
+                try { applyHue(storedHue()); } catch (e) { applyHue(null); }
+            })();
+
+            $nav.find('.authHuePicker').on('click mousedown pointerdown', function (event) {
+                event.stopPropagation();
+            });
+
+            $nav.find('.hueSlider').on('input', function () {
+                const hue = $(this).val();
+                try { localStorage.setItem(look.hueKey, hue); } catch (e) {}
+                applyHue(hue);
+            });
+
+            $nav.find('.hueReset').on('click', function () {
+                try { localStorage.removeItem(look.hueKey); } catch (e) {}
+                applyHue(null);
+            });
+
+            $authToggle.on('click', function (event) {
+                event.stopPropagation();
+                const willOpen = !$authMenu.hasClass('open');
+                $('nav.topNavbar .groupMenu').removeClass('open').find('.groupMenuToggle').attr('aria-expanded', 'false');
+                $authMenu.toggleClass('open', willOpen);
+                $authToggle.attr('aria-expanded', willOpen ? 'true' : 'false');
+            });
+
+            $(document).on('click', function () {
+                $nav.removeClass('menuOpen');
+                $drawerToggle.attr('aria-expanded', 'false');
+                $authMenu.removeClass('open');
+                $authToggle.attr('aria-expanded', 'false');
+                $('nav.topNavbar .groupMenu').removeClass('open').find('.groupMenuToggle').attr('aria-expanded', 'false');
+            });
+
+            $('nav.topNavbar .groupMenu .groupMenuToggle').on('click', function (event) {
+                event.stopPropagation();
+                const $menu = $(this).closest('.groupMenu');
+                const willOpen = !$menu.hasClass('open');
+                $authMenu.removeClass('open');
+                $authToggle.attr('aria-expanded', 'false');
+                $('nav.topNavbar .groupMenu').removeClass('open').find('.groupMenuToggle').attr('aria-expanded', 'false');
+                if (willOpen) {
+                    $menu.addClass('open');
+                    $(this).attr('aria-expanded', 'true');
+                }
+            });
+
+            $drawerToggle.on('click', function (event) {
+                event.stopPropagation();
+                const willOpen = !$nav.hasClass('menuOpen');
+                $nav.toggleClass('menuOpen', willOpen);
+                $(this).attr('aria-expanded', willOpen ? 'true' : 'false');
+                if (!willOpen) {
+                    $authMenu.removeClass('open');
+                    $authToggle.attr('aria-expanded', 'false');
+                    $('nav.topNavbar .groupMenu').removeClass('open').find('.groupMenuToggle').attr('aria-expanded', 'false');
+                }
+            });
+
+            function resetTopNavDesktopState() {
+                if (!window.matchMedia('(max-width: 1024px)').matches) {
+                    $nav.removeClass('menuOpen');
+                    $drawerToggle.attr('aria-expanded', 'false');
+                }
+            }
+            const topNavMediaQuery = window.matchMedia('(max-width: 767px)');
+            if (topNavMediaQuery.addEventListener) {
+                topNavMediaQuery.addEventListener('change', resetTopNavDesktopState);
+            } else if (topNavMediaQuery.addListener) {
+                topNavMediaQuery.addListener(resetTopNavDesktopState);
+            }
+
+            (function () {
+                const $bar = $('#scrollProgressBar');
+                const $btn = $('#backToTop');
+                $(window).on('scroll', function () {
+                    const scrollTop = $(window).scrollTop();
+                    const docHeight = $(document).height() - $(window).height();
+                    $bar.css('width', docHeight > 0 ? ((scrollTop / docHeight) * 100) + '%' : '0%');
+                    $btn.toggleClass('shown', scrollTop > 300);
+                });
+                $btn.on('click', function () {
+                    $('html, body').animate({ scrollTop: 0 }, 300);
+                });
+            })();
+        });
+    </script>
+    
+    
+        
+    
+        
+    
+        
+    
+        
+    
+    
+    
+    <div class="Wiki">
+        <div role="main" class="wikiContent PagePrinted" data-wiki-writable="false">
+            <div class="limitWidth">
+                
+                    <div class="oldRevisionNotice" role="note">
+                        
+                        This is revision 1, saved <time datetime="2026-09-01T10:00:00">2026-09-01T10:00:00</time> by <a href="/w/User:editor">editor</a>. The latest is revision 2.
+                        <span class="oldRevisionActions">
+                            <a href="/w/Printed">View the latest</a>
+                            <a href="?action=diff&before=1&after=2" rel="nofollow">Changes since</a>
+                        </span>
+                    </div>
+                
+                
+
+
+
+
+    <div class="revisionInfo">
+        
+            
+            <div class="first"><span class="revisionInfoLabel">created by</span> <a href="/w/User:editor">editor</a> at <a href="?action=history" rel="nofollow">2026-09-01</a></div>
+        
+        
+            <div class="last"><span class="revisionInfoLabel">last modified by</span> <a href="/w/User:editor">editor</a> at <a href="?action=diff&after=2" rel="nofollow">2026-09-02</a></div>
+            <div class="revision">revision: <a href="?action=blame" rel="nofollow">2</a> </div>
+        
+        
+    </div>
+
+
+                <div id="mainContent" tabindex="-1"></div>
+                <div><div class="toc" data-default-collapsed-mobile="true"><button type="button" class="tocToggle" aria-label="Toggle table of contents" aria-expanded="true"><i class="fas fa-chevron-down fa-fw"></i></button><div class="tocBody"><div><p> <a href="#Printed">Printed</a></p>
+<ul style="list-style-type: decimal;">
+<li><a href="#Rows">Rows</a></li>
+<li><a href="#Code">Code</a></li>
+<li><a href="#Third">Third</a></li>
+<li><a href="#Fourth">Fourth</a></li>
+<li><a href="#Fifth">Fifth</a></li>
+<li><a href="#Sixth">Sixth</a></li>
+<li><a href="#Seventh">Seventh</a></li>
+</ul></div></div></div>
+</div><div class="HeadingWrapperPrinted"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="/w/Printed?action=edit&amp;revision=1&amp;lineStart=1&amp;lineEnd=23" data-line-start="1" data-line-end="23" data-edit-title="Edit section (r1, L1-L22)"><div class="InterpreterRenderContent"><h1 id="Printed" class=""><a href="#Printed" aria-label="Link to this heading" class="headingNumber"></a> Printed</h1></div></div>
+<p>Words before the contents.</p>
+</div><div class="HeadingWrapperRows"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="/w/Printed?action=edit&amp;revision=1&amp;lineStart=3&amp;lineEnd=9" data-line-start="3" data-line-end="9" data-edit-title="Edit section (r1, L3-L8)"><div class="InterpreterRenderContent"><h2 id="Rows" class=""><a href="#Rows" aria-label="Link to this heading" class="headingNumber">1.</a> Rows</h2></div></div>
+<div class="InterpreterRenderMetaWrapper Table" style="position: relative;"
+  data-edit-link="/w/Printed?action=edit&revision=1&lineStart=4&lineEnd=9"
+  data-line-start="4"
+  data-line-end="9"
+  data-edit-title="Edit (r1, L4-L8)">
+  <div class="InterpreterRenderContent"><table class="InterpreterTable wikiTableSimple tablesorter"><thead><tr><th><div><p>Name</p></div></th><th class="numeric sorter-digit"><div><p>Count</p></div></th></tr><tr class="tablesorter-filter-row filterRowPlaceholder" aria-hidden="true"><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td><td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td></tr></thead><tbody><tr><td><div><p>가</p></div></td><td class="numeric"><div><p>1</p></div></td></tr>
+<tr><td><div><p>나</p></div></td><td class="numeric"><div><p>2</p></div></td></tr></tbody></table></div>
+</div>
+</div><div class="HeadingWrapperCode"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="/w/Printed?action=edit&amp;revision=1&amp;lineStart=9&amp;lineEnd=13" data-line-start="9" data-line-end="13" data-edit-title="Edit section (r1, L9-L12)"><div class="InterpreterRenderContent"><h2 id="Code" class=""><a href="#Code" aria-label="Link to this heading" class="headingNumber">2.</a> Code</h2></div></div>
+<div class="InterpreterRenderMetaWrapper Vim" style="position: relative;"
+  data-edit-link="/w/Printed?action=edit&revision=1&lineStart=10&lineEnd=13"
+  data-line-start="10"
+  data-line-end="13"
+  data-edit-title="Edit (r1, L10-L12)">
+  <div class="InterpreterRenderContent"><div data-md5="3b1b6a1bf0666b42e7e87f250a06c27a" data-delete="/dev/deleteVimCache?md5=3b1b6a1bf0666b42e7e87f250a06c27a" class="class_3b1b6a1bf0666b42e7e87f250a06c27a Interpreter Vim vim notranslate" data-lang="text"><pre>a line of code</pre></div></div>
+</div>
+</div><div class="HeadingWrapperThird"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="/w/Printed?action=edit&amp;revision=1&amp;lineStart=13&amp;lineEnd=15" data-line-start="13" data-line-end="15" data-edit-title="Edit section (r1, L13-L14)"><div class="InterpreterRenderContent"><h2 id="Third" class=""><a href="#Third" aria-label="Link to this heading" class="headingNumber">3.</a> Third</h2></div></div>
+<p>Words of the third.</p>
+</div><div class="HeadingWrapperFourth"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="/w/Printed?action=edit&amp;revision=1&amp;lineStart=15&amp;lineEnd=17" data-line-start="15" data-line-end="17" data-edit-title="Edit section (r1, L15-L16)"><div class="InterpreterRenderContent"><h2 id="Fourth" class=""><a href="#Fourth" aria-label="Link to this heading" class="headingNumber">4.</a> Fourth</h2></div></div>
+<p>Words of the fourth.</p>
+</div><div class="HeadingWrapperFifth"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="/w/Printed?action=edit&amp;revision=1&amp;lineStart=17&amp;lineEnd=19" data-line-start="17" data-line-end="19" data-edit-title="Edit section (r1, L17-L18)"><div class="InterpreterRenderContent"><h2 id="Fifth" class=""><a href="#Fifth" aria-label="Link to this heading" class="headingNumber">5.</a> Fifth</h2></div></div>
+<p>Words of the fifth.</p>
+</div><div class="HeadingWrapperSixth"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="/w/Printed?action=edit&amp;revision=1&amp;lineStart=19&amp;lineEnd=21" data-line-start="19" data-line-end="21" data-edit-title="Edit section (r1, L19-L20)"><div class="InterpreterRenderContent"><h2 id="Sixth" class=""><a href="#Sixth" aria-label="Link to this heading" class="headingNumber">6.</a> Sixth</h2></div></div>
+<p>Words of the sixth.</p>
+</div><div class="HeadingWrapperSeventh"><div class="InterpreterRenderMetaWrapper" style="position: relative;" data-edit-link="/w/Printed?action=edit&amp;revision=1&amp;lineStart=21&amp;lineEnd=23" data-line-start="21" data-line-end="23" data-edit-title="Edit section (r1, L21-L22)"><div class="InterpreterRenderContent"><h2 id="Seventh" class=""><a href="#Seventh" aria-label="Link to this heading" class="headingNumber">7.</a> Seventh</h2></div></div>
+<p>Words of the seventh.</p></div>
+            </div>
+            <div style="clear: both;"></div>
+
+        </div>
+    </div>
+
+    <div class="footer">
+        <div class="wrap">
+            <div><div class="InterpreterRenderMetaWrapper Comment" style="position: relative;"
+ 
+  data-line-start="1"
+  data-line-end="4"
+ >
+  <div class="InterpreterRenderContent"></div>
+</div>
+<p><span class="Macro InlineMacro Html"><h1><a href='/'></span></p>
+<p><span class="Macro InlineMacro SiteName">PrintedPage</span></p>
+<p><span class="Macro InlineMacro Html"></a></h1></span></p>
+<p><span class="Macro InlineMacro Navigation"><a href="/w/RecentChanges">RecentChanges</a>, <a href="/w/TitleIndex">TitleIndex</a>, <a href="/w/PageList">PageList</a>, <a href="/w/PageMap">PageMap</a>, <a href="/w/WikiStatistics">WikiStatistics</a>, <a href="/w/schema:Schema" class="schema schema-link schema-schema">Schema</a></span></p>
+<p><span class="Macro InlineMacro Html"><div style="float:right; font-size: 0.75em; color: #aaa"></span>Uptime: <span class="Macro InlineMacro Uptime"></span><span class="Macro InlineMacro Html"></div></span></p>
+<p>Powered by <a href="/w/AhaWiki">AhaWiki</a></p></div>
+        </div>
+    </div>
+    <button id="backToTop" aria-label="Back to top" title="Back to top"><i class="fas fa-chevron-up"></i></button>
+
+    </body>
+</html>
+
+

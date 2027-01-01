@@ -1,5 +1,6 @@
 package logics.wikis
 
+import logics.wikis.RenderLimit.LimitedPattern
 import logics.wikis.interpreters.InterpreterMap
 import logics.wikis.interpreters.InterpreterWiki
 import logics.wikis.interpreters.Interpreters
@@ -66,6 +67,9 @@ object LinkRename {
 
   private val regexMacro: Regex = new ExtractConvertInjectMacro().regex
 
+  // A map's `home=place`, a word of its own on a block's first line (InterpreterMap.parseShebang).
+  private val regexHome: Regex = """(?i)((?<=\s)home=)(\S+)""".limited
+
   /**
    * `text` with its links to `from` written to `to`, and with `values` the values of its `#!Schema`
    * blocks that are `from` too.
@@ -128,6 +132,11 @@ object LinkRename {
    * too, and the form that asks shows its page among those to be written. A map that is a copy of a
    * sheet is left as it is, with its link: the sheet would write the old name back.
    *
+   * A map's `home=` names the place it opens round, by the name of one of its rows with the spaces
+   * taken out (InterpreterMap.withHome). When that row is renamed it is written with it: left as it
+   * was it would name no place, and the map would open somewhere else with nothing said. It was left
+   * on the first day of this, 2027-01-02.
+   *
    * Kept only if the maps then read as they did with those names changed and nothing else, and no
    * other link or value came or went. A table is read as CSV, and this writes it a line at a time.
    */
@@ -135,10 +144,10 @@ object LinkRename {
     if (from == to || !WikiSnippet.holdsNoMarkup(to)) links
     else {
       val before = mapTables(links.text)
-      def named(table: (Seq[String], Seq[Seq[String]])): (Seq[String], Seq[Seq[String]]) = {
-        val (head, rows) = table
-        val at = head.indexOf("Name")
-        (head, rows.map(row => if (at >= 0 && row.lift(at).contains(from)) row.updated(at, to) else row))
+      def named(table: MapTable): MapTable = {
+        val at = table.head.indexOf("Name")
+        val rows = table.rows.map(row => if (at >= 0 && row.lift(at).contains(from)) row.updated(at, to) else row)
+        table.copy(home = if (rows != table.rows && table.home == asHome(from)) asHome(to) else table.home, rows = rows)
       }
       if (before.map(named) == before) links
       else {
@@ -164,13 +173,24 @@ object LinkRename {
     }
   }
 
+  /** What a map reads of its block, as far as a rename may change it: the place it opens round, the names of its columns, its rows. */
+  private final case class MapTable(home: String, head: Seq[String], rows: Seq[Seq[String]])
+
+  /** A place's name as `home=` has it: a word of a block's first line, so without its spaces. */
+  private def asHome(name: String): String = name.filterNot(_.isWhitespace)
+
   /** The tables of those blocks, as a map reads them. */
-  private def mapTables(text: String)(implicit wikiContext: ContextWikiPage): Seq[(Seq[String], Seq[Seq[String]])] =
-    mapBlocks(text).map { case (block, _, _) => InterpreterMap.table(PageContent(block)) }
+  private def mapTables(text: String)(implicit wikiContext: ContextWikiPage): Seq[MapTable] =
+    mapBlocks(text).map { case (block, _, _) =>
+      val content = PageContent(block)
+      val (head, rows) = InterpreterMap.table(content)
+      MapTable(InterpreterMap.parseShebang(content.argument).home, head, rows)
+    }
 
   /**
    * `text` with the cells under `Name` that are `from` written as `to`, in the rows of those blocks,
    * and how many were. A block's first line under its `#!` lines names its columns, with tabs between.
+   * The `home=` of a block one of whose rows was written is written too, when it named that row.
    */
   private def mapRowsWrittenOver(text: String, from: String, to: String)(implicit wikiContext: ContextWikiPage): (String, Int) =
     RenderLimit.within {
@@ -180,6 +200,7 @@ object LinkRename {
         // Between the lines the block opens and closes on; those are counted from 1, these from 0.
         val inside = (lineStart until lineEnd - 1).filter(index => index < lines.length && !lines(index).startsWith("#!"))
         val at = inside.headOption.fold(-1)(header => lines(header).stripSuffix("\r").split("\t", -1).indexOf("Name"))
+        val before = count
         if (at >= 0) for (index <- inside.tail) {
           val line = lines(index)
           val (words, end) = if (line.endsWith("\r")) (line.dropRight(1), "\r") else (line, "")
@@ -189,6 +210,10 @@ object LinkRename {
             lines(index) = cells.updated(at, to).mkString("\t") + end
           }
         }
+        // The word `home=` of the line the block opens on, and of the `#!` lines under it.
+        if (count > before) for (index <- (lineStart - 1 until lineEnd - 1).filter(index => index >= 0 && index < lines.length && !inside.contains(index)))
+          lines(index) = regexHome.replaceAllIn(lines(index), m =>
+            Regex.quoteReplacement(if (m.group(2) == asHome(from)) m.group(1) + asHome(to) else m.matched))
       }
       (lines.mkString("\n"), count)
     }(_ => (text, 0))

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>print harness</title>
+<script src="../lib/last-line.js"></script>
+<script src="../lib/paper-medium.js"></script>
+<style>
+    #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+    iframe { display: block; border: 0; outline: 1px dashed #999; margin: 16px; }
+</style>
+</head>
+<body>
+<h1>print harness</h1>
+<p>Read <code>README.md</code> next to this file.</p>
+<pre id="result">running…</pre>
+<script>
+const out = [];
+const check = (ok, name, detail) => out.push((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' (' + detail + ')' : ''));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// ?medium=screen leaves the stylesheets as they are: the checks of what is not on paper fail then,
+// which is how to see that they look at something.
+const asPaper = new URLSearchParams(location.search).get('medium') !== 'screen';
+
+// What a condition of `@media` is on paper (lib/paper-medium.js).
+for (const [written, onPaper] of [
+    ['print', 'all'],
+    ['only print', 'all'],
+    ['screen', 'not all'],
+    ['only screen and (max-width: 768px)', 'not all'],
+    ['screen and (max-width: 768px)', 'not all'],
+    ['(max-width: 768px)', '(max-width: 768px)'],
+    ['(pointer: coarse)', '(pointer: coarse)'],
+    ['print, screen and (min-width: 1024px)', 'all, not all'],
+]) check(onPaperCondition(written) === onPaper, '«' + written + '» is «' + onPaper + '» on paper', onPaperCondition(written));
+
+// The page as the server wrote it (PrintedPageSpec keeps page.html), with this checkout's files: what
+// /public/ serves is under public/, which a server of the repository's root answers as it is, but for
+// the stylesheets, which app/assets compiles.
+const fromCheckout = (html) => html.replace(/(href)="\/public\/([\w.-]+\.css)"/g, '$1="/app/assets/$2"');
+
+/** The page in a frame that wide, its scripts run. */
+async function drawn(html, width) {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    frame.width = width; frame.height = 900;
+    const loaded = new Promise((resolve) => frame.addEventListener('load', resolve));
+    frame.srcdoc = html;
+    await loaded;
+    // The scripts that come after the page: the contents' button, the buttons of a block, the row of filters.
+    await sleep(1200);
+    return { frame, doc: frame.contentDocument, win: frame.contentWindow };
+}
+
+const shown = (element) => !!element && element.ownerDocument.defaultView.getComputedStyle(element).display !== 'none'
+    && element.getClientRects().length > 0;
+const displayOf = (doc, selector) => [...doc.querySelectorAll(selector)].map((e) => doc.defaultView.getComputedStyle(e).display);
+
+// What is for a screen and not for paper, each with what it is called in a line of the result.
+const notOnPaper = [
+    ['nav.topNavbar', 'the bar'],
+    ['a.skipToContent', 'the link that skips to the text'],
+    ['#scrollProgressBar', 'the line of how far the page is scrolled'],
+    ['#backToTop', 'the button to the top'],
+    ['.oldRevisionNotice', 'the notice over an old revision'],
+    ['.revisionInfo', 'the box of who changed the page'],
+    ['.footer', 'the footer'],
+    ['button.tocToggle', 'the button of the contents'],
+    ['.tablesorter .tablesorter-filter-row', 'the row of filters'],
+    ['.InterpreterRenderMetaWrapper .InterpreterRenderCopyButton', 'the Copy button of a block'],
+];
+
+(async function () {
+    const page = fromCheckout(await (await fetch('page.html')).text());
+    // 794px is a sheet of A4 at the 96 to an inch a browser counts; 360px, a phone's, is what a
+    // page printed from one is laid out for.
+    for (const width of [794, 360]) {
+        const at = ' at ' + width + 'px';
+        const { frame, doc, win } = await drawn(page, width);
+        frame.scrollIntoView();
+
+        // On a screen first: what paper leaves out has to be there to be left out.
+        win.scrollTo(0, 2000);
+        win.dispatchEvent(new Event('scroll'));
+        await sleep(200);
+        for (const [selector, name] of notOnPaper) {
+            const found = doc.querySelectorAll(selector).length;
+            // The link that skips is drawn when it has the focus, and the buttons of a block when the
+            // pointer is over it: being there is what is asked of those.
+            const needsShown = !/skipToContent|CopyButton/.test(selector);
+            check(found > 0 && (!needsShown || [...doc.querySelectorAll(selector)].some(shown)), 'on a screen ' + name + ' is there' + at, found + ' of ' + selector);
+        }
+        check(displayOf(doc, '#backToTop').join() === 'flex', 'on a screen the button to the top is shown once the page is scrolled' + at, displayOf(doc, '#backToTop').join());
+        win.scrollTo(0, 0);
+
+        const rewritten = asPaper ? asOnPaper(doc) : 0;
+        await sleep(100);
+        check(!asPaper || rewritten > 10, 'the stylesheets have rules for paper and for a screen' + at, rewritten + ' conditions rewritten');
+
+        for (const [selector, name] of notOnPaper) {
+            const displays = displayOf(doc, selector);
+            check(displays.length > 0 && displays.every((d) => d === 'none'), 'on paper ' + name + ' is not' + at, displays.join() || 'none found');
+        }
+
+        // What paper keeps.
+        const heading = doc.querySelector('h1');
+        check(shown(heading) && /Printed/.test(heading.textContent), 'on paper the page\'s title is' + at);
+        const rows = [...doc.querySelectorAll('table.InterpreterTable tbody tr')].filter(shown);
+        check(rows.length === 2, 'on paper the table has its two rows' + at, rows.length + ' rows');
+        const code = [...doc.querySelectorAll('pre')].find((pre) => /a line of code/.test(pre.textContent));
+        check(shown(code), 'on paper the block of code is' + at);
+        // The list of the contents, also on a sheet as narrow as a phone: until 2027-01-02 that one had
+        // neither the button, which paper hides, nor the list, which a phone folds away.
+        const list = doc.querySelector('div.toc .tocBody');
+        const links = list ? [...list.querySelectorAll('a')].filter(shown) : [];
+        check(shown(list) && links.length >= 8, 'on paper the contents are a list of the page\'s headings' + at, links.length + ' links shown');
+
+        // A table to sort has no arrows and no hand over its headings.
+        const header = doc.querySelector('.tablesorter .tablesorter-header');
+        const arrow = header && win.getComputedStyle(header, '::after');
+        check(!!header && arrow.display === 'none' && win.getComputedStyle(header).cursor === 'default', 'on paper a table\'s headings have no arrows to sort by' + at,
+            header ? arrow.display + ', cursor ' + win.getComputedStyle(header).cursor : 'no heading');
+        const sheet = doc.querySelector('.limitWidth');
+        check(!!sheet && win.getComputedStyle(sheet).boxShadow === 'none', 'on paper the page has no shadow round it' + at, sheet && win.getComputedStyle(sheet).boxShadow);
+        check(doc.documentElement.scrollWidth <= width + 1, 'on paper nothing is wider than the sheet' + at, doc.documentElement.scrollWidth + 'px');
+    }
+    document.getElementById('result').textContent = withLastLine(out).join('\n');
+})().catch((error) => {
+    out.push('FAIL the harness threw: ' + (error && error.stack || error));
+    document.getElementById('result').textContent = withLastLine(out).join('\n');
+});
+</script>
+</body>
+</html>

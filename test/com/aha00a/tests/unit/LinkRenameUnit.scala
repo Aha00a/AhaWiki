@@ -130,6 +130,12 @@ object LinkRenameUnit {
     val places = "[[[#!Map home=집 pages=Restaurant\nName\tScore\tAddress\n라멘트럭\t\t\n라멘트럭 2호점\t7\t서울\n다른 곳\t\t라멘트럭\n]]]\n"
     assertEquals(rows(places), (places.replace("\n라멘트럭\t\t\n", "\n라멘트럭(상수본점)\t\t\n"), 1))
     assertEquals(rows("[[[#!Map\r\nAddress\tName\r\n서울\t라멘트럭\r\n]]]\r\n"), ("[[[#!Map\r\nAddress\tName\r\n서울\t라멘트럭(상수본점)\r\n]]]\r\n", 1))
+    // The map's `home=` names the row it opens round, without the name's spaces, and goes with the row.
+    assertEquals(LinkRename.rewrite("[[[#!Map home=옛집 pages=Restaurant\nName\tScore\n옛 집\t\n]]]\n", "옛 집", "새 집 (2호)").text, "[[[#!Map home=새집(2호) pages=Restaurant\nName\tScore\n새 집 (2호)\t\n]]]\n")
+    assertEquals(rows("[[[#!Map HOME=라멘트럭\r\nName\r\n라멘트럭\r\n]]]\r\n"), ("[[[#!Map HOME=라멘트럭(상수본점)\r\nName\r\n라멘트럭(상수본점)\r\n]]]\r\n", 1))
+    // Not the home of another place, nor of a map that has no row of the name.
+    assertEquals(rows("[[[#!Map home=다른곳 pages=Restaurant\nName\n라멘트럭\n다른 곳\n]]]\n"), ("[[[#!Map home=다른곳 pages=Restaurant\nName\n라멘트럭(상수본점)\n다른 곳\n]]]\n", 1))
+    assertEquals(rows("[[[#!Map home=라멘트럭\nName\n다른 곳\n]]]\n"), ("[[[#!Map home=라멘트럭\nName\n다른 곳\n]]]\n", 0))
     // With a link beside the map, both.
     assertEquals(rewritten("[라멘트럭]\n[[[#!Map\nName\n라멘트럭\n]]]\n").copy(left = 0), Result("[라멘트럭(상수본점)]\n[[[#!Map\nName\n라멘트럭(상수본점)\n]]]\n", 1, 0, rows = 1))
     // Not in a map that is a copy of a sheet, which would write the old name back; not under another
