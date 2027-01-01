@@ -26,6 +26,19 @@ const contentTypes = {
 const contentTypeOf = (file) => contentTypes[path.extname(file).slice(1).toLowerCase()] ?? "application/octet-stream";
 
 /**
+ * What reading a page answered, as the tool says it: the revision, which a save needs, and the
+ * text. An old revision says that it is one and which is the latest, so that its number is not
+ * taken for the one to save with.
+ */
+export function readReport(page) {
+  const old = page.latestRevision !== undefined && page.latestRevision !== page.revision;
+  const head = old
+    ? `revision: ${page.revision} (an old revision, saved ${page.dateTime}${page.comment ? `: ${page.comment}` : ""}; the latest is ${page.latestRevision}, and a save needs that one)`
+    : `revision: ${page.revision}`;
+  return `${head}\n\n${page.content}`;
+}
+
+/**
  * What a rename did, in words: whether the old name redirects, and with rewriteLinks which pages had
  * their links rewritten and which still link to the old name.
  */
@@ -69,15 +82,35 @@ export function wikiTools({ call, write, read = readFile }) {
     },
     {
       name: "ahawiki_read_page",
-      description: "Read one page's source (AhaMark markup) and its current revision. The revision is what ahawiki_save_page needs.",
+      description: "Read one page's source (AhaMark markup) and its current revision. The revision is what ahawiki_save_page needs. With `revision`, read that old revision instead -- what the page said then; ahawiki_page_history lists a page's revisions. An old revision's number is not one to save with.",
       inputSchema: {
         type: "object",
-        properties: { name: { type: "string", description: "The page's exact name." } },
+        properties: {
+          name: { type: "string", description: "The page's exact name." },
+          revision: { type: "number", description: "An old revision to read. Leave out for the latest." },
+        },
         required: ["name"],
       },
-      async run({ name }) {
-        const page = await call("GET", `/api/v1/page/${encode(name)}`);
-        return `revision: ${page.revision}\n\n${page.content}`;
+      async run({ name, revision }) {
+        if (revision !== undefined && !(Number.isInteger(revision) && revision > 0)) throw new Error("revision must be a revision's number: ahawiki_page_history lists a page's.");
+        const page = await call("GET", `/api/v1/page/${encode(name)}${revision ? `?revision=${revision}` : ""}`);
+        return readReport(page);
+      },
+    },
+    {
+      name: "ahawiki_page_history",
+      description: "List one page's revisions, newest first: number, when, and the comment it was saved with. Use it to find when something changed, then ahawiki_read_page with that revision to see what the page said.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "The page's exact name." },
+          limit: { type: "number", description: "How many at most (default 50, 1000 at the most)." },
+        },
+        required: ["name"],
+      },
+      async run({ name, limit }) {
+        const changed = await call("GET", `/api/v1/changes?name=${encodeURIComponent(name)}&limit=${limit ?? 50}`);
+        return changed.changes.map((row) => `- r${row.revision} ${row.dateTime}${row.isMinorEdit ? " (minor)" : ""}${row.comment ? ` — ${row.comment}` : ""}`).join("\n") || `No page named "${name}", or none you may read.`;
       },
     },
     {

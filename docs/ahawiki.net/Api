@@ -8,7 +8,7 @@ AhaWiki API 요청에는 CSRF token과 reCAPTCHA가 필요하지 않습니다.
 
 == 지원 기능
 
- * API Key 인증 사용자로 페이지 읽기
+ * API Key 인증 사용자로 페이지 읽기 — 최신 글, 그리고 옛 리비전(2027-01-02 부터)
  * API Key 인증 사용자로 페이지 저장
  * API Key 인증 사용자로 페이지 목록/메타 조회
  * API Key 인증 사용자로 이름·본문 검색
@@ -54,6 +54,7 @@ curl https://ahawiki.net/api/v1/page/FrontPage \
   "revision": 12,
   "content": "= FrontPage\n...",
   "dateTime": "2026-06-24T10:00:00",
+  "comment": "저장할 때 적은 말",
   "isMinorEdit": false,
   "viaApi": false,
   "userApiKeyName": null,
@@ -63,6 +64,21 @@ curl https://ahawiki.net/api/v1/page/FrontPage \
 
 권한은 API Key 소유자의 기존 `WikiPermission`을 따릅니다.
 읽기 권한이 없으면 `403 Forbidden`을 반환합니다. 그 이름의 페이지가 있든 없든 같습니다 — `404` 는 읽을 수 있는 이름에 페이지가 없을 때뿐입니다([AccessControl] «읽을 수 없는 이름»).
+
+=== 옛 리비전 읽기
+`revision` 을 붙이면 그 번호의 리비전을 읽습니다(2027-01-02 부터). 그 전에는 옛 리비전을 브라우저의 `?revision=` 으로만 볼 수 있었고, API Key 로는 열 수 없었습니다.
+
+[[[#!Vim sh
+curl "https://ahawiki.net/api/v1/page/FrontPage?revision=9" \
+  -H "Authorization: Bearer <api-key>"
+]]]
+
+ * 응답은 위와 같고, `latestRevision` 이 하나 더 있습니다. 그 페이지의 최신 리비전 번호입니다.
+ * '''저장에는 최신 리비전의 번호를 씁니다.''' 옛 리비전의 번호로 저장을 보내면 `409` 입니다. 옛 글로 되돌리려면 최신을 다시 읽고 그 번호로, 옛 리비전의 글을 본문으로 보냅니다.
+ * 한 페이지에 어떤 리비전이 있는지는 아래 «최근 변경 조회» 에 `name` 을 주어 봅니다. 번호, 저장한 때, 적은 말이 나옵니다.
+ * 권한은 최신 글을 읽을 때와 같습니다. 지금 그 페이지를 읽을 수 있는 사람이 옛 리비전도 읽습니다. 브라우저도 그렇습니다.
+ * 없는 번호면 `404` 이고 메시지에 최신 번호가 들어 있습니다. `revision=0` 은 붙이지 않은 것과 같습니다. 음수나 숫자가 아닌 값은 `400` 입니다.
+ * 지운 페이지는 읽을 수 없습니다. 지운 페이지는 보관으로 옮겨지고, 되살리는 것은 사이트 관리자입니다([Dev Page] «지운 페이지 보관»).
 
 == 페이지 목록/메타 조회
 
@@ -329,7 +345,7 @@ curl "https://ahawiki.net/api/v1/changes?prefix=ToDo&since=2026-06-24T00:00:00&l
 
 query parameter:
 
- * `name` — 특정 page name만 조회. `afterRevision`을 사용할 때 필요합니다.
+ * `name` — 특정 page name만 조회. `afterRevision`을 사용할 때 필요합니다. 한 페이지의 변경 기록을 보는 길이기도 합니다: 줄마다의 `revision` 을 위 «옛 리비전 읽기» 에 넣으면 그때의 글이 나옵니다.
  * `prefix` — page name prefix 필터
  * `since` — ISO-8601 local date-time 이후 변경만 조회
  * `afterRevision` — `name`으로 지정한 단일 페이지에서 해당 revision 초과 변경만 조회
@@ -405,7 +421,7 @@ AI 에이전트(Claude·Codex·Gemini 등)가 이 API 로 위키를 읽고 고�
 `400 Bad Request`	JSON body 없음, `revision`·`text` 누락, 본문 변경 없음, 삭제에 `confirm: true` 없음, 이름변경에 `name`·`newName` 없음, `since` 형식 오류, `name` 없이 `afterRevision` 사용, 검색·질의에 `q` 없음, 읽지 못하거나 너무 큰 질의
 `401 Unauthorized`	API Key 없음 또는 유효하지 않음
 `403 Forbidden`	API Key 소유자에게 그 작업의 권한 없음. 새로 넣을 수 없는 HTML 이 들었거나 그리기에 너무 큰 글의 저장([AccessControl]). 읽을 수 없는 이름이면 페이지가 있든 없든 `404`·`409` 보다 먼저 이것
-`404 Not Found`	읽을 수 있는 이름인데 읽기·이름변경·삭제 대상 페이지가 없음
+`404 Not Found`	읽을 수 있는 이름인데 읽기·이름변경·삭제 대상 페이지가 없음. 읽으려는 `revision` 이 그 페이지에 없음
 `409 Conflict`	요청 revision이 최신 revision과 다름(응답에 `latestRevision` 포함), 또는 이름변경 대상 이름이 이미 있음
 `500 Internal Server Error`	삭제 중 첨부파일 삭제 실패. 이름변경·삭제가 다른 쓰기와 세 번 잇달아 엇갈림(위 «페이지 이름변경»)
 ]]]

@@ -168,6 +168,63 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
         replaceLoginPermission(255)
       }
     }
+
+    // Since 2027-01-02. Until then only the browser showed an old revision, and a key does not open it.
+    "read an old revision when one is asked for, and say which is the latest" in {
+      val created = createApiKey()
+      insertPage("ApiReadOld", 1, "= ApiReadOld\nfirst")
+      insertPage("ApiReadOld", 2, "= ApiReadOld\nsecond", isMinorEdit = true)
+      insertPage("ApiReadOld", 3, "= ApiReadOld\nthird")
+      def read(query: String) = route(app, apiV1Request(GET, "/api/v1/page/ApiReadOld" + query, created.rawKey)).get
+
+      val old = read("?revision=2")
+      status(old) mustBe OK
+      (contentAsJson(old) \ "revision").as[Long] mustBe 2
+      (contentAsJson(old) \ "content").as[String] mustBe "= ApiReadOld\nsecond"
+      (contentAsJson(old) \ "isMinorEdit").as[Boolean] mustBe true
+      (contentAsJson(old) \ "latestRevision").as[Long] mustBe 3
+      (contentAsJson(old) \ "contentHash").as[String] must startWith("sha256:")
+
+      // The latest by its number is the latest, and says so the same way.
+      val byNumber = read("?revision=3")
+      (contentAsJson(byNumber) \ "content").as[String] mustBe "= ApiReadOld\nthird"
+      (contentAsJson(byNumber) \ "latestRevision").as[Long] mustBe 3
+
+      // With none asked for, the answer is what it always was.
+      val plain = read("")
+      (contentAsJson(plain) \ "revision").as[Long] mustBe 3
+      (contentAsJson(plain) \ "latestRevision").toOption mustBe None
+      (contentAsJson(read("?revision=0")) \ "latestRevision").toOption mustBe None
+    }
+
+    "answer 404 for a revision the page has not got, with the latest, and 400 for what is no number of one" in {
+      val created = createApiKey()
+      insertPage("ApiReadGone", 1, "= ApiReadGone")
+      def read(query: String) = route(app, apiV1Request(GET, "/api/v1/page/ApiReadGone" + query, created.rawKey)).get
+
+      val missing = read("?revision=7")
+      status(missing) mustBe NOT_FOUND
+      (contentAsJson(missing) \ "error").as[String] mustBe "Revision not found. The latest is 1."
+      status(read("?revision=-1")) mustBe BAD_REQUEST
+      status(read("?revision=two")) mustBe BAD_REQUEST
+      // A page that is not there is that, whichever revision is asked for.
+      status(route(app, apiV1Request(GET, "/api/v1/page/ApiReadNoSuchPage?revision=1", created.rawKey)).get) mustBe NOT_FOUND
+    }
+
+    "refuse an old revision of a page the key's owner may not read, as it refuses the latest" in {
+      val created = createApiKey()
+      insertPage("ApiReadOldForbidden", 1, "= ApiReadOldForbidden\nfirst")
+      insertPage("ApiReadOldForbidden", 2, "= ApiReadOldForbidden\nsecond")
+
+      try {
+        replaceLoginPermission(0)
+        status(route(app, apiV1Request(GET, "/api/v1/page/ApiReadOldForbidden?revision=1", created.rawKey)).get) mustBe FORBIDDEN
+        // Nor does it say whether there is such a revision.
+        status(route(app, apiV1Request(GET, "/api/v1/page/ApiReadOldForbidden?revision=9", created.rawKey)).get) mustBe FORBIDDEN
+      } finally {
+        replaceLoginPermission(255)
+      }
+    }
   }
 
   "GET /api/v1/backlinks/:name" should {

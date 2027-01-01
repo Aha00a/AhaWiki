@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from '../scripts/lib/mcp.mjs';
-import { renameReport, wikiTools, wikiCaller } from '../scripts/mcp.ahawiki.mjs';
+import { readReport, renameReport, wikiTools, wikiCaller } from '../scripts/mcp.ahawiki.mjs';
 
 function serverWith({ write = false, answers = {} } = {}) {
     const calls = [];
@@ -88,6 +88,39 @@ test('reading a page reports the revision a later save needs, and encodes the na
     const { result } = await rpc('tools/call', { name: 'ahawiki_read_page', arguments: { name: 'Dev Less/A' } });
     assert.equal(calls[0].path, '/api/v1/page/Dev%20Less%2FA');
     assert.equal(result.content[0].text, 'revision: 12\n\n= Less');
+});
+
+// Since 2027-01-02 an old revision can be read, and a page's revisions listed.
+test('reading an old revision asks for it, and says that it is one and which is the latest', async () => {
+    const old = { revision: 3, latestRevision: 7, dateTime: '2026-12-28T23:10:00', comment: 'rows taken out', content: '= Table' };
+    const { rpc, calls } = serverWith({ answers: { 'GET /api/v1/page/Places': old } });
+    const { result } = await rpc('tools/call', { name: 'ahawiki_read_page', arguments: { name: 'Places', revision: 3 } });
+    assert.equal(calls[0].path, '/api/v1/page/Places?revision=3');
+    assert.equal(result.content[0].text, 'revision: 3 (an old revision, saved 2026-12-28T23:10:00: rows taken out; the latest is 7, and a save needs that one)\n\n= Table');
+
+    // The latest asked for by its number is the latest: nothing to warn of.
+    assert.equal(readReport({ revision: 7, latestRevision: 7, dateTime: '2026-12-30T01:00:00', comment: '', content: '= Table' }), 'revision: 7\n\n= Table');
+    // No number of a revision is asked of the API at all.
+    for (const revision of [0, -1, 1.5, '3']) {
+        const answer = await rpc('tools/call', { name: 'ahawiki_read_page', arguments: { name: 'Places', revision } });
+        assert.ok(answer.result.isError, String(revision));
+    }
+    assert.equal(calls.length, 1);
+});
+
+test('the history of a page lists its revisions with when and why, and says so when there is none to read', async () => {
+    const changes = [
+        { name: 'Places', revision: 7, dateTime: '2026-12-30T01:00:00', comment: 'two rows', isMinorEdit: false },
+        { name: 'Places', revision: 6, dateTime: '2026-12-29T22:00:00', comment: '', isMinorEdit: true },
+    ];
+    const { rpc, calls } = serverWith({ answers: { 'GET /api/v1/changes': (path) => ({ changes: path.includes('name=Gone') ? [] : changes }) } });
+    const { result } = await rpc('tools/call', { name: 'ahawiki_page_history', arguments: { name: 'Places' } });
+    assert.equal(calls[0].path, '/api/v1/changes?name=Places&limit=50');
+    assert.equal(result.content[0].text, '- r7 2026-12-30T01:00:00 — two rows\n- r6 2026-12-29T22:00:00 (minor)');
+
+    const none = await rpc('tools/call', { name: 'ahawiki_page_history', arguments: { name: 'Gone & more', limit: 5 } });
+    assert.equal(calls[1].path, '/api/v1/changes?name=Gone%20%26%20more&limit=5');
+    assert.equal(none.result.content[0].text, 'No page named "Gone & more", or none you may read.');
 });
 
 test('backlinks encodes the name and says so when nothing links to it', async () => {

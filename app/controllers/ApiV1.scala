@@ -306,7 +306,19 @@ class ApiV1 @Inject()(
     }
   }
 
-  def getPage(nameEncoded: String): Action[AnyContent] = Action { implicit request =>
+  /**
+   * A page's text and revision: the latest, or with `revision` the one of that number.
+   *
+   * An old revision could not be read through the API until 2027-01-02, only in the browser
+   * (`?revision=`), which a key does not open. An agent that had taken rows out of a table could
+   * not get them back, nor say when a value was written: `/api/v1/changes?name=` lists a page's
+   * revisions, and this reads one of them.
+   *
+   * Who may read an old revision is who may read the page now, as Wiki.view has it. Its answer says
+   * `latestRevision` too: a save wants the latest, and one sent with an old revision's number is
+   * refused as any save over a changed page is.
+   */
+  def getPage(nameEncoded: String, revision: Int): Action[AnyContent] = Action { implicit request =>
     withApiUser(request) { user =>
       val name = decodePageName(nameEncoded)
       database.withConnection { implicit connection =>
@@ -317,21 +329,33 @@ class ApiV1 @Inject()(
         // A name the key's owner may not read is denied before whether it is a page is asked, here
         // and in delete and rename, as in Wiki.view. Until 2026-12-01 a missing name was 404 and a
         // closed page 403, and anyone with a Google account can make a key.
-        if (!WikiPermission().isReadable(name)) JsonError(Forbidden, "Permission denied.") else Page.selectLastRevision(name) match {
+        if (!WikiPermission().isReadable(name)) JsonError(Forbidden, "Permission denied.")
+        else if (revision < 0) JsonError(BadRequest, "revision must be a revision's number, or 0 for the latest.")
+        else Page.selectLastRevision(name) match {
           case None =>
             JsonError(NotFound, "Page not found.")
-          case Some(page) =>
-            val userApiKeyName = page.userApiKey.flatMap(seq => UserApiKey.selectNamesBySeqs(Seq(seq)).get(seq))
-            Ok(Json.obj(
-              "name" -> Json.fromString(page.name),
-              "revision" -> Json.fromLong(page.revision),
-              "content" -> Json.fromString(page.content),
-              "dateTime" -> Json.fromString(page.dateTime.toString),
-              "isMinorEdit" -> Json.fromBoolean(page.isMinorEdit),
-              "viaApi" -> Json.fromBoolean(page.viaApi),
-              "userApiKeyName" -> userApiKeyName.map(Json.fromString).getOrElse(Json.Null),
-              "contentHash" -> Json.fromString("sha256:" + sha256Hex(page.content)),
-            ))
+          case Some(latest) =>
+            val asked = if (revision == 0 || revision == latest.revision) Some(latest) else Page.selectSpecificRevision(name, revision)
+            asked match {
+              case None =>
+                JsonError(NotFound, s"Revision not found. The latest is ${latest.revision}.")
+              case Some(page) =>
+                val userApiKeyName = page.userApiKey.flatMap(seq => UserApiKey.selectNamesBySeqs(Seq(seq)).get(seq))
+                Ok(Json.obj(
+                  "name" -> Json.fromString(page.name),
+                  "revision" -> Json.fromLong(page.revision),
+                  "content" -> Json.fromString(page.content),
+                  "dateTime" -> Json.fromString(page.dateTime.toString),
+                  "comment" -> Json.fromString(page.comment),
+                  "isMinorEdit" -> Json.fromBoolean(page.isMinorEdit),
+                  "viaApi" -> Json.fromBoolean(page.viaApi),
+                  "userApiKeyName" -> userApiKeyName.map(Json.fromString).getOrElse(Json.Null),
+                  "contentHash" -> Json.fromString("sha256:" + sha256Hex(page.content)),
+                ).deepMerge(
+                  // Only for a revision that was asked for: it is what tells its answer from the latest's.
+                  if (revision == 0) Json.obj() else Json.obj("latestRevision" -> Json.fromLong(latest.revision))
+                ))
+            }
         }
       }
     }

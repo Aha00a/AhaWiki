@@ -134,7 +134,7 @@ AhaWiki API 밖에서 받는 `403` 은 둘 중 어느 쪽도 아니라서, key �
 
 외부 사용 설명서는 [Api]에 둔다.
 
- * `GET /api/v1/page/*nameEncoded`
+ * `GET /api/v1/page/*nameEncoded` — `?revision=N` 으로 옛 리비전(2027-01-02 부터, `ApiV1.getPage`)
  * `POST /api/v1/page/*nameEncoded`
  * `GET /api/v1/pages`
  * `POST /api/v1/pages/metadata`

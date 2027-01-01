@@ -16,7 +16,8 @@ Claude Code 에서는 이 명령을 MCP 서버로 등록합니다(`claude mcp ad
 [[[#!Table tsv 1
 도구	하는 일	쓰기
 `ahawiki_search`	이름·본문 검색. 맞은 곳 앞뒤 글과 함께	아니오
-`ahawiki_read_page`	페이지 원문과 현재 revision	아니오
+`ahawiki_read_page`	페이지 원문과 현재 revision. `revision` 을 주면 그 옛 리비전의 글	아니오
+`ahawiki_page_history`	한 페이지의 리비전 목록 — 번호, 저장한 때, 적은 말	아니오
 `ahawiki_backlinks`	이 페이지를 가리키는 페이지 목록. 없는 페이지에도 답한다	아니오
 `ahawiki_query`	`#!Query` 블록이 그릴 목록을 데이터로 — 페이지와 그 값	아니오
 `ahawiki_list_pages`	이름 접두사로 목록	아니오
@@ -46,6 +47,14 @@ Claude Code 에서는 이 명령을 MCP 서버로 등록합니다(`claude mcp ad
 
 == 서버 쪽에 더한 것: `GET /api/v1/backlinks/*name`
 지우기 전에 «아직 이 페이지를 가리키는 곳이 있나» 를 보려면, 전에는 본문에서 이름을 검색할 수밖에 없었습니다 — 다르게 쓴 링크는 놓치고 링크가 아닌 언급은 잡습니다. `[[Backlinks]]` 가 읽는 `CalculatedLink` 를 그대로 JSON 으로 내주고(2026-11-21), 그 위에 `ahawiki_backlinks` 를 얹었습니다. 없는 페이지에도 답하는 것이 요점입니다. 응답 모양은 [Api] «백링크 조회».
+
+== 서버 쪽에 더한 것: 옛 리비전 읽기
+`GET /api/v1/page/*name?revision=N` 은 2027-01-02 에 넣었습니다([Api] «옛 리비전 읽기»). 그 전에는 옛 리비전이 브라우저에만 있었습니다. 에이전트가 표에서 뺀 줄을 되찾거나 «이 값이 언제 적혔나» 를 볼 길이 없었고, 며칠 사이에 세 번 그랬습니다.
+
+ * 도구는 둘입니다. `ahawiki_page_history` 가 한 페이지의 리비전을 늘어놓고, `ahawiki_read_page` 가 `revision` 을 받아 그때의 글을 읽습니다.
+ * 리비전 목록은 새 API 가 아닙니다. 전부터 있던 `/api/v1/changes` 에 `name` 을 준 것입니다. 도구를 따로 둔 것은 `ahawiki_recent_changes` 의 설명이 «요즘 무엇이 바뀌었나» 여서, 한 페이지의 기록을 찾는 에이전트가 고르지 않기 때문입니다.
+ * 읽은 것이 옛 리비전이면 도구는 첫 줄에 그렇다는 것과 최신 번호를 함께 말합니다(`readReport`). 옛 번호로 저장을 보내는 실수를 줄이려는 것이고, 보내더라도 서버가 409 로 거절합니다.
+ * 되돌리기 도구는 두지 않았습니다. 옛 글을 읽고 최신 번호로 저장하면 되고, 그 저장에는 무엇을 왜 되돌리는지 적는 `comment` 가 붙습니다.
 
 == 서버 쪽에 더한 것: `GET /api/v1/query`
 «평점 8 이상인 한국 영화» 같은 물음에 에이전트는 `#!Query` 블록이 든 페이지를 찾아 표를 읽거나, 블록을 새로 써서 미리보기를 받아야 했습니다. 2026-12-21 소유자 «진행» 으로 블록의 글을 그대로 받아 같은 답을 JSON 으로 내주고(`InterpreterQuery.answer` — 블록과 API 가 한 함수), 그 위에 `ahawiki_query` 를 얹었습니다. 읽기 도구라 쓰기 스위치 없이 보입니다. 응답 모양은 [Api] «질의».
