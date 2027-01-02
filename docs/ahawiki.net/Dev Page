@@ -376,6 +376,14 @@ redirect 페이지	«Redirect: 대상»
 
 검사는 `LinkRenameUnit`(링크의 꼴마다, 그리고 값과 지도의 줄), 같은 파일의 `testHeadings`(제목 줄), `ApiV1Spec` 의 «POST /api/v1/rename» 과 «the rename form», `ReaderWithoutPermissionSpec`(읽을 수 없는 페이지의 이름) 이다.
 
+=== 이름을 쥔 표
+페이지의 이름은 그 페이지의 열쇠라서, 이름을 쥔 표는 이름을 바꿀 때마다 하나하나 따져야 한다. 2027-01-02 하루에 두 번 그것을 놓쳤다. 권한 row(`Permission`)가 옛 이름에 남아 소유자만 읽던 페이지가 67초 동안 공개됐고([AccessControl] «이름을 바꾸면 그 페이지의 row 도 함께 갑니다»), 첨부(`Attachment`)가 옛 이름에 남아 이름을 바꾼 페이지의 그림이 깨졌다([Dev Attachment] «이름을 바꾸면 첨부도 갑니다»). 둘 다 일이 난 뒤에 `schema/schema.sql` 을 읽다가 찾았다.
+
+그래서 모든 표를 `test/page-name.tables.test.mjs` 에 적어 두었다. 이름을 쥔 표에는 이름 바꾸기가 그 표에 하는 일을 적고, 쥐지 않은 표에는 무엇을 쥐었는지 적는다. 목록은 그 파일 하나에만 있다. 목록에 없는 표가 스키마에 생기면 시험이 실패한다. 새 표를 만드는 사람이 그 자리에서 답하게 하려는 것이다.
+
+ * 보지 못하는 것: 이미 목록에 있는 표에 새로 생긴 칸. evolution 을 읽는 사람이 목록을 함께 본다.
+ * 방문 기록(`UserViewHistory`)·접근 로그(`AccessLog`)·유입(`Referral`)은 그때의 이름을 그대로 둔다. 그때 무엇을 열었는지의 기록이기 때문이다.
+
 == redirect 페이지와 flash
 
 본문이 `#!redirect 다른페이지` 인 페이지를 열면 `Wiki.view` 가 그 페이지로 다시 보내면서 flash 의 `success` 에 «Redirected from …» 을 싣는다. flash 는 다음 요청 하나에만 실리는데 redirect 는 요청이 하나 더 드는 길이라, 들고 온 flash 를 여기서 이어 주지 않으면 사라진다.

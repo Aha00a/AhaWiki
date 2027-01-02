@@ -64,6 +64,8 @@ dispatcher 까지 준 릴리스 (06:17)	전부 200·303	3.1초	0	0
 
 그래서 `AfterCommit.withTransaction` 으로 감싼다. `after(…)` 에 맡긴 일은 커밋한 뒤에만 돌고, `after.always(…)` 에 맡긴 일(캐시 비우기)은 롤백돼도 돈다 — 롤백된 블록이 커밋되지 않은 행으로 캐시를 채웠을 수 있어서다.
 
+`after.whenRolledBack(…)` 에 맡긴 일은 블록이 실패했을 때만 돈다(2027-01-02). 블록이 데이터베이스 밖에 해 놓은 일을 되돌리는 자리다. 롤백은 데이터베이스 안의 것만 되돌리기 때문이다. rename 이 첨부 파일을 새 자리에 복사해 놓고 실패하면 그 사본을 여기서 지운다([Dev Attachment] «이름을 바꾸면 첨부도 갑니다»). `always` 에 맡긴 일보다 먼저 돈다.
+
 rename 은 웹과 API 가 따로 갖고 있었고, 웹 쪽에는 트랜잭션이 없었다 — 리다이렉트 저장이 실패하면 페이지만 옮겨지고 옛 주소는 아무것도 아니게 됐다. 이제 둘 다 `PageLogic.rename` 하나를 트랜잭션 안에서 부른다. 검사(리비전, 권한, 대상 이름)와 응답 모양은 각자의 것이라 컨트롤러에 남았다.
 
 === 교착의 희생자가 된 요청은 다시 돈다
@@ -178,6 +180,7 @@ evolution 68 이 그렇게 됐다. `UserNicknameChangeRequest` 가 운영에서 
 
  * 새 테이블은 `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` 으로 끝낸다. `EvolutionConventionSpec` 이 69 이후의 evolution 마다 테이블 옵션에 `COLLATE` 가 있는지 확인한다 — 어느 collation 인지는 보지 않는다 — 68 을 그대로 읽어 "이건 걸린다" 를 못박아 둔 채로.
  * 컬럼 하나가 다른 collation 을 써야 하면 그 컬럼에 적는다. `UserNicknameChangeRequest.requestedNickname` 이 `User.nickname` 과 같은 `utf8mb4_general_ci` 인 것이 그 예다 — 대소문자를 무시하는 비교가 그 컬럼의 요구라서, 테이블 기본값과 다른 것이 의도다.
+ * 새 테이블은 `test/page-name.tables.test.mjs` 의 목록에도 적는다. 페이지의 이름을 쥐는지, 쥔다면 이름을 바꿀 때 무엇을 하는지다. 적지 않으면 그 시험이 실패한다([Dev Page] «이름을 쥔 표»).
  * 왜 bin 인지는 이 페이지에 근거가 남아 있지 않다. 24개가 이미 그렇고, 하나만 다르면 `=` 비교의 대소문자 규칙이 테이블마다 갈린다는 것으로 지금은 충분하다.
 
 == evolution 주석에 세미콜론을 쓰지 말 것
