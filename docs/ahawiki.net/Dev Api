@@ -135,6 +135,7 @@ AhaWiki API 밖에서 받는 `403` 은 둘 중 어느 쪽도 아니라서, key �
 외부 사용 설명서는 [Api]에 둔다.
 
  * `GET /api/v1/page/*nameEncoded` — `?revision=N` 으로 옛 리비전(2027-01-02 부터, `ApiV1.getPage`)
+ * `GET /api/v1/revisions/*nameEncoded` — 한 페이지의 리비전 목록(2027-01-02 부터, `ApiV1.revisions`)
  * `POST /api/v1/page/*nameEncoded`
  * `GET /api/v1/pages`
  * `POST /api/v1/pages/metadata`
@@ -148,6 +149,24 @@ revision이 최신과 다르면 `409 Conflict`를 반환한다.
 
 API 저장은 `PageLogic.insert(..., viaApi = true)`, cache invalidate, page calculation enqueue를 하고, 2026-09-25부터 `page.updated` 도 발행한다 — 그 페이지를 열어 둔 사람에게 웹 저장과 똑같이 새로고침 토스트가 뜬다([Dev WebSocket] '''발행하는 경로''').
 Telegram 알림은 보내지 않는다 — `minorEdit`와 `viaApi` 저장을 제외한다.
+
+=== 주소의 모양: 이름은 맨 끝에, 무엇을 묻는지는 그 앞에
+페이지 이름에는 `/` 가 들 수 있어서, 경로의 나머지를 통째로 이름으로 받는다(`*nameEncoded`). 그래서 이름 뒤에는 아무것도 붙일 수 없다. `/page/A/revisions/3` 은 `A/revisions/3` 이라는 페이지와 구별되지 않는다.
+
+그 제약 안에서 자원은 이렇게 적는다.
+
+ * 페이지에 대해 묻는 것은 이름 앞에 온다: `backlinks/<이름>`, `revisions/<이름>`, `attachment/<이름>`.
+ * 페이지 자신의 한 판은 쿼리로 고른다: `page/<이름>?revision=N`. 브라우저의 `/w/<이름>?revision=N` 과 같은 꼴이다.
+
+2027-01-02 에 옛 리비전 읽기를 넣으면서, 리비전 목록은 전부터 있던 `changes?name=<이름>` 으로 읽게 했다. 소유자가 그날 «URL이 RESTful 하지 않은거 같은데» 라고 했다. 어색한 쪽은 목록이었다. 사이트의 최근 변경을 이름으로 거른 것이지 «이 페이지의 리비전들» 이라는 자원이 아니고, 에이전트가 못 찾을까 봐 MCP 도구를 따로 둔 것이 그 증거였다. 그래서 `revisions/<이름>` 을 더했다.
+
+고르지 않은 것.
+
+ * '''하나의 리비전도 경로로(`revision/352/<이름>`).''' 번호가 이름 앞에 오는 모양이 낯설고, 쿼리 꼴은 브라우저 주소와 같다.
+ * '''v2 를 새로 짜기(`/api/v2/pages/{이름}/revisions/{n}`, `PUT`, `If-Match`).''' 방향은 맞다. 이름을 경로 한 칸으로 인코딩하게 강제해야 하고, sync 스크립트와 MCP 서버와 사람들이 에이전트에 붙여 넣은 프롬프트가 모두 바뀐다. API 를 쓰는 것이 그것들뿐인 동안에는 얻는 것보다 고칠 것이 많다.
+ * '''`changes?name=` 을 없애기.''' 쓰는 곳이 있을 수 있고, 두어도 해가 없다.
+
+남아 있는 RESTful 하지 않은 것: 이름 바꾸기는 `POST /api/v1/rename` 이라는 동사이고, 저장은 `PUT` 이 아니라 `POST` 이며, 여러 페이지의 메타는 `POST /api/v1/pages/metadata` 로 읽는다. 셋 다 그대로다.
 
 === AhaWikiDoc Sync 지원
 

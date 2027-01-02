@@ -56,6 +56,7 @@ POST          /api/v1/pages/metadata                controllers.ApiV1.pageMetada
 GET           /api/v1/changes                       controllers.ApiV1.changes(name: String ?= "", prefix: String ?= "", since: String ?= "", afterRevision: Long ?= 0, includeMinorEdit: Int ?= 1, includeViaApi: Int ?= 1, limit: Int ?= 100)
 POST          /api/v1/rename                        controllers.ApiV1.renamePage()
 GET           /api/v1/backlinks/*nameEncoded        controllers.ApiV1.backlinks(nameEncoded: String)
+GET           /api/v1/revisions/*nameEncoded        controllers.ApiV1.revisions(nameEncoded: String, beforeRevision: Long ?= 0, limit: Int ?= 100)
 GET           /api/v1/page/*nameEncoded             controllers.ApiV1.getPage(nameEncoded: String, revision: Int ?= 0)
 POST          /api/v1/page/*nameEncoded             controllers.ApiV1.savePage(nameEncoded: String)
 DELETE        /api/v1/page/*nameEncoded             controllers.ApiV1.deletePage(nameEncoded: String)

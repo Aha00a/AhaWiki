@@ -227,6 +227,59 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
     }
   }
 
+  // Since 2027-01-02: a page's revisions under an address of their own. `/api/v1/changes?name=` listed
+  // them before, and still does.
+  "GET /api/v1/revisions/:name" should {
+    def revisionsOf(query: String, key: String) = route(app, apiV1Request(GET, "/api/v1/revisions/" + query, key)).get
+
+    "list a page's revisions, newest first, with when, by whom and why, and say which is the latest" in {
+      val created = createApiKey()
+      insertPage("ApiRevisions", 1, "= ApiRevisions\nfirst")
+      insertPage("ApiRevisions", 2, "= ApiRevisions\nsecond", isMinorEdit = true)
+      insertPage("ApiRevisions", 3, "= ApiRevisions\nthird", viaApi = true)
+
+      val result = revisionsOf("ApiRevisions", created.rawKey)
+      status(result) mustBe OK
+      val json = contentAsJson(result)
+      (json \ "name").as[String] mustBe "ApiRevisions"
+      (json \ "latestRevision").as[Long] mustBe 3
+      val rows = (json \ "revisions").as[Seq[play.api.libs.json.JsObject]]
+      rows.map(row => ((row \ "revision").as[Long], (row \ "isMinorEdit").as[Boolean], (row \ "viaApi").as[Boolean])) mustBe
+        Seq((3, false, true), (2, true, false), (1, false, false))
+      // Every row says when and why, and none the text or the address it was saved from.
+      rows.foreach { row =>
+        row.keys mustBe Set("revision", "dateTime", "nickname", "comment", "isMinorEdit", "viaApi", "userApiKeyName")
+      }
+    }
+
+    "give the ones before a number, and no more than it is asked for" in {
+      val created = createApiKey()
+      for (n <- 1 to 5) insertPage("ApiRevisionsMany", n, s"revision $n")
+      def numbers(query: String) = (contentAsJson(revisionsOf("ApiRevisionsMany" + query, created.rawKey)) \ "revisions" \\ "revision").map(_.as[Long])
+
+      numbers("?limit=2") mustBe Seq(5, 4)
+      numbers("?beforeRevision=4&limit=2") mustBe Seq(3, 2)
+      numbers("?beforeRevision=1") mustBe Seq.empty
+      // The latest is said whichever part was asked for.
+      (contentAsJson(revisionsOf("ApiRevisionsMany?beforeRevision=2", created.rawKey)) \ "latestRevision").as[Long] mustBe 5
+      status(revisionsOf("ApiRevisionsMany?beforeRevision=-1", created.rawKey)) mustBe BAD_REQUEST
+    }
+
+    "answer 404 for a name that is no page, and 403 for one the key's owner may not read, page or none" in {
+      val created = createApiKey()
+      insertPage("ApiRevisionsForbidden", 1, "= ApiRevisionsForbidden")
+      status(revisionsOf("ApiRevisionsNoSuchPage", created.rawKey)) mustBe NOT_FOUND
+
+      try {
+        replaceLoginPermission(0)
+        status(revisionsOf("ApiRevisionsForbidden", created.rawKey)) mustBe FORBIDDEN
+        status(revisionsOf("ApiRevisionsNoSuchPage", created.rawKey)) mustBe FORBIDDEN
+      } finally {
+        replaceLoginPermission(255)
+      }
+    }
+  }
+
   "GET /api/v1/backlinks/:name" should {
     def link(src: String, dst: String, alias: String = ""): Unit = db.withConnection { implicit connection =>
       SQL"INSERT INTO CalculatedLink (site, src, dst, alias) VALUES (1, $src, $dst, $alias)".executeUpdate()

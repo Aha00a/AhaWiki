@@ -311,8 +311,8 @@ class ApiV1 @Inject()(
    *
    * An old revision could not be read through the API until 2027-01-02, only in the browser
    * (`?revision=`), which a key does not open. An agent that had taken rows out of a table could
-   * not get them back, nor say when a value was written: `/api/v1/changes?name=` lists a page's
-   * revisions, and this reads one of them.
+   * not get them back, nor say when a value was written: `revisions` lists a page's, and this
+   * reads one of them.
    *
    * Who may read an old revision is who may read the page now, as Wiki.view has it. Its answer says
    * `latestRevision` too: a save wants the latest, and one sent with an old revision's number is
@@ -356,6 +356,53 @@ class ApiV1 @Inject()(
                   if (revision == 0) Json.obj() else Json.obj("latestRevision" -> Json.fromLong(latest.revision))
                 ))
             }
+        }
+      }
+    }
+  }
+
+  /**
+   * A page's revisions, newest first: the number of each, when it was saved, by whom, and the comment
+   * it was saved with. What the page's History screen lists, without the addresses.
+   *
+   * `/api/v1/changes?name=` answered this already, and is not an address anyone would guess: it is
+   * the site's recent changes with a filter. The owner said of the first day's addresses that they
+   * were not RESTful, and this is what came of it, 2027-01-02. A page's name is the rest of the
+   * path, since a name may hold a `/`, so nothing can stand after it; what is asked of a page is
+   * named before it, as `backlinks/` is. One revision is the page itself at that number, and stays
+   * `page/<name>?revision=N` (getPage), as the browser has it.
+   *
+   * `limit` at the most 1000, and `beforeRevision` for the ones before a number: the last one of an
+   * answer, to go on from. The answer says `latestRevision` whichever part of the list it is.
+   */
+  def revisions(nameEncoded: String, beforeRevision: Long, limit: Int): Action[AnyContent] = Action { implicit request =>
+    withApiUser(request) { user =>
+      val name = decodePageName(nameEncoded)
+      database.withConnection { implicit connection =>
+        implicit val site: Site = SiteLogic.get(request.host)
+        implicit val requestWrapper: RequestWrapper = RequestWrapper.forUser(user)
+        implicit val contextWikiPage: ContextWikiPage = new ContextWikiPage(Seq(name), RenderingMode.Normal).holding(connection)
+
+        if (!WikiPermission().isReadable(name)) JsonError(Forbidden, "Permission denied.")
+        else if (beforeRevision < 0) JsonError(BadRequest, "beforeRevision must be a revision's number, or 0 for none.")
+        else Page.selectHistory(name) match {
+          case Nil =>
+            JsonError(NotFound, "Page not found.")
+          case history =>
+            val listed = history.filter(row => beforeRevision == 0 || row.revision < beforeRevision).take(limit.max(1).min(1000))
+            Ok(Json.obj(
+              "name" -> Json.fromString(name),
+              "latestRevision" -> Json.fromLong(history.head.revision),
+              "revisions" -> Json.fromValues(listed.map(row => Json.obj(
+                "revision" -> Json.fromLong(row.revision),
+                "dateTime" -> Json.fromString(row.dateTime.toString),
+                "nickname" -> row.nickname.map(Json.fromString).getOrElse(Json.Null),
+                "comment" -> Json.fromString(row.comment),
+                "isMinorEdit" -> Json.fromBoolean(row.isMinorEdit),
+                "viaApi" -> Json.fromBoolean(row.viaApi),
+                "userApiKeyName" -> row.userApiKeyName.map(Json.fromString).getOrElse(Json.Null),
+              ))),
+            ))
         }
       }
     }

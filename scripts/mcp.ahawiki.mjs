@@ -99,18 +99,20 @@ export function wikiTools({ call, write, read = readFile }) {
     },
     {
       name: "ahawiki_page_history",
-      description: "List one page's revisions, newest first: number, when, and the comment it was saved with. Use it to find when something changed, then ahawiki_read_page with that revision to see what the page said.",
+      description: "List one page's revisions, newest first: number, when, by whom, and the comment it was saved with. Use it to find when something changed, then ahawiki_read_page with that revision to see what the page said. For the ones before the last listed, pass its number as `beforeRevision`.",
       inputSchema: {
         type: "object",
         properties: {
           name: { type: "string", description: "The page's exact name." },
           limit: { type: "number", description: "How many at most (default 50, 1000 at the most)." },
+          beforeRevision: { type: "number", description: "Only the revisions before this one." },
         },
         required: ["name"],
       },
-      async run({ name, limit }) {
-        const changed = await call("GET", `/api/v1/changes?name=${encodeURIComponent(name)}&limit=${limit ?? 50}`);
-        return changed.changes.map((row) => `- r${row.revision} ${row.dateTime}${row.isMinorEdit ? " (minor)" : ""}${row.comment ? ` — ${row.comment}` : ""}`).join("\n") || `No page named "${name}", or none you may read.`;
+      async run({ name, limit, beforeRevision }) {
+        const history = await call("GET", `/api/v1/revisions/${encode(name)}?limit=${limit ?? 50}${beforeRevision ? `&beforeRevision=${beforeRevision}` : ""}`);
+        const rows = history.revisions.map((row) => `- r${row.revision} ${row.dateTime}${row.nickname ? ` ${row.nickname}` : ""}${row.isMinorEdit ? " (minor)" : ""}${row.comment ? ` — ${row.comment}` : ""}`);
+        return [`latest revision: ${history.latestRevision}`, ...rows].join("\n");
       },
     },
     {

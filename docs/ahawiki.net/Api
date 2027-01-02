@@ -8,7 +8,7 @@ AhaWiki API 요청에는 CSRF token과 reCAPTCHA가 필요하지 않습니다.
 
 == 지원 기능
 
- * API Key 인증 사용자로 페이지 읽기 — 최신 글, 그리고 옛 리비전(2027-01-02 부터)
+ * API Key 인증 사용자로 페이지 읽기 — 최신 글, 그리고 리비전 목록과 옛 리비전(2027-01-02 부터)
  * API Key 인증 사용자로 페이지 저장
  * API Key 인증 사용자로 페이지 목록/메타 조회
  * API Key 인증 사용자로 이름·본문 검색
@@ -75,10 +75,44 @@ curl "https://ahawiki.net/api/v1/page/FrontPage?revision=9" \
 
  * 응답은 위와 같고, `latestRevision` 이 하나 더 있습니다. 그 페이지의 최신 리비전 번호입니다.
  * '''저장에는 최신 리비전의 번호를 씁니다.''' 옛 리비전의 번호로 저장을 보내면 `409` 입니다. 옛 글로 되돌리려면 최신을 다시 읽고 그 번호로, 옛 리비전의 글을 본문으로 보냅니다.
- * 한 페이지에 어떤 리비전이 있는지는 아래 «최근 변경 조회» 에 `name` 을 주어 봅니다. 번호, 저장한 때, 적은 말이 나옵니다.
+ * 한 페이지에 어떤 리비전이 있는지는 아래 «리비전 목록» 으로 봅니다.
  * 권한은 최신 글을 읽을 때와 같습니다. 지금 그 페이지를 읽을 수 있는 사람이 옛 리비전도 읽습니다. 브라우저도 그렇습니다.
  * 없는 번호면 `404` 이고 메시지에 최신 번호가 들어 있습니다. `revision=0` 은 붙이지 않은 것과 같습니다. 음수나 숫자가 아닌 값은 `400` 입니다.
  * 지운 페이지는 읽을 수 없습니다. 지운 페이지는 보관으로 옮겨지고, 되살리는 것은 사이트 관리자입니다([Dev Page] «지운 페이지 보관»).
+
+=== 리비전 목록
+한 페이지의 리비전을 최신부터 늘어놓습니다(2027-01-02 부터). 페이지의 History 화면이 보여 주는 것에서 IP 를 뺀 것입니다.
+
+[[[#!Vim sh
+curl "https://ahawiki.net/api/v1/revisions/FrontPage?limit=100" \
+  -H "Authorization: Bearer <api-key>"
+]]]
+
+[[[#!Vim json
+{
+  "name": "FrontPage",
+  "latestRevision": 12,
+  "revisions": [
+    {
+      "revision": 12,
+      "dateTime": "2026-06-24T10:00:00",
+      "nickname": "Aha00a",
+      "comment": "저장할 때 적은 말",
+      "isMinorEdit": false,
+      "viaApi": false,
+      "userApiKeyName": null
+    }
+  ]
+}
+]]]
+
+ * `limit` — 최대 줄 수. 기본값은 `100`, 상한은 `1000` 입니다.
+ * `beforeRevision` — 그 번호보다 앞의 리비전만. 답의 마지막 줄 번호를 넣어 이어서 읽습니다.
+ * `latestRevision` 은 목록의 어느 부분을 읽든 그 페이지의 최신 번호입니다.
+ * `nickname` 은 저장한 사람입니다. 로그인하지 않고 저장한 리비전은 `null` 입니다.
+ * 줄의 `revision` 을 위 «옛 리비전 읽기» 에 넣으면 그때의 글이 나옵니다.
+ * 권한과 `403`·`404` 는 페이지 읽기와 같습니다.
+ * 같은 목록이 전부터 «최근 변경 조회» 에 `name` 을 주면 나왔고, 지금도 나옵니다. 그쪽은 사이트의 최근 변경을 거른 것이라 저장한 사람이 없습니다.
 
 == 페이지 목록/메타 조회
 
@@ -345,7 +379,7 @@ curl "https://ahawiki.net/api/v1/changes?prefix=ToDo&since=2026-06-24T00:00:00&l
 
 query parameter:
 
- * `name` — 특정 page name만 조회. `afterRevision`을 사용할 때 필요합니다. 한 페이지의 변경 기록을 보는 길이기도 합니다: 줄마다의 `revision` 을 위 «옛 리비전 읽기» 에 넣으면 그때의 글이 나옵니다.
+ * `name` — 특정 page name만 조회. `afterRevision`을 사용할 때 필요합니다. 한 페이지의 리비전을 보려면 위 «리비전 목록» 이 그 일을 하는 주소입니다.
  * `prefix` — page name prefix 필터
  * `since` — ISO-8601 local date-time 이후 변경만 조회
  * `afterRevision` — `name`으로 지정한 단일 페이지에서 해당 revision 초과 변경만 조회

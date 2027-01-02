@@ -108,19 +108,24 @@ test('reading an old revision asks for it, and says that it is one and which is 
     assert.equal(calls.length, 1);
 });
 
-test('the history of a page lists its revisions with when and why, and says so when there is none to read', async () => {
-    const changes = [
-        { name: 'Places', revision: 7, dateTime: '2026-12-30T01:00:00', comment: 'two rows', isMinorEdit: false },
-        { name: 'Places', revision: 6, dateTime: '2026-12-29T22:00:00', comment: '', isMinorEdit: true },
-    ];
-    const { rpc, calls } = serverWith({ answers: { 'GET /api/v1/changes': (path) => ({ changes: path.includes('name=Gone') ? [] : changes }) } });
+test('the history of a page asks for its revisions, and lists them with when, by whom and why', async () => {
+    const history = { name: 'Places', latestRevision: 7, revisions: [
+        { revision: 7, dateTime: '2026-12-30T01:00:00', nickname: 'owner', comment: 'two rows', isMinorEdit: false },
+        { revision: 6, dateTime: '2026-12-29T22:00:00', nickname: null, comment: '', isMinorEdit: true },
+    ] };
+    const { rpc, calls } = serverWith({ answers: { 'GET /api/v1/revisions/Places': history, 'GET /api/v1/revisions/A%2FB%20%26%20more': { ...history, revisions: [] } } });
     const { result } = await rpc('tools/call', { name: 'ahawiki_page_history', arguments: { name: 'Places' } });
-    assert.equal(calls[0].path, '/api/v1/changes?name=Places&limit=50');
-    assert.equal(result.content[0].text, '- r7 2026-12-30T01:00:00 — two rows\n- r6 2026-12-29T22:00:00 (minor)');
+    assert.equal(calls[0].path, '/api/v1/revisions/Places?limit=50');
+    assert.equal(result.content[0].text, 'latest revision: 7\n- r7 2026-12-30T01:00:00 owner — two rows\n- r6 2026-12-29T22:00:00 (minor)');
 
-    const none = await rpc('tools/call', { name: 'ahawiki_page_history', arguments: { name: 'Gone & more', limit: 5 } });
-    assert.equal(calls[1].path, '/api/v1/changes?name=Gone%20%26%20more&limit=5');
-    assert.equal(none.result.content[0].text, 'No page named "Gone & more", or none you may read.');
+    // The name is encoded as a page's is, and the ones before a revision are asked for by its number.
+    const before = await rpc('tools/call', { name: 'ahawiki_page_history', arguments: { name: 'A/B & more', limit: 5, beforeRevision: 6 } });
+    assert.equal(calls[1].path, '/api/v1/revisions/A%2FB%20%26%20more?limit=5&beforeRevision=6');
+    assert.equal(before.result.content[0].text, 'latest revision: 7');
+
+    // A name that is no page is the API's 404, which the tool hands on as an error.
+    const none = await rpc('tools/call', { name: 'ahawiki_page_history', arguments: { name: 'Gone' } });
+    assert.ok(none.result.isError);
 });
 
 test('backlinks encodes the name and says so when nothing links to it', async () => {

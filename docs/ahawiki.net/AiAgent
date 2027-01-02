@@ -69,7 +69,7 @@ AhaWiki 자체의 설명서는 https://ahawiki.net 에 있고, 로그인 없이 
 - 목록: GET /api/v1/pages?prefix=<접두사>&limit=100 → {pages:[{name, revision, dateTime, size, contentHash}]}
 - 읽기: GET /api/v1/page/<이름> → {name, revision, content, dateTime, ...}
   - 옛 리비전: 뒤에 ?revision=<번호>. 답의 latestRevision 이 최신 번호다. 저장에는 최신 번호를 쓴다.
-  - 한 페이지의 리비전 목록: GET /api/v1/changes?name=<이름>&limit=100
+  - 한 페이지의 리비전 목록: GET /api/v1/revisions/<이름>?limit=100 → {latestRevision, revisions:[{revision, dateTime, nickname, comment}]}
 - 최근 변경: GET /api/v1/changes?since=2026-11-01T00:00:00&limit=100
 - 저장: POST /api/v1/page/<이름>, JSON {"revision": <읽은 revision>, "text": "<전체 본문>", "comment": "<무엇을 바꿨는지>", "minorEdit": true|false}
   - 새 페이지는 revision 0.
