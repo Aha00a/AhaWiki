@@ -353,6 +353,9 @@ class WikiAttachment @Inject()(
                   case Some(_) =>
                     try {
                       AttachmentLogic.trashAlone(resolvedObjectKey)
+                      // The page's picture may have been this file, and is handed out with every link to the
+                      // page: another is chosen now (PageLogic.extractRepresentativeImage).
+                      wikiActors.pageCalculation ! actors.ActorPageCalculator.Calculate(site, pageName)
                       val attachFilename = resolvedObjectKey.split("/").lastOption.getOrElse(resolvedObjectKey)
                       telegramLogic.notifyAttachmentDeleted(request.host, pageName, attachFilename, provider.getUser.map(_.nickname).getOrElse("Guest"), Config.Query.Telegram.chatId())
                       Ok(Json.obj("ok" -> true, "objectKey" -> resolvedObjectKey))

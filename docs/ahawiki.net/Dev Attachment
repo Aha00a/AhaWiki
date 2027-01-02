@@ -176,6 +176,7 @@ Content-Type: application/x-www-form-urlencoded
  * '''보관하는 길.''' `POST /api/deleteAttachment` 하나다. 편집 화면의 첨부 목록과 칸반 카드의 휴지통, 칸반 카드를 지울 때가 모두 이것을 부른다. 관리 화면 S3 Browser 의 삭제는 보관하지 않는다. 관리자가 객체를 직접 지우는 도구다.
  * '''행은 `Trashed` 이고 `deletedPage` 가 비어 있다.''' 페이지와 함께 지운 첨부는 `deletedPage` 가 그 보관 페이지를 가리킨다. 둘을 가르는 것이 이 칸이다. `dateDeleted` 를 함께 채우므로 살아 있는 행만 읽는 곳은 이것을 건너뛴다. 그 페이지의 첨부 목록에도 나오지 않는다.
  * '''보관 중인 파일은 내주지 않는다.''' 객체가 S3 에 남아 있어서, 글이 그 파일을 아직 적고 있으면 그대로 그려질 수 있었다. `[[Attachment(...)]]` 는 지운 파일의 자리에 «deleted.» 라는 오류 상자를 그린다(`PagePictures.isDeleted`). 글이 적은 첨부를 한 번에 물어 페이지마다 질의 하나가 는다. 페이지의 대표 그림도 지운 파일은 쓰지 않는다. 지운 페이지의 첨부를 다른 페이지가 전체 키로 적은 때도 같다.
+  * 페이지의 대표 그림(`PageMeta.image`)은 그 페이지로 가는 링크마다 함께 나간다. 미리보기 카드, 그래프의 점, [MacroAroundThisDay] 가 그것을 서명해 내준다(`PageImageUrl.forReader`). 그래서 첨부를 지우거나 되살리면 그 페이지를 다시 계산해 대표 그림을 다시 고른다. 첫 판은 이것을 빠뜨려, 대표 그림이던 파일은 지운 뒤에도 다음 계산까지 나갔다. 그날 밤 찾아 고쳤다. 그림을 고르는 곳(`PageLogic.extractRepresentativeImage`)은 `#!Schema` 가 적은 것이든 매크로가 적은 것이든 지운 첨부를 건너뛴다.
   * 영구 삭제한 파일도 같은 상자로 그린다. 그날까지는 없는 파일의 주소를 서명해 내주어 오지 않는 그림이 그려졌다. 보관 중인 것과 영구 삭제된 것이 읽는 사람에게 달리 보일 까닭이 없다.
  * '''되살리기'''는 행을 `Uploaded` 로 돌린다. 키가 그대로라 글이 적은 줄이 다시 그려진다. 그 페이지가 없으면 되살리지 않는다(409). 되살리면 어느 페이지의 것도 아닌 파일이 된다. 페이지가 지워져 보관 중이면 페이지를 먼저 되살린다.
  * '''영구 삭제'''는 객체를 S3 에서 지우고, 성공했을 때만 행을 `Deleted` 로 바꾼다. S3 가 실패하면 보관 중인 채로 남는다.
@@ -185,7 +186,8 @@ Content-Type: application/x-www-form-urlencoded
  * 권한: 목록·되살리기·영구 삭제 모두 그 사이트의 관리자(`withSiteAdmin`)다. 목록은 파일을 열어 볼 주소를 함께 준다.
  * 고르지 않은 길: 버킷이 옛 버전을 30일 두게 하기. 앱 코드가 없지만 소유자가 받지 않았다. 되살리기가 위키 안의 단추로 끝나지 않는다. 지운 페이지를 보관할 때 같은 까닭으로 버킷 버전 관리를 택하지 않았다.
  * 알고 둔 것: 누가 지웠는지는 행에 남지 않는다. 텔레그램 알림에는 나온다. 이미 `Deleted` 인 옛 행은 객체가 없어 되살릴 수 없다.
- * 검사: `WikiAttachmentDeleteSpec`(보관, 글이 적고 있어도 그리지 않음), `PageTrashSpec` 의 «The deleted-attachment admin endpoints», `AttachmentMoveSpec`(이름을 바꿀 때), 화면은 `test/manual/admin-vendor/`.
+ * 알고 둔 것: 지우기 전에 이미 받아 간 서명 주소는 만료(24시간)까지 그 파일을 연다. 전에는 지우는 순간 객체가 없어져 바로 닫혔다. 바로 닫아야 하는 파일이면 관리 화면에서 영구 삭제한다.
+ * 검사: `WikiAttachmentDeleteSpec`(보관, 글이 적고 있어도 그리지 않음, 대표 그림), `PageTrashSpec` 의 «The deleted-attachment admin endpoints», `AttachmentMoveSpec`(이름을 바꿀 때), 화면은 `test/manual/admin-vendor/`.
 
 === 클립보드 이미지 업로드
 [[[

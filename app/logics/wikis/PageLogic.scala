@@ -113,14 +113,24 @@ object PageLogic {
     Attachment.selectUploadedByPage(site.seq, pageName).headOption.map(att => logics.AttachmentLogic.toUri(site.seq, att.objectKey))
   }
 
+  /**
+   * The page's picture: the first of what its `#!Schema` block names, its newest attachment, an
+   * Image macro, an Attachment macro. Not an attachment that was deleted, whichever of them names
+   * it: while it is kept its object is there, and the page's picture is handed out to whoever is
+   * shown a link to the page -- a preview, the graph, `[[AroundThisDay]]` (PageImageUrl.forReader
+   * signs what is here and asks nothing). Deleting an attachment and restoring one have the page
+   * calculated again for that (WikiAttachment.deleteAttachment, ApiAdminSite).
+   */
   private def extractRepresentativeImage(content: String, pageName: String)(implicit connection: Connection, site: models.tables.Site, wikiContext: ContextWikiPage): Option[String] = Interpreters.limited {
     lazy val markup = markupOnly(content)
-    extractSchemaImages(content).headOption.map(normalizeImageValue(_, pageName))
-      .orElse(extractAttachmentImage(pageName))
-      .orElse(extractMacroImage(markup))
-      // Not one that was deleted: kept, its object is there and a picture of the page would hand it out.
-      .orElse(extractMacroAttachmentKey(markup).map(MacroAttachment.toAttachmentUri(_, site.seq, pageName))
-        .filter(uri => logics.AttachmentLogic.objectKeyFromUri(site.seq, uri).forall(key => Attachment.selectDeletedObjectKeysAmong(site.seq, Seq(key)).isEmpty)))
+    def notDeleted(image: String): Boolean =
+      logics.AttachmentLogic.objectKeyFromUri(site.seq, image).forall(key => Attachment.selectDeletedObjectKeysAmong(site.seq, Seq(key)).isEmpty)
+    Seq[() => Option[String]](
+      () => extractSchemaImages(content).headOption.map(normalizeImageValue(_, pageName)),
+      () => extractAttachmentImage(pageName),
+      () => extractMacroImage(markup),
+      () => extractMacroAttachmentKey(markup).map(MacroAttachment.toAttachmentUri(_, site.seq, pageName)),
+    ).view.flatMap(_()).find(notDeleted)
   }(_ => None)
 
   import models.RequestWrapper

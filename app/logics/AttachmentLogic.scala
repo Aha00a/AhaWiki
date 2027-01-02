@@ -289,14 +289,14 @@ object AttachmentLogic extends Logging {
    */
   def trashAlone(objectKey: String)(implicit connection: Connection): Int = Attachment.markTrashedAlone(objectKey)
 
-  /** Puts a kept file back on its page, which has to be there. Answers the file's name. */
-  def restoreAlone(siteSeq: Long, seq: Long)(implicit connection: Connection, site: models.tables.Site): Either[Failure, String] =
+  /** Puts a kept file back on its page, which has to be there. Answers what was kept: the caller has the page calculated again. */
+  def restoreAlone(siteSeq: Long, seq: Long)(implicit connection: Connection, site: models.tables.Site): Either[Failure, models.tables.DeletedAttachment] =
     Attachment.selectTrashedAlone(siteSeq, seq) match {
       case None => Left(NotFound)
       case Some(kept) if models.tables.Page.selectLastRevisionNumber(kept.pageName).isEmpty => Left(PageGone)
       case Some(kept) =>
         Attachment.restoreTrashedAlone(siteSeq, seq)
-        Right(kept.originalFilename)
+        Right(kept)
     }
 
   /**

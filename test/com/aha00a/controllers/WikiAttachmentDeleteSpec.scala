@@ -9,6 +9,7 @@ import models.WikiActors
 import models.tables.Page
 import org.apache.pekko.actor.ActorSystem
 import org.scalatest.BeforeAndAfterAll
+import org.scalatest.concurrent.Eventually.eventually
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
 import play.api.Application
@@ -29,13 +30,19 @@ import scala.concurrent.Future
  * Until then any attachment of the page was deleted on request, and a Kanban board asked for every
  * file a deleted card listed -- other cards' files among them -- before the card's removal was saved.
  *
- * S3 is not configured here, so a delete that gets past the check fails at S3 with 500 and its row
- * stays Uploaded. 500 is how these cases tell a file the check let through from one it kept.
+ * And what a delete does since 2027-01-02: it keeps the file, its row Trashed and nothing asked of
+ * S3, for a site admin to restore (AttachmentLogic.trashAlone). S3 is not configured here, and until
+ * that day a delete that got past the check failed at it with 500 and left its row Uploaded.
  */
 class WikiAttachmentDeleteSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll {
 
   private val dbName = TestApplication.randomDbName("attachment_delete")
   private lazy val actorSystem = ActorSystem("attachment-delete-spec")
+  // The pages the calculator was asked for, in the place of the calculator.
+  private val asked = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+  private lazy val calculator = actorSystem.actorOf(org.apache.pekko.actor.Props(new org.apache.pekko.actor.Actor {
+    def receive: Receive = { case calculate: actors.ActorPageCalculator.Calculate => asked.add(calculate.name); () }
+  }))
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
@@ -46,7 +53,7 @@ class WikiAttachmentDeleteSpec extends PlaySpec with GuiceOneAppPerSuite with Be
       ))
       .overrides(
         bind[SyncCacheApi].toInstance(new TestApplication.TestSyncCacheApi),
-        bind[WikiActors].toInstance(WikiActors(actorSystem.deadLetters, actorSystem.deadLetters)),
+        bind[WikiActors].toInstance(WikiActors(calculator, actorSystem.deadLetters)),
       )
       .build()
 
@@ -168,6 +175,33 @@ class WikiAttachmentDeleteSpec extends PlaySpec with GuiceOneAppPerSuite with Be
       status(route(app, FakeRequest(DELETE, s"/api/Admin/Site/1/DeletedAttachments/$seq").withSession(SessionLogic.sessionKeySeq -> "1", SessionLogic.sessionKeyNickname -> "owner")).get) mustBe OK
       statusOf("Attachment/1/StillNamed/f.png/f.2026-12-01T10-00-00.png") mustBe "Deleted"
       page() must include("Attachment(f.png/f.2026-12-01T10-00-00.png) - deleted.")
+    }
+
+    // A page's picture is handed out with every link to the page -- a preview, the graph -- by an
+    // address signed for whatever PageMeta.image names. A kept file's object is still there.
+    "have the page calculated again, which takes a deleted file out of the page's picture, and a restored one back in" in {
+      def calculate(): Unit = app.injector.instanceOf[services.ServicePageCalculator].calculate(site, "Pictured")(app.injector.instanceOf[WikiActors])
+      def image(): Option[String] = db.withConnection { implicit connection =>
+        SQL"SELECT image FROM PageMeta WHERE site = 1 AND name = 'Pictured'".as(SqlParser.get[Option[String]]("image").singleOpt).flatten.filter(_.nonEmpty)
+      }
+      def asOwner(method: String, url: String) = FakeRequest(method, url).withSession(SessionLogic.sessionKeySeq -> "1", SessionLogic.sessionKeyNickname -> "owner")
+      insertPage("Pictured", "[[[#!Schema Thing\nname\tPictured\nimage\t[[Attachment(g.png/g.2026-12-01T10-00-00.png)]]\n]]]\nwords")
+      insertAttachment("Pictured", "Attachment/1/Pictured/g.png/g.2026-12-01T10-00-00.png")
+      calculate()
+      image() mustBe Some("attachment:Pictured/g.png/g.2026-12-01T10-00-00.png")
+
+      asked.clear()
+      status(delete("Pictured", "g.png/g.2026-12-01T10-00-00.png", "evenIfNamed" -> "true")) mustBe OK
+      eventually(asked.toArray.toSeq must contain("Pictured"))
+      calculate()
+      image() mustBe None
+
+      asked.clear()
+      val seq = db.withConnection { implicit connection => SQL"SELECT seq FROM Attachment WHERE objectKey = 'Attachment/1/Pictured/g.png/g.2026-12-01T10-00-00.png'".as(SqlParser.long("seq").single) }
+      status(route(app, asOwner(POST, s"/api/Admin/Site/1/DeletedAttachments/$seq/restore")).get) mustBe OK
+      eventually(asked.toArray.toSeq must contain("Pictured"))
+      calculate()
+      image() mustBe Some("attachment:Pictured/g.png/g.2026-12-01T10-00-00.png")
     }
   }
 }

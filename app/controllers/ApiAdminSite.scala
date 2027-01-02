@@ -723,7 +723,10 @@ class ApiAdminSite @Inject()(
         implicit val implicitSite: Site = site
         AttachmentLogic.restoreAlone(site.seq, attachment) match {
           case Left(failure) => deletedAttachmentFailure(attachment, failure)
-          case Right(name) => Ok(Json.obj("ok" -> Json.fromBoolean(true), "name" -> Json.fromString(name)))
+          case Right(kept) =>
+            // The page's picture may be this file again (PageLogic.extractRepresentativeImage).
+            wikiActors.pageCalculation ! actors.ActorPageCalculator.Calculate(site, kept.pageName)
+            Ok(Json.obj("ok" -> Json.fromBoolean(true), "name" -> Json.fromString(kept.originalFilename)))
         }
       }
     }
