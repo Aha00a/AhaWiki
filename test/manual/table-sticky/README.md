@@ -50,7 +50,7 @@ also carried the pointer-event styles `js.js` then set on a block, which the har
 The long first column came on 2027-01-02. A header cell's text is not wrapped at 40em as another
 cell's is, so a first column of sentences is as wide as its longest -- and stayed at the left
 however much of the box that was. On a phone it was most of it: 280px of a 360px screen on
-ahawiki.net's Comparison of wiki software as first written, whose links `scripts/click-sweep.mjs
+ahawiki.net's Comparison of Wiki Software as first written, whose links `scripts/click-sweep.mjs
 --phone --measure` told as lying under something, and on seven older tables of that site, one
 of them with a first column as wide as its box. `AhaWiki.StickyHeadings.js` now measures the
 column and marks a table whose column is over half its box (`wideHeaderColumn`), and
