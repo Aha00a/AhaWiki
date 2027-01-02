@@ -30,6 +30,8 @@ case class DeletedAttachment(
   contentType: String,
   fileSize: Long,
   dateDeleted: LocalDateTime,
+  deletedBy: Option[Long],
+  deletedByNickname: Option[String],
 )
 
 object Attachment {
@@ -210,14 +212,16 @@ object Attachment {
   /**
    * One file is deleted and kept: Trashed as a deleted page's are, and held by no deleted page
    * (`deletedPage` NULL), which is what tells the two apart. The object stays in S3. Only a live
-   * row is marked, so a second request finds nothing to do.
+   * row is marked, so a second request finds nothing to do. `deletedBy` is who asked (evolution 77),
+   * None for a visitor who is not logged in.
    */
-  def markTrashedAlone(objectKey: String)(implicit connection: Connection): Int = {
+  def markTrashedAlone(objectKey: String, deletedBy: Option[Long])(implicit connection: Connection): Int = {
     SQL"""
       UPDATE Attachment
       SET
         status = 'Trashed',
         deletedPage = NULL,
+        deletedBy = $deletedBy,
         dateDeleted = NOW(),
         dateUpdated = NOW()
       WHERE objectKey = $objectKey
@@ -231,6 +235,7 @@ object Attachment {
       UPDATE Attachment
       SET
         status = 'Uploaded',
+        deletedBy = NULL,
         dateDeleted = NULL,
         dateUpdated = NOW()
       WHERE site = $siteSeq
@@ -241,33 +246,36 @@ object Attachment {
   }
 
   private val deletedAttachmentParser: RowParser[DeletedAttachment] =
-    (long("seq") ~ str("pageName") ~ str("originalFilename") ~ str("objectKey") ~ str("contentType") ~ long("fileSize") ~ str("dateDeleted")).map {
-      case seq ~ pageName ~ originalFilename ~ objectKey ~ contentType ~ fileSize ~ dateDeleted =>
-        DeletedAttachment(seq, pageName, originalFilename, objectKey, contentType, fileSize, parseLocalDateTime(dateDeleted))
+    (long("seq") ~ str("pageName") ~ str("originalFilename") ~ str("objectKey") ~ str("contentType") ~ long("fileSize") ~ str("dateDeleted") ~
+      SqlParser.get[Option[Long]]("deletedBy") ~ SqlParser.get[Option[String]]("nickname")).map {
+      case seq ~ pageName ~ originalFilename ~ objectKey ~ contentType ~ fileSize ~ dateDeleted ~ deletedBy ~ nickname =>
+        DeletedAttachment(seq, pageName, originalFilename, objectKey, contentType, fileSize, parseLocalDateTime(dateDeleted), deletedBy, nickname)
     }
 
   /** The site's files that were deleted by themselves and are kept, newest first. */
   def selectTrashedAloneBySite(siteSeq: Long)(implicit connection: Connection): Seq[DeletedAttachment] = {
     SQL"""
-      SELECT seq, pageName, originalFilename, objectKey, contentType, fileSize,
-             DATE_FORMAT(dateDeleted, '%Y-%m-%d %H:%i:%s') AS dateDeleted
-      FROM Attachment
-      WHERE site = $siteSeq
-        AND status = 'Trashed'
-        AND deletedPage IS NULL
-      ORDER BY dateDeleted DESC, seq DESC
+      SELECT a.seq, a.pageName, a.originalFilename, a.objectKey, a.contentType, a.fileSize,
+             DATE_FORMAT(a.dateDeleted, '%Y-%m-%d %H:%i:%s') AS dateDeleted, a.deletedBy, u.nickname
+      FROM Attachment a
+      LEFT JOIN `User` u ON u.seq = a.deletedBy
+      WHERE a.site = $siteSeq
+        AND a.status = 'Trashed'
+        AND a.deletedPage IS NULL
+      ORDER BY a.dateDeleted DESC, a.seq DESC
     """.as(deletedAttachmentParser.*)
   }
 
   def selectTrashedAlone(siteSeq: Long, seq: Long)(implicit connection: Connection): Option[DeletedAttachment] = {
     SQL"""
-      SELECT seq, pageName, originalFilename, objectKey, contentType, fileSize,
-             DATE_FORMAT(dateDeleted, '%Y-%m-%d %H:%i:%s') AS dateDeleted
-      FROM Attachment
-      WHERE site = $siteSeq
-        AND seq = $seq
-        AND status = 'Trashed'
-        AND deletedPage IS NULL
+      SELECT a.seq, a.pageName, a.originalFilename, a.objectKey, a.contentType, a.fileSize,
+             DATE_FORMAT(a.dateDeleted, '%Y-%m-%d %H:%i:%s') AS dateDeleted, a.deletedBy, u.nickname
+      FROM Attachment a
+      LEFT JOIN `User` u ON u.seq = a.deletedBy
+      WHERE a.site = $siteSeq
+        AND a.seq = $seq
+        AND a.status = 'Trashed'
+        AND a.deletedPage IS NULL
     """.as(deletedAttachmentParser.singleOpt)
   }
 

@@ -85,7 +85,7 @@
             "/api/Admin/TopViewedPages": [],
             // What was deleted and is kept. The page's row and the file's have one number, as they may.
             "/api/Admin/Site/1/DeletedPages": [{seq: 3, name: "지운 문서", dateDeleted: "2026-10-30T10:00:00", deletedBy: 1, deletedByNickname: "erin", viaApi: false, lastRevision: 2, revisionCount: 2, attachmentCount: 1}],
-            "/api/Admin/Site/1/DeletedAttachments": [{seq: 3, pageName: "예시 회의록", originalFilename: "gone.png", objectKey: "Attachment/1/예시_회의록/gone.png/gone.2026-10-30T09-00-00.png", contentType: "image/png", fileSize: 1234, dateDeleted: "2026-10-30T10:00:00", url: "https://files.test/gone.png"}],
+            "/api/Admin/Site/1/DeletedAttachments": [{seq: 3, pageName: "예시 회의록", originalFilename: "gone.png", objectKey: "Attachment/1/예시_회의록/gone.png/gone.2026-10-30T09-00-00.png", contentType: "image/png", fileSize: 1234, dateDeleted: "2026-10-30T10:00:00", deletedBy: 2, deletedByNickname: "frank", url: "https://files.test/gone.png"}],
             "/api/Admin/MemoryCacheStats": [],
             // One of each kind the Site Requests page treats differently. The status filter is
             // ignored here, so every row shows under every filter.
@@ -351,7 +351,7 @@
                 const both = "GET /api/Admin/Site/1/Deleted";
                 await asks("Deleted Pages: the pages and the attachments are asked for", both, () => go("Deleted Pages", "/Admin/Site/1/DeletedPages"), ["Pages", "Attachments"]);
                 await until(() => cells().includes("gone.png"));
-                check("Deleted Pages: a kept page and a kept attachment are each in a list, the file with its page and its size", ["지운 문서", "예시 회의록", "gone.png", "1,234"].every((cell) => cells().includes(cell)), cells().join(" | "));
+                check("Deleted Pages: a kept page and a kept attachment are each in a list, the file with its page, its size and who deleted it", ["지운 문서", "erin", "예시 회의록", "gone.png", "1,234", "frank"].every((cell) => cells().includes(cell)), cells().join(" | "));
                 check("Deleted Pages: the file's name opens the file", main().querySelector('a[href="https://files.test/gone.png"]')?.innerText.trim() === "gone.png", "no link");
                 check("Deleted Pages: each row has its two buttons", button("되살리기", 1) && !button("되살리기", 2) && button("영구 삭제", 1) && !button("영구 삭제", 2), "buttons");
                 await asks("Deleted Pages: a page is restored by its address", "POST ", () => button("되살리기", 0).click(), `${pages}/3/restore`);

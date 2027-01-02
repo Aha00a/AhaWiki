@@ -77,6 +77,7 @@ CREATE TABLE `Attachment` (
   `imageWidth` int(11) DEFAULT NULL,
   `imageHeight` int(11) DEFAULT NULL,
   `deletedPage` bigint(20) DEFAULT NULL,
+  `deletedBy` int(11) DEFAULT NULL,
   PRIMARY KEY (`seq`),
   UNIQUE KEY `Attachment_objectKey_uindex` (`objectKey`),
   KEY `Attachment_site_pageName_dateInserted_index` (`site`,`pageName`,`dateInserted`),
@@ -84,8 +85,10 @@ CREATE TABLE `Attachment` (
   KEY `Attachment_user_dateInserted_index` (`user`,`dateInserted`),
   KEY `Attachment_dateDeleted_index` (`dateDeleted`),
   KEY `Attachment_DeletedPage_seq_fk` (`deletedPage`),
+  KEY `Attachment_User_deletedBy_fk` (`deletedBy`),
   CONSTRAINT `Attachment_DeletedPage_seq_fk` FOREIGN KEY (`deletedPage`) REFERENCES `DeletedPage` (`seq`) ON DELETE SET NULL,
   CONSTRAINT `Attachment_Site_seq_fk` FOREIGN KEY (`site`) REFERENCES `Site` (`seq`),
+  CONSTRAINT `Attachment_User_deletedBy_fk` FOREIGN KEY (`deletedBy`) REFERENCES `User` (`seq`),
   CONSTRAINT `Attachment_User_seq_fk` FOREIGN KEY (`user`) REFERENCES `User` (`seq`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;

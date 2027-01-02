@@ -131,6 +131,7 @@ export default function SiteDeletedPagesPage() {
                         : file.originalFilename},
                     {accessor: "fileSize", title: "Bytes", render: (file) => Number(file.fileSize ?? 0).toLocaleString()},
                     {accessor: "dateDeleted", title: "Deleted", render: (file) => formatDateTimeInClientTimezone(file.dateDeleted)},
+                    {accessor: "deletedByNickname", title: "By", render: (file) => file.deletedByNickname ?? "-"},
                     {accessor: "actions", title: "Actions", render: (file) => (
                         <Group gap="xs" wrap="nowrap">
                             <Button size="xs" variant="light" loading={busySeq === fileKey(file)} onClick={() => restoreFile(file)}>되살리기</Button>

@@ -77,7 +77,7 @@ class AttachmentMoveSpec extends AnyFreeSpec {
     "takes along a file that was deleted by itself and is kept, and does not count it among the page's" in withDatabase { database =>
       insert(database, "Old", a)
       insert(database, "Old", pasted)
-      database.withConnection { implicit connection => AttachmentLogic.trashAlone(pasted) }
+      database.withConnection { implicit connection => AttachmentLogic.trashAlone(pasted, None) }
       // A deleted page's file, under the name the page had: that page's, and left where it is.
       insert(database, "Old", "Attachment/1/Old/earlier.png/earlier.2025-01-01T00-00-00.png")
       database.withConnection { implicit connection =>

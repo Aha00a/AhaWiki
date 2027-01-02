@@ -65,6 +65,7 @@ dateUploaded	S3 업로드 완료 일시
 dateUpdated	최근 변경 일시
 dateDeleted	삭제 일시 (soft delete). `Trashed` 도 채운다
 deletedPage	(nullable) `Trashed` 일 때 그 첨부를 쥔 보관 페이지(`DeletedPage.seq`, evolution 75). 첨부 하나만 지운 것은 `Trashed` 이고 이 칸이 비어 있다
+deletedBy	(nullable) 첨부 하나만 지웠을 때 지운 사람(`User.seq`, evolution 77). 페이지와 함께 지운 첨부는 비어 있다. 지운 사람은 그 페이지의 보관 행에 있다
 ]]]
 
 === status 흐름
@@ -185,7 +186,9 @@ Content-Type: application/x-www-form-urlencoded
  * '''이름을 바꾸면 따라간다.''' 보관 중인 파일도 페이지와 함께 새 이름의 자리로 간다. 되살렸을 때 그 페이지의 첨부가 되게 하려는 것이다.
  * 권한: 목록·되살리기·영구 삭제 모두 그 사이트의 관리자(`withSiteAdmin`)다. 목록은 파일을 열어 볼 주소를 함께 준다.
  * 고르지 않은 길: 버킷이 옛 버전을 30일 두게 하기. 앱 코드가 없지만 소유자가 받지 않았다. 되살리기가 위키 안의 단추로 끝나지 않는다. 지운 페이지를 보관할 때 같은 까닭으로 버킷 버전 관리를 택하지 않았다.
- * 알고 둔 것: 누가 지웠는지는 행에 남지 않는다. 텔레그램 알림에는 나온다. 이미 `Deleted` 인 옛 행은 객체가 없어 되살릴 수 없다.
+ * '''누가 지웠는지'''를 행에 적고(`deletedBy`, evolution 77) 목록의 «By» 칸에 보인다. 지운 페이지의 목록과 같다. 첫 판에는 없었고 그날 밤 소유자가 넣기로 했다. 그 전에 지운 것과 로그인하지 않은 사람이 지운 것은 비어 있다. 되살리면 지운다.
+  * evolution 77 을 되돌리면(`Downs`) 그 칸만 없어진다. 보관 중인 파일은 그대로 남고 목록에서 지운 사람만 보이지 않는다.
+ * 알고 둔 것: 이미 `Deleted` 인 옛 행은 객체가 없어 되살릴 수 없다.
  * 알고 둔 것: 지우기 전에 이미 받아 간 서명 주소는 만료(24시간)까지 그 파일을 연다. 전에는 지우는 순간 객체가 없어져 바로 닫혔다. 바로 닫아야 하는 파일이면 관리 화면에서 영구 삭제한다.
  * 검사: `WikiAttachmentDeleteSpec`(보관, 글이 적고 있어도 그리지 않음, 대표 그림), `PageTrashSpec` 의 «The deleted-attachment admin endpoints», `AttachmentMoveSpec`(이름을 바꿀 때), 화면은 `test/manual/admin-vendor/`.
 

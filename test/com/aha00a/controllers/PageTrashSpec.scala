@@ -265,6 +265,8 @@ class PageTrashSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       (row \ "pageName").as[String] mustBe "FileHome"
       (row \ "originalFilename").as[String] mustBe "a.png"
       (row \ "fileSize").as[Long] mustBe 10
+      // Who deleted it, as the list of deleted pages says of a page (evolution 77).
+      (row \ "deletedByNickname").as[String] mustBe "owner"
     }
 
     "put a kept file back on its page" in {
@@ -278,6 +280,7 @@ class PageTrashSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       status(result) mustBe OK
       (contentAsJson(result) \ "name").as[String] mustBe "a.png"
       attachment("Attachment/1/FileBack/a.png/a.1.png") mustBe (("Uploaded", None, false))
+      count("SELECT COUNT(*) FROM Attachment WHERE objectKey = 'Attachment/1/FileBack/a.png/a.1.png' AND deletedBy IS NOT NULL") mustBe 0
       listed().map(row => (row \ "seq").as[Long]) must not contain seq
       // It is the page's again, and not a kept one: there is nothing to restore twice.
       status(route(app, owner(POST, s"/api/Admin/Site/1/DeletedAttachments/$seq/restore")).get) mustBe NOT_FOUND

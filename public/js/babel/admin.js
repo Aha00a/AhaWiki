@@ -1311,6 +1311,7 @@ function SiteDeletedPagesPage() {
         { accessor: "originalFilename", title: "File", render: (file) => file.url ? /* @__PURE__ */ React20.createElement(Anchor7, { href: file.url, target: "_blank", rel: "noopener", size: "sm" }, file.originalFilename) : file.originalFilename },
         { accessor: "fileSize", title: "Bytes", render: (file) => Number(file.fileSize ?? 0).toLocaleString() },
         { accessor: "dateDeleted", title: "Deleted", render: (file) => formatDateTimeInClientTimezone(file.dateDeleted) },
+        { accessor: "deletedByNickname", title: "By", render: (file) => file.deletedByNickname ?? "-" },
         { accessor: "actions", title: "Actions", render: (file) => /* @__PURE__ */ React20.createElement(Group15, { gap: "xs", wrap: "nowrap" }, /* @__PURE__ */ React20.createElement(Button10, { size: "xs", variant: "light", loading: busySeq === fileKey(file), onClick: () => restoreFile(file) }, "\uB418\uC0B4\uB9AC\uAE30"), /* @__PURE__ */ React20.createElement(Button10, { size: "xs", variant: "light", color: "red", disabled: busySeq === fileKey(file), onClick: () => purgeFile(file) }, "\uC601\uAD6C \uC0AD\uC81C")) }
       ],
       minHeight: 160,

@@ -352,7 +352,7 @@ class WikiAttachment @Inject()(
                     Conflict("The page still names this file, so it was kept.")
                   case Some(_) =>
                     try {
-                      AttachmentLogic.trashAlone(resolvedObjectKey)
+                      AttachmentLogic.trashAlone(resolvedObjectKey, provider.getUser.map(_.seq))
                       // The page's picture may have been this file, and is handed out with every link to the
                       // page: another is chosen now (PageLogic.extractRepresentativeImage).
                       wikiActors.pageCalculation ! actors.ActorPageCalculator.Calculate(site, pageName)

@@ -287,7 +287,7 @@ object AttachmentLogic extends Logging {
    * What is kept is not handed out: the page's list leaves it out, and a text that still names it
    * draws a note in its place (MacroAttachment), as it does once the file is deleted for good.
    */
-  def trashAlone(objectKey: String)(implicit connection: Connection): Int = Attachment.markTrashedAlone(objectKey)
+  def trashAlone(objectKey: String, deletedBy: Option[Long])(implicit connection: Connection): Int = Attachment.markTrashedAlone(objectKey, deletedBy)
 
   /** Puts a kept file back on its page, which has to be there. Answers what was kept: the caller has the page calculated again. */
   def restoreAlone(siteSeq: Long, seq: Long)(implicit connection: Connection, site: models.tables.Site): Either[Failure, models.tables.DeletedAttachment] =
