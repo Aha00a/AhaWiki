@@ -370,6 +370,7 @@ redirect 페이지	«Redirect: 대상»
  * 어느 페이지가 링크를 걸었는지는 저장된 링크(`CalculatedLink`)에서 읽는다. 방금 저장되어 계산이 아직 돌지 않은 페이지의 링크는 모른다. 그런 링크가 있었다면 redirect 없이 남는다.
  * 이름 바꾸기 폼은 열릴 때 링크를 건 페이지를 하나씩 읽어 몇 개가 고쳐지는지 미리 센다(`PageLogic.renameLinks`). 새 이름을 아직 모르므로 대신할 이름으로 센다. 실제 결과는 바꾼 뒤에 답한다.
  * 바꾸는 사람이 읽을 수 없는 페이지는 폼에도 답에도 이름이 나오지 않고 수로만 나온다. 역링크 목록이 그 이름을 빼는 것과 같다.
+ * 페이지 이름을 그대로 적은 권한 row 도 새 이름으로 함께 간다(2027-01-02 부터). 링크를 고쳐 쓰든 아니든 그렇다. 규칙과 그 전의 일은 [AccessControl] «이름을 바꾸면 그 페이지의 row 도 함께 갑니다» 에 있다.
  * 고쳐 쓴 페이지는 저마다 `page.updated` 를 낸다([Dev WebSocket] «발행하는 경로»). 텔레그램에는 이름 바꾸기 하나만 간다. 고쳐 쓴 저장은 minor edit 이기 때문이다.
 
 검사는 `LinkRenameUnit`(링크의 꼴마다, 그리고 값과 지도의 줄), 같은 파일의 `testHeadings`(제목 줄), `ApiV1Spec` 의 «POST /api/v1/rename» 과 «the rename form», `ReaderWithoutPermissionSpec`(읽을 수 없는 페이지의 이름) 이다.

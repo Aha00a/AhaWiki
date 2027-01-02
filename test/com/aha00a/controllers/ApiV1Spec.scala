@@ -83,6 +83,27 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
     AhaWikiCacheMemoryPermission.clear()
   }
 
+  // A rule of who may read and change pages: for one page by its name (`Exact`, what the edit screen's
+  // «who may read» writes) or for a shape of name. `withRules` puts the site's one rule back after.
+  private def insertRule(target: String, targetType: String, actor: String, actorType: String, action: Int): Unit = {
+    db.withConnection { implicit connection =>
+      SQL"INSERT INTO Permission (site, target, targetType, actor, actorType, action) VALUES (1, $target, $targetType, $actor, $actorType, $action)".executeUpdate()
+    }
+    AhaWikiCacheMemoryPermission.clear()
+  }
+
+  private def insertOwnRules(name: String): Unit = {
+    insertRule(name, "Exact", "", "All", 0)
+    insertRule(name, "Exact", "alice@example.com", "Exact", 255)
+  }
+
+  private def rulesOf(target: String): Seq[String] = db.withConnection { implicit connection =>
+    import anorm.SqlParser.str
+    SQL"SELECT CONCAT(targetType, ' ', actorType, ' ', actor, ' ', action) AS rule FROM Permission WHERE site = 1 AND target = $target ORDER BY actorType, actor".as(str("rule").*)
+  }
+
+  private def withRules[A](block: => A): A = try block finally replaceLoginPermission(255)
+
   private def insertPage(
     name: String,
     revision: Long,
@@ -825,6 +846,63 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       }
     }
 
+    // 2027-01-02, aha00a.com: a page only its owner could read, by two rules written for its name, was
+    // renamed through this API and was anyone's to read for 67 seconds. The rules had stayed behind.
+    "take the rules written for the page's own name along, and leave none under a name nothing answers at" in withRules {
+      val created = createApiKey()
+      insertPage("OwnOnly", 1, "= OwnOnly")
+      insertOwnRules("OwnOnly")
+      // What the new name had is not the page's: only the rules that came with it hold there.
+      insertRule("OwnMoved", "Exact", "bob@example.com", "Exact", 255)
+      // A site anyone reads, as the owner's is: without this row no page is anyone's, rule or no rule.
+      insertRule("", "All", "", "All", 1)
+      def anyone(name: String) = status(route(app, FakeRequest(GET, s"/w/$name").withHeaders(HOST -> "localhost")).get)
+      anyone("OwnOnly") mustBe FORBIDDEN
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj(
+        "name" -> "OwnOnly", "newName" -> "OwnMoved", "revision" -> 1, "rewriteLinks" -> true))).get
+
+      status(result) mustBe OK
+      (contentAsJson(result) \ "permissionRules").as[Int] mustBe 2
+      (contentAsJson(result) \ "redirect").as[Boolean] mustBe false
+      (contentAsJson(result) \ "openedToAnyone").toOption mustBe None
+      rulesOf("OwnMoved") mustBe Seq("Exact All  0", "Exact Exact alice@example.com 255")
+      rulesOf("OwnOnly") mustBe Seq.empty
+      anyone("OwnMoved") mustBe FORBIDDEN
+    }
+
+    "keep them under the old name too while a redirect answers there, which names the page" in withRules {
+      val created = createApiKey()
+      insertPage("OwnKept", 1, "= OwnKept")
+      insertOwnRules("OwnKept")
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj("name" -> "OwnKept", "newName" -> "OwnKeptMoved", "revision" -> 1))).get
+
+      status(result) mustBe OK
+      (contentAsJson(result) \ "permissionRules").as[Int] mustBe 2
+      rulesOf("OwnKeptMoved") mustBe Seq("Exact All  0", "Exact Exact alice@example.com 255")
+      rulesOf("OwnKept") mustBe rulesOf("OwnKeptMoved")
+    }
+
+    // A rule for a shape of name is the name's, and leaving it is how such a page is made anyone's:
+    // nothing is refused, and whoever renamed it is told.
+    "say so when a page leaves a rule for names like its old one and is anyone's to read" in withRules {
+      val created = createApiKey()
+      insertRule("", "All", "", "All", 1)
+      insertRule("Hidden", "StartsWith", "", "All", 0)
+      insertRule("Hidden", "StartsWith", "alice@example.com", "Exact", 255)
+      insertPage("HiddenPlan", 1, "= HiddenPlan")
+      insertPage("HiddenOther", 1, "= HiddenOther")
+      insertPage("OpenAlready", 1, "= OpenAlready")
+      def rename(name: String, newName: String) = contentAsJson(route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj(
+        "name" -> name, "newName" -> newName, "revision" -> 1, "rewriteLinks" -> true))).get)
+
+      (rename("HiddenPlan", "OpenPlan") \ "openedToAnyone").as[Boolean] mustBe true
+      (rename("HiddenOther", "HiddenStill") \ "openedToAnyone").toOption mustBe None
+      (rename("OpenAlready", "OpenStill") \ "openedToAnyone").toOption mustBe None
+      (rename("OpenStill", "OpenOnce") \ "permissionRules").toOption mustBe None
+    }
+
     // More than the fifty of the first day (LinkRename.MaxPages), and no redirect after them.
     "rewrite the links of sixty pages in one rename" in {
       val created = createApiKey()
@@ -950,6 +1028,23 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       page.select(".renameLinks label").text must endWith("on 1 page")
       page.select(".renameLinks li").text mustBe "FormWholeLinker: 1 link"
       page.select(".renameLinks").text must include("Nothing names the old name then, and no redirect is left under it.")
+    }
+
+    "say that the rules written for the page move with it, and afterwards that a page was opened to anyone" in withRules {
+      insertPage("FormOwn", 1, "words")
+      insertOwnRules("FormOwn")
+      form("FormOwn").select(".renameRules").text mustBe "Who may read and change it is set for this page itself (2 rules), and moves with it."
+      insertPage("FormPlain", 1, "words")
+      form("FormPlain").select(".renameRules").size mustBe 0
+
+      (contentAsJson(rename("name" -> "FormOwn", "newName" -> "FormOwnMoved")) \ "openedToAnyone").as[Boolean] mustBe false
+      rulesOf("FormOwnMoved").size mustBe 2
+
+      insertRule("", "All", "", "All", 1)
+      insertRule("FormHidden", "StartsWith", "", "All", 0)
+      insertRule("FormHidden", "StartsWith", "alice@example.com", "Exact", 255)
+      insertPage("FormHiddenPlan", 1, "words")
+      (contentAsJson(rename("name" -> "FormHiddenPlan", "newName" -> "FormOpenPlan")) \ "openedToAnyone").as[Boolean] mustBe true
     }
 
     "not offer it for a page nothing links to, and say why not for one too many link to" in {

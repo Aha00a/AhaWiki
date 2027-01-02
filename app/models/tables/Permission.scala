@@ -63,6 +63,13 @@ case class Permission(target: String, targetType: Permission.TargetType.Value, a
 
   def permitted(action: Int): Boolean = this.action >= action
 
+  /**
+   * A rule written for this one page, by its name: what the edit screen's «who may read» writes
+   * and takes away (deleteExactTarget), and what a rename takes along. Every other rule is for
+   * a shape of name, or for every page.
+   */
+  def isOfPage(name: String): Boolean = targetType == Permission.TargetType.Exact && target == name
+
   def toTsvString: String = Seq(targetType, target, actorType, actor, action).map(_.toString).mkString("\t")
 
   def toDebugString: String = Seq(specificity, targetType, target, targetLevel, actorType, actor, actorLevel, action).map(_.toString.padRight(25)).mkString(" | ")

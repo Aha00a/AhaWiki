@@ -24,6 +24,7 @@ import models.tables.Page
 import models.tables.CalculatedSchemaOrg
 import models.tables.Attachment
 import models.tables.PageMeta
+import models.tables.Permission
 import models.tables.PictureSize
 import play.api.Logger
 import play.api.db.Database
@@ -170,6 +171,15 @@ object PageLogic {
    * stays where it cannot be rewritten -- on a page the renamer may not edit, or in a macro or a
    * block that reads its text its own way -- and then the redirect stays with it. What is rewritten
    * goes with the rename: the transaction rolls back as one.
+   *
+   * The rules written for the page's own name move with it (`Exact` rows of Permission: what the edit
+   * screen's «who may read» writes), in the place of any the new name had. Until 2027-01-02 they
+   * stayed on the old name, and a page only its owner could read was anyone's to read under its
+   * new one: a page of the owner's was, for 67 seconds, the day it was renamed through the API. While
+   * a redirect stays under the old name the rules stay there too, a copy: the redirect names the
+   * page. A rule for a shape of name (`StartsWith`, a regular expression) is the name's, not the
+   * page's, and a page renamed out of one is open as the rules say: `openedToAnyone` tells whoever
+   * renamed it, who may have meant just that.
    */
   def rename(name: String, newName: String, comment: String, viaApi: Boolean, userApiKey: Option[Long], rewriteLinks: Boolean = false)(
     implicit wikiContext: ContextWikiPage, connection: Connection, after: logics.AfterCommit, database: Database, ahaWikiCache: AhaWikiCache, crossInstanceBus: logics.CrossInstanceBus,
@@ -193,9 +203,20 @@ object PageLogic {
     }).orElse(latest.map(_.revision)).getOrElse(0L)
     val rewrittenOwn = own.collect { case linking if linking.links + linking.rows > 0 => RewrittenPage(newName, ownRevision, linking.links, 0, linking.rows) }
     val left = others.filter(_.left).map(_.name)
+    // Read inside the transaction, not from the cache: what is decided here is written here.
+    val rules = Permission.select()
+    val ownRules = rules.filter(_.isOfPage(name))
+    val readableByAnyoneBefore = new logics.PermissionLogic(rules).permitted(name, "", Permission.Action.Read.id)
     Page.rename(name, newName)
     val redirect = !rewriteLinks || left.nonEmpty
     if (redirect) insertRow(name, 1, now, comment, isMinorEdit = false, s"#!redirect $newName", viaApi, userApiKey)
+    if (ownRules.nonEmpty) {
+      Permission.deleteExactTarget(newName)
+      ownRules.foreach(rule => Permission.upsert(rule.copy(target = newName)))
+      if (!redirect) Permission.deleteExactTarget(name)
+      after.always(logics.AhaWikiCacheMemoryPermission.invalidate(site.seq))
+    }
+    val openedToAnyone = !readableByAnyoneBefore && new logics.PermissionLogic(Permission.select()).permitted(newName, "", Permission.Action.Read.id)
     after.always(ahaWikiCache.PageMeta.SeqPageLatestSummary.invalidate()((database, site)))
     val editor = wikiContext.requestWrapper.getUser.map(_.nickname).getOrElse("Guest")
     after {
@@ -208,7 +229,7 @@ object PageLogic {
       }
     }
     val readable = wikiContext.wikiPermission
-    Renamed((rewrittenOthers ++ rewrittenOwn).sortBy(_.name), left.filter(readable.isReadable), left.filterNot(readable.isReadable).size, redirect, ownRevision)
+    Renamed((rewrittenOthers ++ rewrittenOwn).sortBy(_.name), left.filter(readable.isReadable), left.filterNot(readable.isReadable).size, redirect, ownRevision, ownRules.size, openedToAnyone)
   }
 
   /**
@@ -294,9 +315,11 @@ object PageLogic {
    * What a rename did beside moving the page: the pages it rewrote, the pages that still name the
    * old name -- those the renamer may read by name, the others counted -- whether a redirect was
    * left, and the revision the page itself has now, which is one more when its heading or its links
-   * to itself were rewritten.
+   * to itself were rewritten. And of who may read it: how many rules written for its own name moved
+   * with it, and whether anyone may read it now who could not before -- it left a rule for a
+   * shape of name.
    */
-  final case class Renamed(rewritten: Seq[RewrittenPage], left: Seq[String], leftUnnamed: Int, redirect: Boolean, revision: Long)
+  final case class Renamed(rewritten: Seq[RewrittenPage], left: Seq[String], leftUnnamed: Int, redirect: Boolean, revision: Long, rules: Int = 0, openedToAnyone: Boolean = false)
 
   /**
    * A page that links to another or names it as a value, as a rename of that other finds it.
@@ -332,9 +355,10 @@ object PageLogic {
   /**
    * What the rename form says before a page is renamed: the heading that moves with it, if one does, how many
    * pages link to it or have it as a value, and of each the renamer may read, what a rename would do
-   * to it. Of more than one rename rewrites, their number alone.
+   * to it. Of more than one rename rewrites, their number alone. And how many rules of who may read
+   * and change it are written for its own name, which move with it.
    */
-  final case class RenameLinks(count: Int, pages: Seq[LinkingPage], unnamed: Int, title: Option[String]) {
+  final case class RenameLinks(count: Int, pages: Seq[LinkingPage], unnamed: Int, title: Option[String], rules: Int = 0) {
     def tooMany: Boolean = count > LinkRename.MaxPages
     def someStay: Boolean = unnamed > 0 || pages.exists(_.left)
   }
@@ -347,10 +371,11 @@ object PageLogic {
       page.content.split("\n", -1).lift(PageContent(page.content).linesBeforeContent).fold("")(_.stripSuffix("\r"))
     }
     val count = pagesLinkingTo(name).size
-    if (count > LinkRename.MaxPages) RenameLinks(count, Seq.empty, 0, title)
+    val rules = Permission.select().count(_.isOfPage(name))
+    if (count > LinkRename.MaxPages) RenameLinks(count, Seq.empty, 0, title, rules)
     else {
       val (named, unnamed) = linksTo(name, None).filterNot(_.name == name).partition(linking => wikiContext.wikiPermission.isReadable(linking.name))
-      RenameLinks(count, named, unnamed.size, title)
+      RenameLinks(count, named, unnamed.size, title, rules)
     }
   }
 

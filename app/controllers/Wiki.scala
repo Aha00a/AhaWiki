@@ -879,6 +879,7 @@ controllerComponents: ControllerComponents,
               "url" -> s"/w/${PageNameUrl.encode(if (renamed.redirect) name else newName)}",
               "left" -> renamed.left,
               "leftUnnamed" -> renamed.leftUnnamed,
+              "openedToAnyone" -> renamed.openedToAnyone,
             ))
           }
         case (Some(_), Some(_)) => Conflict("")

@@ -22,6 +22,8 @@
                     var left = (result.left || []).slice();
                     if (result.leftUnnamed) left.push(result.leftUnnamed + " you may not read");
                     if (left.length) alert("The old name is still named on: " + left.join(", ") + ". A redirect was left under it for them.");
+                    @* A page kept from readers by a rule for a shape of name, and renamed out of it. *@
+                    if (result.openedToAnyone) alert("Anyone can read the page under its new name: the rule that kept it from them is for names like the old one.");
                     @* A string literal, not HTML escaping (HtmlJson): a name ending in `\` made this a
                        syntax error until 2026-12-01. *@
                     if (result.url) location.href = result.url;
@@ -42,6 +44,9 @@
                 The complete history of the page will be moved to the new location.
                 @for(heading <- links.title) {
                     <span class="renameTitle">Its heading, <code>@heading</code>, is written for the new name too.</span>
+                }
+                @if(links.rules > 0) {
+                    <span class="renameRules">Who may read and change it is set for this page itself (@plural(links.rules, "rule", "rules")), and moves with it.</span>
                 }
             </p>
 

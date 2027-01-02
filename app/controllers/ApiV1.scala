@@ -550,6 +550,12 @@ class ApiV1 @Inject()(
                     "revision" -> Json.fromLong(renamed.revision),
                   ).deepMerge(
                     if (renamed.redirect) Json.obj("redirectRevision" -> Json.fromLong(1)) else Json.obj()
+                  ).deepMerge(
+                    // Who may read the page: the rules written for its own name came with it, and only
+                    // when it left a rule for a shape of name is it anyone's to read where it was not.
+                    if (renamed.rules > 0) Json.obj("permissionRules" -> Json.fromInt(renamed.rules)) else Json.obj()
+                  ).deepMerge(
+                    if (renamed.openedToAnyone) Json.obj("openedToAnyone" -> Json.fromBoolean(true)) else Json.obj()
                   ).deepMerge(if (!rewriteLinks) Json.obj() else Json.obj(
                     "redirect" -> Json.fromBoolean(renamed.redirect),
                     "rewritten" -> Json.fromValues(renamed.rewritten.map(page => Json.obj(
