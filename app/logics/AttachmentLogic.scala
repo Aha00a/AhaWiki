@@ -1,16 +1,19 @@
 package logics
 
 import models.tables.Attachment
+import models.tables.PictureSize
 import play.api.Logging
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
 
 import java.sql.Connection
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import scala.collection.mutable.ListBuffer
 import scala.jdk.CollectionConverters._
 import scala.util.Failure
 import scala.util.Success
 import scala.util.Try
+import scala.util.control.NonFatal
 
 /**
  * Where attachments live in S3, and the operations that walk that layout.
@@ -164,6 +167,90 @@ object AttachmentLogic extends Logging {
     deleteObjects(pageName, objectKeysToDelete).map { _ =>
       Attachment.markTrashed(siteSeq, pageName, deletedPage)
     }
+  }
+
+  /** Where a file of the page `name` is once the page is `newName`: as far under the new page's prefix as it was under the old. */
+  def keyAfterRename(siteSeq: Long, name: String, newName: String, objectKey: String): String = {
+    val from = pagePrefix(siteSeq, name)
+    if (objectKey.startsWith(from)) s"${pagePrefix(siteSeq, newName)}${objectKey.stripPrefix(from)}" else objectKey
+  }
+
+  /**
+   * A page's attachments could not go with it, and the page is not renamed. The message is for
+   * whoever asked; `taken` is for a place that already holds a file, and otherwise S3 failed.
+   */
+  final case class MoveFailed(message: String, taken: Boolean) extends RuntimeException(message)
+
+  /** What a move asks of S3, so that a spec can stand in for it. */
+  private[logics] final case class Store(copy: (String, String) => Unit, delete: Seq[String] => Unit)
+
+  private def store(pageName: String)(implicit applicationConf: ApplicationConf): Store =
+    if (!S3Logic.isConfigured(applicationConf)) Store((_, _) => (), _ => ())
+    else Store(S3Logic.copyObject(applicationConf, _, _), objectKeys => { deleteObjects(pageName, objectKeys); () })
+
+  /**
+   * A page is renamed and its attachments go with it: each file to the same place under the new
+   * name's prefix, its row after it. Answers how many.
+   *
+   * They have to, because the page's text names a file by what comes after the page's prefix
+   * (`[[Attachment(a.png/a.….png)]]`, which is what an upload hands the editor) and the page that
+   * draws it puts its own name in front. Until 2027-01-02 a rename moved neither file nor row: the
+   * pictures of a renamed page were gone from it, the editor's list was empty, and deleting the
+   * page kept nothing of them. Wiki page Dev Attachment, «이름을 바꾸면 첨부도 갑니다», has what was
+   * counted that day.
+   *
+   * Call it before the transaction has written anything, as PageLogic.rename does: a copy is a
+   * request to S3 for every file, one after another, and the rows written before them would be
+   * locked for as long.
+   *
+   * S3 has no transaction, so the order is what makes it one. The files are copied first; if a
+   * copy fails nothing is written, the copies made are deleted and [[MoveFailed]] goes up. If the
+   * transaction is rolled back later, by anything, they are deleted then (`after.whenRolledBack`).
+   * The files under the old name are deleted only once the rows are committed, and a delete that
+   * fails there is logged and leaves a file no row names -- under a name that keeps the page's
+   * rules of who may read it (PageLogic.rename).
+   *
+   * What does not move: a row that is not `Uploaded` -- an upload still under way finishes under
+   * the old name, as every upload did -- and a file under the prefix that no row names, of which
+   * no site had one when this was written. Nor is a text rewritten that names a file by its whole
+   * key; none did.
+   *
+   * Two names of one prefix (`A B` and `A_B`) move the rows alone. A place that is taken -- the
+   * same file name, uploaded the same second, under the other name -- refuses the rename: the key
+   * is unique in the table, and a copy would replace the file that is there.
+   */
+  def moveWithPage(siteSeq: Long, name: String, newName: String)
+                  (implicit connection: Connection, applicationConf: ApplicationConf, after: AfterCommit): Int =
+    moveWithPage(siteSeq, name, newName, store(name))
+
+  private[logics] def moveWithPage(siteSeq: Long, name: String, newName: String, store: Store)
+                                  (implicit connection: Connection, after: AfterCommit): Int = {
+    val moves = Attachment.selectUploadedByPage(siteSeq, name).map(row => row -> keyAfterRename(siteSeq, name, newName, row.objectKey))
+    val elsewhere = moves.filter { case (row, to) => to != row.objectKey }
+    val taken = Attachment.selectObjectKeysAmong(elsewhere.map(_._2))
+    if (taken.nonEmpty) {
+      val names = elsewhere.collect { case (row, to) if taken.contains(to) => row.originalFilename }
+      throw MoveFailed(s"The page was not renamed: a file is already stored where its attachment ${names.mkString(", ")} would go.", taken = true)
+    }
+    // Registered before the first copy, and a key is added before its copy is asked for: a copy
+    // that fails may have been made all the same, and deleting what is not there does nothing.
+    val copied = ListBuffer[String]()
+    after.whenRolledBack(if (copied.nonEmpty) store.delete(copied.toSeq))
+    for ((row, to) <- elsewhere) {
+      copied += to
+      try store.copy(row.objectKey, to)
+      catch {
+        case NonFatal(e) =>
+          logger.error(s"Attachment copy failed, page not renamed. pageName=$name newName=$newName objectKey=${row.objectKey}", e)
+          throw MoveFailed(s"The page was not renamed: its attachment ${row.originalFilename} could not be moved.", taken = false)
+      }
+    }
+    for ((row, to) <- moves) {
+      Attachment.moveToPage(row.seq, newName, to)
+      if (to != row.objectKey) PictureSize.moved(row.objectKey, to)
+    }
+    if (elsewhere.nonEmpty) after(store.delete(elsewhere.map(_._1.objectKey)))
+    moves.size
   }
 
   /**

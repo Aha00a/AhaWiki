@@ -132,6 +132,37 @@ object Attachment {
     """.as(attachmentRowParser.singleOpt)
   }
 
+  /**
+   * The row goes to another page with its file, whose key is under that page's prefix now
+   * (AttachmentLogic.moveWithPage, for a page that is renamed).
+   */
+  def moveToPage(seq: Long, pageName: String, objectKey: String)(implicit connection: Connection): Int = {
+    SQL"""
+      UPDATE Attachment
+      SET
+        pageName = $pageName,
+        objectKey = $objectKey,
+        dateUpdated = NOW()
+      WHERE seq = $seq
+    """.executeUpdate()
+  }
+
+  /**
+   * Of the given keys, the ones a row has, on any site and in any state: the key is unique in the
+   * table, a deleted file's too, so none of these can be given to another row.
+   */
+  def selectObjectKeysAmong(objectKeys: Seq[String])(implicit connection: Connection): Seq[String] = {
+    if (objectKeys.isEmpty) {
+      Seq.empty
+    } else {
+      SQL"""
+        SELECT objectKey
+        FROM Attachment
+        WHERE objectKey IN ($objectKeys)
+      """.as(str("objectKey").*)
+    }
+  }
+
   def markDeleted(objectKey: String)(implicit connection: Connection): Int = {
     SQL"""
       UPDATE Attachment

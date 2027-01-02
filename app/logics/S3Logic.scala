@@ -6,6 +6,7 @@ import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.http.apache5.Apache5HttpClient
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest
 import software.amazon.awssdk.services.s3.model.Delete
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest
@@ -107,6 +108,20 @@ object S3Logic {
 
   private def unquote(eTag: String): String =
     if (eTag.length >= 2 && eTag.startsWith("\"") && eTag.endsWith("\"")) eTag.substring(1, eTag.length - 1) else eTag
+
+  /** Copies an object within the bucket. See the other overload. */
+  def copyObject(applicationConf: ApplicationConf, from: String, to: String): Unit =
+    copyObject(client(applicationConf), bucket(applicationConf), from, to)
+
+  /**
+   * Copies an object within the bucket, content type and all: S3 does it, and nothing of the file
+   * comes here. What is at `to` is replaced without a word, so the caller makes sure nothing is.
+   *
+   * The key is given as it is and the SDK escapes it for the `x-amz-copy-source` header; a name
+   * in Hangul escaped once more here would name another object.
+   */
+  private[logics] def copyObject(client: S3Client, bucket: String, from: String, to: String): Unit =
+    client.copyObject(CopyObjectRequest.builder().sourceBucket(bucket).sourceKey(from).destinationBucket(bucket).destinationKey(to).build())
 
   def deleteObject(applicationConf: ApplicationConf, objectKey: String): Unit =
     deleteObject(client(applicationConf), bucket(applicationConf), objectKey)

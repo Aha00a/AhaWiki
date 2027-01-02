@@ -42,13 +42,15 @@ export function readReport(page) {
  * What a rename did, in words: whether the old name redirects, and with rewriteLinks which pages had
  * their links rewritten and which still link to the old name. Of who may read the page, only what
  * is worth saying: first, that it is anyone's to read now and was not -- for the caller to undo or to
- * tell its user at once -- and last, that the rules written for the page came with it.
+ * tell its user at once -- and last, that the rules written for the page came with it. And its
+ * attachments, when it had any.
  */
 export function renameReport(renamed) {
   const count = (n, what) => n ? `${n} ${what}${n === 1 ? "" : "s"}` : "";
   const opened = renamed.openedToAnyone ? `WARNING: anyone can read ${renamed.newName} now, and could not read ${renamed.name}: the rule that kept it from them is for names like the old one. ` : "";
   const rules = renamed.permissionRules ? ` The ${count(renamed.permissionRules, "rule")} of who may read and change it, written for its own name, moved with it.` : "";
-  return opened + renameWords(renamed, count) + rules;
+  const attachments = renamed.attachments ? ` Its ${count(renamed.attachments, "attachment")} moved with it.` : "";
+  return opened + renameWords(renamed, count) + rules + attachments;
 }
 
 function renameWords(renamed, count) {

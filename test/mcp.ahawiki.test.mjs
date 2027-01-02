@@ -203,6 +203,12 @@ test('a rename asked to rewrite the links says so, and reports which pages it re
         renameReport({ name: 'Old', newName: 'New', revision: 3, permissionRules: 2 }),
         'Renamed Old to New; Old now redirects there. The 2 rules of who may read and change it, written for its own name, moved with it.',
     );
+    // And its attachments, files and rows (the same evening): without them its pictures were gone.
+    assert.equal(
+        renameReport({ name: 'Old', newName: 'New', revision: 3, permissionRules: 2, attachments: 1 }),
+        'Renamed Old to New; Old now redirects there. The 2 rules of who may read and change it, written for its own name, moved with it. Its 1 attachment moved with it.',
+    );
+    assert.equal(renameReport({ name: 'Old', newName: 'New', revision: 3, attachments: 12 }), 'Renamed Old to New; Old now redirects there. Its 12 attachments moved with it.');
     assert.equal(
         renameReport({ ...whole, rewritten: [], openedToAnyone: true }),
         'WARNING: anyone can read New now, and could not read Old: the rule that kept it from them is for names like the old one. Renamed Old to New. No page had a link or a value to rewrite. Nothing names Old any more, and no redirect was left there.',

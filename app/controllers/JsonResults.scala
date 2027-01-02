@@ -20,6 +20,9 @@ trait JsonResults extends BaseController {
   def JsonError(status: Status, message: String): Result =
     JsonResult(status, Json.obj("error" -> Json.fromString(message)))
 
+  /** What a rename answers when the page's attachments could not go with it: 409 where their place is taken, 500 where S3 failed. */
+  def statusOf(failed: logics.AttachmentLogic.MoveFailed): Status = if (failed.taken) Conflict else InternalServerError
+
   /** A field of a JSON or form body: the admin screens post JSON and the account page a form. */
   def bodyField(name: String)(implicit request: Request[AnyContent]): Option[String] =
     request.body.asJson.flatMap(json => (json \ name).asOpt[String])

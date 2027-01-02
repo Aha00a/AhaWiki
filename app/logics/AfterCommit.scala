@@ -25,6 +25,10 @@ import scala.util.control.NonFatal
  * that throws is logged and does not stop the others: the change is committed by then, and an
  * answer of 500 would say it was not.
  *
+ * And what [[whenRolledBack]] registers runs only if the block throws: what it did outside the
+ * database is taken back, which no rollback does for it. A rename copies the page's attachments to
+ * where they go before it writes a row, and those copies are deleted this way (2027-01-02).
+ *
  * A block whose transaction the database picks as a deadlock victim is run again, as a new
  * transaction with a new AfterCommit: up to three runs
  * ([[models.tables.LocalTransaction.againWhenDeadlockVictim]]). So a block has to be one that can
@@ -33,15 +37,19 @@ import scala.util.control.NonFatal
  * a page like it is writing at that moment, and of the two the request is the lighter transaction
  * and the one rolled back: a rename through the API answered 500 for that on 2026-12-30, a second
  * after five pages like it were saved. What a failed run registered with [[always]] runs after
- * that run; what it registered with [[apply]] is dropped with it.
+ * that run, and so does what it registered with [[whenRolledBack]]; what it registered with
+ * [[apply]] is dropped with it.
  */
 final class AfterCommit private () {
   private val onCommit = ListBuffer[() => Unit]()
   private val onEnd = ListBuffer[() => Unit]()
+  private val onRollback = ListBuffer[() => Unit]()
 
   def apply(task: => Unit): Unit = onCommit += (() => task)
 
   def always(task: => Unit): Unit = onEnd += (() => task)
+
+  def whenRolledBack(task: => Unit): Unit = onRollback += (() => task)
 }
 
 object AfterCommit extends Logging {
@@ -49,6 +57,7 @@ object AfterCommit extends Logging {
     val (after, result) = LocalTransaction.againWhenDeadlockVictim("AfterCommit") {
       val after = new AfterCommit
       try (after, database.withTransaction(block(after)))
+      catch { case NonFatal(e) => run(after.onRollback); throw e }
       finally run(after.onEnd)
     }
     run(after.onCommit)

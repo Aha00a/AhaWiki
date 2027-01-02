@@ -854,7 +854,7 @@ controllerComponents: ControllerComponents,
 
   def rename(): Action[AnyContent] = Action { implicit request => withForm(Form(tuple("name" -> text, "newName" -> text, "rewriteLinks" -> optional(boolean)))) { case (name, newName, rewriteLinksAsked) =>
     val rewriteLinks = rewriteLinksAsked.contains(true)
-    AfterCommit.withTransaction(database) { implicit after => implicit connection =>
+    try AfterCommit.withTransaction(database) { implicit after => implicit connection =>
       implicit val site: Site = SiteLogic.get(request.host)
       implicit val contextWikiPage: ContextWikiPage = ContextWikiPage(name).holding(connection)
       implicit val provider: RequestWrapper = contextWikiPage.requestWrapper
@@ -885,6 +885,9 @@ controllerComponents: ControllerComponents,
         case (Some(_), Some(_)) => Conflict("")
         case _ => Forbidden("")
       }
+    } catch {
+      // As ApiV1.renamePage: nothing was renamed, and the form shows the message.
+      case failed: logics.AttachmentLogic.MoveFailed => statusOf(failed)(failed.message)
     }
   }}
 

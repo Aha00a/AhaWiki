@@ -68,6 +68,16 @@ object PictureSize {
   def selectToAsk(limit: Int)(implicit connection: Connection): Seq[String] =
     SQL"SELECT url FROM PictureSize WHERE dateAsked IS NULL ORDER BY url LIMIT $limit".as(str("url").*)
 
+  /**
+   * A picture has a new address and is the same file: an attachment of a page that was renamed.
+   * What is known of it goes along, so the page has its place for it from the first time it is
+   * drawn under its new name. Anything kept for the new address goes: it was for another file.
+   */
+  def moved(from: String, to: String)(implicit connection: Connection): Int = {
+    SQL"DELETE FROM PictureSize WHERE url = $to".executeUpdate()
+    SQL"UPDATE PictureSize SET url = $to WHERE url = $from".executeUpdate()
+  }
+
   /** What the address said, None when it gave no size: one that was known before is kept then. */
   def answered(url: String, size: Option[PictureFile.Size], dateAsked: LocalDateTime)(implicit connection: Connection): Int =
     SQL"""

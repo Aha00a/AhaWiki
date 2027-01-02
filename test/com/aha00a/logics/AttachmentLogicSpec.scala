@@ -34,6 +34,26 @@ class AttachmentLogicSpec extends AnyFreeSpec {
     }
   }
 
+  "keyAfterRename" - {
+    "is as far under the new page's prefix as the file was under the old, a pasted image too" in {
+      assert(AttachmentLogic.keyAfterRename(1, "Old", "새 이름", "Attachment/1/Old/photo.jpg/photo.2024-01-01T12-00-00.jpg") === "Attachment/1/새_이름/photo.jpg/photo.2024-01-01T12-00-00.jpg")
+      assert(AttachmentLogic.keyAfterRename(1, "Old", "New", "Attachment/1/Old/clipboard/clipboard.2024-01-01T12-00-00.png") === "Attachment/1/New/clipboard/clipboard.2024-01-01T12-00-00.png")
+    }
+
+    // What a page draws for `[[Attachment(photo.jpg/photo.….jpg)]]` under its new name.
+    "is the key the page's text names once the page has the new name" in {
+      val key = AttachmentLogic.objectKey(1, "Old", "photo.jpg", "jpg", uploadedAt)
+      assert(AttachmentLogic.keyAfterRename(1, "Old", "New", key) === AttachmentLogic.objectKey(1, "New", "photo.jpg", "jpg", uploadedAt))
+    }
+
+    "is the key itself for two names of one prefix, and for a key that is not under the page's" in {
+      assert(AttachmentLogic.keyAfterRename(1, "A B", "A_B", "Attachment/1/A_B/x.png/x.png") === "Attachment/1/A_B/x.png/x.png")
+      assert(AttachmentLogic.keyAfterRename(1, "Old", "New", "Attachment/1/Older/x.png/x.png") === "Attachment/1/Older/x.png/x.png")
+      // `Old` is not `Older`'s beginning: the prefix ends at its slash.
+      assert(AttachmentLogic.keyAfterRename(1, "Old", "New", "Attachment/2/Old/x.png/x.png") === "Attachment/2/Old/x.png/x.png")
+    }
+  }
+
   "objectKey" - {
     "is the page prefix, the file's name, and the name again with the upload time" in {
       assert(AttachmentLogic.objectKey(1, "MyPage", "photo.jpg", "jpg", uploadedAt) === "Attachment/1/MyPage/photo.jpg/photo.2024-01-01T12-00-00.jpg")

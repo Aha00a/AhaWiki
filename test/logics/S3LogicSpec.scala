@@ -149,6 +149,29 @@ class S3LogicSpec extends AnyFreeSpec {
     }
   }
 
+  "copyObject" - {
+    // The header is the bucket and the key, escaped once. A name in Hangul escaped twice names
+    // another object, and S3 answers 404 for a file that is there.
+    "asks S3 to copy the object to the new key within the bucket, the source named in a header" in {
+      val copied = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><CopyObjectResult><ETag>\"9b2cf535f27731c974343645a3985328\"</ETag><LastModified>2027-01-02T00:00:00.000Z</LastModified></CopyObjectResult>"
+      withFakeS3(_ => Answer(200, Map("Content-Type" -> "application/xml"), copied)) { (client, received) =>
+        S3Logic.copyObject(client, "example-bucket", "Attachment/1/옛 이름/a.png/a.2026-10-04T12-00-00.png", "Attachment/1/새이름/a.png/a.2026-10-04T12-00-00.png")
+        val Seq(copy) = received()
+        assert(copy.method === "PUT")
+        assert(copy.rawPath === "/example-bucket/Attachment/1/%EC%83%88%EC%9D%B4%EB%A6%84/a.png/a.2026-10-04T12-00-00.png")
+        assert(copy.headers.get("x-amz-copy-source") === Some("example-bucket/Attachment/1/%EC%98%9B%20%EC%9D%B4%EB%A6%84/a.png/a.2026-10-04T12-00-00.png"))
+        assert(copy.body.isEmpty)
+      }
+    }
+
+    "lets S3's refusal through as an exception" in {
+      val denied = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>"
+      withFakeS3(_ => Answer(403, Map("Content-Type" -> "application/xml"), denied)) { (client, _) =>
+        assertThrows[software.amazon.awssdk.services.s3.model.S3Exception](S3Logic.copyObject(client, "example-bucket", "Attachment/1/A/a.png", "Attachment/1/B/a.png"))
+      }
+    }
+  }
+
   "deleteObject" - {
     "deletes the one key" in {
       withFakeS3(_ => Answer(204)) { (client, received) =>

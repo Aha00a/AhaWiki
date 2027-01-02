@@ -104,6 +104,22 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
 
   private def withRules[A](block: => A): A = try block finally replaceLoginPermission(255)
 
+  /** An uploaded file of the page, as its row: S3 is not configured here, so there is no file. */
+  private def insertAttachment(pageName: String, objectKey: String): Unit = db.withConnection { implicit connection =>
+    val originalFilename = objectKey.split('/')(3)
+    SQL"""
+      INSERT INTO Attachment
+        (site, pageName, originalFilename, storedFilename, bucket, objectKey, contentType, fileSize, status)
+      VALUES
+        (1, $pageName, $originalFilename, $originalFilename, 'test-bucket', $objectKey, 'image/png', 10, 'Uploaded')
+    """.executeUpdate()
+  }
+
+  private def attachmentsOf(pageName: String): Seq[String] = db.withConnection { implicit connection =>
+    import anorm.SqlParser.str
+    SQL"SELECT CONCAT(objectKey, ' ', status) AS attachment FROM Attachment WHERE site = 1 AND pageName = $pageName ORDER BY objectKey".as(str("attachment").*)
+  }
+
   private def insertPage(
     name: String,
     revision: Long,
@@ -848,7 +864,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
 
     // 2027-01-02, aha00a.com: a page only its owner could read, by two rules written for its name, was
     // renamed through this API and was anyone's to read for 67 seconds. The rules had stayed behind.
-    "take the rules written for the page's own name along, and keep them on the old name, which still lists its attachments" in withRules {
+    "take the rules written for the page's own name along, and keep them on the old name too" in withRules {
       val created = createApiKey()
       insertPage("OwnOnly", 1, "= OwnOnly")
       insertOwnRules("OwnOnly")
@@ -868,11 +884,59 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       (contentAsJson(result) \ "openedToAnyone").toOption mustBe None
       rulesOf("OwnMoved") mustBe Seq("Exact All  0", "Exact Exact alice@example.com 255")
       anyone("OwnMoved") mustBe FORBIDDEN
-      // No page and no redirect there, and the rules all the same: a rename moves no attachment, and the
-      // list of a name's attachments is anyone's who may read the name. For an hour of 2027-01-02 the
-      // rules were taken off, and this answered 200.
+      // No page and no redirect there, and the rules all the same: a file of the page's that could
+      // not be deleted there once it was copied is still listed by the old name, and the list of a
+      // name's attachments is anyone's who may read the name. For an hour of 2027-01-02 the rules
+      // were taken off, while a rename moved no attachment at all, and this answered 200.
       rulesOf("OwnOnly") mustBe rulesOf("OwnMoved")
       status(route(app, FakeRequest(GET, "/api/pageAttachments?pageName=OwnOnly").withHeaders(HOST -> "localhost")).get) mustBe FORBIDDEN
+      (contentAsJson(result) \ "attachments").toOption mustBe None
+    }
+
+    // Until 2027-01-02 a rename moved neither the files nor their rows. The text names a file by
+    // what comes after the page's prefix, so the pictures of a renamed page were gone from it, and
+    // a delete of the page kept nothing of them. S3 is not configured here: the rows are what is
+    // seen, and AttachmentMoveSpec has what is asked of S3 and in what order.
+    "take the page's attachments along, so that its text names them under the new name and a delete keeps them" in {
+      val created = createApiKey()
+      insertPage("WithFiles", 1, "= WithFiles\n[[Attachment(a.png/a.2026-01-01T00-00-00.png)]]")
+      insertAttachment("WithFiles", "Attachment/1/WithFiles/a.png/a.2026-01-01T00-00-00.png")
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj("name" -> "WithFiles", "newName" -> "FilesMoved", "revision" -> 1))).get
+
+      status(result) mustBe OK
+      (contentAsJson(result) \ "attachments").as[Int] mustBe 1
+      attachmentsOf("WithFiles") mustBe Seq.empty
+      attachmentsOf("FilesMoved") mustBe Seq("Attachment/1/FilesMoved/a.png/a.2026-01-01T00-00-00.png Uploaded")
+      db.withConnection { implicit connection =>
+        val page = Page.selectLastRevision("FilesMoved").get
+        logics.wikis.macros.MacroAttachment.isNamedIn(page.content, "Attachment/1/FilesMoved/a.png/a.2026-01-01T00-00-00.png", 1, "FilesMoved") mustBe true
+      }
+
+      val revision = db.withConnection { implicit connection => Page.selectLastRevision("FilesMoved").get.revision }
+      status(route(app, apiV1Request(DELETE, "/api/v1/page/FilesMoved", created.rawKey).withJsonBody(Json.obj("revision" -> revision, "confirm" -> true))).get) mustBe OK
+      attachmentsOf("FilesMoved") mustBe Seq("Attachment/1/FilesMoved/a.png/a.2026-01-01T00-00-00.png Trashed")
+    }
+
+    "not rename a page whose attachment cannot go with it, and say which" in {
+      val created = createApiKey()
+      insertPage("FilesStuck", 1, "= FilesStuck")
+      insertAttachment("FilesStuck", "Attachment/1/FilesStuck/a.png/a.2026-01-01T00-00-00.png")
+      // The same file name, uploaded the same second, under the name the page would take.
+      insertAttachment("FilesTaken", "Attachment/1/FilesTaken/a.png/a.2026-01-01T00-00-00.png")
+      insertPage("FilesStuckLinker", 1, "[FilesStuck]")
+      insertLink("FilesStuckLinker", "FilesStuck")
+
+      val result = route(app, apiV1Request(POST, "/api/v1/rename", created.rawKey).withJsonBody(Json.obj(
+        "name" -> "FilesStuck", "newName" -> "FilesTaken", "revision" -> 1, "rewriteLinks" -> true))).get
+
+      status(result) mustBe CONFLICT
+      (contentAsJson(result) \ "error").as[String] mustBe "The page was not renamed: a file is already stored where its attachment a.png would go."
+      attachmentsOf("FilesStuck") mustBe Seq("Attachment/1/FilesStuck/a.png/a.2026-01-01T00-00-00.png Uploaded")
+      db.withConnection { implicit connection =>
+        Page.selectLastRevision("FilesTaken") mustBe None
+        Page.selectLastRevision("FilesStuckLinker").get.content mustBe "[FilesStuck]"
+      }
     }
 
     "keep them under the old name too while a redirect answers there, which names the page" in withRules {
@@ -1040,6 +1104,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       form("FormOwn").select(".renameRules").text mustBe "Who may read and change it is set for this page itself (2 rules), and moves with it."
       insertPage("FormPlain", 1, "words")
       form("FormPlain").select(".renameRules").size mustBe 0
+      form("FormPlain").select(".renameAttachments").size mustBe 0
 
       (contentAsJson(rename("name" -> "FormOwn", "newName" -> "FormOwnMoved")) \ "openedToAnyone").as[Boolean] mustBe false
       rulesOf("FormOwnMoved").size mustBe 2
@@ -1049,6 +1114,23 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       insertRule("FormHidden", "StartsWith", "alice@example.com", "Exact", 255)
       insertPage("FormHiddenPlan", 1, "words")
       (contentAsJson(rename("name" -> "FormHiddenPlan", "newName" -> "FormOpenPlan")) \ "openedToAnyone").as[Boolean] mustBe true
+    }
+
+    "say that the page's attachments move with it, and show the reason when they cannot" in {
+      insertPage("FormFiles", 1, "words")
+      insertAttachment("FormFiles", "Attachment/1/FormFiles/a.png/a.2026-01-01T00-00-00.png")
+      form("FormFiles").select(".renameAttachments").text mustBe "Its 1 attachment moves with it."
+      insertAttachment("FormFiles", "Attachment/1/FormFiles/b.png/b.2026-01-01T00-00-00.png")
+      form("FormFiles").select(".renameAttachments").text mustBe "Its 2 attachments move with it."
+
+      insertAttachment("FormFilesTaken", "Attachment/1/FormFilesTaken/b.png/b.2026-01-01T00-00-00.png")
+      val refused = rename("name" -> "FormFiles", "newName" -> "FormFilesTaken")
+      status(refused) mustBe CONFLICT
+      contentAsString(refused) mustBe "The page was not renamed: a file is already stored where its attachment b.png would go."
+      db.withConnection { implicit connection => Page.selectLastRevision("FormFilesTaken") mustBe None }
+
+      status(rename("name" -> "FormFiles", "newName" -> "FormFilesMoved")) mustBe OK
+      attachmentsOf("FormFilesMoved").size mustBe 2
     }
 
     "not offer it for a page nothing links to, and say why not for one too many link to" in {
@@ -1113,14 +1195,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
     "delete a page, keeping it and its attachments for a site admin to restore, when revision and confirm are provided" in {
       val created = createApiKey()
       insertPage("ApiDelete", 1, "= ApiDelete\nold")
-      db.withConnection { implicit connection =>
-        SQL"""
-          INSERT INTO Attachment
-            (site, pageName, originalFilename, storedFilename, bucket, objectKey, contentType, fileSize, status)
-          VALUES
-            (1, 'ApiDelete', 'a.png', 'a.png', 'test-bucket', 'Attachment/1/ApiDelete/a.png', 'image/png', 10, 'Uploaded')
-        """.executeUpdate()
-      }
+      insertAttachment("ApiDelete", "Attachment/1/ApiDelete/a.png")
 
       val request = apiV1Request(DELETE, "/api/v1/page/ApiDelete", created.rawKey)
         .withJsonBody(Json.obj(

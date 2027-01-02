@@ -517,7 +517,7 @@ class ApiV1 @Inject()(
 
           if (name.isEmpty || newName.isEmpty) {
             JsonError(BadRequest, "name and newName are required.")
-          } else {
+          } else try {
             AfterCommit.withTransaction(database) { implicit after => implicit connection =>
               implicit val site: Site = SiteLogic.get(request.host)
               implicit val requestWrapper: RequestWrapper = RequestWrapper.forUser(user)
@@ -556,6 +556,8 @@ class ApiV1 @Inject()(
                     if (renamed.rules > 0) Json.obj("permissionRules" -> Json.fromInt(renamed.rules)) else Json.obj()
                   ).deepMerge(
                     if (renamed.openedToAnyone) Json.obj("openedToAnyone" -> Json.fromBoolean(true)) else Json.obj()
+                  ).deepMerge(
+                    if (renamed.attachments > 0) Json.obj("attachments" -> Json.fromInt(renamed.attachments)) else Json.obj()
                   ).deepMerge(if (!rewriteLinks) Json.obj() else Json.obj(
                     "redirect" -> Json.fromBoolean(renamed.redirect),
                     "rewritten" -> Json.fromValues(renamed.rewritten.map(page => Json.obj(
@@ -570,6 +572,9 @@ class ApiV1 @Inject()(
                   )))
               }
             }
+          } catch {
+            // Rolled back by then, and the copies made of its files deleted (AttachmentLogic.moveWithPage).
+            case failed: logics.AttachmentLogic.MoveFailed => JsonError(statusOf(failed), failed.message)
           }
       }
     }

@@ -28,14 +28,16 @@ class AfterCommitSpec extends AnyFreeSpec {
         connection.createStatement().execute(s"INSERT INTO T VALUES ($run)")
         after { done += s"committed $run"; () }
         after.always { done += s"ended $run"; () }
+        after.whenRolledBack { done += s"rolled back $run"; () }
         if (run == 1) throw deadlock
         s"answer $run"
       }
       assert(answer === "answer 2")
       // What the first run wrote went with its transaction, and so did what it meant to do once
-      // committed. What it meant to do either way -- empty a cache it may have filled -- was done.
+      // committed. What it meant to do either way -- empty a cache it may have filled -- was done,
+      // and so was what it meant to take back if it failed: a file it had copied outside the database.
       assert(rows(database) === Seq(2))
-      assert(done.toSeq === Seq("ended 1", "ended 2", "committed 2"))
+      assert(done.toSeq === Seq("rolled back 1", "ended 1", "ended 2", "committed 2"))
     }
 
     "gives up after three runs and lets the deadlock through, with nothing written" in withDatabase { database =>
@@ -60,6 +62,23 @@ class AfterCommitSpec extends AnyFreeSpec {
         throw new IllegalStateException("something else")
       })
       assert(runs === 1)
+    }
+
+    "runs what was to be taken back only when the block fails, before what runs either way" in withDatabase { database =>
+      val done = ListBuffer[String]()
+      AfterCommit.withTransaction(database) { after => _ =>
+        after.whenRolledBack { done += "rolled back"; () }
+        after.always { done += "ended"; () }
+      }
+      assert(done.toSeq === Seq("ended"))
+
+      done.clear()
+      assertThrows[IllegalStateException](AfterCommit.withTransaction(database) { after => _ =>
+        after.whenRolledBack { done += "rolled back"; () }
+        after.always { done += "ended"; () }
+        throw new IllegalStateException("something else")
+      })
+      assert(done.toSeq === Seq("rolled back", "ended"))
     }
   }
 

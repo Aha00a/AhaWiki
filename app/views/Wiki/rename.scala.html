@@ -48,6 +48,9 @@
                 @if(links.rules > 0) {
                     <span class="renameRules">Who may read and change it is set for this page itself (@plural(links.rules, "rule", "rules")), and moves with it.</span>
                 }
+                @if(links.attachments > 0) {
+                    <span class="renameAttachments">Its @plural(links.attachments, "attachment moves", "attachments move") with it.</span>
+                }
             </p>
 
             @form(routes.Wiki.rename(), Symbol("class") -> "form") {

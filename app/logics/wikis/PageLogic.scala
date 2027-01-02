@@ -176,19 +176,26 @@ object PageLogic {
    * screen's «who may read» writes), in the place of any the new name had. Until 2027-01-02 they
    * stayed on the old name, and a page only its owner could read was anyone's to read under its
    * new one: a page of the owner's was, for 67 seconds, the day it was renamed through the API. They
-   * stay under the old name too, a copy: a redirect there names the page, and redirect or none the
-   * page's attachments are still listed by the old name, with addresses that open them
-   * (WikiAttachment.pageAttachments) -- a rename moves neither their rows nor their files. For an
-   * hour of that day the rules were taken off an old name with no redirect, which opened that list.
+   * stay under the old name too, a copy: a redirect there names the page, and a file of the page's
+   * that could not be deleted there once it was copied is still listed by the old name, with an
+   * address that opens it (WikiAttachment.pageAttachments). For an hour of that day the rules were
+   * taken off an old name with no redirect, while every attachment was still listed there.
    * A rule for a shape of name (`StartsWith`, a regular expression) is the name's, not the
    * page's, and a page renamed out of one is open as the rules say: `openedToAnyone` tells whoever
    * renamed it, who may have meant just that.
+   *
+   * The page's attachments move with it, files and rows, since that evening
+   * (AttachmentLogic.moveWithPage, which has why and in what order). If they cannot,
+   * [[logics.AttachmentLogic.MoveFailed]] goes up through the transaction and nothing is renamed;
+   * the two callers answer with its message.
    */
   def rename(name: String, newName: String, comment: String, viaApi: Boolean, userApiKey: Option[Long], rewriteLinks: Boolean = false)(
     implicit wikiContext: ContextWikiPage, connection: Connection, after: logics.AfterCommit, database: Database, ahaWikiCache: AhaWikiCache, crossInstanceBus: logics.CrossInstanceBus,
   ): Renamed = {
     implicit val site: models.tables.Site = wikiContext.site
     val now = LocalDateTime.now()
+    // Before anything is written: it asks S3 for every file, and fails before there is anything to undo.
+    val attachments = logics.AttachmentLogic.moveWithPage(site.seq, name, newName)(connection, wikiContext.applicationConf, after)
     val note = s"rename: $name → $newName"
     val links = if (rewriteLinks) linksTo(name, Some(newName)) else Seq.empty
     val (own, others) = links.partition(_.name == name)
@@ -231,7 +238,7 @@ object PageLogic {
       }
     }
     val readable = wikiContext.wikiPermission
-    Renamed((rewrittenOthers ++ rewrittenOwn).sortBy(_.name), left.filter(readable.isReadable), left.filterNot(readable.isReadable).size, redirect, ownRevision, ownRules.size, openedToAnyone)
+    Renamed((rewrittenOthers ++ rewrittenOwn).sortBy(_.name), left.filter(readable.isReadable), left.filterNot(readable.isReadable).size, redirect, ownRevision, ownRules.size, openedToAnyone, attachments)
   }
 
   /**
@@ -319,9 +326,9 @@ object PageLogic {
    * left, and the revision the page itself has now, which is one more when its heading or its links
    * to itself were rewritten. And of who may read it: how many rules written for its own name moved
    * with it, and whether anyone may read it now who could not before -- it left a rule for a
-   * shape of name.
+   * shape of name. And how many attachments moved with it.
    */
-  final case class Renamed(rewritten: Seq[RewrittenPage], left: Seq[String], leftUnnamed: Int, redirect: Boolean, revision: Long, rules: Int = 0, openedToAnyone: Boolean = false)
+  final case class Renamed(rewritten: Seq[RewrittenPage], left: Seq[String], leftUnnamed: Int, redirect: Boolean, revision: Long, rules: Int = 0, openedToAnyone: Boolean = false, attachments: Int = 0)
 
   /**
    * A page that links to another or names it as a value, as a rename of that other finds it.
@@ -358,9 +365,10 @@ object PageLogic {
    * What the rename form says before a page is renamed: the heading that moves with it, if one does, how many
    * pages link to it or have it as a value, and of each the renamer may read, what a rename would do
    * to it. Of more than one rename rewrites, their number alone. And how many rules of who may read
-   * and change it are written for its own name, which move with it.
+   * and change it are written for its own name, which move with it, and how many attachments it has,
+   * which do too.
    */
-  final case class RenameLinks(count: Int, pages: Seq[LinkingPage], unnamed: Int, title: Option[String], rules: Int = 0) {
+  final case class RenameLinks(count: Int, pages: Seq[LinkingPage], unnamed: Int, title: Option[String], rules: Int = 0, attachments: Int = 0) {
     def tooMany: Boolean = count > LinkRename.MaxPages
     def someStay: Boolean = unnamed > 0 || pages.exists(_.left)
   }
@@ -374,10 +382,11 @@ object PageLogic {
     }
     val count = pagesLinkingTo(name).size
     val rules = Permission.select().count(_.isOfPage(name))
-    if (count > LinkRename.MaxPages) RenameLinks(count, Seq.empty, 0, title, rules)
+    val attachments = Attachment.selectUploadedByPage(site.seq, name).size
+    if (count > LinkRename.MaxPages) RenameLinks(count, Seq.empty, 0, title, rules, attachments)
     else {
       val (named, unnamed) = linksTo(name, None).filterNot(_.name == name).partition(linking => wikiContext.wikiPermission.isReadable(linking.name))
-      RenameLinks(count, named, unnamed.size, title, rules)
+      RenameLinks(count, named, unnamed.size, title, rules, attachments)
     }
   }
 
