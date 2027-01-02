@@ -83,6 +83,9 @@
             "/api/Admin/Site/1/PageNames": ["예시 회의록"],
             "/api/Admin/RecentChanges": [{siteSeq: 1, siteName: "Busy", name: "예시 회의록", revision: 7, dateTime: "2026-10-30 09:00:00", nickname: "erin", isMinorEdit: false, viaApi: false, userApiKeyName: null, comment: "a comment", remoteAddress: "192.0.2.1"}],
             "/api/Admin/TopViewedPages": [],
+            // What was deleted and is kept. The page's row and the file's have one number, as they may.
+            "/api/Admin/Site/1/DeletedPages": [{seq: 3, name: "지운 문서", dateDeleted: "2026-10-30T10:00:00", deletedBy: 1, deletedByNickname: "erin", viaApi: false, lastRevision: 2, revisionCount: 2, attachmentCount: 1}],
+            "/api/Admin/Site/1/DeletedAttachments": [{seq: 3, pageName: "예시 회의록", originalFilename: "gone.png", objectKey: "Attachment/1/예시_회의록/gone.png/gone.2026-10-30T09-00-00.png", contentType: "image/png", fileSize: 1234, dateDeleted: "2026-10-30T10:00:00", url: "https://files.test/gone.png"}],
             "/api/Admin/MemoryCacheStats": [],
             // One of each kind the Site Requests page treats differently. The status filter is
             // ignored here, so every row shows under every filter.
@@ -128,6 +131,9 @@
             }
             if (method === "POST" && /^\/api\/Admin\/((Nickname|Site)Requests\/\d+\/(approve|reject)|CrawlerCache\/Refresh)$/.test(pathname)) {
                 return Promise.resolve(new Response("", {status: 200}));
+            }
+            if ((method === "POST" || method === "DELETE") && /^\/api\/Admin\/Site\/\d+\/Deleted(Pages|Attachments)\/\d+(\/restore)?$/.test(pathname)) {
+                return Promise.resolve(new Response(JSON.stringify({ok: true}), {status: 200, headers: {"Content-Type": "application/json"}}));
             }
             if (pathname in canned) {
                 const answer = typeof canned[pathname] === "function" ? canned[pathname](new URLSearchParams(search)) : canned[pathname];
@@ -337,6 +343,27 @@
                 check(`${label}: a refusal is shown`, await until(() => main().innerText.includes(refusal)), "not shown");
                 refusal = "";
                 questions.length = 0;
+            }
+            // What was deleted and is kept: the pages, and under them the attachments that were deleted
+            // by themselves (2027-01-02). Each list has its own address, and a file is asked about by name.
+            {
+                const pages = "/api/Admin/Site/1/DeletedPages", files = "/api/Admin/Site/1/DeletedAttachments";
+                const both = "GET /api/Admin/Site/1/Deleted";
+                await asks("Deleted Pages: the pages and the attachments are asked for", both, () => go("Deleted Pages", "/Admin/Site/1/DeletedPages"), ["Pages", "Attachments"]);
+                await until(() => cells().includes("gone.png"));
+                check("Deleted Pages: a kept page and a kept attachment are each in a list, the file with its page and its size", ["지운 문서", "예시 회의록", "gone.png", "1,234"].every((cell) => cells().includes(cell)), cells().join(" | "));
+                check("Deleted Pages: the file's name opens the file", main().querySelector('a[href="https://files.test/gone.png"]')?.innerText.trim() === "gone.png", "no link");
+                check("Deleted Pages: each row has its two buttons", button("되살리기", 1) && !button("되살리기", 2) && button("영구 삭제", 1) && !button("영구 삭제", 2), "buttons");
+                await asks("Deleted Pages: a page is restored by its address", "POST ", () => button("되살리기", 0).click(), `${pages}/3/restore`);
+                await until(() => cells().includes("gone.png"));
+                await asks("Deleted Pages: an attachment by its own", "POST ", () => button("되살리기", 1).click(), `${files}/3/restore`);
+                check("Deleted Pages: and both lists are asked for again", sent(both).join() === "Pages,Attachments", sent(both).join());
+                await until(() => cells().includes("gone.png"));
+                answer = null;
+                await asks("Deleted Pages: an attachment is not deleted for good unless that is confirmed", "DELETE ", () => button("영구 삭제", 1).click(), []);
+                answer = "";
+                await asks("Deleted Pages: and is when it is", "DELETE ", () => button("영구 삭제", 1).click(), `${files}/3`);
+                check("Deleted Pages: the question names the file and its page", questions.splice(0).join("|") === Array(2).fill('Delete "gone.png" of "예시 회의록" for good? It cannot be brought back.').join("|"), "said otherwise");
             }
             Object.assign(window, real);
             await go("Dashboard", "/Admin");

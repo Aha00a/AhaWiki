@@ -73,6 +73,30 @@ class AttachmentMoveSpec extends AnyFreeSpec {
       ))
     }
 
+    // Restoring it puts it on the page, whatever the page is called by then (AttachmentLogic.trashAlone).
+    "takes along a file that was deleted by itself and is kept, and does not count it among the page's" in withDatabase { database =>
+      insert(database, "Old", a)
+      insert(database, "Old", pasted)
+      database.withConnection { implicit connection => AttachmentLogic.trashAlone(pasted) }
+      // A deleted page's file, under the name the page had: that page's, and left where it is.
+      insert(database, "Old", "Attachment/1/Old/earlier.png/earlier.2025-01-01T00-00-00.png")
+      database.withConnection { implicit connection =>
+        SQL("INSERT INTO DeletedPage (seq, site, name, dateDeleted, viaApi, lastRevision, revisionCount) VALUES (7, 1, 'Old', NOW(), FALSE, 1, 1)").execute()
+        SQL("UPDATE Attachment SET status = 'Trashed', deletedPage = 7, dateDeleted = NOW() WHERE objectKey LIKE '%earlier%'").execute()
+      }
+      val s3 = new FakeS3
+
+      val moved = AfterCommit.withTransaction(database) { implicit after => implicit connection => AttachmentLogic.moveWithPage(1, "Old", "New", s3.store) }
+
+      assert(moved === 1)
+      assert(rows(database) === Seq(
+        s"New $aMoved Uploaded",
+        s"New $pastedMoved Trashed",
+        "Old Attachment/1/Old/earlier.png/earlier.2025-01-01T00-00-00.png Trashed",
+      ))
+      assert(s3.asked.toSeq.filter(_.startsWith("copy")).sorted === Seq(s"copy $a $aMoved", s"copy $pasted $pastedMoved").sorted)
+    }
+
     "asks S3 for nothing when the two names have one prefix, and moves the rows" in withDatabase { database =>
       insert(database, "A B", "Attachment/1/A_B/a.png/a.2026-01-01T00-00-00.png")
       val s3 = new FakeS3

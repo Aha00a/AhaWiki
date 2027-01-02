@@ -701,6 +701,53 @@ class ApiAdminSite @Inject()(
     }
   }
 
+  // Attachments deleted by themselves, kept the same way (AttachmentLogic.trashAlone). A deleted
+  // page's attachments are not here: they are restored and deleted for good with their page.
+
+  /** Each with an address to look at it by, signed for the admin who asks. */
+  def adminDeletedAttachments(seq: Long): Action[AnyContent] = Action { implicit request =>
+    withSiteAdmin(seq) { site =>
+      database.withConnection { implicit connection =>
+        Ok(Json.fromValues(models.tables.Attachment.selectTrashedAloneBySite(site.seq).map { kept =>
+          kept.asJson.deepMerge(Json.obj(
+            "url" -> logics.wikis.macros.S3AttachmentUrlLogic.generatePresignedUrl(applicationConf, kept.objectKey).toOption.fold(Json.Null)(Json.fromString),
+          ))
+        }))
+      }
+    }
+  }
+
+  def adminRestoreDeletedAttachment(seq: Long, attachment: Long): Action[AnyContent] = Action { implicit request =>
+    withSiteAdmin(seq) { site =>
+      database.withConnection { implicit connection =>
+        implicit val implicitSite: Site = site
+        AttachmentLogic.restoreAlone(site.seq, attachment) match {
+          case Left(failure) => deletedAttachmentFailure(attachment, failure)
+          case Right(name) => Ok(Json.obj("ok" -> Json.fromBoolean(true), "name" -> Json.fromString(name)))
+        }
+      }
+    }
+  }
+
+  def adminPurgeDeletedAttachment(seq: Long, attachment: Long): Action[AnyContent] = Action { implicit request =>
+    withSiteAdmin(seq) { site =>
+      database.withConnection { implicit connection =>
+        AttachmentLogic.purgeAlone(site.seq, attachment) match {
+          case Left(failure) => deletedAttachmentFailure(attachment, failure)
+          case Right(name) => Ok(Json.obj("ok" -> Json.fromBoolean(true), "name" -> Json.fromString(name)))
+        }
+      }
+    }
+  }
+
+  private def deletedAttachmentFailure(attachment: Long, failure: AttachmentLogic.Failure): Result = failure match {
+    case AttachmentLogic.NotFound => JsonError(NotFound, s"deleted attachment not found: $attachment")
+    case AttachmentLogic.PageGone => JsonError(Conflict, "Its page is not there now. Restore or create the page first.")
+    case AttachmentLogic.S3Failure(message) =>
+      logger.error(message)
+      JsonError(InternalServerError, "Attachment delete failed.")
+  }
+
   private def deletedPageFailure(deletedPage: Long, failure: PageTrashLogic.Failure): Result = failure match {
     case PageTrashLogic.NotFound => JsonError(NotFound, s"deleted page not found: $deletedPage")
     case PageTrashLogic.NameTaken => JsonError(Conflict, "A page of that name exists now. Rename or delete it first.")

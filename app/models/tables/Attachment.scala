@@ -18,6 +18,20 @@ case class AttachmentRow(
   status: String,
 )
 
+/**
+ * A file that was deleted by itself and is kept: what a site admin sees before restoring it or
+ * deleting it for good (AttachmentLogic.trashAlone).
+ */
+case class DeletedAttachment(
+  seq: Long,
+  pageName: String,
+  originalFilename: String,
+  objectKey: String,
+  contentType: String,
+  fileSize: Long,
+  dateDeleted: LocalDateTime,
+)
+
 object Attachment {
   private val dateTimeParserCandidates: Seq[DateTimeFormatter] = Seq(
     DateTimeFormatter.ISO_LOCAL_DATE_TIME,
@@ -191,6 +205,95 @@ object Attachment {
         AND pageName = $pageName
         AND dateDeleted IS NULL
     """.executeUpdate()
+  }
+
+  /**
+   * One file is deleted and kept: Trashed as a deleted page's are, and held by no deleted page
+   * (`deletedPage` NULL), which is what tells the two apart. The object stays in S3. Only a live
+   * row is marked, so a second request finds nothing to do.
+   */
+  def markTrashedAlone(objectKey: String)(implicit connection: Connection): Int = {
+    SQL"""
+      UPDATE Attachment
+      SET
+        status = 'Trashed',
+        deletedPage = NULL,
+        dateDeleted = NOW(),
+        dateUpdated = NOW()
+      WHERE objectKey = $objectKey
+        AND dateDeleted IS NULL
+    """.executeUpdate()
+  }
+
+  /** Undoes [[markTrashedAlone]] for one row. */
+  def restoreTrashedAlone(siteSeq: Long, seq: Long)(implicit connection: Connection): Int = {
+    SQL"""
+      UPDATE Attachment
+      SET
+        status = 'Uploaded',
+        dateDeleted = NULL,
+        dateUpdated = NOW()
+      WHERE site = $siteSeq
+        AND seq = $seq
+        AND status = 'Trashed'
+        AND deletedPage IS NULL
+    """.executeUpdate()
+  }
+
+  private val deletedAttachmentParser: RowParser[DeletedAttachment] =
+    (long("seq") ~ str("pageName") ~ str("originalFilename") ~ str("objectKey") ~ str("contentType") ~ long("fileSize") ~ str("dateDeleted")).map {
+      case seq ~ pageName ~ originalFilename ~ objectKey ~ contentType ~ fileSize ~ dateDeleted =>
+        DeletedAttachment(seq, pageName, originalFilename, objectKey, contentType, fileSize, parseLocalDateTime(dateDeleted))
+    }
+
+  /** The site's files that were deleted by themselves and are kept, newest first. */
+  def selectTrashedAloneBySite(siteSeq: Long)(implicit connection: Connection): Seq[DeletedAttachment] = {
+    SQL"""
+      SELECT seq, pageName, originalFilename, objectKey, contentType, fileSize,
+             DATE_FORMAT(dateDeleted, '%Y-%m-%d %H:%i:%s') AS dateDeleted
+      FROM Attachment
+      WHERE site = $siteSeq
+        AND status = 'Trashed'
+        AND deletedPage IS NULL
+      ORDER BY dateDeleted DESC, seq DESC
+    """.as(deletedAttachmentParser.*)
+  }
+
+  def selectTrashedAlone(siteSeq: Long, seq: Long)(implicit connection: Connection): Option[DeletedAttachment] = {
+    SQL"""
+      SELECT seq, pageName, originalFilename, objectKey, contentType, fileSize,
+             DATE_FORMAT(dateDeleted, '%Y-%m-%d %H:%i:%s') AS dateDeleted
+      FROM Attachment
+      WHERE site = $siteSeq
+        AND seq = $seq
+        AND status = 'Trashed'
+        AND deletedPage IS NULL
+    """.as(deletedAttachmentParser.singleOpt)
+  }
+
+  /**
+   * The rows that go with a page when it is renamed: its uploaded files, and the ones deleted by
+   * themselves and kept, which are restored to the page whatever its name is by then. A deleted
+   * page's are not among them: they are that page's, under the name it had.
+   */
+  def selectToMoveWithPage(siteSeq: Long, pageName: String)(implicit connection: Connection): Seq[AttachmentRow] = {
+    SQL"""
+      SELECT
+        seq,
+        DATE_FORMAT(dateInserted, '%Y-%m-%d %H:%i:%s') AS dateInserted,
+        pageName,
+        originalFilename,
+        objectKey,
+        contentType,
+        fileSize,
+        status
+      FROM Attachment
+      WHERE site = $siteSeq
+        AND pageName = $pageName
+        AND ((status IN ('Uploaded', 'Verified') AND dateDeleted IS NULL)
+          OR (status = 'Trashed' AND deletedPage IS NULL))
+      ORDER BY dateInserted DESC
+    """.as(attachmentRowParser.*)
   }
 
   /** Undoes [[markTrashed]]. A restored row reads Uploaded whatever it read before. */

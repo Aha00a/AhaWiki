@@ -6,6 +6,7 @@ import logics.wikis.macros.MacroAttachment
 import logics.wikis.macros.MacroImage
 import logics.wikis.macros.PictureTag
 import models.ContextWikiPage
+import models.tables.Attachment
 import models.tables.PictureSize
 
 import scala.collection.mutable
@@ -25,6 +26,8 @@ import scala.collection.mutable
 class PagePictures {
   private var text: Option[String] = None
   private var sizes: Option[Map[String, PictureFile.Size]] = None
+  // Of the attachments the text names, which are kept: the keys asked about, each with its answer.
+  private var kept: Option[Map[String, Boolean]] = None
   private val drawnHere = mutable.LinkedHashSet[String]()
 
   /** `f`, which draws `text`. Only the outermost says what the page's text is: one inside it draws a part. */
@@ -36,6 +39,7 @@ class PagePictures {
       finally {
         this.text = None
         this.sizes = None
+        this.kept = None
       }
     }
 
@@ -46,6 +50,26 @@ class PagePictures {
     sizes.flatMap(_.get(name))
   }
 
+  /**
+   * Whether the attachment of this key was deleted and is kept (AttachmentLogic.trashAlone, and a
+   * deleted page's): its object is still in S3, and a text that names it is not to hand it out.
+   * One query for all the attachments the page's text names, as the sizes. One for the key alone
+   * when the text does not name it -- it is drawn from another page's text -- or when no page is
+   * being drawn.
+   */
+  def isKept(objectKey: String)(implicit wikiContext: ContextWikiPage): Boolean = {
+    for (text <- text if kept.isEmpty) {
+      val named = attachmentsIn(text).toSeq.distinct
+      val among = readKept(named)
+      kept = Some(named.map(key => key -> among.contains(key)).toMap)
+    }
+    kept.flatMap(_.get(objectKey)).getOrElse(readKept(Seq(objectKey)).nonEmpty)
+  }
+
+  private def readKept(objectKeys: Seq[String])(implicit wikiContext: ContextWikiPage): Set[String] =
+    if (objectKeys.isEmpty) Set.empty
+    else wikiContext.withConnection { implicit connection => Attachment.selectTrashedObjectKeysAmong(wikiContext.site.seq, objectKeys) }.toSet
+
   /** The pictures drawn so far that somebody has to be asked about, which is all but the wiki's own files. */
   def drawn: Seq[String] = drawnHere.toSeq.filterNot(isOwnFile)
 
@@ -54,8 +78,10 @@ class PagePictures {
   // Every macro the text has, also one that a code block only shows. It is looked for here and not
   // asked for anywhere: what is asked for is what was drawn.
   private def namesIn(text: String)(implicit wikiContext: ContextWikiPage): Iterator[String] =
-    MacroImage.regexInText.findAllMatchIn(text).flatMap(m => MacroImage.nameOf(PictureTag.parseArgument(m.group(1))._1)) ++
-      MacroAttachment.regexInText.findAllMatchIn(text).map(m => MacroAttachment.objectKeyOf(PictureTag.parseArgument(m.group(1))._1))
+    MacroImage.regexInText.findAllMatchIn(text).flatMap(m => MacroImage.nameOf(PictureTag.parseArgument(m.group(1))._1)) ++ attachmentsIn(text)
+
+  private def attachmentsIn(text: String)(implicit wikiContext: ContextWikiPage): Iterator[String] =
+    MacroAttachment.regexInText.findAllMatchIn(text).map(m => MacroAttachment.objectKeyOf(PictureTag.parseArgument(m.group(1))._1))
 
   private def read(names: Seq[String])(implicit wikiContext: ContextWikiPage): Map[String, PictureFile.Size] = {
     val (own, others) = names.partition(isOwnFile)

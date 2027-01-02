@@ -118,7 +118,9 @@ object PageLogic {
     extractSchemaImages(content).headOption.map(normalizeImageValue(_, pageName))
       .orElse(extractAttachmentImage(pageName))
       .orElse(extractMacroImage(markup))
-      .orElse(extractMacroAttachmentKey(markup).map(MacroAttachment.toAttachmentUri(_, site.seq, pageName)))
+      // Not one that was deleted and is kept: its object is there, and a picture of the page would hand it out.
+      .orElse(extractMacroAttachmentKey(markup).map(MacroAttachment.toAttachmentUri(_, site.seq, pageName))
+        .filter(uri => logics.AttachmentLogic.objectKeyFromUri(site.seq, uri).forall(key => Attachment.selectTrashedObjectKeysAmong(site.seq, Seq(key)).isEmpty)))
   }(_ => None)
 
   import models.RequestWrapper

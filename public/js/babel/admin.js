@@ -1210,23 +1210,27 @@ function SiteAdminsPage() {
 // app/assets/js/admin/pages/SiteDeletedPagesPage.jsx
 import React20, { useEffect as useEffect12, useState as useState17 } from "react";
 import { useOutletContext as useOutletContext7 } from "react-router-dom";
-import { Badge as Badge14, Button as Button10, Code, Group as Group15, Modal, ScrollArea, Text as Text15 } from "@mantine/core";
+import { Anchor as Anchor7, Badge as Badge14, Button as Button10, Code, Group as Group15, Modal, ScrollArea, Text as Text15, Title as Title10 } from "@mantine/core";
 import { DataTable as DataTable5 } from "mantine-datatable";
 function SiteDeletedPagesPage() {
   const { siteSeq } = useOutletContext7();
   const [rows, setRows] = useState17([]);
+  const [files, setFiles] = useState17([]);
   const [loading, setLoading] = useState17(false);
   const [busySeq, setBusySeq] = useState17(null);
   const [error, setError] = useState17("");
   const [message, setMessage] = useState17("");
   const [preview, setPreview] = useState17(null);
   const base = `/api/Admin/Site/${siteSeq}/DeletedPages`;
+  const filesBase = `/api/Admin/Site/${siteSeq}/DeletedAttachments`;
+  const fileKey = (file) => `file ${file.seq}`;
   const load = async () => {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchJson(base);
+      const [data, fileData] = await Promise.all([fetchJson(base), fetchJson(filesBase)]);
       setRows(Array.isArray(data) ? data : []);
+      setFiles(Array.isArray(fileData) ? fileData : []);
     } catch (err) {
       logError("deletedPages:load", err);
       setError(String(err?.message ?? err));
@@ -1237,25 +1241,31 @@ function SiteDeletedPagesPage() {
   useEffect12(() => {
     if (siteSeq) load();
   }, [siteSeq]);
-  const act = async (row, label, run) => {
-    setBusySeq(row.seq);
+  const act = async (busy, name, label, run) => {
+    setBusySeq(busy);
     setError("");
     setMessage("");
     try {
       await run();
-      setMessage(`${row.name}: ${label}`);
+      setMessage(`${name}: ${label}`);
       await load();
     } catch (err) {
       logError("deletedPages:act", err);
-      setError(`${row.name}: ${String(err?.message ?? err)}`);
+      setError(`${name}: ${String(err?.message ?? err)}`);
     } finally {
       setBusySeq(null);
     }
   };
-  const restore = (row) => act(row, "\uB418\uC0B4\uB838\uC2B5\uB2C8\uB2E4", () => sendJson(`${base}/${row.seq}/restore`, "POST"));
+  const restore = (row) => act(row.seq, row.name, "\uB418\uC0B4\uB838\uC2B5\uB2C8\uB2E4", () => sendJson(`${base}/${row.seq}/restore`, "POST"));
   const purge = (row) => {
     if (!window.confirm(`Delete "${row.name}" for good? Its ${row.revisionCount} revision(s) and ${row.attachmentCount} attachment(s) cannot be brought back.`)) return;
-    return act(row, "\uC601\uAD6C \uC0AD\uC81C\uD588\uC2B5\uB2C8\uB2E4", () => sendJson(`${base}/${row.seq}`, "DELETE"));
+    return act(row.seq, row.name, "\uC601\uAD6C \uC0AD\uC81C\uD588\uC2B5\uB2C8\uB2E4", () => sendJson(`${base}/${row.seq}`, "DELETE"));
+  };
+  const fileName = (file) => `${file.pageName} / ${file.originalFilename}`;
+  const restoreFile = (file) => act(fileKey(file), fileName(file), "\uB418\uC0B4\uB838\uC2B5\uB2C8\uB2E4", () => sendJson(`${filesBase}/${file.seq}/restore`, "POST"));
+  const purgeFile = (file) => {
+    if (!window.confirm(`Delete "${file.originalFilename}" of "${file.pageName}" for good? It cannot be brought back.`)) return;
+    return act(fileKey(file), fileName(file), "\uC601\uAD6C \uC0AD\uC81C\uD588\uC2B5\uB2C8\uB2E4", () => sendJson(`${filesBase}/${file.seq}`, "DELETE"));
   };
   const showContent = async (row) => {
     try {
@@ -1286,12 +1296,32 @@ function SiteDeletedPagesPage() {
       minHeight: 160,
       noRecordsText: "\uC9C0\uC6B4 \uD398\uC774\uC9C0\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4"
     }
+  ), /* @__PURE__ */ React20.createElement(Group15, { justify: "space-between", mt: "xl", mb: "md" }, /* @__PURE__ */ React20.createElement(Title10, { order: 4 }, "Deleted Attachments"), /* @__PURE__ */ React20.createElement(Badge14, { color: "gray", variant: "light" }, files.length, " deleted")), /* @__PURE__ */ React20.createElement(Text15, { size: "sm", c: "dimmed", mb: "md" }, "\uCCA8\uBD80 \uD558\uB098\uB9CC \uC9C0\uC6B4 \uAC83\uC740 \uC5EC\uAE30 \uBCF4\uAD00\uB429\uB2C8\uB2E4. \uD398\uC774\uC9C0\uC640 \uD568\uAED8 \uC9C0\uC6B4 \uCCA8\uBD80\uB294 \uC704\uC758 \uD398\uC774\uC9C0\uC5D0 \uB538\uB824 \uC788\uC2B5\uB2C8\uB2E4. \uB418\uC0B4\uB9AC\uBA74 \uADF8 \uD398\uC774\uC9C0\uC758 \uCCA8\uBD80\uB85C \uB3CC\uC544\uC624\uACE0, \uADF8 \uD398\uC774\uC9C0\uAC00 \uC5C6\uC73C\uBA74 \uB418\uC0B4\uB9AC\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uBCF4\uAD00 \uC911\uC778 \uD30C\uC77C\uC740 \uAE00\uC774 \uC801\uACE0 \uC788\uC5B4\uB3C4 \uADF8\uB824\uC9C0\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC601\uAD6C \uC0AD\uC81C\uB294 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4."), /* @__PURE__ */ React20.createElement(
+    DataTable5,
+    {
+      withTableBorder: true,
+      borderRadius: "md",
+      striped: true,
+      highlightOnHover: true,
+      fetching: loading,
+      records: files,
+      idAccessor: "seq",
+      columns: [
+        { accessor: "pageName", title: "Page" },
+        { accessor: "originalFilename", title: "File", render: (file) => file.url ? /* @__PURE__ */ React20.createElement(Anchor7, { href: file.url, target: "_blank", rel: "noopener", size: "sm" }, file.originalFilename) : file.originalFilename },
+        { accessor: "fileSize", title: "Bytes", render: (file) => Number(file.fileSize ?? 0).toLocaleString() },
+        { accessor: "dateDeleted", title: "Deleted", render: (file) => formatDateTimeInClientTimezone(file.dateDeleted) },
+        { accessor: "actions", title: "Actions", render: (file) => /* @__PURE__ */ React20.createElement(Group15, { gap: "xs", wrap: "nowrap" }, /* @__PURE__ */ React20.createElement(Button10, { size: "xs", variant: "light", loading: busySeq === fileKey(file), onClick: () => restoreFile(file) }, "\uB418\uC0B4\uB9AC\uAE30"), /* @__PURE__ */ React20.createElement(Button10, { size: "xs", variant: "light", color: "red", disabled: busySeq === fileKey(file), onClick: () => purgeFile(file) }, "\uC601\uAD6C \uC0AD\uC81C")) }
+      ],
+      minHeight: 160,
+      noRecordsText: "\uC9C0\uC6B4 \uCCA8\uBD80\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4"
+    }
   ), /* @__PURE__ */ React20.createElement(Modal, { opened: preview !== null, onClose: () => setPreview(null), title: preview ? `${preview.name} (r${preview.lastRevision})` : "", size: "xl" }, /* @__PURE__ */ React20.createElement(ScrollArea, { h: 480 }, /* @__PURE__ */ React20.createElement(Code, { block: true }, preview?.content ?? ""))));
 }
 
 // app/assets/js/admin/pages/RecentChangesPage.jsx
 import React21, { useEffect as useEffect13, useMemo as useMemo4, useState as useState19 } from "react";
-import { Badge as Badge15, Button as Button11, Card as Card9, Group as Group16, Switch, Text as Text16, TextInput as TextInput5, Title as Title10 } from "@mantine/core";
+import { Badge as Badge15, Button as Button11, Card as Card9, Group as Group16, Switch, Text as Text16, TextInput as TextInput5, Title as Title11 } from "@mantine/core";
 
 // app/assets/js/admin/hooks/useRecentChangesData.js
 import { useCallback as useCallback9, useState as useState18 } from "react";
@@ -1346,7 +1376,7 @@ function RecentChangesPage() {
   const reloadRecentChanges = (includeMinorEdit = showMinorEdits, includeViaApi = showViaApiEdits) => {
     loadRecentChanges(normalizeLimit(), includeMinorEdit, includeViaApi);
   };
-  return /* @__PURE__ */ React21.createElement(Card9, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React21.createElement(Group16, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React21.createElement(Title10, { order: 3 }, "Recent Changes (All Sites)"), /* @__PURE__ */ React21.createElement(Badge15, { color: "violet", variant: "light" }, recentChanges.length, " rows")), /* @__PURE__ */ React21.createElement(Text16, { size: "sm", c: "dimmed", mb: "md" }, "\uC0AC\uC774\uD2B8 \uC804\uCCB4 \uCD5C\uADFC \uBCC0\uACBD \uAE30\uB85D\uC744 n\uAC1C \uB2E8\uC704\uB85C \uC870\uD68C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."), /* @__PURE__ */ React21.createElement(Group16, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React21.createElement(TextInput5, { label: "\uC870\uD68C \uAC1C\uC218 n", value: limitInput, onChange: (e) => setLimitInput(e.currentTarget.value), placeholder: "1 ~ 500" }), /* @__PURE__ */ React21.createElement(Switch, { label: "Minor edit \uD3EC\uD568", checked: showMinorEdits, onChange: (e) => {
+  return /* @__PURE__ */ React21.createElement(Card9, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React21.createElement(Group16, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React21.createElement(Title11, { order: 3 }, "Recent Changes (All Sites)"), /* @__PURE__ */ React21.createElement(Badge15, { color: "violet", variant: "light" }, recentChanges.length, " rows")), /* @__PURE__ */ React21.createElement(Text16, { size: "sm", c: "dimmed", mb: "md" }, "\uC0AC\uC774\uD2B8 \uC804\uCCB4 \uCD5C\uADFC \uBCC0\uACBD \uAE30\uB85D\uC744 n\uAC1C \uB2E8\uC704\uB85C \uC870\uD68C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."), /* @__PURE__ */ React21.createElement(Group16, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React21.createElement(TextInput5, { label: "\uC870\uD68C \uAC1C\uC218 n", value: limitInput, onChange: (e) => setLimitInput(e.currentTarget.value), placeholder: "1 ~ 500" }), /* @__PURE__ */ React21.createElement(Switch, { label: "Minor edit \uD3EC\uD568", checked: showMinorEdits, onChange: (e) => {
     const next = e.currentTarget.checked;
     setShowMinorEdits(next);
     reloadRecentChanges(next, showViaApiEdits);
@@ -1362,7 +1392,7 @@ function RecentChangesPage() {
 // app/assets/js/admin/pages/AccessLogsPage.jsx
 import React22 from "react";
 import { useParams as useParams2 } from "react-router-dom";
-import { Anchor as Anchor7, Badge as Badge16, Button as Button12, Group as Group17, Pagination, Text as Text17, TextInput as TextInput6 } from "@mantine/core";
+import { Anchor as Anchor8, Badge as Badge16, Button as Button12, Group as Group17, Pagination, Text as Text17, TextInput as TextInput6 } from "@mantine/core";
 import { DataTable as DataTable6 } from "mantine-datatable";
 function AccessLogsPage() {
   const { siteSeq } = useParams2();
@@ -1386,7 +1416,7 @@ function AccessLogsPage() {
         { accessor: "method", title: "Method", sortable: true },
         { accessor: "uri", title: "Request URL", sortable: true, render: (row) => {
           const href = `${row.scheme}://${row.host}${row.uri}`;
-          return /* @__PURE__ */ React22.createElement(Anchor7, { href, target: "_blank", rel: "noopener noreferrer" }, href);
+          return /* @__PURE__ */ React22.createElement(Anchor8, { href, target: "_blank", rel: "noopener noreferrer" }, href);
         } },
         { accessor: "status", title: "Status", sortable: true },
         { accessor: "remoteAddress", title: "IP" },
@@ -1399,7 +1429,7 @@ function AccessLogsPage() {
 
 // app/assets/js/admin/pages/S3BrowserPage.jsx
 import React23, { useEffect as useEffect14, useState as useState21 } from "react";
-import { Badge as Badge17, Button as Button13, Card as Card10, Group as Group18, Table as Table4, Text as Text18, Title as Title11 } from "@mantine/core";
+import { Badge as Badge17, Button as Button13, Card as Card10, Group as Group18, Table as Table4, Text as Text18, Title as Title12 } from "@mantine/core";
 
 // app/assets/js/admin/hooks/useS3Data.js
 import { useCallback as useCallback10, useRef as useRef2, useState as useState20 } from "react";
@@ -1602,7 +1632,7 @@ function S3BrowserPage() {
     if (sortBy !== col) return /* @__PURE__ */ React23.createElement("i", { className: "fas fa-sort", style: { opacity: 0.3, marginLeft: 4 } });
     return /* @__PURE__ */ React23.createElement("i", { className: `fas fa-sort-${sortDir === "asc" ? "up" : "down"}`, style: { marginLeft: 4 } });
   };
-  return /* @__PURE__ */ React23.createElement(Card10, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React23.createElement(Group18, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React23.createElement(Title11, { order: 3 }, "S3 \uD30C\uC77C \uBE0C\uB77C\uC6B0\uC800"), /* @__PURE__ */ React23.createElement(Badge17, { color: "red", variant: "light" }, "Admin Only")), error ? /* @__PURE__ */ React23.createElement(Text18, { c: "red", size: "sm", mb: "md" }, error) : null, /* @__PURE__ */ React23.createElement(Group18, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React23.createElement(Button13, { loading, onClick: () => loadS3Objects(), leftSection: /* @__PURE__ */ React23.createElement("i", { className: "fas fa-sync-alt", "aria-hidden": "true" }) }, "\uC0C8\uB85C\uACE0\uCE68"), /* @__PURE__ */ React23.createElement(Button13, { variant: "light", loading: expandingAll, onClick: () => expandAllS3Nodes(), leftSection: /* @__PURE__ */ React23.createElement("i", { className: "fas fa-angle-double-down", "aria-hidden": "true" }) }, "\uBAA8\uB450 \uD3BC\uCE58\uAE30"), /* @__PURE__ */ React23.createElement(Button13, { color: "red", variant: "light", disabled: selectedS3Keys.length === 0, loading: deletingS3, onClick: () => deleteS3Selected(selectedS3Keys), leftSection: /* @__PURE__ */ React23.createElement("i", { className: "fas fa-trash-alt", "aria-hidden": "true" }) }, "\uC120\uD0DD \uC0AD\uC81C (", selectedS3Keys.length, ")")), /* @__PURE__ */ React23.createElement(Table4, { striped: true, highlightOnHover: true, withTableBorder: true, withColumnBorders: true }, /* @__PURE__ */ React23.createElement(Table4.Thead, null, /* @__PURE__ */ React23.createElement(Table4.Tr, null, /* @__PURE__ */ React23.createElement(Table4.Th, { style: { width: 36 } }, /* @__PURE__ */ React23.createElement("input", { type: "checkbox", checked: loadedFileRows.length > 0 && selectedS3Keys.length === loadedFileRows.length, onChange: (e) => {
+  return /* @__PURE__ */ React23.createElement(Card10, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React23.createElement(Group18, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React23.createElement(Title12, { order: 3 }, "S3 \uD30C\uC77C \uBE0C\uB77C\uC6B0\uC800"), /* @__PURE__ */ React23.createElement(Badge17, { color: "red", variant: "light" }, "Admin Only")), error ? /* @__PURE__ */ React23.createElement(Text18, { c: "red", size: "sm", mb: "md" }, error) : null, /* @__PURE__ */ React23.createElement(Group18, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React23.createElement(Button13, { loading, onClick: () => loadS3Objects(), leftSection: /* @__PURE__ */ React23.createElement("i", { className: "fas fa-sync-alt", "aria-hidden": "true" }) }, "\uC0C8\uB85C\uACE0\uCE68"), /* @__PURE__ */ React23.createElement(Button13, { variant: "light", loading: expandingAll, onClick: () => expandAllS3Nodes(), leftSection: /* @__PURE__ */ React23.createElement("i", { className: "fas fa-angle-double-down", "aria-hidden": "true" }) }, "\uBAA8\uB450 \uD3BC\uCE58\uAE30"), /* @__PURE__ */ React23.createElement(Button13, { color: "red", variant: "light", disabled: selectedS3Keys.length === 0, loading: deletingS3, onClick: () => deleteS3Selected(selectedS3Keys), leftSection: /* @__PURE__ */ React23.createElement("i", { className: "fas fa-trash-alt", "aria-hidden": "true" }) }, "\uC120\uD0DD \uC0AD\uC81C (", selectedS3Keys.length, ")")), /* @__PURE__ */ React23.createElement(Table4, { striped: true, highlightOnHover: true, withTableBorder: true, withColumnBorders: true }, /* @__PURE__ */ React23.createElement(Table4.Thead, null, /* @__PURE__ */ React23.createElement(Table4.Tr, null, /* @__PURE__ */ React23.createElement(Table4.Th, { style: { width: 36 } }, /* @__PURE__ */ React23.createElement("input", { type: "checkbox", checked: loadedFileRows.length > 0 && selectedS3Keys.length === loadedFileRows.length, onChange: (e) => {
     setSelectedS3Keys(e.currentTarget.checked ? loadedFileRows.map((r) => r.path) : []);
   } })), /* @__PURE__ */ React23.createElement(Table4.Th, { style: { cursor: "pointer" }, onClick: () => handleSort("key") }, "Key", /* @__PURE__ */ React23.createElement(SortIcon, { col: "key" })), /* @__PURE__ */ React23.createElement(Table4.Th, { style: { width: 140, textAlign: "right", cursor: "pointer" }, onClick: () => handleSort("size") }, "Size(bytes)", /* @__PURE__ */ React23.createElement(SortIcon, { col: "size" })), /* @__PURE__ */ React23.createElement(Table4.Th, { style: { width: 180, textAlign: "center", cursor: "pointer" }, onClick: () => handleSort("lastModified") }, "Last Modified", /* @__PURE__ */ React23.createElement(SortIcon, { col: "lastModified" })))), /* @__PURE__ */ React23.createElement(Table4.Tbody, null, rows.map((row) => {
     const { depth, name, path, isFile, isDir, isExpanded, isLoadingRow, itemSize, itemLastModified, parentPercent, meta } = row;
@@ -1623,7 +1653,7 @@ function S3BrowserPage() {
 
 // app/assets/js/admin/pages/CrawlerCachePage.jsx
 import React24 from "react";
-import { Anchor as Anchor8, Badge as Badge18, Button as Button14, Card as Card11, Group as Group19, Image as Image2, Text as Text19, TextInput as TextInput7, Title as Title12 } from "@mantine/core";
+import { Anchor as Anchor9, Badge as Badge18, Button as Button14, Card as Card11, Group as Group19, Image as Image2, Text as Text19, TextInput as TextInput7, Title as Title13 } from "@mantine/core";
 import { DataTable as DataTable7 } from "mantine-datatable";
 
 // app/assets/js/admin/hooks/useCrawlerCacheData.js
@@ -1656,7 +1686,7 @@ function useCrawlerCacheData() {
 // app/assets/js/admin/pages/CrawlerCachePage.jsx
 function CrawlerCachePage() {
   const { list, refreshingUrl, deletingUrl, refreshCrawlerCache, deleteCrawlerCache } = useCrawlerCacheData();
-  return /* @__PURE__ */ React24.createElement(Card11, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React24.createElement(Group19, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React24.createElement(Title12, { order: 3 }, "Crawler Cache"), /* @__PURE__ */ React24.createElement(Badge18, { color: "lime", variant: "light" }, list.count, " rows")), /* @__PURE__ */ React24.createElement(Text19, { size: "sm", c: "dimmed", mb: "md" }, "URL\uBCC4 \uD06C\uB864\uB9C1 \uCE90\uC2DC \uC870\uD68C/\uC0AD\uC81C/\uAC15\uC81C\uAC31\uC2E0\uC744 \uC218\uD589\uD569\uB2C8\uB2E4."), /* @__PURE__ */ React24.createElement(Group19, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React24.createElement(Button14, { variant: "filled", onClick: list.reload }, "\uC870\uD68C")), /* @__PURE__ */ React24.createElement(Group19, { mb: "sm", align: "end" }, /* @__PURE__ */ React24.createElement(TextInput7, { label: "search", value: list.searchInput, onChange: (e) => list.setSearchInput(e.currentTarget.value), placeholder: "url, title, image, description" }), /* @__PURE__ */ React24.createElement(Button14, { variant: "light", onClick: list.lookFor }, "\uAC80\uC0C9")), /* @__PURE__ */ React24.createElement(
+  return /* @__PURE__ */ React24.createElement(Card11, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React24.createElement(Group19, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React24.createElement(Title13, { order: 3 }, "Crawler Cache"), /* @__PURE__ */ React24.createElement(Badge18, { color: "lime", variant: "light" }, list.count, " rows")), /* @__PURE__ */ React24.createElement(Text19, { size: "sm", c: "dimmed", mb: "md" }, "URL\uBCC4 \uD06C\uB864\uB9C1 \uCE90\uC2DC \uC870\uD68C/\uC0AD\uC81C/\uAC15\uC81C\uAC31\uC2E0\uC744 \uC218\uD589\uD569\uB2C8\uB2E4."), /* @__PURE__ */ React24.createElement(Group19, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React24.createElement(Button14, { variant: "filled", onClick: list.reload }, "\uC870\uD68C")), /* @__PURE__ */ React24.createElement(Group19, { mb: "sm", align: "end" }, /* @__PURE__ */ React24.createElement(TextInput7, { label: "search", value: list.searchInput, onChange: (e) => list.setSearchInput(e.currentTarget.value), placeholder: "url, title, image, description" }), /* @__PURE__ */ React24.createElement(Button14, { variant: "light", onClick: list.lookFor }, "\uAC80\uC0C9")), /* @__PURE__ */ React24.createElement(
     DataTable7,
     {
       ...list.table,
@@ -1671,7 +1701,7 @@ function CrawlerCachePage() {
         { accessor: "title", title: "Title", sortable: true, render: (row) => row.title || "-" },
         { accessor: "image", title: "Image", sortable: true, render: (row) => {
           if (!row.image) return "-";
-          return /* @__PURE__ */ React24.createElement(Anchor8, { href: row.image, target: "_blank", rel: "noreferrer" }, /* @__PURE__ */ React24.createElement(Image2, { src: row.image, alt: row.title || row.url || "crawler image", h: 44, w: 72, fit: "cover", radius: "sm", fallbackSrc: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" }));
+          return /* @__PURE__ */ React24.createElement(Anchor9, { href: row.image, target: "_blank", rel: "noreferrer" }, /* @__PURE__ */ React24.createElement(Image2, { src: row.image, alt: row.title || row.url || "crawler image", h: 44, w: 72, fit: "cover", radius: "sm", fallbackSrc: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" }));
         } },
         { accessor: "description", title: "Description", sortable: true, render: (row) => row.description || "-" },
         { accessor: "dateUpdated", title: "Updated", sortable: true, render: (row) => formatDateTimeInClientTimezone(row.dateUpdated) },
@@ -1684,7 +1714,7 @@ function CrawlerCachePage() {
 
 // app/assets/js/admin/pages/ApiKeysPage.jsx
 import React25, { useEffect as useEffect15, useState as useState23 } from "react";
-import { Badge as Badge19, Button as Button15, Card as Card12, Group as Group20, Text as Text20, Title as Title13 } from "@mantine/core";
+import { Badge as Badge19, Button as Button15, Card as Card12, Group as Group20, Text as Text20, Title as Title14 } from "@mantine/core";
 import { DataTable as DataTable8 } from "mantine-datatable";
 function ApiKeysPage() {
   const [loading, setLoading] = useState23(false);
@@ -1721,7 +1751,7 @@ function ApiKeysPage() {
     loadApiKeys();
   }, []);
   const activeCount = apiKeys.filter((row) => !row.revoked).length;
-  return /* @__PURE__ */ React25.createElement(Card12, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React25.createElement(Group20, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React25.createElement(Title13, { order: 3 }, "API Keys"), /* @__PURE__ */ React25.createElement(Group20, { gap: 8 }, /* @__PURE__ */ React25.createElement(Badge19, { color: "green", variant: "light" }, activeCount, " active"), /* @__PURE__ */ React25.createElement(Badge19, { color: "gray", variant: "light" }, apiKeys.length, " total"))), error ? /* @__PURE__ */ React25.createElement(Text20, { c: "red", size: "sm", mb: "md" }, error) : null, /* @__PURE__ */ React25.createElement(Group20, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React25.createElement(Button15, { variant: "filled", loading, onClick: loadApiKeys, leftSection: /* @__PURE__ */ React25.createElement("i", { className: "fas fa-sync-alt", "aria-hidden": "true" }) }, "Refresh")), /* @__PURE__ */ React25.createElement(
+  return /* @__PURE__ */ React25.createElement(Card12, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React25.createElement(Group20, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React25.createElement(Title14, { order: 3 }, "API Keys"), /* @__PURE__ */ React25.createElement(Group20, { gap: 8 }, /* @__PURE__ */ React25.createElement(Badge19, { color: "green", variant: "light" }, activeCount, " active"), /* @__PURE__ */ React25.createElement(Badge19, { color: "gray", variant: "light" }, apiKeys.length, " total"))), error ? /* @__PURE__ */ React25.createElement(Text20, { c: "red", size: "sm", mb: "md" }, error) : null, /* @__PURE__ */ React25.createElement(Group20, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React25.createElement(Button15, { variant: "filled", loading, onClick: loadApiKeys, leftSection: /* @__PURE__ */ React25.createElement("i", { className: "fas fa-sync-alt", "aria-hidden": "true" }) }, "Refresh")), /* @__PURE__ */ React25.createElement(
     DataTable8,
     {
       withTableBorder: true,
@@ -1749,7 +1779,7 @@ import React27 from "react";
 
 // app/assets/js/admin/components/RequestList.jsx
 import React26, { useCallback as useCallback11, useEffect as useEffect16, useState as useState24 } from "react";
-import { Badge as Badge20, Button as Button16, Card as Card13, Group as Group21, SegmentedControl, Text as Text21, Title as Title14 } from "@mantine/core";
+import { Badge as Badge20, Button as Button16, Card as Card13, Group as Group21, SegmentedControl, Text as Text21, Title as Title15 } from "@mantine/core";
 import { DataTable as DataTable9 } from "mantine-datatable";
 var STATUS_FILTERS = ["Pending", "Approved", "Rejected", "Canceled", "All"];
 var statusColors = { Pending: "yellow", Approved: "green", Rejected: "red", Canceled: "gray" };
@@ -1798,7 +1828,7 @@ function RequestList({ title, url, questions, columns, moreColumns = [], whenAns
   };
   const requester = (row) => /* @__PURE__ */ React26.createElement(React26.Fragment, null, row.userNickname ? `${row.userNickname} (#${row.user})` : `#${row.user}`, row.email ? /* @__PURE__ */ React26.createElement(Text21, { size: "xs", c: "dimmed" }, row.email) : null);
   const action = (row) => row.status !== "Pending" ? whenAnswered(row) : /* @__PURE__ */ React26.createElement(Group21, { gap: 6 }, /* @__PURE__ */ React26.createElement(Button16, { size: "xs", variant: "light", color: "green", loading: busySeq === row.seq, onClick: () => review(row, "approve") }, "Approve"), /* @__PURE__ */ React26.createElement(Button16, { size: "xs", variant: "light", color: "red", loading: busySeq === row.seq, onClick: () => review(row, "reject") }, "Reject"));
-  return /* @__PURE__ */ React26.createElement(Card13, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React26.createElement(Group21, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React26.createElement(Title14, { order: 3 }, title), /* @__PURE__ */ React26.createElement(Badge20, { color: "grape", variant: "light" }, rows.length, " rows")), error ? /* @__PURE__ */ React26.createElement(Text21, { c: "red", size: "sm", mb: "md" }, error) : null, /* @__PURE__ */ React26.createElement(Group21, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React26.createElement(SegmentedControl, { value: status, onChange: setStatus, data: STATUS_FILTERS }), /* @__PURE__ */ React26.createElement(Button16, { variant: "filled", loading, onClick: load, leftSection: /* @__PURE__ */ React26.createElement("i", { className: "fas fa-sync-alt", "aria-hidden": "true" }) }, "Refresh")), /* @__PURE__ */ React26.createElement(
+  return /* @__PURE__ */ React26.createElement(Card13, { withBorder: true, radius: "md", padding: "lg" }, /* @__PURE__ */ React26.createElement(Group21, { justify: "space-between", mb: "md" }, /* @__PURE__ */ React26.createElement(Title15, { order: 3 }, title), /* @__PURE__ */ React26.createElement(Badge20, { color: "grape", variant: "light" }, rows.length, " rows")), error ? /* @__PURE__ */ React26.createElement(Text21, { c: "red", size: "sm", mb: "md" }, error) : null, /* @__PURE__ */ React26.createElement(Group21, { align: "flex-end", mb: "md" }, /* @__PURE__ */ React26.createElement(SegmentedControl, { value: status, onChange: setStatus, data: STATUS_FILTERS }), /* @__PURE__ */ React26.createElement(Button16, { variant: "filled", loading, onClick: load, leftSection: /* @__PURE__ */ React26.createElement("i", { className: "fas fa-sync-alt", "aria-hidden": "true" }) }, "Refresh")), /* @__PURE__ */ React26.createElement(
     DataTable9,
     {
       withTableBorder: true,

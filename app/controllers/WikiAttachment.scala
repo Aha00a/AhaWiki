@@ -307,7 +307,9 @@ class WikiAttachment @Inject()(
   }
 
   /**
-   * Deletes one of a page's attachments: the object in S3, and its row marked Deleted.
+   * Deletes one of a page's attachments, which keeps it: its row Trashed and its object where it
+   * was, for a site admin to restore or delete for good (AttachmentLogic.trashAlone). Until
+   * 2027-01-02 the object was deleted from S3 here, and nothing brought it back.
    *
    * A file the page's latest text still names is kept and answered with 409
    * (MacroAttachment.isNamedIn), unless the request says `evenIfNamed=true`. Until 2026-12-01 any
@@ -350,8 +352,7 @@ class WikiAttachment @Inject()(
                     Conflict("The page still names this file, so it was kept.")
                   case Some(_) =>
                     try {
-                      S3Logic.deleteObject(applicationConf, resolvedObjectKey)
-                      Attachment.markDeleted(resolvedObjectKey)
+                      AttachmentLogic.trashAlone(resolvedObjectKey)
                       val attachFilename = resolvedObjectKey.split("/").lastOption.getOrElse(resolvedObjectKey)
                       telegramLogic.notifyAttachmentDeleted(request.host, pageName, attachFilename, provider.getUser.map(_.nickname).getOrElse("Guest"), Config.Query.Telegram.chatId())
                       Ok(Json.obj("ok" -> true, "objectKey" -> resolvedObjectKey))

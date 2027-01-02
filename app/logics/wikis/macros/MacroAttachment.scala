@@ -90,6 +90,11 @@ object MacroAttachment extends TraitMacro {
       return MacroError.toHtmlString(s"Attachment($rawObjectKey) - not an attachment of this site.")
     }
 
+    // Deleted and kept, for a site admin to restore: its object is there, and is not handed out.
+    if (wikiContext.pictures.isKept(objectKey)) {
+      return MacroError.toHtmlString(s"Attachment($rawObjectKey) - deleted.")
+    }
+
     S3AttachmentUrlLogic.generatePresignedUrl(objectKey) match {
       case Left(errorMessage) =>
         MacroError.toHtmlString(s"Attachment($objectKey) - $errorMessage")

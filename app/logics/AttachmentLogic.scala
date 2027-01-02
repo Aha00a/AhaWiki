@@ -210,8 +210,11 @@ object AttachmentLogic extends Logging {
    * fails there is logged and leaves a file no row names -- under a name that keeps the page's
    * rules of who may read it (PageLogic.rename).
    *
-   * What does not move: a row that is not `Uploaded` -- an upload still under way finishes under
-   * the old name, as every upload did -- and a file under the prefix that no row names, of which
+   * A file of the page that was deleted by itself and is kept (trashAlone) goes too, so that
+   * restoring it puts it on the page, whatever the page is called by then.
+   *
+   * What does not move: an upload still under way, which finishes under the old name as every
+   * upload did, and a file under the prefix that no row names, of which
    * no site had one when this was written. Nor is a text rewritten that names a file by its whole
    * key; none did.
    *
@@ -225,7 +228,7 @@ object AttachmentLogic extends Logging {
 
   private[logics] def moveWithPage(siteSeq: Long, name: String, newName: String, store: Store)
                                   (implicit connection: Connection, after: AfterCommit): Int = {
-    val moves = Attachment.selectUploadedByPage(siteSeq, name).map(row => row -> keyAfterRename(siteSeq, name, newName, row.objectKey))
+    val moves = Attachment.selectToMoveWithPage(siteSeq, name).map(row => row -> keyAfterRename(siteSeq, name, newName, row.objectKey))
     val elsewhere = moves.filter { case (row, to) => to != row.objectKey }
     val taken = Attachment.selectObjectKeysAmong(elsewhere.map(_._2))
     if (taken.nonEmpty) {
@@ -250,7 +253,8 @@ object AttachmentLogic extends Logging {
       if (to != row.objectKey) PictureSize.moved(row.objectKey, to)
     }
     if (elsewhere.nonEmpty) after(store.delete(elsewhere.map(_._1.objectKey)))
-    moves.size
+    // The page's attachments, as its list has them. A file deleted and kept went too, unsaid.
+    moves.count(_._1.status != TrashedStatus)
   }
 
   /**
@@ -265,6 +269,51 @@ object AttachmentLogic extends Logging {
   def heldElsewhere(siteSeq: Long, pageName: String, objectKeys: Seq[String])(implicit connection: Connection): Set[String] =
     (Attachment.selectObjectKeysHeldByOtherPages(siteSeq, pageName, objectKeys) ++
       Attachment.selectTrashedObjectKeysAmong(siteSeq, objectKeys)).toSet
+
+  private val TrashedStatus = "Trashed"
+
+  sealed trait Failure
+  case object NotFound extends Failure
+  /** The page the file was of is not there: restored, it would be a file of no page. */
+  case object PageGone extends Failure
+  final case class S3Failure(message: String) extends Failure
+
+  /**
+   * One attachment is deleted, and kept: its row Trashed, its object where it was. A site admin
+   * restores it or deletes it for good, as with a deleted page (PageTrashLogic) -- since
+   * 2027-01-02, by the owner's word that a file should come back the way a page does. Until then
+   * the object was deleted at once and nothing brought it back; the bucket keeps no old versions.
+   *
+   * What is kept is not handed out: the page's list leaves it out, and a text that still names it
+   * draws a note in its place (MacroAttachment).
+   */
+  def trashAlone(objectKey: String)(implicit connection: Connection): Int = Attachment.markTrashedAlone(objectKey)
+
+  /** Puts a kept file back on its page, which has to be there. Answers the file's name. */
+  def restoreAlone(siteSeq: Long, seq: Long)(implicit connection: Connection, site: models.tables.Site): Either[Failure, String] =
+    Attachment.selectTrashedAlone(siteSeq, seq) match {
+      case None => Left(NotFound)
+      case Some(kept) if models.tables.Page.selectLastRevisionNumber(kept.pageName).isEmpty => Left(PageGone)
+      case Some(kept) =>
+        Attachment.restoreTrashedAlone(siteSeq, seq)
+        Right(kept.originalFilename)
+    }
+
+  /**
+   * Deletes a kept file for good: the object from S3, then its row marked Deleted. If S3 fails the
+   * file stays kept, to be tried again.
+   */
+  def purgeAlone(siteSeq: Long, seq: Long)(implicit connection: Connection, applicationConf: ApplicationConf): Either[Failure, String] =
+    Attachment.selectTrashedAlone(siteSeq, seq) match {
+      case None => Left(NotFound)
+      case Some(kept) =>
+        deleteObjects(kept.pageName, Seq(kept.objectKey)) match {
+          case Left(message) => Left(S3Failure(message))
+          case Right(_) =>
+            Attachment.markDeleted(kept.objectKey)
+            Right(kept.originalFilename)
+        }
+    }
 
   /** Deletes a kept page's attachment objects for good, then marks their rows Deleted. */
   def purgeTrashedAttachments(deletedPage: Long, pageName: String)

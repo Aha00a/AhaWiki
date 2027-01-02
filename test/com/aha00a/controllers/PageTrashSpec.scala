@@ -232,4 +232,100 @@ class PageTrashSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfte
       status(route(app, owner(DELETE, "/api/Admin/Site/1/DeletedPages/999999")).get) mustBe NOT_FOUND
     }
   }
+
+  // An attachment deleted by itself is kept as a deleted page is (2027-01-02). Until then its
+  // object was deleted at once; a picture of the owner's was lost so, and nothing brought it back.
+  "The deleted-attachment admin endpoints" should {
+    def deleteAlone(pageName: String, objectKey: String) = route(app, owner(POST, "/api/deleteAttachment")
+      .withFormUrlEncodedBody("pageName" -> pageName, "objectKey" -> objectKey, "evenIfNamed" -> "true")).get
+    def attachmentSeq(objectKey: String): Long = db.withConnection { implicit connection => SQL"SELECT seq FROM Attachment WHERE objectKey = $objectKey".as(long("seq").single) }
+    def listed(): Seq[JsValue] = contentAsJson(route(app, owner(GET, "/api/Admin/Site/1/DeletedAttachments")).get).as[Seq[JsValue]]
+
+    "refuse a visitor who is not a site admin" in {
+      status(route(app, FakeRequest(GET, "/api/Admin/Site/1/DeletedAttachments")).get) mustBe FORBIDDEN
+      status(route(app, as(2, "bob")(POST, "/api/Admin/Site/1/DeletedAttachments/1/restore")).get) mustBe FORBIDDEN
+      status(route(app, as(2, "bob")(DELETE, "/api/Admin/Site/1/DeletedAttachments/1")).get) mustBe FORBIDDEN
+    }
+
+    "list a file that was deleted by itself, and not a deleted page's" in {
+      insertPage("FileHome", 1, "words")
+      insertAttachment("FileHome", "Attachment/1/FileHome/a.png/a.1.png")
+      insertAttachment("FileHome", "Attachment/1/FileHome/a.png/a.2.png")
+      status(deleteAlone("FileHome", "a.png/a.1.png")) mustBe OK
+      insertPage("FileWithPage", 1, "words")
+      insertAttachment("FileWithPage", "Attachment/1/FileWithPage/a.png/a.1.png")
+      deleteViaWeb("FileWithPage") mustBe OK
+
+      attachment("Attachment/1/FileHome/a.png/a.1.png") mustBe (("Trashed", None, true))
+      val keys = listed().map(row => (row \ "objectKey").as[String])
+      keys must contain("Attachment/1/FileHome/a.png/a.1.png")
+      keys must not contain "Attachment/1/FileHome/a.png/a.2.png"
+      keys must not contain "Attachment/1/FileWithPage/a.png/a.1.png"
+      val row = listed().find(row => (row \ "objectKey").as[String] == "Attachment/1/FileHome/a.png/a.1.png").get
+      (row \ "pageName").as[String] mustBe "FileHome"
+      (row \ "originalFilename").as[String] mustBe "a.png"
+      (row \ "fileSize").as[Long] mustBe 10
+    }
+
+    "put a kept file back on its page" in {
+      insertPage("FileBack", 1, "words")
+      insertAttachment("FileBack", "Attachment/1/FileBack/a.png/a.1.png")
+      status(deleteAlone("FileBack", "a.png/a.1.png")) mustBe OK
+      val seq = attachmentSeq("Attachment/1/FileBack/a.png/a.1.png")
+
+      val result = route(app, owner(POST, s"/api/Admin/Site/1/DeletedAttachments/$seq/restore")).get
+
+      status(result) mustBe OK
+      (contentAsJson(result) \ "name").as[String] mustBe "a.png"
+      attachment("Attachment/1/FileBack/a.png/a.1.png") mustBe (("Uploaded", None, false))
+      listed().map(row => (row \ "seq").as[Long]) must not contain seq
+      // It is the page's again, and not a kept one: there is nothing to restore twice.
+      status(route(app, owner(POST, s"/api/Admin/Site/1/DeletedAttachments/$seq/restore")).get) mustBe NOT_FOUND
+    }
+
+    "not put one back on a page that is gone, which would make it a file of no page" in {
+      insertPage("FileOrphan", 1, "words")
+      insertAttachment("FileOrphan", "Attachment/1/FileOrphan/a.png/a.1.png")
+      status(deleteAlone("FileOrphan", "a.png/a.1.png")) mustBe OK
+      val seq = attachmentSeq("Attachment/1/FileOrphan/a.png/a.1.png")
+      deleteViaWeb("FileOrphan") mustBe OK
+
+      // The page's delete left it as it was: it is not the page's to bring back with it.
+      attachment("Attachment/1/FileOrphan/a.png/a.1.png") mustBe (("Trashed", None, true))
+      status(route(app, owner(POST, s"/api/Admin/Site/1/DeletedAttachments/$seq/restore")).get) mustBe CONFLICT
+      attachment("Attachment/1/FileOrphan/a.png/a.1.png") mustBe (("Trashed", None, true))
+
+      status(route(app, owner(POST, s"/api/Admin/Site/1/DeletedPages/${keptSeq("FileOrphan").get}/restore")).get) mustBe OK
+      attachment("Attachment/1/FileOrphan/a.png/a.1.png") mustBe (("Trashed", None, true))
+      status(route(app, owner(POST, s"/api/Admin/Site/1/DeletedAttachments/$seq/restore")).get) mustBe OK
+    }
+
+    "delete a kept file for good" in {
+      insertPage("FileGone", 1, "words")
+      insertAttachment("FileGone", "Attachment/1/FileGone/a.png/a.1.png")
+      status(deleteAlone("FileGone", "a.png/a.1.png")) mustBe OK
+      val seq = attachmentSeq("Attachment/1/FileGone/a.png/a.1.png")
+
+      status(route(app, owner(DELETE, s"/api/Admin/Site/1/DeletedAttachments/$seq")).get) mustBe OK
+
+      attachment("Attachment/1/FileGone/a.png/a.1.png") mustBe (("Deleted", None, true))
+      listed().map(row => (row \ "seq").as[Long]) must not contain seq
+    }
+
+    "answer 404 for a file that is not kept by itself: a live one, a deleted page's, none at all" in {
+      insertPage("FileLive", 1, "words")
+      insertAttachment("FileLive", "Attachment/1/FileLive/a.png/a.1.png")
+      val live = attachmentSeq("Attachment/1/FileLive/a.png/a.1.png")
+      insertPage("FileOfPage", 1, "words")
+      insertAttachment("FileOfPage", "Attachment/1/FileOfPage/a.png/a.1.png")
+      deleteViaWeb("FileOfPage") mustBe OK
+      val ofPage = attachmentSeq("Attachment/1/FileOfPage/a.png/a.1.png")
+
+      for (seq <- Seq(live, ofPage, 999999L)) {
+        status(route(app, owner(POST, s"/api/Admin/Site/1/DeletedAttachments/$seq/restore")).get) mustBe NOT_FOUND
+        status(route(app, owner(DELETE, s"/api/Admin/Site/1/DeletedAttachments/$seq")).get) mustBe NOT_FOUND
+      }
+      attachment("Attachment/1/FileLive/a.png/a.1.png") mustBe (("Uploaded", None, false))
+    }
+  }
 }

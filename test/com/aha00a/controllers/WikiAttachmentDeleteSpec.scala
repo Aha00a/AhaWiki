@@ -121,25 +121,46 @@ class WikiAttachmentDeleteSpec extends PlaySpec with GuiceOneAppPerSuite with Be
       status(delete("Whole", "Attachment/1/Whole/b.png/b.2026-12-01T10-00-00.png")) mustBe CONFLICT
     }
 
-    "go on to delete a file the page no longer names" in {
+    // Deleting keeps the file since 2027-01-02: its row Trashed and nothing asked of S3, which is
+    // not configured here and answered 500 for these three until then.
+    "go on to delete a file the page no longer names, which keeps it for a site admin to restore" in {
       insertPage("Unnamed", board("other.png/other.2026-12-01T10-00-00.png"))
       insertAttachment("Unnamed", "Attachment/1/Unnamed/c.png/c.2026-12-01T10-00-00.png")
 
-      status(delete("Unnamed", "c.png/c.2026-12-01T10-00-00.png")) mustBe INTERNAL_SERVER_ERROR
+      status(delete("Unnamed", "c.png/c.2026-12-01T10-00-00.png")) mustBe OK
+      statusOf("Attachment/1/Unnamed/c.png/c.2026-12-01T10-00-00.png") mustBe "Trashed"
+      // It is not the page's any more: a second request finds no such attachment.
+      status(delete("Unnamed", "c.png/c.2026-12-01T10-00-00.png")) mustBe NOT_FOUND
     }
 
     "go on to delete a file of a page that was never saved, which names nothing" in {
       insertAttachment("NeverSaved", "Attachment/1/NeverSaved/d.png/d.2026-12-01T10-00-00.png")
 
-      status(delete("NeverSaved", "d.png/d.2026-12-01T10-00-00.png")) mustBe INTERNAL_SERVER_ERROR
+      status(delete("NeverSaved", "d.png/d.2026-12-01T10-00-00.png")) mustBe OK
+      statusOf("Attachment/1/NeverSaved/d.png/d.2026-12-01T10-00-00.png") mustBe "Trashed"
     }
 
     "go on to delete a file the page still names when the request says evenIfNamed, as the editor's list does" in {
       insertPage("Picked", board("e.png/e.2026-12-01T10-00-00.png"))
       insertAttachment("Picked", "Attachment/1/Picked/e.png/e.2026-12-01T10-00-00.png")
 
-      status(delete("Picked", "e.png/e.2026-12-01T10-00-00.png", "evenIfNamed" -> "true")) mustBe INTERNAL_SERVER_ERROR
       status(delete("Picked", "e.png/e.2026-12-01T10-00-00.png", "evenIfNamed" -> "false")) mustBe CONFLICT
+      status(delete("Picked", "e.png/e.2026-12-01T10-00-00.png", "evenIfNamed" -> "true")) mustBe OK
+      statusOf("Attachment/1/Picked/e.png/e.2026-12-01T10-00-00.png") mustBe "Trashed"
+    }
+
+    // The object is still in S3, so a text that names the file could go on handing it out.
+    "not draw a kept file where a text still names it, and leave it out of the page's list" in {
+      insertPage("StillNamed", "before\n\n[[Attachment(f.png/f.2026-12-01T10-00-00.png)]]\n\nafter")
+      insertAttachment("StillNamed", "Attachment/1/StillNamed/f.png/f.2026-12-01T10-00-00.png")
+      def page() = contentAsString(route(app, FakeRequest(GET, "/w/StillNamed").withSession(SessionLogic.sessionKeySeq -> "1", SessionLogic.sessionKeyNickname -> "owner")).get)
+      page() must not include "- deleted."
+
+      status(delete("StillNamed", "f.png/f.2026-12-01T10-00-00.png", "evenIfNamed" -> "true")) mustBe OK
+
+      page() must include("Attachment(f.png/f.2026-12-01T10-00-00.png) - deleted.")
+      val list = route(app, FakeRequest(GET, "/api/pageAttachments?pageName=StillNamed").withSession(SessionLogic.sessionKeySeq -> "1", SessionLogic.sessionKeyNickname -> "owner")).get
+      contentAsString(list) must not include "f.2026-12-01T10-00-00.png"
     }
   }
 }
