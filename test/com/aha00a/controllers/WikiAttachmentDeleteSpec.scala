@@ -161,6 +161,13 @@ class WikiAttachmentDeleteSpec extends PlaySpec with GuiceOneAppPerSuite with Be
       page() must include("Attachment(f.png/f.2026-12-01T10-00-00.png) - deleted.")
       val list = route(app, FakeRequest(GET, "/api/pageAttachments?pageName=StillNamed").withSession(SessionLogic.sessionKeySeq -> "1", SessionLogic.sessionKeyNickname -> "owner")).get
       contentAsString(list) must not include "f.2026-12-01T10-00-00.png"
+
+      // And the same note once it is deleted for good. Until 2027-01-02 an address was signed for a
+      // file that was gone, and the page drew a picture that did not come.
+      val seq = db.withConnection { implicit connection => SQL"SELECT seq FROM Attachment WHERE objectKey = 'Attachment/1/StillNamed/f.png/f.2026-12-01T10-00-00.png'".as(anorm.SqlParser.long("seq").single) }
+      status(route(app, FakeRequest(DELETE, s"/api/Admin/Site/1/DeletedAttachments/$seq").withSession(SessionLogic.sessionKeySeq -> "1", SessionLogic.sessionKeyNickname -> "owner")).get) mustBe OK
+      statusOf("Attachment/1/StillNamed/f.png/f.2026-12-01T10-00-00.png") mustBe "Deleted"
+      page() must include("Attachment(f.png/f.2026-12-01T10-00-00.png) - deleted.")
     }
   }
 }

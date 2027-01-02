@@ -285,7 +285,7 @@ object AttachmentLogic extends Logging {
    * the object was deleted at once and nothing brought it back; the bucket keeps no old versions.
    *
    * What is kept is not handed out: the page's list leaves it out, and a text that still names it
-   * draws a note in its place (MacroAttachment).
+   * draws a note in its place (MacroAttachment), as it does once the file is deleted for good.
    */
   def trashAlone(objectKey: String)(implicit connection: Connection): Int = Attachment.markTrashedAlone(objectKey)
 

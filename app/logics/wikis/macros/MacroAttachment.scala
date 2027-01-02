@@ -90,8 +90,8 @@ object MacroAttachment extends TraitMacro {
       return MacroError.toHtmlString(s"Attachment($rawObjectKey) - not an attachment of this site.")
     }
 
-    // Deleted and kept, for a site admin to restore: its object is there, and is not handed out.
-    if (wikiContext.pictures.isKept(objectKey)) {
+    // Deleted: kept for a site admin to restore, its object there and not handed out, or gone for good.
+    if (wikiContext.pictures.isDeleted(objectKey)) {
       return MacroError.toHtmlString(s"Attachment($rawObjectKey) - deleted.")
     }
 

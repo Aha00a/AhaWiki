@@ -26,8 +26,8 @@ import scala.collection.mutable
 class PagePictures {
   private var text: Option[String] = None
   private var sizes: Option[Map[String, PictureFile.Size]] = None
-  // Of the attachments the text names, which are kept: the keys asked about, each with its answer.
-  private var kept: Option[Map[String, Boolean]] = None
+  // Of the attachments the text names, which were deleted: the keys asked about, each with its answer.
+  private var deleted: Option[Map[String, Boolean]] = None
   private val drawnHere = mutable.LinkedHashSet[String]()
 
   /** `f`, which draws `text`. Only the outermost says what the page's text is: one inside it draws a part. */
@@ -39,7 +39,7 @@ class PagePictures {
       finally {
         this.text = None
         this.sizes = None
-        this.kept = None
+        this.deleted = None
       }
     }
 
@@ -51,24 +51,27 @@ class PagePictures {
   }
 
   /**
-   * Whether the attachment of this key was deleted and is kept (AttachmentLogic.trashAlone, and a
-   * deleted page's): its object is still in S3, and a text that names it is not to hand it out.
+   * Whether the attachment of this key was deleted. A kept one (AttachmentLogic.trashAlone, and a
+   * deleted page's) still has its object in S3, and a text that names it is not to hand it out;
+   * one deleted for good has none, and an address signed for it is a picture that does not come.
+   * Either way the text draws a note in its place.
+   *
    * One query for all the attachments the page's text names, as the sizes. One for the key alone
    * when the text does not name it -- it is drawn from another page's text -- or when no page is
    * being drawn.
    */
-  def isKept(objectKey: String)(implicit wikiContext: ContextWikiPage): Boolean = {
-    for (text <- text if kept.isEmpty) {
+  def isDeleted(objectKey: String)(implicit wikiContext: ContextWikiPage): Boolean = {
+    for (text <- text if deleted.isEmpty) {
       val named = attachmentsIn(text).toSeq.distinct
-      val among = readKept(named)
-      kept = Some(named.map(key => key -> among.contains(key)).toMap)
+      val among = readDeleted(named)
+      deleted = Some(named.map(key => key -> among.contains(key)).toMap)
     }
-    kept.flatMap(_.get(objectKey)).getOrElse(readKept(Seq(objectKey)).nonEmpty)
+    deleted.flatMap(_.get(objectKey)).getOrElse(readDeleted(Seq(objectKey)).nonEmpty)
   }
 
-  private def readKept(objectKeys: Seq[String])(implicit wikiContext: ContextWikiPage): Set[String] =
+  private def readDeleted(objectKeys: Seq[String])(implicit wikiContext: ContextWikiPage): Set[String] =
     if (objectKeys.isEmpty) Set.empty
-    else wikiContext.withConnection { implicit connection => Attachment.selectTrashedObjectKeysAmong(wikiContext.site.seq, objectKeys) }.toSet
+    else wikiContext.withConnection { implicit connection => Attachment.selectDeletedObjectKeysAmong(wikiContext.site.seq, objectKeys) }.toSet
 
   /** The pictures drawn so far that somebody has to be asked about, which is all but the wiki's own files. */
   def drawn: Seq[String] = drawnHere.toSeq.filterNot(isOwnFile)

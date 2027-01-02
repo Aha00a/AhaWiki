@@ -340,6 +340,24 @@ object Attachment {
     }
   }
 
+  /**
+   * Of the given keys, the ones whose file was deleted on this site: kept, by itself or with its
+   * page, or deleted for good. A text that names one draws a note in its place (MacroAttachment).
+   */
+  def selectDeletedObjectKeysAmong(siteSeq: Long, objectKeys: Seq[String])(implicit connection: Connection): Seq[String] = {
+    if (objectKeys.isEmpty) {
+      Seq.empty
+    } else {
+      SQL"""
+        SELECT objectKey
+        FROM Attachment
+        WHERE site = $siteSeq
+          AND dateDeleted IS NOT NULL
+          AND objectKey IN ($objectKeys)
+      """.as(str("objectKey").*)
+    }
+  }
+
   def selectObjectKeysByPage(siteSeq: Long, pageName: String)(implicit connection: Connection): Seq[String] = {
     SQL"""
       SELECT objectKey
