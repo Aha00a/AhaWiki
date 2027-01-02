@@ -175,9 +175,12 @@ object PageLogic {
    * The rules written for the page's own name move with it (`Exact` rows of Permission: what the edit
    * screen's «who may read» writes), in the place of any the new name had. Until 2027-01-02 they
    * stayed on the old name, and a page only its owner could read was anyone's to read under its
-   * new one: a page of the owner's was, for 67 seconds, the day it was renamed through the API. While
-   * a redirect stays under the old name the rules stay there too, a copy: the redirect names the
-   * page. A rule for a shape of name (`StartsWith`, a regular expression) is the name's, not the
+   * new one: a page of the owner's was, for 67 seconds, the day it was renamed through the API. They
+   * stay under the old name too, a copy: a redirect there names the page, and redirect or none the
+   * page's attachments are still listed by the old name, with addresses that open them
+   * (WikiAttachment.pageAttachments) -- a rename moves neither their rows nor their files. For an
+   * hour of that day the rules were taken off an old name with no redirect, which opened that list.
+   * A rule for a shape of name (`StartsWith`, a regular expression) is the name's, not the
    * page's, and a page renamed out of one is open as the rules say: `openedToAnyone` tells whoever
    * renamed it, who may have meant just that.
    */
@@ -213,7 +216,6 @@ object PageLogic {
     if (ownRules.nonEmpty) {
       Permission.deleteExactTarget(newName)
       ownRules.foreach(rule => Permission.upsert(rule.copy(target = newName)))
-      if (!redirect) Permission.deleteExactTarget(name)
       after.always(logics.AhaWikiCacheMemoryPermission.invalidate(site.seq))
     }
     val openedToAnyone = !readableByAnyoneBefore && new logics.PermissionLogic(Permission.select()).permitted(newName, "", Permission.Action.Read.id)

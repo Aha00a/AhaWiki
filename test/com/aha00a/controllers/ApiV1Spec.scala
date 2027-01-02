@@ -848,7 +848,7 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
 
     // 2027-01-02, aha00a.com: a page only its owner could read, by two rules written for its name, was
     // renamed through this API and was anyone's to read for 67 seconds. The rules had stayed behind.
-    "take the rules written for the page's own name along, and leave none under a name nothing answers at" in withRules {
+    "take the rules written for the page's own name along, and keep them on the old name, which still lists its attachments" in withRules {
       val created = createApiKey()
       insertPage("OwnOnly", 1, "= OwnOnly")
       insertOwnRules("OwnOnly")
@@ -867,8 +867,12 @@ class ApiV1Spec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAfterAll
       (contentAsJson(result) \ "redirect").as[Boolean] mustBe false
       (contentAsJson(result) \ "openedToAnyone").toOption mustBe None
       rulesOf("OwnMoved") mustBe Seq("Exact All  0", "Exact Exact alice@example.com 255")
-      rulesOf("OwnOnly") mustBe Seq.empty
       anyone("OwnMoved") mustBe FORBIDDEN
+      // No page and no redirect there, and the rules all the same: a rename moves no attachment, and the
+      // list of a name's attachments is anyone's who may read the name. For an hour of 2027-01-02 the
+      // rules were taken off, and this answered 200.
+      rulesOf("OwnOnly") mustBe rulesOf("OwnMoved")
+      status(route(app, FakeRequest(GET, "/api/pageAttachments?pageName=OwnOnly").withHeaders(HOST -> "localhost")).get) mustBe FORBIDDEN
     }
 
     "keep them under the old name too while a redirect answers there, which names the page" in withRules {
