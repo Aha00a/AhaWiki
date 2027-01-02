@@ -35,7 +35,7 @@ test('after the format: another header count, then the options', () => {
     assert.deepEqual(names('[[[#!table tsv '), ['1', ...options]);
     assert.deepEqual(names('[[[#!table tsv 1 '), ['1', ...options]);
     assert.deepEqual(names('[[[#!table tsv 1 1 '), [...options], 'two counts at most');
-    assert.deepEqual(names('[[[#!table csv compact '), ['bar=all', 'heat=all', 'tag='], 'no count after an option');
+    assert.deepEqual(names('[[[#!table csv compact '), ['bar=all', 'heat=all', 'tag=', 'good=', 'warn=', 'bad=', 'muted='], 'no count after an option');
 });
 
 test('the format is never offered again after the first word', () => {
@@ -47,8 +47,8 @@ test('the format is never offered again after the first word', () => {
 });
 
 test('what is already written is not offered again, case aside', () => {
-    assert.deepEqual(names('[[[#!table tsv 1 Bar=all '), ['heat=all', 'tag=', 'compact']);
-    assert.deepEqual(names('[[[#!table tsv 1 tag=5 heat=2 '), ['bar=all', 'compact'], 'by key, whatever the value');
+    assert.deepEqual(names('[[[#!table tsv 1 Bar=all '), ['heat=all', 'tag=', 'good=', 'warn=', 'bad=', 'muted=', 'compact']);
+    assert.deepEqual(names('[[[#!table tsv 1 tag=5 heat=2 good=O Bad=X '), ['bar=all', 'warn=', 'muted=', 'compact'], 'by key, whatever the value');
 });
 
 test('the word being typed is replaced from where it starts', () => {
@@ -64,4 +64,9 @@ test('every option key the interpreter reads is offered', () => {
     assert.ok(keys.length >= 2, `found ${keys}`);
     for (const key of keys)
         assert.ok(options.some(o => o.startsWith(`${key}=`)), `${key}= is read by InterpreterTable but not offered`);
+    // The tones a table gives words of its own are options too, read by another function (Tag.own).
+    const tones = scala.match(/val toneKeys: Seq\[String\] = Seq\(([^)]*)\)/)[1].split(',').map(s => s.trim().replace(/"/g, ''));
+    assert.deepEqual(tones, ['good', 'warn', 'bad', 'muted']);
+    for (const tone of tones)
+        assert.ok(options.includes(`${tone}=`), `${tone}= is read by InterpreterTable but not offered`);
 });

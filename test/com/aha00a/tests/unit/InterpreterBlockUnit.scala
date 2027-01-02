@@ -421,6 +421,25 @@ object InterpreterBlockUnit {
         "<td>", """<td class="numeric dataBar tag" style="--bar-start:0.0%;--bar-end:49.5%;--tag-hue:285">""",
         "<td>", """<td class="numeric dataBar tag" style="--bar-start:0.0%;--bar-end:100.0%;--tag-hue:195">""",
       ))
+
+      // good=, warn=, bad=, muted= (2027-01-02): the table's own words, a chip of that tone wherever a cell
+      // is one of them, whole and case aside. They name no column, and no other cell is a chip for them.
+      val marks = "\tA\tB\tC\n이력\tO\t△\t비교\n댓글\tX\to\t—\n글\tOX\tO 와 X\t"
+      assertEquals(tds("1 good=O warn=△ bad=X", marks), Seq(
+        """<td class="tag good">""", """<td class="tag warn">""", "<td>",
+        """<td class="tag bad">""", """<td class="tag good">""", "<td>",
+        "<td>", "<td>", "<td>",
+      ))
+      // Several words to a tone, the key case aside; a header cell is no chip, in a row or in a column.
+      assertEquals(tds("1 Good=O,됨 MUTED=—", "\tA\tB\nO\t됨\t—"), Seq("""<td class="tag good">""", """<td class="tag muted">"""))
+      assert(!Interpreters.toHtmlString("#!table tsv 1 1 good=O\nO\tO\nO\t비교").contains("""class="tag"""))
+      // In a tag= column the table's word is the tone, whatever the list says of it; the rest are as tag= has them.
+      assertEquals(tds("tag=2 bad=OK", "No\tResult\n1\tOK\n2\t충족\n3\t운영"), Seq(
+        "<td>", """<td class="tag bad">""", "<td>", """<td class="tag good">""", "<td>", """<td class="tag" style="--tag-hue:240">""",
+      ).map(_.replace("<td>", """<td class="numeric">""")))
+      // A word named twice has the later tone; a key that is no tone is no option and no class.
+      assertEquals(tds("good=O bad=O", "A\nO"), Seq("""<td class="tag bad">"""))
+      assertEquals(tds("fine=O", "A\nO"), Seq("<td>"))
     }; testInterpreterTable()
 
     def testInterpreterWiki(): Unit = {

@@ -11,14 +11,15 @@
  *  - after that, options and the one class the stylesheet gives a meaning to, minus those
  *    already written.
  *
- * `options` has to name every key InterpreterTable.parseRules reads; test/editor.table-options
- * fails when the two drift apart. `tag=` is offered with nothing after it: it has no `all`, and
- * which column holds the statuses is the author's to say. An option is not offered again once its
+ * `options` has to name every key InterpreterTable.parseRules reads, and every tone a table may give
+ * words of its own (InterpreterTable.Tag.toneKeys); test/editor.table-options fails when they drift
+ * apart. `tag=` is offered with nothing after it: it has no `all`, and which column holds the
+ * statuses is the author's to say. So are `good=`, `warn=`, `bad=` and `muted=`: the words are the table's. An option is not offered again once its
  * key is written with any value, case aside -- `Bar=2` already says what `bar=all` would.
  */
 (function (root) {
     const presets = ['tsv', 'csv', 'tsv 1', 'tsv 1 1', 'tsv 1 bar=all', 'tsv 1 1 heat=all', 'tsv 1 compact'];
-    const options = ['bar=all', 'heat=all', 'tag=', 'compact'];
+    const options = ['bar=all', 'heat=all', 'tag=', 'good=', 'warn=', 'bad=', 'muted=', 'compact'];
 
     /**
      * `left` is the text before the cursor. Returns null outside a table shebang, otherwise where

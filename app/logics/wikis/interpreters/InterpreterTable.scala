@@ -108,9 +108,11 @@ object InterpreterTable extends TraitInterpreter {
    * 1-based column number, or `Revenue` by header text, `2-4` for columns sharing one scale, and
    * any of those with `:lo:hi` for a range of the author's. A header with a space in it cannot be
    * named -- the shebang is split on whitespace -- so the number is the general form. `tag=` names
-   * columns the same way, without `all` and without a range: see [[Tag]].
+   * columns the same way, without `all` and without a range: see [[Tag]]. `good=`, `warn=`, `bad=`
+   * and `muted=` name no column but words, which are chips of that tone wherever a cell is one of
+   * them (`tones`, a word to its tone): see [[Tag.own]].
    */
-  case class Shebang(csvPreference:CsvPreference, thRow:Int, thColumn:Int, classes:Option[String], bars:Seq[ScaleRule], heats:Seq[ScaleRule], tags:Seq[ScaleColumns] = Seq.empty) {
+  case class Shebang(csvPreference:CsvPreference, thRow:Int, thColumn:Int, classes:Option[String], bars:Seq[ScaleRule], heats:Seq[ScaleRule], tags:Seq[ScaleColumns] = Seq.empty, tones:Map[String, String] = Map.empty) {
     def getClasses: String =
       (Seq("wikiTableSimple", "tablesorter") ++ classes.toSeq.flatMap(_.split("""\s+""")).map(normalizeClassToken))
         .distinct
@@ -259,6 +261,35 @@ object InterpreterTable extends TraitInterpreter {
     )
     private val toneOf: Map[String, String] = tones.toSeq.flatMap { case (tone, words) => words.map(_ -> tone) }.toMap
 
+    /** What a cell is looked up by: its text, the space around it and its case aside. */
+    private def key(cell: String): String = normalizeCell(cell).trim.toLowerCase(java.util.Locale.ROOT)
+
+    /**
+     * The tones, as a table's first line names them for words of its own (2027-01-02): `good=O warn=△ bad=X`.
+     *
+     * The list above holds words that mean one thing in any table. Most do not: 있음 is good of a feature
+     * and bad of a fault, and a table of O and X has marks the list could not know. So the table says it,
+     * and the engine is not taught one page's vocabulary -- the owner asked whether hard-coding 있음 and
+     * 없음 was right, and it was not. The tones are the four the list has, so a stylesheet draws both.
+     *
+     * Such a word is a chip wherever a cell is it, whole: it names no column. A table turned on its side
+     * has a product to a column and its marks in all of them, and `tag=` would chip every other cell of
+     * those columns too, in a hue that means nothing. In a `tag=` column the table's word is the tone
+     * the cell gets, whatever the list says of it. A word with a space in it cannot be named: the first
+     * line is split on them.
+     */
+    val toneKeys: Seq[String] = Seq("good", "warn", "bad", "muted")
+
+    /** The words a first line gives tones to, each to its tone; the later wins where one is named twice. */
+    def own(tokens: Seq[String]): Map[String, String] = tokens.flatMap {
+      case s"$option=$words" => toneKeys.find(_.equalsIgnoreCase(option)).toSeq.flatMap(tone => words.split(",").toSeq.map(key).filter(_.nonEmpty).map(_ -> tone))
+      case _ => Seq.empty
+    }.toMap
+
+    /** The chip of a cell that is one of the table's own words. */
+    def ofOwn(own: Map[String, String], cell: String): Option[(String, Option[String])] =
+      if (own.isEmpty) None else own.get(key(cell)).map(tone => (s"tag $tone", None))
+
     /**
      * The hues a word that is no tone may get: four, 45 degrees apart, between cyan and magenta.
      * Not the whole circle: a word that means nothing must not look like a warning, and the tones
@@ -274,11 +305,11 @@ object InterpreterTable extends TraitInterpreter {
      * release to the next.
      */
     def of(cell: String): Option[(String, Option[String])] = {
-      val key = normalizeCell(cell).trim.toLowerCase(java.util.Locale.ROOT)
-      if (key.isEmpty || isPlaceholder(key)) None
-      else toneOf.get(key) match {
+      val word = key(cell)
+      if (word.isEmpty || isPlaceholder(word)) None
+      else toneOf.get(word) match {
         case Some(tone) => Some((s"tag $tone", None))
-        case None => Some(("tag", Some(s"--tag-hue:${hues(Math.floorMod(key.hashCode, hues.size))}")))
+        case None => Some(("tag", Some(s"--tag-hue:${hues(Math.floorMod(word.hashCode, hues.size))}")))
       }
     }
   }
@@ -297,7 +328,7 @@ object InterpreterTable extends TraitInterpreter {
    * for those named by `bar=` and `heat=`, the scales their bars and colours are drawn on. Header
    * rows and header columns take no part; a header column of years stays a header.
    */
-  private case class Columns(numeric: Set[Int], barScales: Map[Int, BarScale], heatScales: Map[Int, HeatScale], tagged: Set[Int]) {
+  private case class Columns(numeric: Set[Int], barScales: Map[Int, BarScale], heatScales: Map[Int, HeatScale], tagged: Set[Int], tones: Map[String, String] = Map.empty) {
     // The header of a numeric column is right-aligned over its digits (`numeric`) and names
     // tablesorter's parser (`sorter-digit`). Left to guess, tablesorter reads the first body cell
     // whose text is not empty and sorts the column as text when that cell is "-", "₩1,200" or
@@ -326,7 +357,8 @@ object InterpreterTable extends TraitInterpreter {
                 heat.map(_ => "heat"))
             (classes, false, bar.map(_.style(value)).toSeq ++ heat.map(_.style(value)))
         }
-      val tag = if (tagged.contains(columnIndex)) Tag.of(cell) else None
+      // A word the table gave a tone is a chip in any column, and in a tagged one before the list's.
+      val tag = Tag.ofOwn(tones, cell).orElse(if (tagged.contains(columnIndex)) Tag.of(cell) else None)
       val allClasses = classes ++ tag.map(_._1)
       val allStyles = styles ++ tag.flatMap(_._2)
       "<td" +
@@ -385,7 +417,7 @@ object InterpreterTable extends TraitInterpreter {
       // `tag=` names columns as the other two do, header cells aside; `all` names none (Tag).
       val tagged = shebang.tags.filterNot(_ == ScaleColumns.All).flatMap(groups).flatten.filter(_ >= shebang.thColumn).toSet
 
-      Columns(numericSet, scales(shebang.bars)(BarScale.of, BarScale.explicit), scales(shebang.heats)(HeatScale.of, HeatScale.explicit), tagged)
+      Columns(numericSet, scales(shebang.bars)(BarScale.of, BarScale.explicit), scales(shebang.heats)(HeatScale.of, HeatScale.explicit), tagged, shebang.tones)
     }
   }
 
@@ -427,7 +459,7 @@ object InterpreterTable extends TraitInterpreter {
       // Split once; the classes and the options are read from the same words.
       val tokens: Seq[String] = Option(trailing).toSeq.flatMap(_.trim.split("""\s+""")).filter(_.nonEmpty)
       csvPreferenceFrom(format).map(csvPreference =>
-        Shebang(csvPreference, thRow.toIntOrZero, thColumn.toIntOrZero, sanitizeClasses(tokens), parseRules(tokens, "bar"), parseRules(tokens, "heat"), parseRules(tokens, "tag").map(_.columns))
+        Shebang(csvPreference, thRow.toIntOrZero, thColumn.toIntOrZero, sanitizeClasses(tokens), parseRules(tokens, "bar"), parseRules(tokens, "heat"), parseRules(tokens, "tag").map(_.columns), Tag.own(tokens))
       )
     case _ => None
   }
