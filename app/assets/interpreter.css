@@ -1440,14 +1440,14 @@ html.theme-ahawiki-dark .AhaWiki .interpreterMap .popupBox {
   top: calc(var(--sticky-offset, 0px) + var(--sticky-top, 0px) - 3px);
   box-shadow: inset 0 1px var(--color-table-border), inset 0 -1px var(--color-table-border);
 }
-.AhaWiki .InterpreterRenderMetaWrapper.Table .InterpreterRenderContent .InterpreterTable > tbody > tr > th:first-child {
+.AhaWiki .InterpreterRenderMetaWrapper.Table .InterpreterRenderContent .InterpreterTable:not(.wideHeaderColumn) > tbody > tr > th:first-child {
   position: sticky;
   left: -1px;
   z-index: 1;
   background: var(--sticky-bg);
   box-shadow: inset -1px 0 var(--color-table-border);
 }
-.AhaWiki .InterpreterRenderMetaWrapper.Table .InterpreterRenderContent .InterpreterTable:has(> tbody > tr > th) > thead > tr > :first-child {
+.AhaWiki .InterpreterRenderMetaWrapper.Table .InterpreterRenderContent .InterpreterTable:not(.wideHeaderColumn):has(> tbody > tr > th) > thead > tr > :first-child {
   left: -1px;
   z-index: 3;
   box-shadow: inset -1px -1px var(--color-table-border);

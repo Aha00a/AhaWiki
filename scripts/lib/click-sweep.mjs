@@ -142,6 +142,9 @@ export function phoneFaults() {
     // not asked about here. Until 2026-12-20 it was, and the press 11px above it -- landing, like
     // its middle, on the column's input -- counted as a press beside a small target: eight such
     // filter inputs on four ahawiki.net pages, none of them too close to anything when in view.
+    // Since 2027-01-02 a first column wider than half its box goes with the table, and one that
+    // stays does not reach the middle the input is brought to: it is met where the page's
+    // script has not marked the table (AhaWiki.StickyHeadings.js).
     if (!window.pressedAt(e, 0)) continue;
     for (const dy of [-11, 11]) {
       if (window.pressedAt(e, dy)) continue;

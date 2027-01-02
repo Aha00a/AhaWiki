@@ -175,18 +175,32 @@
 // Not for a table whose body has a th that is not a header column: #!Query's group rows are one
 // th across the whole row, and with this the Name heading would stick over a Name column that
 // scrolls away.
+//
+// Nor for a column wider than half the box its table scrolls in (`wideHeaderColumn`, which
+// AhaWiki.StickyHeadings.js measures and writes on the table): that one goes with its table, and
+// so does the corner. A header cell's text is not wrapped at 40em as a cell's is, so a column of
+// sentences is as wide as its longest, and in a phone's width one stayed over most of the box --
+// 280px of a 360px screen on ahawiki.net's Comparison of wiki software as first written,
+// 2027-01-02. The rest of the table passed through what was left, and a link in it was under the
+// column wherever the box was scrolled to, with nothing to press (test/manual/table-sticky/).
+// Wrapping its text at a share of the screen was the other way and was not taken: the rule cannot
+// tell a table that fits, and a two-column table of names and values that fits a phone today
+// would have its names on two lines for nothing. Without the script every column stays, as until
+// then.
 .stickyHeaderColumn() {
-	> tbody > tr > th:first-child {
-		position: sticky;
-		left: -1px;
-		z-index: 1;
-		background: var(--sticky-bg);
-		box-shadow: inset -1px 0 var(--color-table-border);
-	}
-	&:has(> tbody > tr > th) > thead > tr > :first-child {
-		left: -1px;
-		z-index: 3;
-		box-shadow: inset -1px -1px var(--color-table-border);
+	&:not(.wideHeaderColumn) {
+		> tbody > tr > th:first-child {
+			position: sticky;
+			left: -1px;
+			z-index: 1;
+			background: var(--sticky-bg);
+			box-shadow: inset -1px 0 var(--color-table-border);
+		}
+		&:has(> tbody > tr > th) > thead > tr > :first-child {
+			left: -1px;
+			z-index: 3;
+			box-shadow: inset -1px -1px var(--color-table-border);
+		}
 	}
 }
 

@@ -1,5 +1,5 @@
 // A sorted table's headings that stay in view while the page scrolls past a long table: the rules
-// are .stickyHeaderRows() and .stickyHeaderColumn() in _mixins.less, and this writes the two
+// are .stickyHeaderRows() and .stickyHeaderColumn() in _mixins.less, and this writes the three
 // things only the browser knows. AhaWiki.PageView.js calls it for the tables it sets up; it was
 // inline there until 2026-12-17, when test/manual/table-sticky/ needed the same code without the
 // rest of the page.
@@ -15,6 +15,11 @@
 //    and the headings stick to the page, under the navigation bar, whose height is written on the
 //    document as --navbar-height. A table wider than its box keeps the sideways scroll, and its
 //    headings do not stay at the top; its first header column still stays at the left.
+//
+// 3. Whether that first header column leaves the rest of the table room: one wider than half the
+//    box is marked on the table (`wideHeaderColumn`) and goes with it. Until 2027-01-02 a column
+//    of sentences stayed over most of a phone's width, and the cells under it could not be read
+//    or pressed.
 (function () {
     if (typeof window.AhaWiki === 'undefined') window.AhaWiki = {};
 
@@ -56,6 +61,20 @@
         observe(thead, place);
     }
 
+    // How wide the first header column is: the first body row's first cell, when it is a heading.
+    // The first row that is drawn -- a row the filter has taken out has no width. A heading across
+    // the whole row, as a #!Query's group has, is not a column.
+    function headerColumnWidth(table) {
+        var rows = table.tBodies[0] ? table.tBodies[0].rows : [];
+        for (var i = 0; i < rows.length; i++) {
+            var cell = rows[i].cells[0];
+            if (!cell || cell.tagName !== 'TH' || cell.colSpan > 1) return 0;
+            var width = cell.getBoundingClientRect().width;
+            if (width) return width;
+        }
+        return 0;
+    }
+
     function fitBox(table) {
         var box = table.closest(boxSelector);
         if (!box) return;
@@ -64,7 +83,10 @@
         var fit = function () {
             // Out of sight, as a map's table is behind the map, it has no size and stays as it was:
             // it was said to fit, and shown so until the browser had told its new size.
-            if (box.clientWidth) box.classList.toggle('fitsPage', box.scrollWidth <= box.clientWidth);
+            if (!box.clientWidth) return;
+            box.classList.toggle('fitsPage', box.scrollWidth <= box.clientWidth);
+            // A cell is as wide whether it stays or goes, so this cannot chase itself either.
+            table.classList.toggle('wideHeaderColumn', headerColumnWidth(table) > box.clientWidth / 2);
         };
         fit();
         observe(box, fit);

@@ -1,7 +1,8 @@
 # Sticky table headings harness
 
-Draws three long sorted tables with the real stylesheets and `AhaWiki.StickyHeadings.js`, under
-the navigation bar every page has, and measures where their headings end up as the page scrolls:
+Draws sorted tables, three of them long, with the real stylesheets and
+`AhaWiki.StickyHeadings.js`, under the navigation bar every page has, and measures where their
+headings end up as the page scrolls:
 
 - a `#!Table` that fits the page, and what `[[PageList]]` writes: no scroll box inside the page,
   the headings at the top of the screen right under the bar, the filter row under them and over
@@ -16,6 +17,12 @@ the navigation bar every page has, and measures where their headings end up as t
   the box is wide -- the end of one line of a cell and the start of the next -- is asked where
   each piece can be seen: brought into sight as a whole, neither was (ahawiki.net's MacroInclude
   at a phone's width, 2026-12-19);
+- a `#!Table` wider than the page whose first column holds a sentence to a row: at the page's
+  width, where that column is under half the box the table scrolls in, it stays at the left with
+  the corner cell over it; in a box 360px and 320px wide, where it is over half, it goes with the
+  table, and a link in the second column can be pressed; and with its rows named in a few letters
+  it stays in the 360px box too. The wide table above is asked the same in a 360px box: its rows
+  are named in a few letters, but its column is as wide as its long heading;
 - three short tables beside the contents box that floats at the right -- a `#!Table`, what
   `[[PageList]]` writes, and a `#!Query` with its count: each one's box ends where the contents
   begin, and every link of the contents is the thing on top where it is drawn.
@@ -39,6 +46,17 @@ keeps it beside the float without a scroll. A `#!Query`'s block had always reach
 contents -- it never scrolled -- and is the element `js.js` lets take a block's clicks; it got the
 same rule the same day. The query here is written as the server writes one; until 2026-12-19 it
 also carried the pointer-event styles `js.js` then set on a block, which the harness does not load.
+
+The long first column came on 2027-01-02. A header cell's text is not wrapped at 40em as another
+cell's is, so a first column of sentences is as wide as its longest -- and stayed at the left
+however much of the box that was. On a phone it was most of it: 280px of a 360px screen on
+ahawiki.net's Comparison of wiki software as first written, whose links `scripts/click-sweep.mjs
+--phone --measure` told as lying under something, and on seven older tables of that site, one
+of them with a first column as wide as its box. `AhaWiki.StickyHeadings.js` now measures the
+column and marks a table whose column is over half its box (`wideHeaderColumn`), and
+`.stickyHeaderColumn()` leaves such a table out. The check of the filter inputs a first column
+lies over needs a column that stays over the middle of a phone's box, which no marked table has:
+it takes the mark off first, which is how such a table is drawn where the script has not run.
 
 The stacking check (the bar over the headings at a table's end) passes even with the box's
 `isolation: isolate` taken out, because the table's own `backdrop-filter` makes a stacking context
@@ -66,3 +84,7 @@ reach to the page's right edge, under the contents, and 33 of the 41 links are u
 For the question, `ce385fdb`'s `test/manual/lib/floating-box.js`: `FAIL — 2 of 25`, the link in
 the wide table's second column under the first column's paragraph, and the split link with nothing
 at either piece; `a9026b8b`'s, `FAIL — 1 of 25`, the split link.
+
+For the long first column, `f1e87d46`'s `public/js/AhaWiki.StickyHeadings.js`, which marks no
+table: `FAIL — 5 of 34`. In the boxes as wide as a phone the first column of both wide tables
+stays at the left, and the link in the second column is under it.

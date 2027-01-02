@@ -62,6 +62,11 @@
 <table id="wide" class="InterpreterTable wikiTableSimple tablesorter"><thead><tr></tr></thead><tbody></tbody></table>
 </div></div>
 
+<h2>A wide table whose first column is long</h2>
+<div class="InterpreterRenderMetaWrapper Table" id="labelsBox"><div class="InterpreterRenderContent">
+<table id="labels" class="InterpreterTable wikiTableSimple tablesorter"><thead><tr></tr></thead><tbody></tbody></table>
+</div></div>
+
 <h2>What [[PageList]] writes</h2>
 <div class="wikiTableSimpleScroll" id="listBox">
 <table id="list" class="wikiTableSimple tablesorter"><thead><tr><th>Page</th><th>Date</th></tr></thead><tbody></tbody></table>
@@ -95,6 +100,16 @@ for (let i = 1; i <= 60; i++) {
     let row = `<th><div><p>Row ${i}</p></div></th>`;
     for (let c = 1; c < 14; c++) row += `<td><div><p>value_${i}_${c}_without_a_break</p></div></td>`;
     wide.insertAdjacentHTML('beforeend', `<tr>${row}</tr>`);
+}
+// A table of sentences: its first column says what each row is about, in a line some 250px long.
+const labelsHead = document.querySelector('#labels thead tr');
+labelsHead.insertAdjacentHTML('beforeend', '<th><div><p>What</p></div></th>');
+for (let c = 1; c < 8; c++) labelsHead.insertAdjacentHTML('beforeend', `<th><div><p>Engine_${c}_of_seven</p></div></th>`);
+const labels = document.querySelector('#labels tbody');
+for (let i = 1; i <= 12; i++) {
+    let row = `<th><div><p>What row ${i} is about, in a sentence</p></div></th>`;
+    for (let c = 1; c < 8; c++) row += `<td><div><p>${c === 1 && i === 3 ? '<a href="#cell" id="labelsLink">a link</a>' : `answer_${i}_${c}_without_a_break`}</p></div></td>`;
+    labels.insertAdjacentHTML('beforeend', `<tr>${row}</tr>`);
 }
 const list = document.querySelector('#list tbody');
 for (let i = 1; i <= 80; i++) list.insertAdjacentHTML('beforeend', `<tr><td>Page ${i}</td><td>2026-12-${String(i % 28 + 1).padStart(2, '0')}</td></tr>`);
@@ -236,12 +251,72 @@ $('.tablesorter').each(function () { window.AhaWiki.StickyHeadings.place(this); 
     {
         const { phoneFaults } = await import('/scripts/lib/click-sweep.mjs');
         wideBox.style.width = '360px';
+        // Its rows are named in a few letters, but the column is as wide as its heading, which is
+        // long: over half of a box this narrow, so since 2027-01-02 it goes with the table, as
+        // the check after this one says of a column of long names.
+        wideBox.scrollLeft = 400;
+        await frame();
+        const narrowHead = document.querySelector('#wide tbody tr:nth-child(3) th').getBoundingClientRect();
+        const narrowLeft = wideBox.getBoundingClientRect().left + wideBox.clientLeft;
+        check(narrowHead.width > wideBox.clientWidth / 2 && Math.abs(narrowHead.left - (narrowLeft - 400)) <= 1.5,
+            'wideBox: on a phone, a first column as wide as its long heading goes with the table',
+            `row heading left ${px(narrowHead.left)}, box left ${px(narrowLeft)}; it is ${px(narrowHead.width)} wide in a box of ${px(wideBox.clientWidth)}`);
+        // For what is asked next the column stays, as every one did until that day and as one does
+        // where the script has not run: the mark is taken off, and comes back when the box is
+        // measured again, at its next change of size.
+        document.getElementById('wide').classList.remove('wideHeaderColumn');
         wideBox.scrollLeft = 0;
         await frame();
         const told = phoneFaults().found.filter((f) => f.kind === 'target' && f.where.includes('tablesorter-filter'));
         check(told.length === 0, 'wideBox: on a phone, a filter input the first column lies over is not told as too small',
             told.length + ' told, as ' + told.slice(0, 2).map((f) => `${f.detail}, ${f.instead}`).join('; '));
         wideBox.style.width = '';
+    }
+
+    // A first column that stays says which row a cell is in, and is worth the room it takes while
+    // it leaves the cells more. One wider than half its box does not: in a box as wide as a phone
+    // this table's took all but some 90px, the other seven columns passed through that, and a
+    // link brought to the middle of the box was under it, where it cannot be pressed (ahawiki.net's
+    // Comparison of wiki software as first written, 2027-01-02). Such a column goes with its
+    // table. By the box, not the screen: at the page's width the same column stays.
+    {
+        const labelsBox = document.getElementById('labelsBox');
+        const label = document.querySelector('#labels tbody tr:nth-child(3) th');
+        const corner = document.querySelector('#labels thead tr th');
+        const link = document.getElementById('labelsLink');
+        const boxLeft = () => labelsBox.getBoundingClientRect().left + labelsBox.clientLeft;
+        const scrolledTo = async (left) => { labelsBox.scrollLeft = left; await frame(); };
+        const told = () => `the column is ${px(label.getBoundingClientRect().width)} wide in a box of ${px(labelsBox.clientWidth)}; its left ${px(label.getBoundingClientRect().left)}, the corner's ${px(corner.getBoundingClientRect().left)}, the box's ${px(boxLeft())}`;
+        const stays = (cell) => Math.abs(cell.getBoundingClientRect().left - boxLeft()) <= 1.5;
+        const wentWithTheTable = (cell, by) => Math.abs(cell.getBoundingClientRect().left - (boxLeft() - by)) <= 1.5;
+
+        window.scrollTo(0, window.scrollY + labelsBox.getBoundingClientRect().top - 100);
+        await scrolledTo(300);
+        check(labelsBox.scrollWidth > labelsBox.clientWidth && label.getBoundingClientRect().width <= labelsBox.clientWidth / 2 && stays(label) && stays(corner),
+            'labelsBox: a first column under half its box stays at the left, and the corner over it', told());
+        for (const width of [360, 320]) {
+            labelsBox.style.width = width + 'px';
+            await scrolledTo(0);
+            await scrolledTo(300);
+            check(label.getBoundingClientRect().width > labelsBox.clientWidth / 2 && wentWithTheTable(label, 300) && wentWithTheTable(corner, 300),
+                `labelsBox: in a box ${width}px wide, a first column over half of it goes with the table, and the corner over it`, told());
+            const over = window.whatIsOver(link);
+            check(over === null, `labelsBox: in a box ${width}px wide, a link in the second column can be pressed`,
+                `over it is ${window.namedForAReport(over)}`);
+        }
+        labelsBox.style.width = '';
+        await scrolledTo(0);
+        await scrolledTo(300);
+        check(stays(label) && stays(corner), 'labelsBox: back at the page\'s width it stays again', told());
+        // And in the phone's box again once its rows are named in a few letters: what is measured
+        // is the column, not the screen.
+        labelsBox.style.width = '360px';
+        document.querySelectorAll('#labels tbody th p').forEach((p, i) => { p.textContent = 'Row ' + (i + 1); });
+        await scrolledTo(0);
+        await scrolledTo(300);
+        check(label.getBoundingClientRect().width <= labelsBox.clientWidth / 2 && stays(label) && stays(corner),
+            'labelsBox: in a box 360px wide, a first column of a few letters stays at the left', told());
+        labelsBox.style.width = '';
     }
 
     window.scrollTo(0, 0);
