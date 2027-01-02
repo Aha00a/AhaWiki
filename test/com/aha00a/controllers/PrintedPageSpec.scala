@@ -60,7 +60,10 @@ class PrintedPageSpec extends PlaySpec with GuiceOneAppPerSuite with BeforeAndAf
     "나\t2",
     "]]]",
     "== Code",
-    "[[[#!Vim text",
+    // Not a `#!Vim`: that block is drawn by the machine's own vim, and one without it draws the
+    // text alone, so the page would be another from one machine to the next. The first day's was,
+    // and the spec passed where it was written and failed in CI.
+    "[[[#!Text",
     "a line of code",
     "]]]",
     "== Third",
