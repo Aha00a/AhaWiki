@@ -350,7 +350,7 @@ object InterpreterQuery extends TraitInterpreter {
    * `ratingValue`, `Tag` with its `keywords`, `Category` with what it serves, `Address` with its address,
    * `Comment` with its review's words, `영업시간` with its opening hours as a reader reads them and `Web`
    * with its `url`. Any other column is empty: a page has no word for it. They are the properties the
-   * owner's restaurants were moved to pages by (wiki page ToDo InterpreterQuery Map), so a place reads the
+   * owner's restaurants were moved to pages by (wiki page InterpreterMap), so a place reads the
    * same on the map whether it is still a row or already a page.
    */
   def places(classes: Seq[String], header: Seq[String])(implicit wikiContext: ContextWikiPage): (Seq[InterpreterMap.Location], Set[String]) = {

@@ -25,74 +25,6 @@ CloudFront 뒤에 숨어서 옵션 잘 적용하고, Cache Invalidation만 제�
 
 다만 '''"옵션만 잘 주면 되는 문제"라는 위 판단은 지금 기준으로 틀리다.''' 그 사이 읽기 권한이 `Permission` 행 기준으로 사용자마다 갈리게 됐다([AccessControl]). 앞단 CDN 이 응답을 공유 캐시에 담으면 비공개 페이지가 다른 사람에게 그대로 나간다. 하려면 익명이 읽을 수 있는 페이지로 한정하거나 사용자별로 vary 해야 하고, 후자는 캐시 적중률을 거의 없앤다. 즉 캐시 무효화보다 '''무엇을 캐시해도 되는지'''가 먼저다. --[2026-08-31]
 
-=== Bot
-Bot을 만들어볼까 싶다. 문법 변화나 기타 노가다로 고쳐야 하는 것들을 자동으로 수정하고, minor edit으로 남긴다. 그 외 rename같은 action에는 rename하기 전의 문서로 연결된 문서들이 있는데 이를 고쳐주는 등의 자동화. 
-문법을 바꾸었을 경우 예전 페이지들에 대한 migration이 고민됐었는데, 나무위키의 경우 쿨하게 history는 건드리지 않는다. 나도 이쪽으로 마음이 살짝 기울었다.
---[2020-01-06]
-
-아직도 결정을 못하겠다. 문법이 변화되었는데, history의 내용을 건드리지 않는다면 세월이 흐른 뒤 새 엔진에서 history를 통해 그 페이지를 본다면? 개판일텐데?
-그럼 두가지 해결책이 있는데 
- 1. 문법이 변하면 history를 포함하여 migration을 하는 방안과
- 1. 렌더러를 버전관리를 해서 datetime을 통해서 그 시점으로 interpreting하는 방법이 있겠다.
-진짜 쓸데없는거로 고민하는 거 같긴 한데.. 뭐 이런게 내 취미라고 해두자. --[2020-01-08]
-
-'''위에서 봇이 할 일로 꼽은 것 중 rename 은 봇 없이 해결됐다.''' rename 이 원래 자리에 `#!redirect` 페이지를 남기므로(`Wiki.rename`), 옛 이름으로 걸린 링크는 고치지 않아도 끊기지 않는다. rename 이 무엇을 바꾸는지는 [AccessControl] 에 있다.
-
-봇이 쓸 기반도 이미 있다 — API v1(`/api/v1/page/*name`), API Key, 그리고 봇 편집을 구분해 기록하는 `viaApi` 다([Api]). 문서 sync 가 그 경로로 돌고 있다.
-
-'''그래서 남은 건 처음의 그 결정 하나다''' — 문법이 바뀌었을 때 history 까지 마이그레이션할 것인가, 렌더러를 버전관리해 그 시점 문법으로 해석할 것인가. 아직 정하지 않았고, 정하기 전에는 봇을 만들 이유가 없다. --[2026-08-31]
-
-'''2026-09-13 에 정해졌다 — history 까지 마이그레이션한다.''' `[a b]` 를 페이지 이름 하나로 읽게 바꾸면서, 옛 뜻으로 쓴 링크를 모든 사이트의 모든 리비전에서 DB 를 직접 고쳐 `[a|b]` 로 바꿨다. 소유자의 지시였고, 까닭은 위 2020-01-08 의 걱정 그대로다 — 옛 리비전도 오늘의 파서로 읽히니, API 로 고치면 새 리비전 하나만 맞고 그 앞의 리비전은 전부 틀리게 보인다. 렌더러 버전관리는 택하지 않았다. 무엇을 어떻게 바꿨는지는 [InterpreterWiki] 의 Link 절과 저장소의 `scripts/README.md`. 봇은 여전히 없다 — 이번 일은 한 번 도는 스크립트였다. --[2026-09-14]
-
-=== InterpreterMap
-현재 `InterpreterMap`에 너무 많은 기능이 들어있다.
- 1. 데이터를 보관
- 1. 데이터를 GoogleSpreadsheet로부터 읽어와서 갱신
- 1. 데이터를 표시
-  * GoogleMaps
-  * Table
-  * List
-
-이를 분리할까 하고 고민해본다.
-또 다양한 옵션을 지원하기 위해서 Interpreter의 Argument로 [JSON]을 받아들일까 싶기도..
-[[[
-
-일반 맵
-
-일반 테이블
-#!Table tsv
-Name Address
-some addr
-
-#!Map tsv
-Name Address
-some addr
-
-
-새로운 InterpreterFetcher? InterpreterDataSource
-
-#!DataSource { id: "dataSource1", "url": "https://spreadsheet" option:  }
-Column1 Column2
-Data1 Data2 
-
-
-#!Table { "DataSource": "dataSource1" }
-
-#!Map { "DataSource": "dataSource1" }
-
-#!Map { "DataSource": "dataSource1", "option": { "hideMap": false, "hideTable": false, showList: true } }
-
-인자의 경우 default를 false로 고정하는게 나을지, show/hide중 하나만 쓰는게 나을지 모르겠다.
-JSON을 직접 쓰게 되면 "key": "value"와 같이 따옴표가 귀찮다..
-]]]
---[2019-12-23]
-
-세 가지 책임 중 '''데이터를 GoogleSpreadsheet 에서 읽어오는 부분은 이미 분리됐다.''' `InterpreterMap` 에는 spreadsheet 참조가 남아 있지 않고, 그 일은 `WikiSpreadsheet.syncGoogleSpreadsheet` 가 한다. 남은 것은 보관과 표시 둘이다.
-
-Interpreter 인자로 JSON 을 받는 안은 아무것도 하지 않았다. 위에서 스스로 짚은 따옴표 문제도 그대로다. --[2026-08-31]
-
-남은 둘(보관과 표시)은 이렇게 나누기로 했다. 데이터는 페이지의 `#!Schema` 에 두고, 고르기는 `#!Query`, 그리기는 지금의 지도와 표가 한다(`view map`). 첫 쓰임은 aha00a.com 의 Restaurants 다. 정한 것과 할 일은 [ToDo InterpreterQuery Map]. --[2026-12-22]
-
 === InterpreterTable 발전 방향
 숫자 열 인식과 엑셀식 데이터 바(`bar=`)는 2026-11-02 에 들어갔다. 그 뒤에 무엇을 어떤 순서로 할지, 무엇을 왜 버렸는지는 [ToDo InterpreterTable]. --[2026-11-03]
 
@@ -101,33 +33,13 @@ Interpreter 인자로 JSON 을 받는 안은 아무것도 하지 않았다. 위�
 
 https://en.wikipedia.org/wiki/Comparison_of_wiki_software
 
-항목들은 다음과 같다.
- * ~~File uploading, attachments~~ 지원함
- * ~~Spam prevention~~ 지원함
- * ~~Page access control~~ 지원함
- * ~~Inline HTML~~ 지원함
- * ~~User-customizable interface~~ 지원함
- * ~~Document renaming~~ 지원함
- * WYSIWYG editing
- * ~~Web feeds~~ 지원함
- * Export, import — 이 페이지 맨 위 칸반의 '''Admin - Export / Import''' 카드가 정본이다. 같은 할 일을 한 페이지에 두 번 적어 두지 않는다.
- * Extensibility
- * ~~Selectable wiki syntax~~ 지원함
- * ~~Wiki farms~~ 지원함
- * ~~Outliner mechanism~~ 지원함
- * ~~Automatic TOC~~ 지원함
- * Other features
-
 이정도가 기본 기능이라는 거겠지.. --[2019-12-27]
 
 
 https://www.wikimatrix.org/ 발견. 여기 기준에 좀 맞춰볼까.. --[2020-11-26]
 
-취소선이 없는 항목 중 WYSIWYG editing 은 여전히 없다 — 편집기는 CodeMirror 기반 소스 편집기이고 미리보기가 따로 있다([Dev Editor]). --[2026-08-31]
-
-설계안과 소유자가 정할 열린 결정은 [Dev Editor] '''WYSIWYG''', 먼저 만든 서식 툴바는 같은 페이지의 '''서식 툴바'''. 진짜 WYSIWYG(접근 2)은 아직 열린 결정이다. --[2026-09-16]
-
-진짜 WYSIWYG 은 지금 만들지 않기로 했다. 글을 쓰는 사람이 소유자와 에이전트뿐이고, 서식 툴바와 표·간트 편집기가 있다. 위키를 쓰는 바깥 사람이 생기면 다시 본다. 까닭은 [Dev Editor] '''WYSIWYG''' 의 «열린 결정». --[2027-01-02]
-
-=== 쓰는 쪽 진입점의 커넥션
- * [[CB(x)]] 쓰는 쪽 다섯(저장, Diary, 삭제, 마지막 리비전 삭제, rename)은 고칠 것이 없었다 — 풀 1 개 스펙을 캐시를 비운 채 돌려도 두 번째 커넥션을 달라는 곳이 없다. 붙이지 않은 이유와 지키는 스펙은 [Dev Database] «렌더링 중에는 커넥션을 새로 얻지 않는다». --[2026-11-18]
+그 표의 항목 가운데 아직 없는 것이다. 있는 것은 뺐다 — 무엇을 할 수 있는지는 [Features].
+ * Export, import — 이 페이지 맨 위 칸반의 '''Admin - Export / Import''' 카드가 정본이다. 같은 할 일을 한 페이지에 두 번 적어 두지 않는다.
+ * Extensibility
+ * Web feeds — `/feed.atom` 이 있었고 2026-06-15 에 뺐다.
+ * Other features
