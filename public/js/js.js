@@ -249,6 +249,19 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
+        // The last heading of a table's first line, when it is what the block has in its top right
+        // corner: the table is what the block draws first, or is in it, and ends where it ends.
+        var lastHeadingAt = function (blockRect) {
+            var headings = content.querySelectorAll('table > thead > tr:first-child > th:last-child');
+            for (var i = 0; i < headings.length; i++) {
+                var r = headings[i].getBoundingClientRect();
+                if (r.width > 0 && Math.abs(r.right - blockRect.right) <= 2 && r.top - blockRect.top >= -1 && r.top - blockRect.top <= 8) {
+                    return headings[i];
+                }
+            }
+            return null;
+        };
+
         // The observer is told of the element the buttons go by when that element changes. The one
         // before it stays observed: it may be another block's wrapper, when one is inside the other.
         var observedAnchor = null;
@@ -268,6 +281,8 @@ document.addEventListener('DOMContentLoaded', function () {
             // its Edit button lay on the next block's (aha00a.com's AhaTracTable). Its lines are
             // still edited with the section's or the page's.
             editLink.style.display = contentAnchorTarget === content && targetRect.height < 1 ? 'none' : '';
+            // Whole, while its place is worked out: it is its icon alone only in a table's heading (below).
+            editLink.classList.remove('inTableHeading');
             var wrapperRect = wrapper.getBoundingClientRect();
             var top = targetRect.top - wrapperRect.top + 4;
             var rightOffset = 8;
@@ -295,6 +310,27 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             if (!content.querySelector('h1, h2, h3, h4, h5, h6') && besideBlock + editLink.offsetWidth <= wrapper.clientWidth && !besideOverFloat) {
                 left = besideBlock;
+            } else {
+                // No room beside it, and what is in that corner is a table's last heading: a table as
+                // wide as the page, or wider and scrolled to its end. The whole button lay on the
+                // heading's name -- «나무위키», the twelfth product of ahawiki.net's comparison of
+                // wiki software, in a window of 1,400px (2027-01-02). A heading of a sorted table
+                // keeps 30px at its right for the sort arrows (_wiki_table.less), so the button goes
+                // there as its icon alone (wiki.less), in the middle of that room, and is on no word.
+                // It is on that column's arrows, which show through it until it is pointed at.
+                // Nothing else was to be had without moving the page: room kept for it in the
+                // heading widens every table, and one that just fitted the page scrolls; over the
+                // table there is 11px, and the block is the box the table scrolls in, which cuts
+                // what stands out of it.
+                var heading = lastHeadingAt(targetRect);
+                if (heading) {
+                    editLink.classList.add('inTableHeading');
+                    var headingRect = heading.getBoundingClientRect();
+                    var room = parseFloat(window.getComputedStyle(heading).paddingRight) || 0;
+                    var inset = Math.max(2, (room - editLink.offsetWidth) / 2);
+                    left = headingRect.right - wrapperRect.left - editLink.offsetWidth - inset;
+                    top = headingRect.top - wrapperRect.top + (headingRect.height - editLink.offsetHeight) / 2;
+                }
             }
             editLink.style.top = top + 'px';
             editLink.style.left = (left < 0 ? 0 : left) + 'px';

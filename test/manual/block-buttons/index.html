@@ -15,6 +15,7 @@
 <script src="../../../public/js/AhaWiki.Fold.js"></script>
 <script src="../../../public/js/js.js"></script>
 <script src="../lib/floating-box.js"></script>
+<script src="../lib/framed-page.js"></script>
 <style>
     #result { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
 </style>
@@ -121,6 +122,88 @@ const buttonsOf = (id) => {
         .filter((b) => b.closest('.InterpreterRenderMetaWrapper') === wrapper);
 };
 
+// A `#!Table` block as InterpreterTable writes it, with the row TablesorterMarkup puts in the filter
+// row's place: the first line is the headings, and a line's first cell is a heading too.
+function tableBlock(id, classes, lines) {
+    const cell = (tag, text) => `<${tag}><div>${text ? `<p>${text}</p>` : ''}</div></${tag}>`;
+    const [head, ...body] = lines.map((line) => line.split('|'));
+    return `<div class="InterpreterRenderMetaWrapper Table" id="${id}" style="position: relative;"
+  data-edit-link="#edit-${id}" data-line-start="1" data-line-end="9" data-edit-title="Edit (r1, L1-L8)">
+  <div class="InterpreterRenderContent"><table class="InterpreterTable wikiTableSimple tablesorter ${classes}"><thead><tr>${head.map((text) => cell('th', text)).join('')}</tr>`
+        + `<tr class="tablesorter-filter-row filterRowPlaceholder" aria-hidden="true">${head.map(() => '<td><input type="search" class="tablesorter-filter" readonly tabindex="-1"></td>').join('')}</tr></thead>`
+        + `<tbody>${body.map((row) => '<tr>' + row.map((text, i) => cell(i === 0 ? 'th' : 'td', text)).join('') + '</tr>').join('\n')}</tbody></table></div>
+</div>`;
+}
+
+// The Edit button of a table that leaves it no room at its side (2027-01-02). A block's button goes
+// beside the block when there is room there, and into the block's top right corner when there is not
+// -- where a table has its last heading. ahawiki.net's «Comparison of Wiki Software» has twelve
+// products to a table, as wide as the page in a window of 1,400px, and «Edit» lay on the last one's
+// name. The tables are that page's: one of marks, and one of words, which is wider than any window
+// here. Each in a frame as wide as a desk's window and as a phone's, since a frame is a window to the
+// stylesheet and to js.js.
+async function tables() {
+    const products = 'AhaWiki|MediaWiki|DokuWiki|XWiki|TiddlyWiki|Wiki.js|BookStack|Outline|Confluence|Notion|Obsidian|나무위키';
+    const marks = (name, answers) => name + '|' + answers.split(' ').join('|');
+    const body = '<nav class="topNavbar"><div class="wrap"><a class="homeLink" href="#">Harness <small>AhaWiki</small></a></div></nav>'
+        + '<div role="main" class="wikiContent"><div class="limitWidth"><div>'
+        + '<p>A table with room beside it.</p>'
+        + tableBlock('narrow', '', ['Name|Year', 'Film 1|2001', 'Film 2|2002'])
+        + '<p>A table of marks, a product to a column.</p>'
+        + tableBlock('marks', 'compact', ['|' + products,
+            marks('속성 모아 보기', 'O △ △ O O O △ △ O O O —'), marks('백링크', 'O O O O O O O O — O O O'), marks('그래프', 'O — — — — O — — — — O —')])
+        + '<p>A table of words, wider than the window.</p>'
+        + tableBlock('words', 'compact', ['|' + products,
+            '갈래|개인·팀 위키|공개 백과|가벼운 위키|기업용 위키|혼자 쓰는 노트|문서 위키|책 모양 문서|팀 지식 베이스|팀 위키|문서와 데이터베이스|개인 지식 관리|공개 백과',
+            '로그인|Google 뿐|자체, 확장|자체, LDAP|자체, 확장|기본 인증|자체, 회사 로그인|자체, 회사 로그인|메일 링크, OIDC|자체, Google 등|자체, Google 등|계정 없이|자체, IP'])
+        + '<p>The page goes on.</p></div></div></div>';
+    const scripts = scriptTag('js/AhaWiki.Fold.js') + scriptTag('js/js.js') + '<script src="../lib/floating-box.js"></' + 'script>';
+    const touching = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+
+    for (const width of [1400, 1100, 360, 320]) {
+        const { doc, win } = framedPage(width, body, scripts);
+        await new Promise((r) => win.addEventListener('load', r));
+        // The fonts, which say how wide a heading is, and then the frame in which js.js places the buttons again.
+        await doc.fonts.ready;
+        win.dispatchEvent(new Event('resize'));
+        await new Promise((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(() => setTimeout(r, 100))));
+
+        for (const id of ['narrow', 'marks', 'words']) {
+            const wrapper = doc.getElementById(id);
+            const edit = wrapper.querySelector('a.InterpreterRenderEditLink');
+            if (!edit || !edit.getClientRects().length) {
+                check(false, `${width}px, ${id}: the table has an Edit button`);
+                continue;
+            }
+            // The words of every heading, the first line's and the first column's: each line a heading's text is drawn on.
+            const words = [...wrapper.querySelectorAll('th')].flatMap((th) => {
+                const range = doc.createRange();
+                range.selectNodeContents(th);
+                return [...range.getClientRects()].filter((r) => r.width > 0.5).map((r) => ({ th, r }));
+            });
+            const at = edit.getBoundingClientRect();
+            const under = words.filter(({ r }) => touching(at, r)).map(({ th }) => `«${th.textContent.trim()}»`);
+            check(under.length === 0, `${width}px, ${id}: Edit lies on no heading's words`, `it is at ${box(edit)}, on ${under.join(', ')}`);
+            const over = win.whatIsOver(edit);
+            check(over === null, `${width}px, ${id}: Edit can be pressed`, `over it is ${win.namedForAReport(over)}`);
+            // And it is by the table it edits: in its block, at the height of the table's first line.
+            const first = wrapper.querySelector('thead tr').getBoundingClientRect();
+            const placed = edit.getBoundingClientRect();
+            check(placed.top >= first.top - 1 && placed.bottom <= first.bottom + 1, `${width}px, ${id}: Edit is at the height of the table's headings`,
+                `it is at ${box(edit)}, and the headings at ${px(first.top)}..${px(first.bottom)}`);
+        }
+        // Where a table leaves room beside it, the button is there, whole: its word with its mark.
+        if (width >= 1100) {
+            const wrapper = doc.getElementById('narrow');
+            const edit = wrapper.querySelector('a.InterpreterRenderEditLink');
+            const table = wrapper.querySelector('table').getBoundingClientRect();
+            const word = edit && edit.querySelector('.InterpreterRenderEditLinkText');
+            check(!!edit && edit.getBoundingClientRect().left >= table.right && !!word && word.getClientRects().length > 0,
+                `${width}px, narrow: Edit is beside the table, with its word`, edit ? `it is at ${box(edit)}, the table ends at ${px(table.right)}` : '');
+        }
+    }
+}
+
 (async () => {
     await frame();
     await new Promise(r => setTimeout(r, 300));
@@ -166,6 +249,8 @@ const buttonsOf = (id) => {
     }
     check(all.length >= 5 && overlapping.length === 0, 'no button lies on another',
         `${all.length} shown; ${overlapping.slice(0, 2).join('; ')}`);
+
+    await tables();
 
     window.scrollTo(0, 0);
     say(bad === 0 ? `PASS — ${checks} checks` : `FAIL — ${bad} of ${checks}`);

@@ -3704,6 +3704,12 @@
   text-shadow: none;
   vertical-align: middle;
 }
+.AhaWiki .InterpreterRenderMetaWrapper a.InterpreterRenderEditLink.inTableHeading {
+  width: 24px;
+}
+.AhaWiki .InterpreterRenderMetaWrapper a.InterpreterRenderEditLink.inTableHeading .InterpreterRenderEditLinkText {
+  display: none;
+}
 @media (max-width: 767px) {
   .AhaWiki .InterpreterRenderMetaWrapper a.InterpreterRenderEditLink,
   .AhaWiki .InterpreterRenderMetaWrapper .InterpreterRenderCopyButton {

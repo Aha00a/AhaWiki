@@ -20,6 +20,17 @@ draws, which is where the next block's Edit is: one button on the other, the one
 other lines than the one shown. `scripts/click-sweep.mjs` found both on the first run over all of
 aha00a.com.
 
+## A table that leaves the button no room
+
+Since 2027-01-02 the page also draws two tables of ahawiki.net's «Comparison of Wiki Software», a
+product to a column, in frames 1,400px, 1,100px, 360px and 320px wide, and a small table beside
+them. A block's Edit button goes beside the block when there is room there and into the block's top
+right corner when there is not, which in a table as wide as the page is its last heading: «Edit» lay
+on «나무위키», the twelfth product. It is now its icon alone, in the room that heading keeps for its
+sort arrows. The harness asks of each table that the button lies on no heading's words, can be
+pressed and is at the height of the headings, and of the small one that the button is still beside
+it, whole. Why that place and not another: wiki page Dev Editor, «블록 단추와 휴대폰».
+
 Where js.js puts a block's buttons is checked in two more places, each with the page it needs:
 `test/manual/slide-layout/` (a `keynote` deck, whose block begins with a `<link>`) and
 `test/manual/contents-float/` (an embedded post, whose first element a script replaces).
@@ -33,6 +44,9 @@ and open <http://localhost:9998/test/manual/block-buttons/>. It ends in `PASS �
 ## Trusting it
 
 With `ce385fdb`'s `js.js` (`git show ce385fdb:public/js/js.js`) put in place of this checkout's, it
-says `FAIL — 5 of 10`: the first block has a Copy button, the code's Edit is under it, the two
+fails five of its first ten checks: the first block has a Copy button, the code's Edit is under it, the two
 blocks that draw nothing show an Edit each, and two buttons lie on others. Put the file back with
 `git checkout` afterwards.
+
+With `bdde6e2c`'s `js.js` it says `FAIL — 8 of 48`: the button is on «나무위키» in both
+tables at every width, the phones' too, where it was its icon already and stood 2px to 4px into the name.

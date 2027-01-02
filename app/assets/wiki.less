@@ -1589,6 +1589,18 @@
 		// the title's last word instead, as its icon alone, and goes to the next line with it when
 		// the title does. Keeping it in the corner and only narrowing it was tried first: the
 		// title still had to stop short of it, and a month page's «2026-11-09 Mon» did not fit.
+		// The Edit button of a table that leaves it no room at its side: its icon alone, in the room
+		// the table's last heading keeps for its sort arrows (_wiki_table.less), where js.js puts it.
+		// The whole button lay on that heading's name: ahawiki.net's «Comparison of Wiki Software»
+		// has twelve products to a table, and «Edit» was on the last (2027-01-02). As the phone's
+		// below, and for the same want of room.
+		a.InterpreterRenderEditLink.inTableHeading {
+			width: @editIconWidth;
+			.InterpreterRenderEditLinkText {
+				display: none;
+			}
+		}
+
 		@media @widthTablet {
 			a.InterpreterRenderEditLink, .InterpreterRenderCopyButton {
 				width: @editIconWidth;
