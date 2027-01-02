@@ -52,6 +52,7 @@ AhaWiki 로 할 수 있는 일을, 기능 이름이 아니라 하려는 일로 �
  * '''신청해서 바로.''' `something.ahawiki.net` 주소로 열어 드리고, 신청한 계정이 관리자가 됩니다 — [https://ahawiki.net/site/request 위키 개설 신청], 처음 5분은 [GettingStarted]
  * '''내 서버, 내 도메인.''' 오픈소스라 직접 띄울 수 있습니다 — ["호스팅 서비스 대신 위키를 직접 운영할 때"], [Setup]
  * '''내 모양으로.''' 밝게·어둡게, 색조, 모든 페이지 아래에 붙는 글 — [Customizing]
+ * '''다른 도구와 견주기.''' 다른 위키 엔진·문서 도구와 무엇이 같고 다른지, 무엇이 없는지 — ["Comparison of wiki software"]
 
 == 페이지마다 있는 메뉴
 보기, 편집, 원문, 이력, 비교, 줄별 작성자(Blame), 이름 바꾸기, 삭제. 단축키는 [HotKey], 문법은 [AhaMark Basic], 블록 전체 목록은 [Interpreter] 와 [Macro].
